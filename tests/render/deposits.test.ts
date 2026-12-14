@@ -182,6 +182,35 @@ function instanceColor(mesh: THREE.Mesh, i: number): [number, number, number] {
 }
 
 describe('war-map deposit markers', () => {
+  it('keeps unchanged marker buffers on the GPU and refreshes on fog and zoom changes', () => {
+    const { world, scene, view, vis } = setup([STONE, METAL, GOLD]);
+    vis.explored.add(STONE.x);
+    vis.bump();
+    view.update(1 / 60, 1);
+    const base = scene.getObjectByName('deposits:marker-base') as THREE.InstancedMesh;
+    const version = base.instanceMatrix.version;
+    expect(base.count).toBe(1);
+    view.update(1 / 60, 1);
+    expect(base.instanceMatrix.version).toBe(version);
+    view.update(0.6, 1);
+    expect(base.instanceMatrix.version).toBe(version);
+    vis.explored.add(GOLD.x);
+    vis.bump();
+    view.update(1 / 60, 1);
+    expect(base.count).toBe(2);
+    expect(base.instanceMatrix.version).toBeGreaterThan(version);
+    view.update(1 / 60, 0);
+    expect(view.markerDrawCalls).toBe(0);
+    expect(base.count).toBe(0);
+    addBuilding(world, 'mine', STONE.x, STONE.z, 0);
+    view.update(0.6, 0);
+    view.update(1 / 60, 1);
+    expect(base.count).toBe(2);
+    const blue = new THREE.Color().setHex(PLAYERS[0]!.color);
+    expect(instanceColor(base, 0)[0]).toBeCloseTo(blue.r, 5);
+    view.dispose();
+  });
+
   it('show for explored mine deposits in strategic zoom, in the seen mine owner colour', () => {
     const { world, scene, view, vis } = setup([STONE, METAL, GOLD, OIL]);
     vis.explored.add(STONE.x).add(GOLD.x).add(OIL.x);
@@ -209,7 +238,7 @@ describe('war-map deposit markers', () => {
     view.dispose();
   });
 
-  it('the markers and the mine scan allocate nothing once warm', () => {
+  it('the markers and the mine scan allocate nothing once warm', async () => {
     const { world, scene, view, vis } = setup([STONE, METAL, GOLD]);
     vis.explored.add(STONE.x).add(METAL.x).add(GOLD.x);
     vis.bump();
@@ -226,14 +255,29 @@ describe('war-map deposit markers', () => {
       inner.hideUnderMines();
     };
     const gc = exposeGc();
-    for (const st of [0, 0.4, 1]) {
-      const frames = 10_000;
-      for (let i = 0; i < 2 * frames; i++) frame(st);
+    const frames = 10_000;
+    const drawFrames = (st: number): void => {
+      for (let i = 0; i < frames; i++) frame(st);
+    };
+    const zooms = [0, 0.4, 1];
+    // Warm the same call site with both integer and fractional zooms before sampling. Starting
+    // with only 0 lets V8 specialize for integers, then recompile inside the first 0.4 sample.
+    // A busy runner can still be compiling after 20,000 calls to the fast hidden-marker path.
+    for (let pass = 0; pass < 8; pass++) {
+      for (const st of zooms) drawFrames(st);
+      // Yield between batches so background optimization can finish before measuring heap use.
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+    }
+    for (const st of zooms) {
+      drawFrames(st);
+      drawFrames(st);
       let perFrame = Infinity;
       for (let run = 0; run < 3; run++) {
         gc?.();
+        // Re-enter the render loop after GC before measuring the next 10,000 steady-state frames.
+        for (let i = 0; i < 1000; i++) frame(st);
         const h0 = process.memoryUsage().heapUsed;
-        for (let i = 0; i < frames; i++) frame(st);
+        drawFrames(st);
         perFrame = Math.min(perFrame, (process.memoryUsage().heapUsed - h0) / frames);
       }
       if (gc !== null) expect(perFrame, `strategic ${st}`).toBeLessThan(8);

@@ -93,6 +93,7 @@ export class DepositMarks {
   private readonly shown: Uint8Array;
   private readonly explored: Uint8Array;
   private readonly owners: Int16Array;
+  private readonly lastOwners: Int16Array;
   private readonly playerRGB: Float32Array;
   private visionV = -1;
   private ownerClock = OWNER_PERIOD;
@@ -122,6 +123,7 @@ export class DepositMarks {
     this.shown = new Uint8Array(n);
     this.explored = new Uint8Array(n);
     this.owners = new Int16Array(n).fill(-1);
+    this.lastOwners = new Int16Array(n).fill(-1);
     for (let i = 0; i < n; i++) {
       const d = list[i]!;
       this.x[i] = d.x;
@@ -144,20 +146,35 @@ export class DepositMarks {
 
   sync(strategicT: number, dt: number): void {
     const st = Math.min(1, Math.max(0, strategicT));
-    if (st !== this.zoom) this.setZoom(st);
+    const zoomChanged = st !== this.zoom;
+    if (zoomChanged) this.setZoom(st);
     // The clock runs on while the markers are hidden, so they fade in with fresh owners.
     this.ownerClock += dt;
-    for (const b of this.batches) b.count = 0;
-    this.markersDrawn = 0;
-    if (this.markFade > 0 && this.x.length > 0) {
+    const visible = this.markFade > 0 && this.x.length > 0;
+    if (!visible) {
+      // Clear once on zooming in. Newly created and already hidden batches are empty.
+      if (this.markersDrawn === 0) return;
+    } else {
+      const previousVision = this.visionV;
       this.updateFog();
+      let dirty = zoomChanged || previousVision !== this.visionV;
       if (this.ownerClock >= OWNER_PERIOD) {
         this.ownerClock = 0;
         fillSeenMineOwners(this.world, this.viewer, this.owners);
+        for (let i = 0; i < this.owners.length; i++) {
+          if (this.owners[i] === this.lastOwners[i]) continue;
+          this.lastOwners[i] = this.owners[i]!;
+          dirty = true;
+        }
       }
-      this.draw();
+      // Marker transforms and tints stay valid until zoom, fog or mine ownership changes.
+      if (!dirty) return;
     }
-    for (const b of this.batches) b.commit();
+    const batches = this.batches;
+    for (let i = 0; i < batches.length; i++) batches[i]!.count = 0;
+    this.markersDrawn = 0;
+    if (visible) this.draw();
+    for (let i = 0; i < batches.length; i++) batches[i]!.commit();
   }
 
   /** Draw calls this frame (tests and debug). */
