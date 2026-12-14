@@ -11,6 +11,13 @@ const FILES = import.meta.glob('../assets/icons/**/*.{webp,png}', { eager: true,
   string
 >;
 
+// All four nations use the same siege ladder. Its existing artwork is stored under Egypt's unit id.
+const SHARED_ICONS: Readonly<Record<string, string>> = {
+  'units/jp_ladder_crew': 'units/eg_ladder_crew',
+  'units/en_ladder_crew': 'units/eg_ladder_crew',
+  'units/ro_ladder_crew': 'units/eg_ladder_crew',
+};
+
 /**
  * URL of each icon by `category/id` from the globbed files. The WebP wins over a PNG of the same icon, whatever the
  * order: a repainted PNG beside an old WebP does not show until .claude/icons-webp.py re-encodes it.
@@ -22,6 +29,11 @@ export function iconKeyMap(files: Record<string, string>): Map<string, string> {
     if (m === null) continue;
     const key = `${m[1]}/${m[2]}`;
     if (m[3] === 'webp' || !byKey.has(key)) byKey.set(key, files[path]!);
+  }
+  // A dedicated portrait takes priority if one is added later.
+  for (const [key, source] of Object.entries(SHARED_ICONS)) {
+    const url = byKey.get(source);
+    if (!byKey.has(key) && url !== undefined) byKey.set(key, url);
   }
   return byKey;
 }

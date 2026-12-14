@@ -49,4 +49,15 @@ describe('icon files', () => {
   it('has no file for an unknown icon', () => {
     expect(iconFile('units', 'no_such_unit')).toBeNull();
   });
+
+  it('shares the siege ladder artwork while preserving dedicated portraits', () => {
+    const ladder = '../assets/icons/units/eg_ladder_crew.webp';
+    const japan = '../assets/icons/units/jp_ladder_crew.webp';
+    const shared = iconKeyMap({ [ladder]: 'ladder' });
+    for (const nation of ['jp', 'en', 'ro']) expect(shared.get(`units/${nation}_ladder_crew`)).toBe('ladder');
+    for (const files of [{ [ladder]: 'ladder', [japan]: 'japan' }, { [japan]: 'japan', [ladder]: 'ladder' }]) {
+      expect(iconKeyMap(files).get('units/jp_ladder_crew')).toBe('japan');
+    }
+    expect(shared.has('units/unknown_ladder_crew')).toBe(false);
+  });
 });

@@ -19,7 +19,7 @@ Winchester comes from a fresh Open Plains match on the small map, seed 41: Exper
 
 The original trailer is `promo/Nations-Reforged.mp4`: approximately 67 seconds (66.93 s), 1920 x 1080, 30 fps, H.264 video and stereo AAC audio. It combines the actual match replay, sandbox footage and staged cinematics. The glowing scripted age-up transition is trailer-specific. The current Japanese banners use the repaired cloth geometry shared with the game.
 
-The [README trailer](https://github.com/user-attachments/assets/9e4aaef7-9312-49be-b334-94a1c2f7d4fc) is an 8.9 MB, 1280 x 720 copy with the same duration and frame rate, H.264 video and stereo AAC audio. The video is hosted as a GitHub attachment, keeping it out of the repository's Git history. The original recordings and editing project remain local production files.
+The [README trailer](https://github.com/user-attachments/assets/3e72410c-fc99-4e17-8433-fdf1888c3e08) is an 8.9 MB, 1280 x 720 copy with the same duration and frame rate, H.264 video and stereo AAC audio. The video is hosted as a GitHub attachment, keeping it out of the repository's Git history. The original recordings and editing project remain local production files.
 
 ## Trailer audio credits
 
