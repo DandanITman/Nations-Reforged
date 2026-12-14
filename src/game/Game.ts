@@ -47,6 +47,8 @@ import { TimeControls } from './TimeControls';
 
 export interface GameOptions {
   seed: number;
+  /** Omitted in existing saves: preserve their original map and replay. */
+  mapGeneration?: 1 | 2;
   debug: boolean;
   /** 'skirmish': a normal start (milestone 3). 'battle': the milestone 2 battle sandbox. */
   mode: 'skirmish' | 'battle';

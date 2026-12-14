@@ -4,7 +4,7 @@
 // (tsukejiro, siege camp with a ring wall, siege castle) and river forts (water castle, Nile fort,
 // river castle). Every one flies the owner's colour and stays inside its footprint.
 
-import { sandbagRing, sandbags } from '../../forts/kit/geom';
+import { arrowSlit, cylSlits, sandbagRing, sandbags } from '../../forts/kit/geom';
 import { lin } from '../../world/palette';
 import { battlements, column, domeOnDrum, palm, roundhouse } from './forms';
 import {
@@ -42,6 +42,15 @@ const OLIVE_CLOTH = lin(0x77754e);
 const CONCRETE = lin(0xa9a69e);
 const GLASS = lin(0x3d5566);
 
+/** Firing openings on all four faces of a square tower, with matching visual release anchors. */
+function watchSlits(m: Mesher, radius: number, y: number, z = 0, topRadius = radius, baseY = y, topY = y + 0.7): void {
+  for (let side = 0; side < 4; side++) {
+    m.push().move(0, 0, z).turn(side * Math.PI / 2).set(COMMON.black);
+    arrowSlit(m, { zb: radius, zt: topRadius, yb: baseY, yt: topY, s: 1 }, -0.09, y, 0.09, y + 0.7);
+    m.pop();
+  }
+}
+
 /** A concrete observation tower with a glazed cabin, a radio mast and a flag (era 4 watch forts). */
 function observationPost(m: Mesher, s: Style, wall: typeof CONCRETE): void {
   m.set(tone(wall, 0.92)).box(-1.5, -3, -1.5, 1.5, PAD_Y + 0.4, 1.5);
@@ -49,6 +58,7 @@ function observationPost(m: Mesher, s: Style, wall: typeof CONCRETE): void {
   m.body(-1.3, -1.3, 1.3, 1.3, PAD_Y + 6.4);
   m.set(tone(wall, 0.85)).box(-1.75, PAD_Y + 6.4, -1.75, 1.75, PAD_Y + 6.6, 1.75);
   m.set(GLASS).box(-1.55, PAD_Y + 6.6, -1.55, 1.55, PAD_Y + 7.6, 1.55);
+  watchSlits(m, 1.55, PAD_Y + 6.75);
   m.set(wall).box(-1.7, PAD_Y + 7.6, -1.7, 1.7, PAD_Y + 7.9, 1.7);
   m.set(s.metal);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.block(sx * 1.5, PAD_Y + 6.6, sz * 1.5, 0.1, 1.0, 0.1);
@@ -102,6 +112,9 @@ export function watchFort(m: Mesher, s: Style, w: number, d: number): void {
     m.set(s.wood).box(-1.3, PAD_Y + 8.6, -1.3, 1.3, PAD_Y + 8.8, 1.3);
     m.set(s.timber).box(-1.3, PAD_Y + 8.8, 1.2, 1.3, PAD_Y + 9.5, 1.3);
     m.box(-1.3, PAD_Y + 8.8, -1.3, 1.3, PAD_Y + 9.5, -1.2);
+    m.box(-1.3, PAD_Y + 8.8, -1.3, -1.2, PAD_Y + 9.5, 1.3);
+    m.box(1.2, PAD_Y + 8.8, -1.3, 1.3, PAD_Y + 9.5, 1.3);
+    watchSlits(m, 1.3, PAD_Y + 8.8);
     curvedRoof(m, s, 0, 0, 1.6, 1.6, PAD_Y + 10.0, 0.9, 0.35, false, false, s.wall);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.set(s.timber).block(sx * 0.7, PAD_Y + 8.8, sz * 0.7, 0.12, 1.25, 0.12);
     m.set(COMMON.gold).cyl(0, 0, PAD_Y + 9.0, PAD_Y + 9.8, 0.32, 0.22, 8, true, true);
@@ -115,7 +128,8 @@ export function watchFort(m: Mesher, s: Style, w: number, d: number): void {
     m.body(-1.6, -2.0, 1.6, 1.2, PAD_Y + 6.4);
       m.set(l.cap).frustum(0, -0.4, PAD_Y + 6.4, PAD_Y + 6.6, 3.1, 3.1, 3.2, 3.2);
       battlements(m, l.cap, -1.6, -2.0, 1.6, 1.2, PAD_Y + 6.6, 0.5);
-      m.set(l.dark).box(-0.1, PAD_Y + 3.6, 1.32, 0.1, PAD_Y + 4.6, 1.36);
+      watchSlits(m, 1.9, PAD_Y + 3.6, -0.4, 1.55, -3, PAD_Y + 6.4);
+      m.set(l.dark);
       m.box(-0.5, PAD_Y, 1.5, 0.5, PAD_Y + 1.9, 1.54);
       beacon(m, 0, -0.4, PAD_Y + 6.6, s.timber);
       wallRun(m, l, -2.5, 2.4, -0.9, 2.4, 0.9, 1.9, 0, 0, rnd);
@@ -136,6 +150,7 @@ export function watchFort(m: Mesher, s: Style, w: number, d: number): void {
     m.set(s.trim).box(-1.7, PAD_Y + 7.0, -1.7, 1.7, PAD_Y + 7.3, 1.7);
     m.set(s.glass);
     for (const y of [2.2, 4.8]) m.box(-0.3, PAD_Y + y, 1.48, 0.3, PAD_Y + y + 1.0, 1.53);
+    watchSlits(m, 1.53, PAD_Y + 4.95);
     m.set(s.door).box(-0.5, PAD_Y + 0.5, 1.48, 0.5, PAD_Y + 2.6, 1.53);
     m.set(s.timber).cyl(0, 0, PAD_Y + 7.3, PAD_Y + 11.0, 0.09, 0.07, 6);
     m.box(-1.3, PAD_Y + 10.2, -0.06, 1.3, PAD_Y + 10.4, 0.06);
@@ -168,6 +183,7 @@ export function watchFort(m: Mesher, s: Style, w: number, d: number): void {
   m.set(tone(s.stone, 0.92)).cyl(0, 0, PAD_Y + 6.2, PAD_Y + 6.9, 2.5, 2.5, 12, false);
   m.set(s.glass);
   m.box(-0.25, PAD_Y + 3.2, 2.56, 0.25, PAD_Y + 4.0, 2.66);
+  cylSlits(m, COMMON.black, 0, 0, 2.6, PAD_Y + 3.25, 0.65, 0.18, 6, 0, true);
   m.set(s.door).box(-0.45, PAD_Y + 2.4, -2.66, 0.45, PAD_Y + 3.9, -2.56);
   cannon(m, s, 0, 0.3, PAD_Y + 6.2, 0.4);
   flag(m, s, -1.2, -1.2, PAD_Y + 6.2, 3.2, 1.4, 0.9, 1);

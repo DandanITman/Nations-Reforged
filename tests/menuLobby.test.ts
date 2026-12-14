@@ -1,7 +1,7 @@
 // Skirmish lobby (GDD 15, docs/TECH.md section 28.1): defaults, AI slots, colours, nations, ages, seeds,
 // validation and the GameOptions it builds.
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LAST_AGE } from '../src/data/ages';
 import { MAP_KINDS, MAX_PLAYERS } from '../src/data/maps';
 import { PLAYER_COLORS } from '../src/data/players';
@@ -17,6 +17,7 @@ import {
   MAX_AIS,
   parseSeed,
   randomSeed,
+  rerollSeed,
   resolveMap,
   SEED_MAX,
   setAiCount,
@@ -26,6 +27,11 @@ import {
   setStartAge,
   sidesOf,
 } from '../src/menu/lobby';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('lobby defaults', () => {
   it('starts valid: you against one Normal AI, default rules', () => {
@@ -133,16 +139,17 @@ describe('lobby validation', () => {
   it('parses and clamps seeds', () => {
     expect(parseSeed('42')).toBe(42);
     expect(parseSeed(' 7 ')).toBe(7);
-    expect(parseSeed('0')).toBeNull();
+    expect(parseSeed('0')).toBe(0);
     expect(parseSeed('-3')).toBeNull();
     expect(parseSeed('1.5')).toBeNull();
     expect(parseSeed('1234567890')).toBeNull();
     expect(clampSeed(Number.NaN)).toBe(1337);
     expect(clampSeed(-55)).toBe(55);
+    expect(clampSeed(0)).toBe(0);
     for (let i = 0; i < 50; i++) {
       const r = randomSeed();
       expect(Number.isInteger(r)).toBe(true);
-      expect(r).toBeGreaterThanOrEqual(1);
+      expect(r).toBeGreaterThanOrEqual(0);
       expect(r).toBeLessThanOrEqual(SEED_MAX);
     }
     expect(randomSeed(() => 0.999999999)).toBeLessThanOrEqual(SEED_MAX);
@@ -158,6 +165,66 @@ describe('lobby validation', () => {
     }
     expect(seen.size).toBe(MAP_KINDS.length);
     expect(resolveMap('twinRivers', 5)).toBe('twinRivers');
+  });
+});
+
+describe('fresh lobby seeds', () => {
+  it('draws fresh crypto entropy for each new lobby instead of reusing 1337', () => {
+    let entropy = 4207;
+    const getRandomValues = vi.fn((values: Uint32Array) => {
+      values[0] = entropy++;
+      return values;
+    });
+    vi.stubGlobal('crypto', { getRandomValues });
+    const first = defaultLobby();
+    const second = defaultLobby();
+    expect(first.seed).toBe(4207);
+    expect(second.seed).toBe(4208);
+    expect(getRandomValues).toHaveBeenCalledTimes(2);
+    // Back/settings snapshots and match options preserve the chosen seed without another roll.
+    expect(cloneLobby(first).seed).toBe(first.seed);
+    expect(buildOptions(first).seed).toBe(first.seed);
+    expect(getRandomValues).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps explicit seeds, including zero, reproducible without drawing entropy', () => {
+    const getRandomValues = vi.fn(() => { throw new Error('Unexpected seed roll'); });
+    vi.stubGlobal('crypto', { getRandomValues });
+    for (const seed of [0, 1337, SEED_MAX]) {
+      const lobby = defaultLobby(seed);
+      lobby.map = 'random';
+      expect(lobbyProblems(lobby)).toEqual([]);
+      expect(buildOptions(lobby).seed).toBe(seed);
+      expect(buildOptions(lobby)).toEqual(buildOptions(cloneLobby(lobby)));
+    }
+    expect(getRandomValues).not.toHaveBeenCalled();
+  });
+
+  it('rejects the uneven tail of 32-bit entropy before choosing a seed', () => {
+    const samples = [0xffff_ffff, 4_000_000_000, 3_999_999_999];
+    const getRandomValues = vi.fn((values: Uint32Array) => {
+      values[0] = samples.shift()!;
+      return values;
+    });
+    vi.stubGlobal('crypto', { getRandomValues });
+    expect(randomSeed()).toBe(SEED_MAX);
+    expect(getRandomValues).toHaveBeenCalledTimes(3);
+  });
+
+  it('falls back to browser randomness where crypto is unavailable', () => {
+    vi.stubGlobal('crypto', undefined);
+    const random = vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0.999999999);
+    expect(randomSeed()).toBe(0);
+    expect(randomSeed()).toBe(SEED_MAX);
+    expect(random).toHaveBeenCalledTimes(2);
+  });
+
+  it('rerolls without repeating the current seed, including range endpoints', () => {
+    expect(rerollSeed(0, () => 0)).toBe(1);
+    expect(rerollSeed(SEED_MAX, () => 0.999999999)).toBe(SEED_MAX - 1);
+    expect(rerollSeed(42, () => 42 / SEED_MAX)).toBe(43);
+    expect(rerollSeed(42, () => 41 / SEED_MAX)).toBe(41);
+    expect(rerollSeed(Number.NaN, () => 0)).toBe(0);
   });
 });
 
@@ -178,6 +245,7 @@ describe('lobby options', () => {
     const o = buildOptions(s, true);
     expect(o.mode).toBe('skirmish');
     expect(o.seed).toBe(4242);
+    expect(o.mapGeneration).toBe(2);
     expect(o.debug).toBe(true);
     expect(o.players).toHaveLength(4);
     o.players!.forEach((p, i) => expect(p.id).toBe(i));

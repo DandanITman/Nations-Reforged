@@ -114,6 +114,7 @@ export interface PieceModel {
   readonly outer: number;
   /** Walls: the wall walk's stand line z (model space), where posted men stand (data/wallWalk.ts). */
   readonly walk: number;
+  readonly arrowPorts: readonly number[];
 }
 
 /** Run a piece generator for a look at a nominal size into a Mesher. */
@@ -167,6 +168,7 @@ export function buildPieceModel(kind: PieceKind, nation: NationId, era: number, 
     deck: info.deck,
     outer: info.outer,
     walk: info.walk ?? 0,
+    arrowPorts: m.arrowPorts.slice(),
   };
 }
 

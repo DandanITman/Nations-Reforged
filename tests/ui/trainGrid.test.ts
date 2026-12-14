@@ -129,6 +129,44 @@ describe('train grid tile data', () => {
 });
 
 describe('train grid in the building panel', () => {
+  it('keeps unaffordable unit upgrades grey without a lock once their age is reached', () => {
+    const { w, b } = barracks();
+    const ps = w.player(0);
+    ps.age = 2;
+    for (const r of Object.keys(ps.resources) as (keyof typeof ps.resources)[]) ps.resources[r] = 0;
+    const { root } = panel(w, b.id);
+    const upgrades = root.find('rw-upbtn');
+    expect(upgrades.length).toBeGreaterThan(0);
+    for (const tile of upgrades) {
+      expect(has(tile, 'off')).toBe(true);
+      expect(has(tile, 'bp-locked')).toBe(false);
+      expect(tile.find('bp-lock')).toHaveLength(0);
+      expect(tile.title).toMatch(/Need \d+ more /);
+    }
+  });
+
+  it('removes a research age lock on age-up while keeping the unaffordable tile grey', () => {
+    const w = world();
+    const ps = w.player(0);
+    ps.age = 1;
+    for (const r of Object.keys(ps.resources) as (keyof typeof ps.resources)[]) ps.resources[r] = 0;
+    const c = city(w, 0, 'Edo', 60, 60, true);
+    const lib = building(w, 'library', 0, c.id, 80, 80);
+    const { root, refresh } = panel(w, lib.id);
+    const name = getTech('masonry')!.name;
+    const findTile = (): FakeEl => root.find('rw-rbtn').find(t => t.textContent.includes(name))!;
+    expect(has(findTile(), 'bp-locked')).toBe(true);
+    expect(findTile().find('bp-lock')).toHaveLength(1);
+
+    ps.age = getTech('masonry')!.minAge;
+    refresh();
+    const unlocked = findTile();
+    expect(has(unlocked, 'off')).toBe(true);
+    expect(has(unlocked, 'bp-locked')).toBe(false);
+    expect(unlocked.find('bp-lock')).toHaveLength(0);
+    expect(unlocked.title).toMatch(/Need \d+ more /);
+  });
+
   it('builds bronze tiles with pips, the key letter, a lock, and no side column', () => {
     const { w, b } = barracks();
     const { root } = panel(w, b.id);

@@ -121,6 +121,13 @@ export function onFace(m: Mesher, f: Face, x0: number, y0: number, x1: number, y
   m.quad([x0, y0, za], [x1, y0, za], [x1, y1, zb], [x0, y1, zb], [0, -slope * f.s, f.s]);
 }
 
+/** A visible arrow slit and its matching release point, just outside the face. */
+export function arrowSlit(m: Mesher, f: Face, x0: number, y0: number, x1: number, y1: number): void {
+  onFace(m, f, x0, y0, x1, y1);
+  const y = (y0 + y1) / 2;
+  m.arrowPort((x0 + x1) / 2, y, faceZ(f, y) + f.s * 0.05, 0, f.s);
+}
+
 /** A band (string course) proud of a face from y to y + h along x0..x1. */
 export function bandOn(m: Mesher, f: Face, x0: number, x1: number, y: number, h: number, out = 0.08): void {
   const za = faceZ(f, y) + f.s * out;
@@ -324,12 +331,13 @@ export function slits(m: Mesher, col: RGB, f: Face, x0: number, x1: number, y: n
 }
 
 /** Ring of slits around a cylinder of radius r(y) (round towers). */
-export function cylSlits(m: Mesher, col: RGB, cx: number, cz: number, r: number, y: number, h: number, w: number, n: number, rot = 0): void {
+export function cylSlits(m: Mesher, col: RGB, cx: number, cz: number, r: number, y: number, h: number, w: number, n: number, rot = 0, firing = false): void {
   m.set(col);
   for (let i = 0; i < n; i++) {
     const a = rot + (i / n) * Math.PI * 2;
     m.push().move(cx + Math.sin(a) * (r + 0.02), 0, cz + Math.cos(a) * (r + 0.02)).turn(a);
     m.quad([-w / 2, y, 0], [w / 2, y, 0], [w / 2, y + h, 0], [-w / 2, y + h, 0], [0, 0, 1]);
+    if (firing) m.arrowPort(0, y + h / 2, 0.02);
     m.pop();
   }
 }

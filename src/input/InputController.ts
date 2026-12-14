@@ -36,6 +36,7 @@ import type { World } from '../sim/World';
 import type { Building, Command, SimEvent, Squad, Stance } from '../sim/types';
 import { HitChanceTip } from '../ui/HitChanceTip';
 import { CursorNote } from '../ui/CursorNote';
+import { CommandFeedback } from '../ui/CommandFeedback';
 import { depositTipText } from '../ui/depositText';
 import { depositIndexAt, seenMineOwner } from '../sim/cities/deposits';
 import {
@@ -202,6 +203,7 @@ export class InputController {
   private readonly placement: PlacementMode;
   private readonly trapPlacement: TrapPlacement;
   private readonly tool: ToolMode;
+  private readonly commandFeedback: CommandFeedback;
   /** A left press that a target tool takes. */
   private leftTool = false;
   /** Fortify ghost version last sent to the building renderer. */
@@ -264,6 +266,7 @@ export class InputController {
   private eventSeq: number;
   private lostSelected = false;
   private readonly onEvent = (e: SimEvent): void => {
+    this.commandFeedback.handle(e);
     if (e.kind === 'squadDestroyed' && this.deps.selection.has(e.squad)) this.lostSelected = true;
   };
   private readonly squadExists = (id: number): boolean => this.deps.world.getSquad(id) !== undefined;
@@ -277,6 +280,7 @@ export class InputController {
     this.box = new SelectionBox(deps.overlay);
     this.tip = new HitChanceTip(deps.overlay);
     this.depositNote = new CursorNote(deps.overlay, 'hint');
+    this.commandFeedback = new CommandFeedback(deps.overlay, deps.world, deps.camera, deps.humanPlayer, text => deps.selection.ui.toast(text, 'good'));
     const { world, selection, markers } = deps;
     this.placement = new PlacementMode({
       world,
@@ -309,6 +313,7 @@ export class InputController {
       },
       buildingAt: (px, py) => this.buildingAt(px, py),
       attackMoveAt: (px, py, g) => this.attackMoveAt(px, py, g),
+      armyIssued: (army, order, point) => this.commandFeedback.expect(army, order, point),
     });
     selection.ui.setToolPicker((x, z, button) => this.tool.pickPoint(x, z, button));
     this.eventSeq = world.events.lastSeq;
@@ -338,6 +343,10 @@ export class InputController {
     return this.tool.active;
   }
 
+  dispose(): void {
+    this.commandFeedback.dispose();
+  }
+
   /**
    * Per-frame work: drops destroyed squads and buildings, runs building placement, keeps the right-drag
    * preview live, tracks the hover target.
@@ -345,6 +354,7 @@ export class InputController {
   update(dt: number, alpha: number): void {
     this.alpha = alpha;
     this.readEvents();
+    this.commandFeedback.update(dt);
     this.dropHiddenForeign();
     this.deps.selection.pruneBuilding(this.buildingExists);
     this.deps.selection.pruneTrap(this.trapExists);

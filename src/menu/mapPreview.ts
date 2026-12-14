@@ -40,7 +40,7 @@ export const keyString = (k: PreviewKey): string => `${k.kind}|${k.size}|${k.pla
 /** Build the preview map: the call createMatch makes for a skirmish (game/match.ts), trimmed to what is drawn. */
 export function buildPreviewMap(key: PreviewKey): PreviewMap {
   const side = MAP_SIDE[key.size];
-  const m = generateMap(key.seed, { width: side, depth: side, kind: key.kind, players: key.players });
+  const m = generateMap(key.seed, { width: side, depth: side, kind: key.kind, players: key.players, generation: 2 });
   return {
     seed: m.seed,
     kind: m.kind,

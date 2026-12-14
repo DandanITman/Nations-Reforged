@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { MAPS } from '../src/data/maps';
+import type { GameOptions } from '../src/game/Game';
 import { createMatch } from '../src/game/match';
 import { buildOptions, defaultLobby, lobbyRules, setAiCount, type LobbyState } from '../src/menu/lobby';
 import {
@@ -69,7 +70,13 @@ describe('preview key', () => {
 
   it('is null while the seed field holds no valid seed', () => {
     expect(previewKeyOf(lobby((x) => (x.seed = Number.NaN)))).toBeNull();
-    expect(previewKeyOf(lobby((x) => (x.seed = 0)))).toBeNull();
+    expect(previewKeyOf(lobby((x) => (x.seed = -1)))).toBeNull();
+  });
+
+  it('keeps an explicit zero seed in the preview and match options', () => {
+    const s = lobby((x) => (x.seed = 0));
+    expect(previewKeyOf(s)?.seed).toBe(0);
+    expect(buildOptions(s).seed).toBe(0);
   });
 });
 
@@ -205,14 +212,14 @@ describe('setup screen', () => {
     // Swatches carry the slot numbers the starts are drawn with.
     expect(parent.find('rw-swatch').map((e) => e.textContent)).toEqual(['1', '2']);
 
-    const rules = parent.find('rw-setup-rules')[0]!;
-    const mapSelect = rules.all().find((e) => e.tagName === 'SELECT')! as FakeEl & { value: string };
+    const battlefield = parent.find('rw-setup-battlefield')[0]!;
+    const mapSelect = battlefield.all().find((e) => e.tagName === 'SELECT')! as FakeEl & { value: string };
     mapSelect.value = 'lakelands';
     mapSelect.dispatch('change');
     expect(text('rw-mapprev-name')).toBe('Lakelands');
     expect(text('rw-mapprev-hook')).toBe(MAPS.lakelands.hook);
 
-    rules.all().find((e) => e.tagName === 'BUTTON' && e.textContent === 'Large')!.dispatch('click');
+    battlefield.all().find((e) => e.tagName === 'BUTTON' && e.textContent === 'Large')!.dispatch('click');
     expect(text('rw-mapprev-facts')).toContain('800 m');
     expect(setup.snapshot().size).toBe('large');
 
@@ -220,6 +227,68 @@ describe('setup screen', () => {
     mapSelect.dispatch('change');
     expect(text('rw-mapprev-name')).toBe(MAPS[lobbyRules(setup.snapshot()).map].name);
     expect(text('rw-mapprev-facts')).toContain('Random pick from the seed');
+    setup.dispose();
+  });
+
+  it('keeps Start outside the scrolling body and starts only a valid, previewed lobby after rerolling', async () => {
+    const { SkirmishSetup } = await import('../src/menu/SkirmishSetup');
+    const parent = new FakeEl('div');
+    const s = defaultLobby(55);
+    s.map = 'random';
+    const started: { options: GameOptions; state: LobbyState }[] = [];
+    const setup = new SkirmishSetup(asHtml(parent), s, {
+      onBack() {},
+      onStart: (options, state) => started.push({ options, state }),
+      debug: false,
+    });
+    const footer = parent.find('rw-setup-footer')[0]!;
+    const body = parent.find('rw-setup-cols')[0]!;
+    const start = footer.find('rw-menu-btn-primary')[0]! as FakeEl & { disabled: boolean };
+    expect(body.all()).not.toContain(footer);
+    expect(body.all()).not.toContain(start);
+    expect(start.disabled).toBe(false);
+
+    const seed = parent.find('rw-setup-seed-input')[0]! as FakeEl & { value: string };
+    seed.value = 'not a seed';
+    seed.dispatch('input');
+    expect(start.disabled).toBe(true);
+    expect(parent.find('rw-setup-problems')[0]!.textContent).toContain('The seed must be a whole number');
+    // A stale/programmatic click is also rejected by the handler itself.
+    start.dispatch('click');
+    expect(started).toHaveLength(0);
+
+    const reroll = parent.find('rw-dice')[0]!;
+    reroll.dispatch('click');
+    expect(start.disabled).toBe(false);
+    expect(seed.classList.contains('bad')).toBe(false);
+    const first = setup.snapshot().seed;
+    reroll.dispatch('click');
+    expect(setup.snapshot().seed).not.toBe(first);
+
+    // Two allied players cannot start without an opposing side.
+    const teams = parent.find('rw-setup-team') as (FakeEl & { value: string })[];
+    for (const team of teams) {
+      team.value = '1';
+      team.dispatch('change');
+    }
+    expect(start.disabled).toBe(true);
+    start.dispatch('click');
+    expect(started).toHaveLength(0);
+    teams[1]!.value = '2';
+    teams[1]!.dispatch('change');
+    expect(start.disabled).toBe(false);
+
+    const state = setup.snapshot();
+    const preview = previewKeyOf(state)!;
+    expect(parent.find('rw-mapprev-name')[0]!.textContent).toBe(MAPS[preview.kind].name);
+    expect(parent.find('rw-mapprev-facts')[0]!.textContent).toContain(`seed ${preview.seed}`);
+    start.dispatch('click');
+    expect(started).toEqual([{ options: buildOptions(state), state }]);
+    expect(started[0]!.options.seed).toBe(preview.seed);
+    expect(started[0]!.options.rules!.map).toBe(preview.kind);
+    // The setup edits its own copy, preserving the incoming lobby until Start or Back.
+    expect(s.seed).toBe(55);
+    expect(s.players.map(p => p.team)).toEqual([0, 0]);
     setup.dispose();
   });
 });

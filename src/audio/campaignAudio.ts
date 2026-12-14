@@ -47,6 +47,7 @@ export const SIEGE_STROKE_SOUND: Readonly<Record<SiegeStroke, number>> = { stone
 const SIEGE_WORK_MAX = 10;
 
 export class CampaignAudio {
+  private orderSoundTick = -Infinity;
   private readonly countdown = new CountdownWatch();
   private readonly sites: FieldworkScan;
   /** Ambient level factor for this frame's field work strokes. */
@@ -74,6 +75,15 @@ export class CampaignAudio {
   handle(e: SimEvent): boolean {
     const world = this.world;
     switch (e.kind) {
+      case 'armyOrdered': {
+        const c = armyCue(e, this.human);
+        // Send All produces one accepted event per army: one confirmation sound per tick.
+        if (c !== null && e.tick !== this.orderSoundTick) {
+          this.orderSoundTick = e.tick;
+          this.sink.ui(S[c.sound], c.weight);
+        }
+        return true;
+      }
       case 'skillUsed':
       case 'heroAbility':
       case 'generalDied':

@@ -22,6 +22,7 @@ export class FakeEl {
   private html = '';
   private readonly listeners = new Map<string, ((e: unknown) => void)[]>();
   private readonly styles = new Map<string, string>();
+  private readonly attributes = new Map<string, string>();
   readonly style: Record<string, unknown>;
 
   constructor(tag: string) {
@@ -82,6 +83,15 @@ export class FakeEl {
   }
   get childElementCount(): number {
     return this.children.length;
+  }
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value);
+  }
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null;
+  }
+  matches(selector: string): boolean {
+    return selector.split(',').some((part) => part.trim().toUpperCase() === this.tagName);
   }
   get firstElementChild(): FakeEl | null {
     return this.children[0] ?? null;

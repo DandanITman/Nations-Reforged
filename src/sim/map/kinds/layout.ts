@@ -3,6 +3,8 @@
 // every frame gives the same place relative to each start, mirrored where the layout mirrors, so a
 // start kit or a set of per-player sites laid out once in local terms is fair for everyone.
 
+import type { Gen } from './gen';
+
 export interface Pt {
   x: number;
   z: number;
@@ -53,11 +55,11 @@ function frame(x: number, z: number, cx: number, cz: number, hand: 1 | -1): Star
  * line through the centre square to them). 4 players: south-west, north-east, north-west, south-east
  * (every corner; players 0 and 1 face each other as in a 2 player game).
  */
-export function cornerLayout(w: number, d: number, players: 2 | 4, inset: number): StartFrame[] {
+export function cornerLayout(w: number, d: number, players: 2 | 4, inset: number, insetZ = inset): StartFrame[] {
   const cx = w / 2;
   const cz = d / 2;
   const x0 = inset;
-  const z0 = d - inset;
+  const z0 = d - insetZ;
   const out = [frame(x0, z0, cx, cz, 1), frame(w - x0, d - z0, cx, cz, -1)];
   if (players === 4) {
     // Player 1 is the 180 degree turn of player 0 (hand +1); 2 and 3 are its mirror images.
@@ -65,6 +67,13 @@ export function cornerLayout(w: number, d: number, players: 2 | 4, inset: number
     out.push(frame(x0, d - z0, cx, cz, -1), frame(w - x0, z0, cx, cz, -1));
   }
   return out;
+}
+
+/** Change the footprint between seeds, keeping opposing starts and their resource kits fair. */
+export function variedCorners(g: Gen, players: 2 | 4, inset: number): StartFrame[] {
+  if (g.landscape.insetX === 0 && g.landscape.insetZ === 0) return cornerLayout(g.width, g.depth, players, inset);
+  return cornerLayout(g.width, g.depth, players,
+    Math.max(76, inset + g.landscape.insetX), Math.max(76, inset + g.landscape.insetZ));
 }
 
 /** 3 starts at 120 degrees on a circle of radius r around the centre; the first at angle a0. */

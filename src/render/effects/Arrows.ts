@@ -13,6 +13,9 @@ import { ARROW_LEN, arrowGeometry, arrowMaterial, JAVELIN_LEN, javelinGeometry, 
 import type { FogFilter } from './fog';
 import { Instances } from './Instances';
 import { writeAxisMatrix, writeZeroMatrix } from './math';
+import { structureArrowPose, type ArrowPose } from './structureArrows';
+
+const arrowPose: ArrowPose = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
 
 /** Ground and lying arrows (static instances). With LOOSE_CAP this makes the 1,500 cap. */
 const STUCK_CAP = 1200;
@@ -285,11 +288,16 @@ export class Arrows {
             dz = ez + (pr.vz - ez) * alpha;
           }
         }
+        const fromSlit = structureArrowPose(pr, alpha, arrowPose);
+        if (fromSlit) { dx = arrowPose.vx; dy = arrowPose.vy; dz = arrowPose.vz; }
         const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (l < 1e-6) continue;
         // Javelins and pila (round 10b) fly as javelins.
         const jav = pr.javelin === true;
-        writeAxisMatrix(jav ? jm : m, (jav ? nj++ : n++) * 16, dx / l, dy / l, dz / l, 1, 1, 1, pr.px + sx * alpha, pr.py + sy * alpha, pr.pz + sz * alpha);
+        writeAxisMatrix(jav ? jm : m, (jav ? nj++ : n++) * 16, dx / l, dy / l, dz / l, 1, 1, 1,
+          fromSlit ? arrowPose.x : pr.px + sx * alpha,
+          fromSlit ? arrowPose.y : pr.py + sy * alpha,
+          fromSlit ? arrowPose.z : pr.pz + sz * alpha);
       }
       for (let i = 0; i < LOOSE_ALL; i++) {
         if (this.lState[i] === LOOSE_FREE || this.wy[i]! < -1e3) continue;

@@ -129,7 +129,7 @@ export function upgradeOrder(world: World, army: Army | null, order: ArmyOrder):
 /** Give an army an order (squads hand-ordered out of the last one follow it again); Retreat also starts every member's run to the city. */
 function giveOrder(world: World, a: Army, order: ArmyOrder): void {
   takeBack(world, a.id);
-  setOrder(world, a, order);
+  setOrder(world, a, order, true);
   if (order.kind === 'retreat') retreatArmy(world, a);
 }
 

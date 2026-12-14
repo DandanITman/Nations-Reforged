@@ -113,11 +113,11 @@ export function copyOrder(o: ArmyOrder): ArmyOrder {
  * Give an army a new order: its start strength is taken now (for the AI General's fall-back check), the brain starts
  * the order afresh on the next tick, and `armyOrdered` is pushed.
  */
-export function setOrder(world: World, army: Army, order: ArmyOrder): void {
+export function setOrder(world: World, army: Army, order: ArmyOrder, commanded = false): void {
   army.order = copyOrder(order);
   army.strength0 = soldiersOf(world, army);
   army.label = ARMY_ORDERS[order.kind].name;
   army.path.length = 0;
   resetBrain(brainOf(armiesOf(world), army.id, THINK_TICKS), world.time);
-  world.events.push({ kind: 'armyOrdered', army: army.id, owner: army.owner, order: order.kind }, world.tick);
+  world.events.push({ kind: 'armyOrdered', army: army.id, owner: army.owner, order: order.kind, ...(commanded ? { command: copyOrder(order) } : {}) }, world.tick);
 }

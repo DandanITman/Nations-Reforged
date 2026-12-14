@@ -169,6 +169,7 @@ export interface BuildingModel {
   readonly bodies: readonly number[];
   /** Smoke anchors (x, y, z triples in model space): its chimney tops and roof vents. */
   readonly vents: Float32Array;
+  readonly arrowPorts: readonly number[];
 }
 
 /** Smoke anchors by model key, recorded as models are built (or generated for them on demand). */
@@ -325,6 +326,7 @@ function finish(m: Mesher, type: BuildingTypeId, nation: NationId, era: number, 
     fit,
     bodies: m.bodies.slice(),
     vents: ventsOf(m),
+    arrowPorts: m.arrowPorts.slice(),
   };
 }
 

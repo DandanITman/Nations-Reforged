@@ -12,7 +12,7 @@ import { placeFair } from './sites';
 import { NO_ROCKS, NO_SITES, NO_TREES, reserveCircle, insideMap, startDist, type Gen, type Pt } from './gen';
 import { addGoldMine } from './gold';
 import { featureClearance } from './kit';
-import { angleFromCentre, angleGap, cornerLayout, ringLayout } from './layout';
+import { angleFromCentre, angleGap, variedCorners, ringLayout } from './layout';
 import type { KindDef } from './pipeline';
 import { forDisc, meanHeight } from './shape';
 import { addSite } from './sites';
@@ -30,8 +30,8 @@ function plan(g: Gen): string {
   g.baseAmp = 10;
   g.treeScale = 0.95;
   g.profile = 'ridge';
-  if (g.players === 3) g.frames = ringLayout(g.width, g.depth, 0, side * 0.34);
-  else g.frames = cornerLayout(g.width, g.depth, g.players === 4 ? 4 : 2, side * 0.2);
+  if (g.players === 3) g.frames = ringLayout(g.width, g.depth, 0, side * 0.34 * g.landscape.radius);
+  else g.frames = variedCorners(g, g.players === 4 ? 4 : 2, side * 0.2);
 
   // The basin: as large as the starts allow, with an entrance toward each player (two on 2 player maps).
   const d = centreDist(g);

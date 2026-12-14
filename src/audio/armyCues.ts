@@ -34,6 +34,8 @@ const WORKS_DONE = cue('knock', 'world', 0.7);
 /** Pitching a siege camp: stakes knocked in, not a horn (play-test round 5). */
 const CAMP_PITCHED = cue('knock', 'world', 0.8);
 const DISARM = cue('disarm', 'world');
+const ATTACK_ORDER = cue('clang', 'ui', 0.35);
+const OTHER_ORDER = cue('pageTurn', 'ui', 0.7);
 
 /**
  * The cue of army event `e` for player `human`, or null when it makes no sound. Events the human
@@ -41,6 +43,10 @@ const DISARM = cue('disarm', 'world');
  */
 export function armyCue(e: SimEvent, human: number): SoundCue | null {
   switch (e.kind) {
+    case 'armyOrdered':
+      if (e.owner !== human || e.command === undefined) return null;
+      return ['conquer', 'chainConquest', 'siege', 'attackRegion', 'raid'].includes(e.order) || (e.command.kind === 'frontLine' && e.command.push)
+        ? ATTACK_ORDER : OTHER_ORDER;
     case 'bell':
       if (e.owner !== human) return e.on ? SEEN_BELL : null;
       return e.on ? OWN_BELL : OWN_RELEASE;

@@ -36,7 +36,7 @@ export function baseHeights(g: Gen): void {
     const z = iz * res;
     for (let ix = 0; ix < hw; ix++) {
       const x = ix * res;
-      let h = g.baseLevel + g.baseAmp * g.hillsN.fbm(x / 200, z / 200, 4, 2, 0.45) + 1.2 * g.detailN.fbm(x / 40, z / 40, 2);
+      let h = g.baseLevel + g.baseAmp * g.hillsN.fbm(x / g.landscape.hills, z / g.landscape.hills, 4, 2, 0.45) + g.landscape.detail * g.detailN.fbm(x / 40, z / 40, 2);
       if (h < MIN_LAND) h = MIN_LAND;
       heights[iz * hw + ix] = h;
     }
@@ -144,18 +144,19 @@ function profileDrop(profile: Gen['profile'], lx: number, lz: number): number {
  */
 export function shapeStarts(g: Gen): void {
   const lift = g.profile === 'dome' ? 3 : g.profile === 'ridge' ? 2.5 : 0;
+  const core = g.landscape.startCore;
   const local: Pt = { x: 0, z: 0 };
   for (const st of g.starts) {
     const f = st.frame;
     const top = Math.max(WATER_LEVEL + 2.5 + (lift > 0 ? 5.2 : 0), meanHeight(g, f.x, f.z, 45) + lift);
     // The blend ends short of any river bank, so banks and fords near a start stay gentle.
-    let edge = START_EDGE;
+    let edge = START_EDGE + core - START_CORE;
     for (const r of g.rivers) edge = Math.min(edge, riverEdgeDist(r.info, f.x, f.z) - BANK_W - 6);
-    edge = Math.max(START_CORE + 12, edge);
+    edge = Math.max(core + 12, edge);
     forDisc(g, f.x, f.z, edge, (i, d, vx, vz) => {
       toLocal(f, vx, vz, local);
       const target = top - profileDrop(g.profile, local.x, local.z);
-      const w = 1 - smoothstep(START_CORE, edge, d);
+      const w = 1 - smoothstep(core, edge, d);
       g.heights[i] = g.heights[i]! + (target - g.heights[i]!) * w;
     });
   }

@@ -1,6 +1,7 @@
 // Seeded map generation (docs/TECH.md sections 7 and 26.5). The same seed and options always give the
-// same map. With a `kind`, generateMap builds one of the 4 maps of version 1 (GDD 16: Nile Valley,
-// Mountain Passes, Golden Basin, Twin Rivers) for 2 to 4 players (kinds/). Without one (and at most
+// same map. With a `kind`, generateMap builds one of the 8 map types for 2 to 4 players (kinds/).
+// Generation 2 varies their layout, terrain scale and orientation; omitted/1 preserves old saves.
+// Without a kind (and at most
 // 2 players) it builds the classic milestone 1 river map (classic.ts), which the battle sandbox and the
 // milestone 1 to 4 tests use.
 
@@ -31,6 +32,8 @@ export interface MapOptions {
   kind?: MapKind;
   /** Players with a start area (2 to MAX_PLAYERS), not counting the neutral side. */
   players?: number;
+  /** 1 keeps existing saves reproducible; 2 adds varied layouts and broader terrain. */
+  generation?: 1 | 2;
 }
 
 export function generateMap(seed: number, options: MapOptions = {}): MapData {
@@ -43,5 +46,5 @@ export function generateMapWithInfo(seed: number, options: MapOptions = {}): { m
   const depth = options.depth ?? 600;
   const players = Math.max(2, Math.min(MAX_PLAYERS, Math.round(options.players ?? 2)));
   if (options.kind === undefined && players <= 2) return generateClassic(seed, width, depth);
-  return generateKind(seed, { width, depth, kind: options.kind ?? 'nileValley', players });
+  return generateKind(seed, { width, depth, kind: options.kind ?? 'nileValley', players, generation: options.generation });
 }

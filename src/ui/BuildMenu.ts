@@ -284,6 +284,8 @@ export class BuildMenu {
     for (const b of this.buttons) {
       const w = b.wonder;
       const reason = w !== null ? wonderBlockReason(world, player, w) : buildBlockReason(world, player, ps, b.type);
+      // A padlock means a future age. Cost, capacity and placement restrictions only dim the tile.
+      b.root.classList.toggle('rw-age-locked', ps.age < (w?.minAge ?? BUILDINGS[b.type].minAge));
       b.root.classList.toggle('on', placing === b.type && (w === null || ui.placingVariant === w.id));
       // The Town Hall's price drops while the first new city is free: swap its cost row.
       const price = b.type === 'town_hall' ? buildCost(world, player, b.type) : null;

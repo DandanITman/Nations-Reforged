@@ -15,7 +15,7 @@ import type { RTSCamera } from '../render/camera/RTSCamera';
 import { addProblem, joinsArmies } from '../sim/armies';
 import { regionAt } from '../sim/cities';
 import { objectiveAt } from '../sim/objectives';
-import type { Building, City, Command, Squad } from '../sim/types';
+import type { ArmyOrder, Building, City, Command, Squad } from '../sim/types';
 import type { World } from '../sim/World';
 import { CursorNote } from '../ui/CursorNote';
 import { sendArmyOrder } from './armyCommand';
@@ -60,6 +60,8 @@ export interface ToolDeps {
   buildingAt: (px: number, py: number) => Building | null;
   /** Attack Move click at canvas pixel (px, py), ground `g` (px NaN: a minimap click). Closes the tool. */
   attackMoveAt: (px: number, py: number, g: Vec2) => void;
+  /** Capture a sent target click for feedback after the simulation accepts it. */
+  armyIssued?: (army: number, order: ArmyOrder, point: Vec2) => void;
 }
 
 /** Length of the default facing arrow shown under a resting cursor (m). */
@@ -196,7 +198,7 @@ export class ToolMode {
       case 'city':
       case 'cities': {
         const c = this.cityUnder(px, py, g);
-        if (c) this.pickCity(c);
+        if (c) this.pickCity(c, g ?? undefined);
         else this.deps.selection.ui.toast(t.kind === 'army' && t.order === 'defendCity' ? 'Click one of your cities' : 'Click an enemy city');
         return;
       }
@@ -301,7 +303,7 @@ export class ToolMode {
       case 'city':
       case 'cities': {
         const c = cityAtPointFor(this.deps.world, this.deps.player, x, z);
-        if (c) this.pickCity(c);
+        if (c) this.pickCity(c, { x, z });
         else this.deps.selection.ui.toast('Click a city');
         return true;
       }
@@ -374,7 +376,7 @@ export class ToolMode {
     return g ? cityAtPointFor(this.deps.world, this.deps.player, g.x, g.z) : null;
   }
 
-  private pickCity(c: City): void {
+  private pickCity(c: City, point?: Vec2): void {
     const t = this.tool;
     if (!t || t.kind !== 'army') return;
     const why = cityTargetProblem(this.deps.world, this.deps.player, t.order, c);
@@ -391,7 +393,7 @@ export class ToolMode {
       this.hintA = Number.NaN;
       return;
     }
-    this.completeArmy({ mode: 'city', city: c.id });
+    this.completeArmy({ mode: 'city', city: c.id }, point);
   }
 
   private pickEscort(sq: Squad): void {
@@ -472,7 +474,7 @@ export class ToolMode {
   }
 
   /** Build and send the army order; the tool closes when it went out. */
-  private completeArmy(target: OrderTarget): void {
+  private completeArmy(target: OrderTarget, point?: Vec2): void {
     const t = this.tool;
     if (!t || t.kind !== 'army') return;
     const { world, issue, player, selection } = this.deps;
@@ -482,7 +484,10 @@ export class ToolMode {
       return;
     }
     const toast = (text: string): void => selection.ui.toast(text);
-    if (sendArmyOrder(world, issue, toast, player, t.army, order)) selection.ui.setTool(null);
+    if (sendArmyOrder(world, issue, toast, player, t.army, order)) {
+      if (point) this.deps.armyIssued?.(t.army, order, point);
+      selection.ui.setTool(null);
+    }
     this.sync();
   }
 

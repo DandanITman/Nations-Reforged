@@ -62,10 +62,11 @@ export class MapPreviewPanel {
 
   constructor() {
     this.root = el('section', 'rw-setup-section rw-mapprev');
-    this.root.append(el('h3', 'rw-settings-title', 'Map preview'));
     const body = el('div', 'rw-mapprev-body');
     this.frame = el('div', 'rw-mapprev-frame');
     this.canvas = el('canvas', 'rw-mapprev-canvas');
+    this.canvas.setAttribute('role', 'img');
+    this.canvas.setAttribute('aria-label', 'Battlefield preview with numbered player starting positions');
     const dpr = typeof window !== 'undefined' ? Math.min(2, Math.max(1, window.devicePixelRatio || 1)) : 1;
     this.canvas.width = Math.round(PREVIEW_CSS * dpr);
     this.canvas.height = this.canvas.width;
@@ -83,7 +84,7 @@ export class MapPreviewPanel {
       el(
         'div',
         'rw-settings-note rw-mapprev-legend',
-        'Numbered discs are the start positions, in player colours. Grey, dark and gold marks are stone, metal and gold. Icons are city-states, forts and other sites.',
+        'Numbers mark player starts. Small icons mark resources and neutral sites.',
       ),
     );
     body.append(this.frame, text);
