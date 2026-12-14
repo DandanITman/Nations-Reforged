@@ -4,10 +4,10 @@
 // action footer, with a preview of the exact map the match will play (MapPreviewPanel).
 
 import { ageDef, LAST_AGE } from '../data/ages';
-import { MAP_KINDS, MAPS } from '../data/maps';
+import { MAP_KINDS, MAP_SIDE, MAPS, START_RESOURCE_SCALE } from '../data/maps';
 import { NATIONS, type NationId } from '../data/nations';
 import { PLAYER_COLORS, type Difficulty } from '../data/players';
-import { cssColor, el, labelIcon } from '../ui/dom';
+import { cssColor, el, labelIcon, withIcon } from '../ui/dom';
 import { iconOr } from '../ui/iconFiles';
 import {
   aiCount,
@@ -24,7 +24,6 @@ import {
   NATION_ORDER,
   parseSeed,
   rerollSeed,
-  resolveMap,
   RESOURCE_CHOICES,
   RESOURCE_NAMES,
   setAiCount,
@@ -35,6 +34,7 @@ import {
   SIZE_NAMES,
   SIZES,
   teamName,
+  type LobbyPlayer,
   type LobbyState,
   type MapChoice,
 } from './lobby';
@@ -77,6 +77,13 @@ function select(className: string, options: HTMLOptionElement[], onChange: (v: s
   return s;
 }
 
+const FORMATS = [
+  { label: 'Duel', teams: [0, 0] },
+  // Slots 1 and 2 face each other on corner maps.
+  { label: '2 vs 2', teams: [1, 2, 1, 2] },
+  { label: 'Free-for-all', teams: [0, 0, 0, 0] },
+];
+
 export class SkirmishSetup {
   readonly root: HTMLDivElement;
   private readonly deps: SkirmishSetupDeps;
@@ -86,7 +93,9 @@ export class SkirmishSetup {
   private readonly rules: HTMLElement;
   private readonly battlefield: HTMLElement;
   private readonly problems: HTMLDivElement;
-  private readonly summary: HTMLDivElement;
+  private readonly sizeLabel = el('span', 'rw-setup-distance');
+  private readonly formats: HTMLButtonElement[];
+  private reserves: LobbyPlayer[] = [];
   private readonly playerCount: HTMLSpanElement;
   private readonly startBtn: HTMLButtonElement;
   private readonly preview: MapPreviewPanel;
@@ -105,9 +114,29 @@ export class SkirmishSetup {
     this.state = cloneLobby(state);
     this.root = el('div', 'rw-menu-page rw-setup');
     const header = el('header', 'rw-setup-header');
-    const heading = el('div', '');
-    heading.append(el('div', 'rw-setup-eyebrow', 'Single player'), el('h2', 'rw-menu-heading', 'Skirmish'));
-    header.append(heading, el('p', 'rw-setup-intro', 'Choose your battlefield. Assemble your rivals.'));
+    const heading = withIcon(el('h2', 'rw-menu-heading', 'Skirmish'), 'menu', 'skirmish');
+    const formats = el('div', 'rw-setup-formats');
+    formats.setAttribute('role', 'group');
+    formats.setAttribute('aria-label', 'Player presets');
+    this.formats = FORMATS.map(({ label, teams }) => {
+      const button = el('button', 'rw-setup-format', label);
+      button.type = 'button';
+      button.title = `Set up ${teams.length} players for ${label}`;
+      button.addEventListener('click', () => {
+        const players = this.state.players;
+        if (teams.length < players.length) this.reserves = players.splice(teams.length);
+        while (players.length < teams.length && this.reserves.length) {
+          const reserve = this.reserves.shift()!;
+          if (!players.some(p => p.color === reserve.color || p.name === reserve.name)) players.push(reserve);
+        }
+        setAiCount(this.state, teams.length - 1);
+        players.forEach((player, i) => { player.team = teams[i]!; });
+        this.renderPlayers();
+      });
+      formats.append(button);
+      return button;
+    });
+    header.append(heading, el('div', 'rw-setup-engraving'), formats);
     this.root.append(header);
     const cols = el('div', 'rw-setup-cols');
     cols.addEventListener('scroll', () => this.hidePalette());
@@ -121,12 +150,14 @@ export class SkirmishSetup {
     this.rows = el('div', 'rw-setup-rows');
     this.addBtn = el('button', 'rw-menu-btn rw-menu-btn-quiet rw-setup-add', 'Add AI');
     this.addBtn.type = 'button';
+    this.addBtn.setAttribute('aria-label', 'Add AI');
     this.addBtn.addEventListener('click', () => {
       setAiCount(this.state, aiCount(this.state) + 1);
       this.renderPlayers();
     });
     playersHeading.append(this.addBtn);
-    players.append(playersHeading, head, this.rows, el('div', 'rw-settings-note rw-setup-ai-note', `Easy / Normal: gentler attacks. Hard: fair economy. Expert: small bonuses.`));
+    const note = el('div', 'rw-setup-ai-note', 'Easy and Normal attack in smaller waves. Hard plays fair. Expert gets small bonuses.');
+    players.append(playersHeading, head, this.rows, note);
 
     this.battlefield = el('section', 'rw-setup-section rw-setup-battlefield');
     this.preview = new MapPreviewPanel();
@@ -141,10 +172,10 @@ export class SkirmishSetup {
     const bar = el('footer', 'rw-menu-actions rw-setup-footer');
     const back = el('button', 'rw-menu-btn', 'Back');
     back.type = 'button';
+    back.setAttribute('aria-label', 'Back');
     back.addEventListener('click', () => deps.onBack(cloneLobby(this.state)));
-    this.summary = el('div', 'rw-setup-summary');
     const status = el('div', 'rw-setup-status');
-    status.append(this.summary, this.problems);
+    status.append(this.preview.caption, this.problems);
     this.startBtn = el('button', 'rw-menu-btn rw-menu-btn-primary', 'Start match');
     this.startBtn.type = 'button';
     this.startBtn.addEventListener('click', () => this.start());
@@ -155,6 +186,15 @@ export class SkirmishSetup {
 
     this.renderPlayers();
     this.renderRules();
+  }
+
+  /** Let Escape dismiss the topmost control before leaving the setup screen. */
+  dismissOverlay(): boolean {
+    if (this.preview.dismiss()) return true;
+    if (!this.palette) return false;
+    this.paletteAnchor?.focus();
+    this.hidePalette();
+    return true;
   }
 
   /** A copy of the choices as they stand. */
@@ -179,9 +219,14 @@ export class SkirmishSetup {
   /** Show what stops the start, grey Start while anything does, and bring the map preview up to date. */
   private check(): void {
     const list = lobbyProblems(this.state);
-    this.problems.replaceChildren(...list.map((p) => el('div', 'rw-setup-problem', p)));
+    this.problems.textContent = list[0] ?? '';
     this.startBtn.disabled = list.length > 0;
-    this.summary.textContent = `${this.state.players.length} players · ${MAPS[resolveMap(this.state.map, Number.isFinite(this.state.seed) ? this.state.seed : 0)].name} · ${SIZE_NAMES[this.state.size]}`;
+    this.sizeLabel.textContent = `${MAP_SIDE[this.state.size]} m`;
+    const players = this.state.players;
+    FORMATS.forEach(({ teams }, i) => {
+      const active = teams.length === players.length && teams.every((team, slot) => players[slot]!.team === team);
+      this.formats[i]!.setAttribute('aria-pressed', String(active));
+    });
     this.preview.update(this.state);
   }
 
@@ -194,7 +239,8 @@ export class SkirmishSetup {
       const row = el('div', 'rw-setup-row');
       const swatch = el('button', 'rw-swatch');
       swatch.type = 'button';
-      swatch.title = 'Colour';
+      swatch.title = 'Change player colour';
+      swatch.setAttribute('aria-expanded', 'false');
       swatch.setAttribute('aria-label', `Player ${i + 1} colour`);
       swatch.style.background = cssColor(p.color);
       // The slot number, as on the map preview's start positions.
@@ -232,13 +278,13 @@ export class SkirmishSetup {
         nation.append(crest, pick);
       }
       const teams: HTMLOptionElement[] = [];
-      for (let t = 0; t <= MAX_TEAMS; t++) teams.push(option(String(t), teamName(t), t === p.team));
+      for (let t = 0; t <= MAX_TEAMS; t++) teams.push(option(String(t), t === 0 ? 'Solo' : teamName(t), t === p.team));
       const team = select('rw-setup-team', teams, (v) => {
         p.team = Number(v);
         this.check();
       });
       team.setAttribute('aria-label', `Player ${i + 1} team`);
-      team.title = 'Players on the same team are allies. None means fighting for yourself.';
+      team.title = 'Players on the same team are allies. Solo players fight for themselves.';
 
       let ai: HTMLElement;
       if (i === 0) ai = el('span', 'rw-setup-human', 'You');
@@ -277,51 +323,75 @@ export class SkirmishSetup {
     const r = this.rules;
     r.replaceChildren(el('h3', 'rw-settings-title', 'Match rules'));
     const battlefield = this.battlefield;
-    battlefield.replaceChildren(el('h3', 'rw-settings-title', 'Battlefield'));
-
-    const maps: HTMLOptionElement[] = MAP_KINDS.map((k) => option(k, MAPS[k].name, s.map === k));
-    maps.push(option('random', 'Random map type', s.map === 'random'));
-    // The map's name and hook line show beside the preview (MapPreviewPanel).
-    const map = select('', maps, (v) => {
+    const choices: MapChoice[] = [...MAP_KINDS, 'random'];
+    const maps = choices.map(k => option(k, k === 'random' ? 'Random map' : MAPS[k].name, s.map === k));
+    const map = select('rw-setup-map', maps, (v) => {
       s.map = v as MapChoice;
       this.check();
     });
-    battlefield.append(this.field('Map type', map));
-
-    battlefield.append(
-      this.field(
-        'Map size',
-        this.segment(SIZES.map((z) => [z, SIZE_NAMES[z]]), () => s.size, (v) => {
-          s.size = v;
-          this.check();
-        }),
-      ),
+    map.setAttribute('aria-label', 'Map type');
+    const cycle = (step: number) => {
+      const arrow = el('button', 'rw-setup-cycle', step > 0 ? '›' : '‹');
+      arrow.type = 'button';
+      arrow.setAttribute('aria-label', step > 0 ? 'Next map type' : 'Previous map type');
+      arrow.addEventListener('click', () => {
+        s.map = choices[(choices.indexOf(s.map) + step + choices.length) % choices.length]!;
+        map.value = s.map;
+        this.check();
+      });
+      return arrow;
+    };
+    const heading = el('div', 'rw-setup-map-heading');
+    heading.append(cycle(-1), map, cycle(1));
+    const sizes = this.field(
+      'Map size',
+      this.segment(SIZES.map(z => [z, SIZE_NAMES[z]]), () => s.size, (v) => {
+        s.size = v;
+        this.check();
+      }),
     );
+    sizes.append(this.sizeLabel);
+    battlefield.replaceChildren(heading, this.preview.root, sizes);
 
     const ageOptions = (max: number, sel: number): HTMLOptionElement[] => {
       const out: HTMLOptionElement[] = [];
       for (let a = 1; a <= max; a++) out.push(option(String(a), ageDef(a).name, a === sel));
       return out;
     };
+    const ageField = (label: string, picker: HTMLSelectElement) => {
+      picker.setAttribute('aria-label', label);
+      const control = el('div', 'rw-setup-age');
+      const icon = el('span', 'rw-setup-age-icon');
+      control.append(icon, picker);
+      r.append(this.field(label, control));
+      return icon;
+    };
     const startAge = select('', ageOptions(s.lastAge, s.startAge), (v) => {
       setStartAge(s, Number(v));
-      this.check();
+      syncAges();
     });
     const lastAge = select('', ageOptions(LAST_AGE, s.lastAge), (v) => {
       setLastAge(s, Number(v));
       startAge.replaceChildren(...ageOptions(s.lastAge, s.startAge));
-      this.check();
+      syncAges();
     });
-    const ages = el('div', 'rw-setup-ages');
-    ages.append(this.field('Starting age', startAge), this.field('Final age', lastAge));
-    r.append(ages);
-
-    r.append(
-      this.field(
-        'Starting resources',
-        this.segment(RESOURCE_CHOICES.map((c) => [c, RESOURCE_NAMES[c]]), () => s.resources, (v) => { s.resources = v; }),
-      ),
-    );
+    const first = ageField('Starting age', startAge);
+    const last = ageField('Final age', lastAge);
+    const syncAges = () => {
+      first.innerHTML = iconOr('ages', `age_${s.startAge}`, '');
+      last.innerHTML = iconOr('ages', `age_${s.lastAge}`, '');
+    };
+    syncAges();
+    const scale = el('span', 'rw-setup-scale');
+    const setResources = (v: LobbyState['resources']) => {
+      s.resources = v;
+      scale.textContent = `${START_RESOURCE_SCALE[v]}×`;
+    };
+    setResources(s.resources);
+    const resources = this.field('Starting resources',
+      this.segment(RESOURCE_CHOICES.map(c => [c, RESOURCE_NAMES[c]]), () => s.resources, setResources));
+    resources.append(scale);
+    r.append(resources);
 
     const wins = el('div', 'rw-setup-wins');
     wins.title = 'Win by conquering enemy capitals or completing any enabled objective.';
@@ -336,8 +406,6 @@ export class SkirmishSetup {
     );
     r.append(this.field('Ways to win', wins));
 
-    battlefield.append(this.preview.root);
-
     const seedRow = el('div', 'rw-setup-seed');
     const seed = el('input', 'rw-input rw-setup-seed-input');
     seed.type = 'text';
@@ -348,12 +416,19 @@ export class SkirmishSetup {
     seed.setAttribute('aria-invalid', String(parseSeed(seed.value) === null));
     seed.spellcheck = false;
     seed.setAttribute('aria-label', 'Map seed');
-    seed.setAttribute('aria-describedby', 'rw-seed-help');
+    const keep = el('input', 'rw-settings-box');
+    keep.type = 'checkbox';
+    keep.checked = s.keepSeed;
+    keep.addEventListener('change', () => { s.keepSeed = keep.checked; });
+    const pin = el('label', 'rw-setup-pin');
+    pin.title = 'Use this seed again for the next skirmish';
+    pin.append(keep, el('span', '', 'Keep seed'));
     seed.addEventListener('input', () => {
       const v = parseSeed(seed.value);
       seed.classList.toggle('bad', v === null);
       seed.setAttribute('aria-invalid', String(v === null));
       s.seed = v ?? Number.NaN;
+      s.keepSeed = keep.checked = v !== null;
       this.check();
     });
     const dice = el('button', 'rw-dice');
@@ -364,16 +439,15 @@ export class SkirmishSetup {
     dice.append(el('span', '', 'New map'));
     dice.addEventListener('click', () => {
       s.seed = rerollSeed(s.seed);
+      s.keepSeed = keep.checked = false;
       seed.value = String(s.seed);
       seed.classList.remove('bad');
       seed.setAttribute('aria-invalid', 'false');
       this.check();
     });
     seedRow.append(seed, dice);
-    const seedSection = el('div', 'rw-setup-seed-section');
-    const seedHelp = el('div', 'rw-settings-note', 'New map rolls a fresh seed. Keep a seed to play the same layout again.');
-    seedHelp.id = 'rw-seed-help';
-    seedSection.append(this.field('Map seed', seedRow), seedHelp);
+    const seedSection = this.field('Map seed', seedRow);
+    seedSection.append(pin);
     battlefield.append(seedSection);
   }
 
@@ -423,14 +497,19 @@ export class SkirmishSetup {
   private showPalette(i: number, anchor: HTMLElement): void {
     this.hidePalette();
     const pal = el('div', 'rw-panel rw-palette');
-    for (const c of PLAYER_COLORS) {
+    const names = ['Blue', 'Red', 'Yellow', 'Green', 'Purple', 'Orange'];
+    anchor.setAttribute('aria-expanded', 'true');
+    for (const [index, c] of PLAYER_COLORS.entries()) {
       const b = el('button', 'rw-swatch');
       b.type = 'button';
       b.style.background = cssColor(c);
       const holder = this.state.players.findIndex((p) => p.color === c);
       b.classList.toggle('taken', holder >= 0 && holder !== i);
       b.classList.toggle('on', holder === i);
-      b.title = holder >= 0 && holder !== i ? `Swap with ${this.state.players[holder]!.name}` : 'Free';
+      const swap = holder >= 0 && holder !== i ? ` (swap with ${this.state.players[holder]!.name})` : '';
+      b.title = names[index]! + swap;
+      b.setAttribute('aria-label', b.title);
+      b.setAttribute('aria-pressed', String(holder === i));
       b.addEventListener('click', () => {
         setColor(this.state, i, c);
         this.renderPlayers();
@@ -439,14 +518,16 @@ export class SkirmishSetup {
     }
     const rect = anchor.getBoundingClientRect();
     const host = this.root.getBoundingClientRect();
-    pal.style.left = `${Math.round(rect.left - host.left)}px`;
-    pal.style.top = `${Math.round(rect.bottom - host.top + 4)}px`;
     this.root.append(pal);
+    pal.style.left = `${Math.max(4, Math.min(rect.left - host.left, host.width - pal.offsetWidth - 4))}px`;
+    pal.style.top = `${rect.bottom - host.top + 4}px`;
+    pal.querySelector('button')?.focus();
     this.palette = pal;
     this.paletteAnchor = anchor;
   }
 
   private hidePalette(): void {
+    this.paletteAnchor?.setAttribute('aria-expanded', 'false');
     this.palette?.remove();
     this.palette = null;
     this.paletteAnchor = null;

@@ -16,10 +16,10 @@ import { OBJECTIVE_PATHS } from '../ui/objectives/objectiveIcons';
 import { SIZE_NAMES, type LobbyState } from './lobby';
 import { keyString, PreviewCache, PreviewLoader, previewKeyOf, workerRunner, type PreviewMap } from './mapPreview';
 
-/** CSS size of the preview's side. */
-export const PREVIEW_CSS = 240;
+/** Oversample the small view so the same canvas also serves the enlarged view. */
+const PREVIEW_PX = 720;
 /** Site glyph size, start disc radius and its number size (CSS pixels at the minimap's scale). */
-const SITE_PX = 9;
+const SITE_PX = 7.5;
 const START_R = 7.5;
 const START_FONT = 10;
 /** Repaints after the first paint of a map, so the deposit marker icons show once their files load (ms apart). */
@@ -45,8 +45,11 @@ export class MapPreviewPanel {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D | null;
   private readonly status: HTMLDivElement;
+  private readonly enlarge = el('button', 'rw-mapprev-enlarge');
   private readonly name: HTMLDivElement;
   private readonly hook: HTMLDivElement;
+  readonly caption = el('div', 'rw-mapprev-caption');
+  private readonly dialog = el('dialog', 'rw-mapprev-dialog');
   private readonly facts: HTMLDivElement;
   /** Null without a 2D canvas (tests): the panel then shows only its text. */
   private readonly loader: PreviewLoader | null;
@@ -61,34 +64,50 @@ export class MapPreviewPanel {
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
-    this.root = el('section', 'rw-setup-section rw-mapprev');
-    const body = el('div', 'rw-mapprev-body');
+    this.root = el('div', 'rw-mapprev');
     this.frame = el('div', 'rw-mapprev-frame');
     this.canvas = el('canvas', 'rw-mapprev-canvas');
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', 'Battlefield preview with numbered player starting positions');
-    const dpr = typeof window !== 'undefined' ? Math.min(2, Math.max(1, window.devicePixelRatio || 1)) : 1;
-    this.canvas.width = Math.round(PREVIEW_CSS * dpr);
-    this.canvas.height = this.canvas.width;
+    this.canvas.width = this.canvas.height = PREVIEW_PX;
     this.status = el('div', 'rw-mapprev-status');
-    this.frame.append(this.canvas, this.status);
+    const enlarge = this.enlarge;
+    enlarge.type = 'button';
+    enlarge.title = 'Inspect battlefield';
+    enlarge.setAttribute('aria-label', enlarge.title);
+    enlarge.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5M3 12v5h5m4 0h5v-5"/></svg>';
+    this.frame.append(this.canvas, this.status, enlarge);
 
-    const text = el('div', 'rw-mapprev-text');
     this.name = el('div', 'rw-mapprev-name');
     this.hook = el('div', 'rw-mapprev-hook');
     this.facts = el('div', 'rw-mapprev-facts');
-    text.append(
-      this.name,
-      this.hook,
-      this.facts,
-      el(
-        'div',
-        'rw-settings-note rw-mapprev-legend',
-        'Numbers mark player starts. Small icons mark resources and neutral sites.',
-      ),
-    );
-    body.append(this.frame, text);
-    this.root.append(body);
+    this.caption.append(this.name, this.hook);
+
+    const close = el('button', 'rw-menu-btn', 'Close');
+    close.type = 'button';
+    close.addEventListener('click', () => this.dialog.close());
+    const title = el('h3', 'rw-menu-heading');
+    title.id = 'rw-map-title';
+    const header = el('div', 'rw-setup-section-heading');
+    header.append(title, close);
+    const detail = el('div', 'rw-mapprev-detail');
+    this.dialog.setAttribute('aria-labelledby', title.id);
+    this.dialog.append(header, detail, this.facts,
+      el('div', 'rw-mapprev-legend', 'Numbers mark starting positions. Icons show resources and neutral sites.'));
+    this.dialog.addEventListener('click', (e) => {
+      if (e.target === this.dialog) this.dialog.close();
+    });
+    enlarge.addEventListener('click', () => {
+      if (this.wantKey !== this.drawnKey || !this.map) return;
+      title.textContent = this.name.textContent;
+      // Keep the preview in place and take a full-resolution snapshot for the dialog.
+      const large = el('canvas', 'rw-mapprev-canvas');
+      large.width = large.height = PREVIEW_PX;
+      large.getContext('2d')?.drawImage(this.canvas, 0, 0);
+      detail.replaceChildren(large);
+      this.dialog.showModal();
+    });
+    this.root.append(this.frame, this.dialog);
 
     this.ctx = this.canvas.getContext('2d');
     this.loader = this.ctx === null ? null : new PreviewLoader(workerRunner(), (key, map) => this.ready(keyString(key), map));
@@ -111,14 +130,26 @@ export class MapPreviewPanel {
     setText(this.hook, def.hook);
     const random = state.map === 'random' ? '. Random pick from the seed' : '';
     setText(this.facts, `${SIZE_NAMES[key.size]}, ${MAP_SIDE[key.size]} m, ${key.players} players, seed ${key.seed}${random}.`);
-    this.wantKey = keyString(key);
+    const target = keyString(key);
+    if (this.wantKey === target) {
+      if (this.drawnKey === target) this.paint();
+      return;
+    }
+    this.wantKey = target;
     if (this.loader === null) return;
     const hit = this.loader.request(key);
     if (hit !== null) this.show(this.wantKey, hit);
     else this.setStatus('Drawing the map...');
   }
 
+  dismiss(): boolean {
+    if (!this.dialog.open) return false;
+    this.dialog.close();
+    return true;
+  }
+
   dispose(): void {
+    this.dismiss();
     this.loader?.dispose();
     if (this.refreshTimer !== null) clearTimeout(this.refreshTimer);
     this.refreshTimer = null;
@@ -142,6 +173,7 @@ export class MapPreviewPanel {
   private setStatus(text: string): void {
     setText(this.status, text);
     this.frame.classList.toggle('busy', text !== '');
+    this.enlarge.disabled = text !== '';
   }
 
   private paint(force = false): void {

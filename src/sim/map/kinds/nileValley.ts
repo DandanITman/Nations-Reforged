@@ -75,7 +75,10 @@ function plan(g: Gen): string {
   }
 
   // The island ring and its crossings (midway between neighbouring arms, toward each bank).
-  const outer = ISLAND_R + RING_W;
+  // More compact islands leave room for longer river arms. On a small board the northern
+  // arm must still fit the entire floodplain and dam, including in three-player games.
+  const radius = g.geography?.range(38, side < 600 ? 41 : 50) ?? ISLAND_R;
+  const outer = radius + (g.geography?.range(19, side < 600 ? 23 : 28) ?? RING_W);
   const sorted = arms.slice().sort((p, q) => p - q);
   const fordAngles: number[] = [];
   for (let k = 0; k < sorted.length; k++) {
@@ -83,11 +86,11 @@ function plan(g: Gen): string {
     const b = k + 1 < sorted.length ? sorted[k + 1]! : sorted[0]! + Math.PI * 2;
     fordAngles.push((a + b) / 2);
   }
-  const mid = (ISLAND_R + outer) / 2;
+  const mid = (radius + outer) / 2;
   g.island = {
     x: g.cx,
     z: g.cz,
-    radius: ISLAND_R,
+    radius,
     outer,
     fords: fordAngles.map((a) => ({ x: g.cx + Math.sin(a) * mid, z: g.cz + Math.cos(a) * mid })),
     fordAngles,
@@ -95,9 +98,10 @@ function plan(g: Gen): string {
   };
 
   // The arms: broad, meandering less near the island; the dam's stretch narrows into a gorge.
-  const amp = side * (g.players === 2 ? 0.055 : 0.032);
+  const amp = side * (g.players === 2 ? 0.055 : 0.032) * (g.geography?.range(0.55, 1.25) ?? 1);
+  const channel = g.geography?.range(10, 13.5) ?? 11.5;
   g.rivers = arms.map((a, k): RiverFeature => ({
-    info: buildArm(g, a, { r0: outer - 6, amp, taper: 80, half: noisyHalf(g, 11.5, 10, 13.5, k * 3.1), row: k * 5.7 }),
+    info: buildArm(g, a, { r0: outer - 6, amp, taper: 80, half: noisyHalf(g, channel, 10, 13.5, k * 3.1), row: k * 5.7 }),
     field: null,
     valley: 100,
     depth: 2.4,
@@ -108,7 +112,7 @@ function plan(g: Gen): string {
   const up = g.rivers[upstream]!;
   const lenIn = inMapLength(g, up.info, 30);
   let halfLen = Math.min(75, Math.max(46, lenIn * 0.2));
-  let sMid = Math.max(70, lenIn * 0.42);
+  let sMid = Math.max(70, lenIn * (g.geography?.range(0.34, 0.54) ?? 0.42));
   while (sMid + halfLen + 38 > lenIn - 52 && halfLen > 34) {
     halfLen -= 4;
     sMid = Math.max(60, Math.min(sMid, lenIn - 52 - 38 - halfLen));

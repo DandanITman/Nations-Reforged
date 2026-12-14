@@ -20,7 +20,7 @@ import { Debris } from './Debris';
 import { BuildingFires, Emitters } from './Fires';
 import type { FogFilter } from './fog';
 import { HIT_BALL, type HeavyEffects } from './HeavyEffects';
-import { exitDistance, footprintGap, onFace } from './materials';
+import { exitDistance, faceToward, footprintGap, onFace, type Face } from './materials';
 import { shakeAt } from './math';
 import { Puffs } from './Puffs';
 import type { Recipes } from './recipes';
@@ -137,9 +137,10 @@ export class SiegeEffects {
   // Stone and pot projectiles already shown (a splash may report several impacts).
   private readonly shown = new Int32Array(SHOWN_CAP).fill(-1);
   private shownNext = 0;
-  // Last small hit shown per structure.
-  private readonly gapId = new Int32Array(GAP_TABLE).fill(-1);
-  private readonly gapAt = new Float32Array(GAP_TABLE);
+  // A melee strike and a torch often land together. Rate-limit each separately.
+  private readonly gapId = new Int32Array(2 * GAP_TABLE).fill(-1);
+  private readonly gapAt = new Float32Array(2 * GAP_TABLE);
+  private readonly torchFace: Face = { px: 0, pz: 0, nx: 0, nz: 1, half: 1, depth: 1, tx: 1, tz: 0 };
   // Signal chain search (grown when the building list outgrows it; rare).
   private cand = new Int32Array(64);
   private depth = new Int16Array(64);
@@ -203,9 +204,15 @@ export class SiegeEffects {
       case 'signal':
         this.onSignal(e);
         break;
-      case 'torchThrown':
-        this.torches.launch(e.x, e.y, e.z, e.tx, e.ty, e.tz, e.t);
+      case 'torchThrown': {
+        const b = this.world.getBuilding(e.building);
+        // Sim aims slightly inside the footprint. Keep the visible arc and flash on the struck face.
+        if (b && (b.type === 'gate' || b.type === 'wall' || b.type === 'tower') && footprintGap(b, e.tx, e.tz) === 0) {
+          const f = faceToward(b, e.tx, e.tz, this.torchFace);
+          this.torches.launch(e.x, e.y, e.z, f.px + f.nx * 0.25, e.ty, f.pz + f.nz * 0.25, e.t);
+        } else this.torches.launch(e.x, e.y, e.z, e.tx, e.ty, e.tz, e.t);
         break;
+      }
       default:
         break;
     }
@@ -350,7 +357,7 @@ export class SiegeEffects {
   writeGlow(layer: BillboardLayer, strategicT: number, alpha: number): void {
     if (strategicT < SMALL_HIDE) {
       this.shots.writeFlames(layer, this.world.projectiles, alpha, this.time, POT_FLAME_CAP / 2, this.fog?.mask ?? null);
-      this.torches.writeFlames(layer, this.time, TORCH_FLAME_CAP / 2);
+      this.torches.writeFlames(layer, this.time, TORCH_FLAME_CAP / 2, this.camX, this.camY, this.camZ);
     }
     this.glow.write(layer, strategicT);
   }
@@ -391,7 +398,7 @@ export class SiegeEffects {
         this.rB[i] = b.id;
       }
     } else if (cause !== 'ram') {
-      const k = b.id & (GAP_TABLE - 1);
+      const k = (b.id & (GAP_TABLE - 1)) + (cause === 'torch' ? GAP_TABLE : 0);
       const gap = cause === 'bolt' ? BOLT_HIT_GAP : SMALL_HIT_GAP;
       if (this.gapId[k] === b.id && this.time - this.gapAt[k]! < gap) return;
       this.gapId[k] = b.id;
@@ -412,7 +419,7 @@ export class SiegeEffects {
     const b = this.world.getBuilding(e.building);
     if (b === undefined) return;
     this.collapses++;
-    const size = this.recipes.collapse(b, this.collapses > COLLAPSES_PER_FRAME);
+    const size = this.recipes.collapse(b, this.collapses > COLLAPSES_PER_FRAME, e.cause);
     this.heavy?.razed(b, this.collapses > COLLAPSES_PER_FRAME);
     this.addShake(COLLAPSE_SHAKE * size, b.x, this.world.surfaceY(b.x, b.z), b.z, COLLAPSE_SHAKE_HALF);
   }

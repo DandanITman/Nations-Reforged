@@ -165,7 +165,11 @@ function plan(g: Gen): string {
   // One more oasis at the same place round every start, out where a second city could farm (closer
   // in to the shared ones where the map is crowded).
   const r = g.rng.range(OASIS_MIN, OASIS_MAX);
-  const spots = localGrid([45, 65, 30, 85, 105, 15, 125], [0.5, 0.62, 0.42, 0.75, 0.88].map((k) => Math.max(START_EDGE + 24 + r, d * k)));
+  const spots = localGrid(g, [45, 65, 30, 85, 105, 15, 125], [0.5, 0.62, 0.42, 0.75, 0.88].map((k) => Math.max(START_EDGE + 24 + r, d * k)));
+  // On a crowded four-way map the gap between shared oases can be narrow.
+  if (g.geography !== null && g.players === 4 && g.size === 'small') {
+    spots.push(...localGrid(g, [0, 5, 10, 20, 25, 35], [START_EDGE + 22 + r, 148, 160]));
+  }
   let oases: Pt[] | null = null;
   for (const room of [45, 30]) {
     oases ??= perPlayer(
@@ -184,7 +188,7 @@ function plan(g: Gen): string {
 
   // Rocky outcrops for the contested stone and metal: the same at the same places round every start.
   const keep = Math.max(135, Math.min(g.width, g.depth) * 0.2 + 10);
-  const ospots = localGrid([40, 65, 90, 20, 115, 140, 160, 0], [0.62, 0.78, 0.5, 0.92, 1.05, 1.15].map((k) => Math.max(keep, d * k)));
+  const ospots = localGrid(g, [40, 65, 90, 20, 115, 140, 160, 0], [0.62, 0.78, 0.5, 0.92, 1.05, 1.15].map((k) => Math.max(keep, d * k)));
   let kind: 'stone' | 'metal' = g.rng.chance(0.5) ? 'stone' : 'metal';
   for (let k = 0; k < OUTCROP_SETS; k++) {
     // A tight pass first; crowded maps (small with 4 players) take a looser one.
@@ -223,7 +227,7 @@ function plan(g: Gen): string {
   }
 
   // Mesas: the same at the same places round every start, out on the open ground.
-  const mspots = localGrid([30, 55, 80, 105, 130, 15, 155], [0.6, 0.75, 0.9, 1.05, 0.48].map((k) => Math.max(140, d * k)));
+  const mspots = localGrid(g, [30, 55, 80, 105, 130, 15, 155], [0.6, 0.75, 0.9, 1.05, 0.48].map((k) => Math.max(140, d * k)));
   for (let k = 0; k < MESA_SETS; k++) {
     const mr = g.rng.range(MESA_R_MIN, MESA_R_MAX);
     const mh = g.rng.range(MESA_H_MIN, MESA_H_MAX);

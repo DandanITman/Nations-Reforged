@@ -2,7 +2,7 @@
 // handling, plus the frame cost with a siege running (docs/TECH.md section 23.4).
 
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { BUILDINGS, type BuildingTypeId } from '../src/data/buildings';
 import type { WallMaterial } from '../src/data/forts';
@@ -21,7 +21,7 @@ import { FAKE_POT } from '../src/render/effects/SiegeProjectiles';
 import { Sparks } from '../src/render/effects/Sparks';
 import { TRAP_LOOK, trapLookOf } from '../src/render/effects/trapLooks';
 import { STONE_RADIUS, stoneRadiusOf } from '../src/render/effects/weapons';
-import { cityDefaults, structureDefaults } from '../src/sim/structures';
+import { cityDefaults, damageBuilding, structureDefaults } from '../src/sim/structures';
 import type { Building, City, Projectile, SimEvent, Squad, Trap } from '../src/sim/types';
 import { World } from '../src/sim/World';
 import type { NewEvent } from '../src/sim/events';
@@ -520,6 +520,38 @@ describe('SiegeEffects', () => {
     for (let i = 0; i < more.length; i++) world.events.push(more[i]!, 200 + i);
     world.events.forEachSince(seq, (e) => capped.siege.handle(e));
     expect(puffCount(capped.siege)).toBe(full);
+  });
+
+  it.each(['gate', 'wall'] as const)('shows a torch hit on the outside of a rotated %s even during melee', (type) => {
+    const world = new World(flatMap(400), { players: PLAYERS, seed: 4 });
+    const piece = structure(world, type, 200, 200, { material: 'stone', w: 8, d: 4, rot: Math.PI / 2 });
+    const h = harness(world);
+    const before = world.rng.state;
+    const launch = vi.spyOn(h.siege.torches, 'launch');
+    h.events([{ kind: 'torchThrown', soldier: 1, squad: 1, building: piece.id, x: 208, y: 2, z: 200, tx: 201.5, ty: 3, tz: 200, t: 0.8 }]);
+    expect(launch).toHaveBeenCalledWith(208, 2, 200, 202.25, 3, 200, 0.8);
+    const hit = { kind: 'structureHit', building: piece.id, owner: 0, damage: 1, x: 201.5, y: 3, z: 200 } as const;
+    h.events([{ ...hit, cause: 'melee' }, { ...hit, cause: 'torch' }]);
+    const count = h.siege.glow.count;
+    expect(count).toBeGreaterThan(7);
+    h.events([{ ...hit, cause: 'torch' }]);
+    expect(h.siege.glow.count).toBe(count);
+    expect(world.rng.state).toBe(before);
+    expect(piece.integrity).toBe(piece.maxIntegrity);
+    launch.mockRestore();
+  });
+
+  it.each(['torch', 'fire'] as const)('briefly lights the rubble when %s destroys a masonry building', (cause) => {
+    const world = new World(flatMap(400), { players: PLAYERS, seed: 4 });
+    const b = structure(world, 'barracks', 200, 200, { era: 2 });
+    const h = harness(world);
+    expect(damageBuilding(world, b, b.integrity, cause, 200, 2, 202, 1)).toBe(true);
+    h.events([]);
+    expect(h.siege.emitters.count).toBe(1);
+    expect(h.siege.smoke.count).toBeGreaterThan(0);
+    h.step(0.1, 55);
+    expect(h.siege.emitters.count).toBe(0);
+    expect(b.state).toBe('razed');
   });
 
   it('a collapse throws dust and rubble; timber goes up in flames, stone does not', () => {

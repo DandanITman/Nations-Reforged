@@ -134,7 +134,8 @@ describe('train grid in the building panel', () => {
     const ps = w.player(0);
     ps.age = 2;
     for (const r of Object.keys(ps.resources) as (keyof typeof ps.resources)[]) ps.resources[r] = 0;
-    const { root } = panel(w, b.id);
+    const sent: Command[] = [];
+    const { root, refresh } = panel(w, b.id, sent);
     const upgrades = root.find('rw-upbtn');
     expect(upgrades.length).toBeGreaterThan(0);
     for (const tile of upgrades) {
@@ -143,6 +144,17 @@ describe('train grid in the building panel', () => {
       expect(tile.find('bp-lock')).toHaveLength(0);
       expect(tile.title).toMatch(/Need \d+ more /);
     }
+    const first = upgrades[0]!;
+    expect(asHtml(first).ariaDisabled).toBe('true');
+    first.dispatch('click');
+    expect(sent).toHaveLength(0);
+    for (const r of Object.keys(ps.resources) as (keyof typeof ps.resources)[]) ps.resources[r] = 5000;
+    refresh();
+    expect(asHtml(first).ariaDisabled).toBe('false');
+    expect(has(first, 'off')).toBe(false);
+    expect(first.find('bp-lock')).toHaveLength(0);
+    first.dispatch('click');
+    expect(sent[0]?.kind).toBe('upgradeLine');
   });
 
   it('removes a research age lock on age-up while keeping the unaffordable tile grey', () => {

@@ -6,7 +6,7 @@
 
 import { MAP_SIDE, type MapKind, type MapSize } from '../data/maps';
 import { generateMap } from '../sim/map/generate';
-import type { MapData } from '../sim/map/types';
+import { CURRENT_MAP_GENERATION, type MapData } from '../sim/map/types';
 import { clampSeed, parseSeed, resolveMap, type LobbyState } from './lobby';
 
 /** What decides the map: type (Random already resolved), size, players with a start, seed. */
@@ -40,7 +40,7 @@ export const keyString = (k: PreviewKey): string => `${k.kind}|${k.size}|${k.pla
 /** Build the preview map: the call createMatch makes for a skirmish (game/match.ts), trimmed to what is drawn. */
 export function buildPreviewMap(key: PreviewKey): PreviewMap {
   const side = MAP_SIDE[key.size];
-  const m = generateMap(key.seed, { width: side, depth: side, kind: key.kind, players: key.players, generation: 2 });
+  const m = generateMap(key.seed, { width: side, depth: side, kind: key.kind, players: key.players, generation: CURRENT_MAP_GENERATION });
   return {
     seed: m.seed,
     kind: m.kind,
@@ -122,13 +122,14 @@ export interface PreviewResult {
 }
 
 let worker: Worker | null = null;
+// Reopening setup creates a new runner while the same worker may still be answering the old one.
+let nextId = 1;
 /** Set when the worker failed once: later jobs build on the main thread. */
 let workerBroken = false;
 
 /** Builds in a Web Worker (mapPreviewWorker.ts); a failed or missing worker falls back to `inlineRunner`. */
 export function workerRunner(): PreviewRunner {
   const inline = inlineRunner();
-  let nextId = 1;
   return {
     run(key, done) {
       if (workerBroken || typeof Worker === 'undefined') {

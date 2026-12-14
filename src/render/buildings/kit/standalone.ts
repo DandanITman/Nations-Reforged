@@ -4,7 +4,7 @@
 // (tsukejiro, siege camp with a ring wall, siege castle) and river forts (water castle, Nile fort,
 // river castle). Every one flies the owner's colour and stays inside its footprint.
 
-import { arrowSlit, cylSlits, sandbagRing, sandbags } from '../../forts/kit/geom';
+import { arrowSlit, cylSlits, sandbagRing, sandbags, towerSlits } from '../../forts/kit/geom';
 import { lin } from '../../world/palette';
 import { battlements, column, domeOnDrum, palm, roundhouse } from './forms';
 import {
@@ -49,6 +49,31 @@ function watchSlits(m: Mesher, radius: number, y: number, z = 0, topRadius = rad
     arrowSlit(m, { zb: radius, zt: topRadius, yb: baseY, yt: topY, s: 1 }, -0.09, y, 0.09, y + 0.7);
     m.pop();
   }
+}
+
+/** A small lookout over the entrance on camps and depots without a corner tower. */
+function gateLookout(m: Mesher, s: Style, z: number, floor: number): void {
+  const frame = s.era === 4 ? s.metal : s.timber;
+  const top = floor + 1.45;
+  at(m, 0, 0, z, 0, () => {
+    for (const x of [-1.1, 1.1]) {
+      m.set(s.stone).block(x, PAD_Y, 0, 0.38, 0.5, 0.95);
+      m.set(frame);
+      for (const side of [-0.36, 0.36]) {
+        m.block(x, PAD_Y + 0.4, side, 0.17, floor - PAD_Y - 0.4, 0.17);
+        m.beam([x, floor - 0.8, side], [x * 0.48, floor, side], 0.13);
+      }
+    }
+    m.set(frame).block(0, floor - 0.18, 0, 2.65, 0.22, 1.65);
+    m.set(s.wall).block(0, floor, 0, 2.4, 1.45, 1.4);
+    for (const x of [-1.15, 1.15]) {
+      for (const side of [-0.65, 0.65]) m.set(frame).block(x, floor, side, 0.18, 1.45, 0.18);
+    }
+    towerSlits(m, COMMON.black, 1.2, 0.7, floor + 0.35, top - 0.4);
+    if (s.era === 4 || s.nation === 'egypt') m.set(s.trim).block(0, top, 0, 2.65, 0.18, 1.72);
+    else if (s.nation === 'japan') curvedRoof(m, s, 0, 0, 2.4, 1.4, top, 0.72, 0.25, true, false, s.wall);
+    else gableRoof(m, 0, 0, 2.4, 1.4, top, 0.72, 0.2, true, s.roof, s.roofEdge, s.wall, 0.14, 0, 'slate');
+  });
 }
 
 /** A concrete observation tower with a glazed cabin, a radio mast and a flag (era 4 watch forts). */
@@ -183,7 +208,7 @@ export function watchFort(m: Mesher, s: Style, w: number, d: number): void {
   m.set(tone(s.stone, 0.92)).cyl(0, 0, PAD_Y + 6.2, PAD_Y + 6.9, 2.5, 2.5, 12, false);
   m.set(s.glass);
   m.box(-0.25, PAD_Y + 3.2, 2.56, 0.25, PAD_Y + 4.0, 2.66);
-  cylSlits(m, COMMON.black, 0, 0, 2.6, PAD_Y + 3.25, 0.65, 0.18, 6, 0, true);
+  cylSlits(m, COMMON.black, 0, 0, 2.6, PAD_Y + 3.25, 0.65, 0.18, 6, Math.PI / 6, true);
   m.set(s.door).box(-0.45, PAD_Y + 2.4, -2.66, 0.45, PAD_Y + 3.9, -2.56);
   cannon(m, s, 0, 0.3, PAD_Y + 6.2, 0.4);
   flag(m, s, -1.2, -1.2, PAD_Y + 6.2, 3.2, 1.4, 0.9, 1);
@@ -289,7 +314,8 @@ function keepJapan(m: Mesher, s: Style, cx: number, cz: number, base: number): v
   curvedRoof(m, s, cx, cz, 3.8, 3.2, y + t1, 1.1, 0.5, false, true, s.wall);
   y += t1 + 0.5;
   m.set(s.wall).box(cx - 1.2, y - 0.3, cz - 1.0, cx + 1.2, y + 1.8, cz + 1.0);
-  facade(m, s, cx, cz, 2.4, 2.0, y, y + 1.8, { door: false, storeys: 1 });
+  facade(m, s, cx, cz, 2.4, 2.0, y, y + 1.8, { door: false, storeys: 1, windows: false });
+  at(m, cx, 0, cz, 0, () => towerSlits(m, COMMON.black, 1.2, 1, y + 0.7, y + 1.4));
   curvedRoof(m, s, cx, cz, 2.4, 2.0, y + 1.8, 1.2, 0.45, true, false, s.wall);
   flag(m, s, cx + 2.6, cz + 2.2, PAD_Y + base, 5.0, 0.6, 2.0, -1);
 }
@@ -313,10 +339,12 @@ function starFort(m: Mesher, s: Style, l: ReturnType<typeof lookFor>, rnd: () =>
   void s;
 }
 
-/** Era 4: a blockhouse inside a low line of the era's wall, pillboxes on two corners, a mast. */
+/** Era 4: a blockhouse inside a low line of the era's wall, corner posts and a mast. */
 function modernCompound(m: Mesher, s: Style, l: ReturnType<typeof lookFor>, rnd: () => number): void {
   ringRect(m, l, 4.8, 4.8, 1.2, 1.7, { gate: { W: 3.6, D: 1.8, H: 1.7 } }, rnd);
-  for (const sx of [-1, 1]) at(m, sx * 3.6, 0, -3.6, Math.PI, () => towerHere(m, l, 2.6, 2.4, rnd));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    at(m, sx * 3.6, 0, sz * 3.6, Math.atan2(sx, sz), () => towerHere(m, l, 2.6, 4.4, rnd));
+  }
   const wall = s.nation === 'egypt' ? mix(CONCRETE, s.wall, 0.4) : CONCRETE;
   m.set(tone(wall, 0.92)).box(-2.4, -3, -1.8, 2.4, PAD_Y + 0.3, 1.2);
   m.set(wall).box(-2.2, PAD_Y + 0.3, -1.6, 2.2, PAD_Y + 2.6, 1.0);
@@ -337,6 +365,9 @@ export function supplyFort(m: Mesher, s: Style, w: number, d: number): void {
   const hw = w / 2;
   const hd = d / 2;
   pad(m, w, d, s.ground);
+  // A depot fires only when citizens are sheltering inside.
+  const waterTank = s.nation === 'egypt' && s.era === 4;
+  gateLookout(m, s, hd - 1.1, PAD_Y + (waterTank ? 5.7 : 4.1));
   if (s.nation === 'japan') {
     if (s.era === 1) {
       fence(m, s, [-1.2, hd - 0.3, -hw + 0.3, hd - 0.3, -hw + 0.3, -hd + 0.3, hw - 0.3, -hd + 0.3, hw - 0.3, hd - 0.3, 1.2, hd - 0.3], 'palisade', 1.3);
@@ -473,6 +504,7 @@ export function siegeFort(m: Mesher, s: Style, w: number, d: number): void {
     const T = s.era === 1 ? 1.2 : s.era === 2 ? 1.4 : s.era === 3 ? 2.2 : 2.4;
     const H = s.era === 1 ? 2.6 : s.era === 2 ? 3.2 : s.era === 3 ? 2.6 : 1.8;
     polyRing(m, l, 0, 0, 6.75 - T * 0.84, 10, T, H, 3.2, rnd);
+    gateLookout(m, s, (6.75 - T * 0.84) * Math.cos(Math.PI / 10), PAD_Y + 3.8);
     const cloth = s.era === 4 ? OLIVE_CLOTH : CANVAS;
     tent(m, -2.0, -1.8, 2.6, 1.8, 1.4, 0.3, cloth);
     tent(m, 2.2, -1.6, 2.4, 1.8, 1.4, -0.4, cloth);
@@ -500,6 +532,7 @@ export function siegeFort(m: Mesher, s: Style, w: number, d: number): void {
   if (s.era === 3) {
     // An earthwork battery: brick-faced front and flanks, guns and gabions, open at the back.
     ringRect(m, l, 5.2, 5.0, 2.4, 2.8, { openBack: true }, rnd);
+    gateLookout(m, s, -5.5, PAD_Y + 3.8);
     for (const x of [-2.4, 0, 2.4]) cannon(m, s, x, 2.0, PAD_Y, 0);
     gabions(m, -3.6, -0.6, 3, Math.PI / 2, lin(0x9b8455));
     gabions(m, 3.6, -0.6, 3, Math.PI / 2, lin(0x9b8455));
@@ -527,7 +560,7 @@ export function riverFort(m: Mesher, s: Style, w: number, d: number): void {
     if (s.era === 4) {
       wallRun(m, l, -hw + 0.4, 0.4, -2.0, 0.4, 2.4, 1.8, 0, -3, rnd);
       wallRun(m, l, 2.0, 0.4, hw - 0.4, 0.4, 2.4, 1.8, 0, -3, rnd);
-      at(m, 0, 0, -2.6, Math.PI, () => towerHere(m, l, 3.0, 2.4, rnd));
+      at(m, 0, 0, -2.6, Math.PI, () => towerHere(m, l, 3.0, 4.4, rnd));
       m.set(s.wood).box(2.2, PAD_Y + 0.05, 1.8, 3.6, PAD_Y + 0.3, hd - 0.2);
       flag(m, s, -3.4, -3.0, PAD_Y, 6.0, 1.4, 0.9, 1);
       return;
@@ -537,6 +570,7 @@ export function riverFort(m: Mesher, s: Style, w: number, d: number): void {
     const tw = s.era === 3 ? undefined : { S: 2.4, H: s.era === 2 ? 5.8 : 4.8 };
     at(m, 0, 0, -1.6, 0, () => ringRect(m, l, 3.4, 2.1, T, H, { tower: tw, gate: { W: 3.0, D: T + 1.2, H } }, rnd));
     if (s.era === 3) {
+      gateLookout(m, s, 0.5, PAD_Y + 4.3);
       cannon(m, s, -1.8, 1.0, PAD_Y, 0.2);
       cannon(m, s, 1.8, 1.0, PAD_Y, -0.2);
     }
@@ -567,6 +601,7 @@ export function riverFort(m: Mesher, s: Style, w: number, d: number): void {
   if (s.era === 1) {
     island(m, 3.3, 3.3, 0.4, COMMON.soil, mix(s.ground, COMMON.straw2, 0.2));
     polyRing(m, l, 0, 0, 2.95, 9, 0.5, 2.2, 1.8, rnd);
+    gateLookout(m, s, 2.65, PAD_Y + 4.3);
     at(m, 0, PAD_Y + 0.4, -0.3, 0, () => roundhouse(m, s, 0, 0, 1.6, 1.6, 2.2));
     flag(m, s, 1.6, -1.6, PAD_Y + 0.4, 5.6, 1.4, 0.9, -1);
     return;
@@ -581,7 +616,7 @@ export function riverFort(m: Mesher, s: Style, w: number, d: number): void {
     island(m, 3.3, 3.3, 0.6, s.stone, tone(s.ground, 1.05));
     at(m, 0, PAD_Y + 0.6, 0, 0, () => {
       wallRun(m, l, -2.6, 1.6, 2.6, 1.6, 2.0, 2.6, 0, -3, rnd);
-      at(m, 0, 0, -1.2, Math.PI, () => towerHere(m, l, 3.0, 3.2, rnd));
+      at(m, 0, 1.7, -1.2, Math.PI, () => towerHere(m, l, 3.0, 3.2, rnd));
     });
     for (const x of [-1.8, 1.8]) cannon(m, s, x, 0.2, PAD_Y + 0.6, 0);
     flag(m, s, 2.4, -1.8, PAD_Y + 0.6, 6.0, 1.4, 0.9, -1);

@@ -6,6 +6,7 @@
 import type { Object3D } from 'three';
 import { GameAudio } from '../audio/GameAudio';
 import { Music } from '../audio/music/Music';
+import { ARMY_ORDERS } from '../data/armies';
 import type { GameRules } from '../data/maps';
 import type { PlayerInfo } from '../data/players';
 import { InputController } from '../input/InputController';
@@ -33,6 +34,7 @@ import { defeat } from '../sim/capture';
 import { hostile } from '../sim/cities/sides';
 import { TUTORIALS, TutorialHud } from '../tutorial';
 import type { Command } from '../sim/types';
+import type { MapGeneration } from '../sim/map/types';
 import { SIM_DT, type World } from '../sim/World';
 import { Hud } from '../ui/Hud';
 import { Minimap } from '../ui/Minimap';
@@ -48,7 +50,7 @@ import { TimeControls } from './TimeControls';
 export interface GameOptions {
   seed: number;
   /** Omitted in existing saves: preserve their original map and replay. */
-  mapGeneration?: 1 | 2;
+  mapGeneration?: MapGeneration;
   debug: boolean;
   /** 'skirmish': a normal start (milestone 3). 'battle': the milestone 2 battle sandbox. */
   mode: 'skirmish' | 'battle';
@@ -492,6 +494,10 @@ export class Game {
   private issueOrder(cmd: Command): void {
     this.world.issue(cmd);
     this.waiting.push(cmd);
+    if (this.clock.paused && (cmd.kind === 'armyOrder' || cmd.kind === 'sendAllArmies' || cmd.kind === 'attackArea') && cmd.player === this.humanPlayer) {
+      const kind = cmd.kind === 'attackArea' ? 'attackRegion' : cmd.order.kind;
+      this.selection.ui.toast(`${ARMY_ORDERS[kind].name} queued until play resumes`, 'info');
+    }
   }
 
   /** Free the renderers, listeners, audio, DOM and the loop. The game cannot start again after this. */

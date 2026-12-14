@@ -13,7 +13,7 @@ import { banner, curvedRoof, facade, gableRoof } from '../../buildings/kit/parts
 import { COMMON, tone } from '../../buildings/kit/style';
 import type { RGB } from '../../world/palette';
 import type { FortLook } from '../look';
-import { cylSlits, damageCyl, damageFace, extrude, hangingBanner, merlons, onFace, SINK, type Damage, type Face, type Rnd, type Span } from './geom';
+import { arrowSlit, cylSlits, damageCyl, damageFace, extrude, hangingBanner, merlons, onFace, SINK, type Damage, type Face, type Rnd, type Span } from './geom';
 import { ringMerlons, squareMerlons } from './towers';
 import { stakeRow, wallSegment, type PieceInfo } from './walls';
 
@@ -187,6 +187,9 @@ function yaguraMon(m: Mesher, l: FortLook, Wo: number, side: number, D: number, 
   if (dmg < 2) {
     m.set(s.wall).box(-yw / 2, hb, -yd / 2, yw / 2, y1, yd / 2);
     facade(m, s, 0, 0, yw, yd, hb, y1, { door: false, storeys: 1 });
+    // A fort's front shots come from the gate tower, clear of its roof and the keep behind it.
+    m.set(l.dark);
+    arrowSlit(m, { zb: yd / 2 + 0.06, zt: yd / 2 + 0.06, yb: hb, yt: y1, s: 1 }, -0.1, hb + 0.9, 0.1, hb + 1.65);
     damageFace(m, { zb: yd / 2, yb: hb, zt: yd / 2, yt: y1, s: 1 }, s.wall, -yw / 2 + 0.3, yw / 2 - 0.3, hb + 0.9, y1 - 0.15, dmg, rnd);
     curvedRoof(m, s, 0, 0, yw, yd, y1, 1.1, Math.min(0.5, (D - yd) / 2), true, false, s.wall);
   } else {

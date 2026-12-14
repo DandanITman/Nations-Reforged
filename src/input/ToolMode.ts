@@ -86,6 +86,7 @@ export class ToolMode {
   private readonly clicked: Vec2[] = [];
   /** Chain Conquest: cities picked in order. */
   private readonly cities: number[] = [];
+  private firstCityPoint?: Vec2;
   private hint = '';
   /** What the hint was built for (what the cursor is over, and how many points are picked); NaN = rebuild. */
   private hintA = Number.NaN;
@@ -162,6 +163,7 @@ export class ToolMode {
     this.drawn.length = 0;
     this.clicked.length = 0;
     this.cities.length = 0;
+    this.firstCityPoint = undefined;
     this.hintA = Number.NaN;
   }
 
@@ -206,7 +208,7 @@ export class ToolMode {
         if (!g) return;
         if (t.kind === 'attackMove') this.deps.attackMoveAt(px, py, g);
         else if (t.kind === 'disarm') this.pickTrap(g.x, g.z);
-        else this.completeArmy({ mode: 'point', ...xz(objectivePoint(world, g.x, g.z)) });
+        else this.completeArmy({ mode: 'point', ...xz(objectivePoint(world, g.x, g.z)) }, g);
         return;
       case 'squad': {
         if (t.kind === 'armyPick') {
@@ -214,7 +216,7 @@ export class ToolMode {
           return;
         }
         const sq = this.deps.squadAt(px, py);
-        if (sq) this.pickEscort(sq);
+        if (sq) this.pickEscort(sq, g ?? undefined);
         else this.deps.selection.ui.toast('Click one of your squads');
         return;
       }
@@ -263,7 +265,7 @@ export class ToolMode {
     this.sync();
     if (!this.tool || this.pressing) return false;
     if (this.mode === 'cities' && this.cities.length > 0) {
-      this.completeArmy({ mode: 'cities', cities: this.cities });
+      this.completeArmy({ mode: 'cities', cities: this.cities }, this.firstCityPoint);
       return true;
     }
     if ((this.mode === 'line' || this.mode === 'route') && this.clicked.length >= 2) {
@@ -313,7 +315,7 @@ export class ToolMode {
           this.deps.attackMoveAt(Number.NaN, Number.NaN, { x, z });
           return true;
         }
-        this.completeArmy({ mode: 'point', ...xz(objectivePoint(this.deps.world, x, z)) });
+        this.completeArmy({ mode: 'point', ...xz(objectivePoint(this.deps.world, x, z)) }, { x, z });
         return true;
       case 'circle':
         this.completeArmy({ mode: 'circle', x, z, r: ARMY.holdRadius });
@@ -363,7 +365,7 @@ export class ToolMode {
       this.deps.selection.ui.toast('This map has no regions');
       return;
     }
-    this.completeArmy({ mode: 'region', region });
+    this.completeArmy({ mode: 'region', region }, { x, z });
   }
 
   /** The city under the cursor: a Town Hall hit by the ray, else the city of the ground point. */
@@ -389,6 +391,7 @@ export class ToolMode {
         this.deps.selection.ui.toast(`${c.name} is on the list already`);
         return;
       }
+      if (this.cities.length === 0 && point) this.firstCityPoint = { ...point };
       this.cities.push(c.id);
       this.hintA = Number.NaN;
       return;
@@ -396,7 +399,7 @@ export class ToolMode {
     this.completeArmy({ mode: 'city', city: c.id }, point);
   }
 
-  private pickEscort(sq: Squad): void {
+  private pickEscort(sq: Squad, point?: Vec2): void {
     const t = this.tool;
     if (!t || t.kind !== 'army') return;
     if (sq.owner !== this.deps.player) {
@@ -407,7 +410,7 @@ export class ToolMode {
       this.deps.selection.ui.toast('That squad is in this army');
       return;
     }
-    this.completeArmy({ mode: 'squad', squad: sq.id });
+    this.completeArmy({ mode: 'squad', squad: sq.id }, point);
   }
 
   /**

@@ -230,6 +230,35 @@ describe('setup screen', () => {
     setup.dispose();
   });
 
+  it('switches presets, restores custom opponents, cycles maps and pins a typed seed until a reroll', async () => {
+    const { SkirmishSetup } = await import('../src/menu/SkirmishSetup');
+    const parent = new FakeEl('div');
+    const setup = new SkirmishSetup(asHtml(parent), defaultLobby(), { onBack() {}, onStart() {}, debug: false });
+    const [duel, pairs, free] = parent.find('rw-setup-format');
+    pairs!.dispatch('click');
+    expect(setup.snapshot().players.map(p => p.team)).toEqual([1, 2, 1, 2]);
+    const name = parent.find('rw-setup-name')[3]! as FakeEl & { value: string };
+    name.value = 'Custom opponent';
+    name.dispatch('input');
+    duel!.dispatch('click');
+    expect(setup.snapshot().players).toHaveLength(2);
+    free!.dispatch('click');
+    expect(setup.snapshot().players.map(p => p.team)).toEqual([0, 0, 0, 0]);
+    expect(setup.snapshot().players[3]!.name).toBe(name.value);
+    const [prev, next] = parent.find('rw-setup-cycle');
+    prev!.dispatch('click');
+    expect(setup.snapshot().map).toBe('random');
+    next!.dispatch('click');
+    expect(setup.snapshot().map).toBe('nileValley');
+    const seed = parent.find('rw-setup-seed-input')[0]! as FakeEl & { value: string };
+    seed.value = '0';
+    seed.dispatch('input');
+    expect(setup.snapshot()).toMatchObject({ seed: 0, keepSeed: true });
+    parent.find('rw-dice')[0]!.dispatch('click');
+    expect(setup.snapshot().keepSeed).toBe(false);
+    setup.dispose();
+  });
+
   it('keeps Start outside the scrolling body and starts only a valid, previewed lobby after rerolling', async () => {
     const { SkirmishSetup } = await import('../src/menu/SkirmishSetup');
     const parent = new FakeEl('div');

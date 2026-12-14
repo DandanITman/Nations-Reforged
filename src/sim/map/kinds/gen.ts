@@ -8,7 +8,7 @@ import type { MapKind, MapSize } from '../../../data/maps';
 import { HEIGHT_RES } from '../constants';
 import type { BasinInfo, CrossingInfo, HubInfo, IslandInfo, PassInfo, StartProfile } from '../info';
 import type { RiverField, RiverInfo } from '../river';
-import type { MapSite } from '../types';
+import type { MapGeneration, MapSite } from '../types';
 import type { Pt, StartFrame } from './layout';
 
 export type { Pt } from './layout';
@@ -133,6 +133,8 @@ export const NO_SITES = 4;
 export interface Gen {
   seed: number;
   rng: Rng;
+  /** Independent stream for the generation 3 terrain choices. Old saves use the fixed plans. */
+  geography: Rng | null;
   kind: MapKind;
   size: MapSize;
   players: number;
@@ -206,7 +208,7 @@ export function sizeOf(side: number): MapSize {
   return 'large';
 }
 
-export function newGen(seed: number, subSeed: number, width: number, depth: number, kind: MapKind, players: number, generation = 1): Gen {
+export function newGen(seed: number, subSeed: number, width: number, depth: number, kind: MapKind, players: number, generation: MapGeneration = 1): Gen {
   const rng = new Rng(subSeed);
   const nextSeed = (): number => Math.floor(rng.next() * 4294967296);
   const res = HEIGHT_RES;
@@ -215,14 +217,15 @@ export function newGen(seed: number, subSeed: number, width: number, depth: numb
   const n = hw * hd;
   const variety = new Rng(hash32(subSeed ^ 0x6c616e64));
   const side = Math.min(width, depth);
-  const landscape = generation === 2
+  const landscape = generation >= 2
     ? { insetX: variety.range(-0.018, 0.018) * side, insetZ: variety.range(-0.018, 0.018) * side,
         radius: variety.range(0.98, 1.03), hills: variety.range(200, 290), forest: variety.range(85, 155), detail: 0.65,
-        startCore: kind === 'mountainPasses' ? 74 : 66 }
+        startCore: kind === 'mountainPasses' ? (generation >= 3 ? 80 : 74) : 66 }
     : { insetX: 0, insetZ: 0, radius: 1, hills: 200, forest: 110, detail: 1.2, startCore: 66 };
   return {
     seed,
     rng,
+    geography: generation >= 3 ? new Rng(hash32(subSeed ^ 0x67656f33)) : null,
     kind,
     size: sizeOf(Math.min(width, depth)),
     players,

@@ -9,7 +9,7 @@ import { banner, curvedRoof, facade, gableRoof } from '../../buildings/kit/parts
 import { COMMON, tone } from '../../buildings/kit/style';
 import { lin, type RGB } from '../../world/palette';
 import type { FortLook } from '../look';
-import { arrowSlit, courses, cylSlits, damageCyl, damageFace, hangingBanner, merlons, onFace, prism, rubble, sandbagRing, SINK, type Damage, type Face, type MerlonShape, type Rnd, type Span } from './geom';
+import { arrowSlit, courses, cylSlits, damageCyl, damageFace, hangingBanner, merlons, onFace, prism, rubble, sandbagRing, SINK, towerSlits, type Damage, type Face, type MerlonShape, type Rnd, type Span } from './geom';
 import type { PieceInfo } from './walls';
 
 const NO_SPANS: readonly Span[] = [];
@@ -222,21 +222,20 @@ function yagura(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, rnd: 
   const h1 = Math.min(2.8, H * 0.26);
   const y1 = hb + h1;
   m.set(s.wall).box(-w1 / 2, hb, -w1 / 2, w1 / 2, y1, w1 / 2);
-  facade(m, s, 0, 0, w1, w1, hb, y1, { door: false, storeys: 1 });
-  for (let side = 0; side < 4; side++) {
-    m.push().turn(side * Math.PI / 2).set(l.dark);
-    arrowSlit(m, { zb: w1 / 2, zt: w1 / 2, yb: hb, yt: y1, s: 1 }, -0.08, hb + 0.65, 0.08, hb + Math.min(1.45, h1 - 0.15));
-    m.pop();
-  }
+  // Use the upper storey to clear the perimeter wall. A broken tower retains its lower floor.
+  const upper = open || dmg < 2;
+  facade(m, s, 0, 0, w1, w1, hb, y1, { door: false, storeys: 1, windows: upper });
+  if (!upper) towerSlits(m, l.dark, w1 / 2, w1 / 2, hb + h1 * 0.38, hb + h1 * 0.79);
   damageBox(m, s.wall, w1 / 2, hb + 0.9, y1, dmg, rnd);
   const r1 = curvedRoof(m, s, 0, 0, w1, w1, y1, 0.9, 0.6, false, false, s.wall);
   void r1;
-  if (open || dmg < 2) {
+  if (upper) {
     const w2 = S * 0.46;
     const y2 = y1 + 0.42;
     const h2 = open ? H - y2 - 0.5 : Math.min(2.1, H * 0.19);
     m.set(s.wall).box(-w2 / 2, y2 - 0.3, -w2 / 2, w2 / 2, y2 + h2, w2 / 2);
-    facade(m, s, 0, 0, w2, w2, y2, y2 + h2, { door: false, storeys: 1 });
+    facade(m, s, 0, 0, w2, w2, y2, y2 + h2, { door: false, storeys: 1, windows: false });
+    towerSlits(m, l.dark, w2 / 2, w2 / 2, y2 + h2 * 0.38, y2 + h2 * 0.79);
     if (open) m.set(l.timber).block(0, y2 + h2 - 0.05, 0, w1, 0.3, w1);
     else curvedRoof(m, s, 0, 0, w2, w2, y2 + h2, Math.max(0.6, H - (y2 + h2) - 0.35), 0.5, true, false, s.wall);
   } else {
@@ -285,7 +284,8 @@ function keep(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, rnd: Rn
   } else {
     rubble(m, [l.face, l.cap, l.base], -S * 0.45, S * 0.45, hs - 0.2, hs + 1.4, 8, 0.6, rnd);
   }
-  hangingBanner(m, 0, hs + 0.01, yt - 0.35, 1.2, 2.4, l.cap);
+  // Scale the cloth down on the small corner towers so the lower opening remains clear.
+  hangingBanner(m, 0, hs + 0.01, yt - 0.35, 1.2, Math.min(2.4, H * 0.23), l.cap);
   return { deck: yt, outer: hs - 0.4 };
 }
 

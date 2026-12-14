@@ -35,10 +35,13 @@ function plan(g: Gen): string {
 
   // The basin: as large as the starts allow, with an entrance toward each player (two on 2 player maps).
   const d = centreDist(g);
-  const radius = Math.max(70, Math.min(side * 0.21, d - 104));
+  const radius = Math.max(70, Math.min(side * (g.geography?.range(0.15, 0.225) ?? 0.21), d - 104));
   const toward = g.frames.map((f) => angleFromCentre(f.x, f.z, g.cx, g.cz));
-  const entrances = g.players === 2 ? toward.flatMap((a) => [a - 40 * DEG, a + 40 * DEG]) : toward;
-  g.basin = { x: g.cx, z: g.cz, radius, floor: 0, entrances, depth: BASIN_DEPTH, entranceHalf: ENTRANCE_HALF };
+  // Rotate all approaches by the same amount so each player has the same detour.
+  const turn = (g.players === 2 ? g.geography?.range(28, 58) ?? 40 : g.geography?.range(-22, 22) ?? 0) * DEG;
+  const entrances = g.players === 2 ? toward.flatMap((a) => [a - turn, a + turn]) : toward.map((a) => a + turn);
+  const entranceHalf = g.geography?.range(18, 26) ?? ENTRANCE_HALF;
+  g.basin = { x: g.cx, z: g.cz, radius, floor: 0, entrances, depth: BASIN_DEPTH, entranceHalf };
 
   // The main gold mine at the centre, ruins ringed around it on the basin floor.
   addGoldMine(g, g.cx, g.cz);
@@ -56,7 +59,7 @@ function plan(g: Gen): string {
   // The entrances stay open: no trees or rocks in the way down (play-test round 16, an army's width).
   for (const a of entrances) {
     for (const d of [radius - 12, radius + 6, radius + 24]) {
-      reserveCircle(g, g.cx + Math.sin(a) * d, g.cz + Math.cos(a) * d, ENTRANCE_HALF + 8, NO_TREES | NO_ROCKS);
+      reserveCircle(g, g.cx + Math.sin(a) * d, g.cz + Math.cos(a) * d, entranceHalf + 8, NO_TREES | NO_ROCKS);
     }
   }
 

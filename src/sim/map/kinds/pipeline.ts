@@ -17,7 +17,7 @@ import type { MapGenInfo, StartKitInfo } from '../info';
 import { placeRegions } from '../regions';
 import { placeRares } from '../rares';
 import { emptyRiver, riverPointAt } from '../river';
-import { TerrainKind, type FloodZone, type MapData, type RockInstance, type TreeInstance } from '../types';
+import { TerrainKind, type FloodZone, type MapData, type MapGeneration, type RockInstance, type TreeInstance } from '../types';
 import { CITY_CORE, planWoods, plantWoods, shapeCities } from './cities';
 import { newGen, type Gen } from './gen';
 import { kitProblem, planKits, plantStartForests } from './kit';
@@ -94,7 +94,7 @@ export interface KindOptions {
   depth: number;
   kind: MapKind;
   players: number;
-  generation?: 1 | 2;
+  generation?: MapGeneration;
 }
 
 export function generateKind(seed: number, o: KindOptions): { map: MapData; info: MapGenInfo } {
@@ -107,8 +107,9 @@ export function generateKind(seed: number, o: KindOptions): { map: MapData; info
     const res = buildAttempt(def, seed, subSeed, o, last);
     if (typeof res === 'string') rerolls.push(res);
     else {
-      const result = finish(res.g, res.map, attempt, rerolls, o.generation !== 2);
-      if (o.generation === 2) {
+      const rotate = (o.generation ?? 1) >= 2;
+      const result = finish(res.g, res.map, attempt, rerolls, !rotate);
+      if (rotate) {
         const turns = hash32(seed ^ KIND_SALT[o.kind] ^ 0x726f7461) % 4;
         // Rectangular callers retain the dimensions they requested.
         orientMap(result.map, result.info, o.width === o.depth ? turns : (turns % 2) * 2);

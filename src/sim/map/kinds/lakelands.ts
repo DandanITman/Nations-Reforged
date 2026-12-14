@@ -109,7 +109,7 @@ function plan(g: Gen): string {
 
   // More lakes at the same local place round every start, where they fit.
   const d = centreDist(g);
-  const spots = localGrid([60, 90, 120, 40, 140, 20, 160], [0.62, 0.8, 0.95, 0.5, 1.1].map((k) => Math.max(150, d * k)));
+  const spots = localGrid(g, [60, 90, 120, 40, 140, 20, 160], [0.62, 0.8, 0.95, 0.5, 1.1].map((k) => Math.max(150, d * k)));
   for (let set = 0; set < LAKE_SETS; set++) {
     const set1 = lakeSet(g, spots, lakeLobes(g, g.rng.range(22, 30) * scale, false), lobeFits);
     if (set1 === null) continue;
@@ -126,7 +126,8 @@ function lakeLobes(g: Gen, r: number, mirror: boolean): Lobe[] {
   const lobes: Lobe[] = [{ a: 0, c: 0, r }];
   if (mirror) {
     const rs = r * g.rng.range(0.6, 0.75);
-    lobes.push({ a: out, c: r * 0.85, r: rs }, { a: out, c: -r * 0.85, r: rs });
+    const span = r * (g.geography?.range(0.65, 1.32) ?? 0.85);
+    lobes.push({ a: out, c: span, r: rs }, { a: out, c: -span, r: rs });
   } else {
     const a1 = g.rng.range(30, 80) * DEG;
     const a2 = a1 + g.rng.range(120, 200) * DEG;

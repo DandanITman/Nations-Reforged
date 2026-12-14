@@ -10,7 +10,7 @@ import type { World } from '../../sim/World';
 import { FRAME_DOT, FRAME_FLASH } from './atlas';
 import type { Debris, DebrisKind } from './Debris';
 import { edgePoint, type EdgePoint } from './econRecipes';
-import { EMBER, type Emitters, FLAME, STEAM } from './Fires';
+import { EMBER, type Emitters, FLAME, FLAME_CORE, STEAM } from './Fires';
 import { burns, faceToward, MATERIAL_LOOK, materialOf, structureTop, type Face, type MaterialLook } from './materials';
 import type { Puffs } from './Puffs';
 import { puff, type Recipes } from './recipes';
@@ -131,7 +131,7 @@ export class SiegeRecipes {
         this.firepotOnWall(b, px, hy, pz, gy, f, light);
         break;
       case 'torch':
-        this.torchOnWall(px, hy, pz, f, light);
+        this.torchOnWall(px, hy, pz, f, light, gate || b.type === 'wall' || b.type === 'tower');
         break;
       // A burn tick (play-test round 2): the building's flames show it (Fires.ts).
       case 'fire':
@@ -158,9 +158,16 @@ export class SiegeRecipes {
    * A torch lands on a face (play-test round 2): a burst of embers and a lick of flame off it, no
    * chips, dust or shake (the fire it lights shows through Fires.ts). `light` throws fewer embers.
    */
-  private torchOnWall(px: number, hy: number, pz: number, f: Face, light: boolean): void {
+  private torchOnWall(px: number, hy: number, pz: number, f: Face, light: boolean, fortification: boolean): void {
     const rng = this.rng;
-    this.glow.emit(FLAME, px, hy, pz, f.nx * 0.4, 0.6, f.nz * 0.4, -1e9, light ? 0.5 : 0.7);
+    this.glow.emit(FLAME, px, hy, pz, f.nx * 0.4, 0.6, f.nz * 0.4, -1e9, light ? 0.5 : fortification ? 1.4 : 0.7);
+    if (fortification && !light) {
+      // A bright impact splits into two rising tongues along the face of the gate or wall.
+      this.glow.emit(FLAME_CORE, px, hy, pz, 0, 0.5, 0, -1e9, 1.8);
+      for (let side = -1; side <= 1; side += 2) {
+        this.glow.emit(FLAME, px, hy, pz, side * f.tx, 1.5, side * f.tz, -1e9, 1.15, 0.12);
+      }
+    }
     const n = light ? 3 : 6;
     for (let k = 0; k < n; k++) {
       const out = 0.6 + rng.next() * 1.4;
@@ -184,7 +191,7 @@ export class SiegeRecipes {
    * colours (planks for timber), and a fire on what was timber. `light` shows a thinner version (many
    * falling at once). Returns its size factor (shake).
    */
-  collapse(b: Building, light: boolean): number {
+  collapse(b: Building, light: boolean, cause?: StructureHitCause): number {
     const rng = this.rng;
     const mat = materialOf(b);
     const m = MATERIAL_LOOK[mat];
@@ -244,7 +251,12 @@ export class SiegeRecipes {
         this.debris.emit(GATE_SPLINTER, b.x, gy + 1 + rng.next() * top * 0.6, b.z, Math.cos(a) * sp, 1 + rng.next() * 3, Math.sin(a) * sp, gy);
       }
     }
-    if (burns(b) && b.type !== 'farm') this.emitters.fire(b.x, b.z, Math.max(w, d) * 0.4, 14 + rng.next() * 6, 0.9);
+    if (cause === 'torch' || cause === 'fire') {
+      // Show a burn-down even on stone. Keep the residual fire short and inside the rubble footprint.
+      this.emitters.raze(b.x, 0.2, b.z, Math.min(w, d) * 0.35, light ? 3 : 5);
+    } else if (burns(b) && b.type !== 'farm') {
+      this.emitters.fire(b.x, b.z, Math.max(w, d) * 0.4, 14 + rng.next() * 6, 0.9);
+    }
     return size;
   }
 

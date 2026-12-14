@@ -20,6 +20,12 @@ export type ArmyOrderKind =
   | 'retreat'
   | 'autoScout';
 
+/** Orders confirmed by crossed swords and the corresponding sound. */
+export function isAttackOrder(order: { kind: ArmyOrderKind; push?: boolean }): boolean {
+  return order.kind === 'conquer' || order.kind === 'chainConquest' || order.kind === 'siege'
+    || order.kind === 'attackRegion' || order.kind === 'raid' || (order.kind === 'frontLine' && order.push === true);
+}
+
 export interface ArmyOrderDef {
   kind: ArmyOrderKind;
   name: string;
@@ -38,7 +44,7 @@ export const ARMY_ORDERS: Record<ArmyOrderKind, ArmyOrderDef> = {
   conquer: o({ kind: 'conquer', name: 'Conquer City', help: 'Gather, breach the walls and fight through to capture the city. Order Retreat to break off.', needsGeneral: true }),
   chainConquest: o({ kind: 'chainConquest', name: 'Chain Conquest', help: 'Conquer each city on the list in turn.', needsGeneral: true }),
   captureObjective: o({ kind: 'captureObjective', name: 'Capture Objective', help: 'Take and hold a map objective.', needsGeneral: false }),
-  siege: o({ kind: 'siege', name: 'Siege', help: 'Pitch a camp on safe ground if supplies allow (100 food, 50 timber). Train siege crews there. Cut off the water, breach the defenses and storm the square. Order Retreat to break off.', needsGeneral: true }),
+  siege: o({ kind: 'siege', name: 'Siege', help: 'Pitch a camp for siege crews if supplies allow (100 food, 50 timber). Cut off water, torch an unbroken gate and rush the breach. Some infantry burn buildings as the rest take the square. Order Retreat to break off.', needsGeneral: true }),
   holdArea: o({ kind: 'holdArea', name: 'Hold Area', help: 'Stay inside a circle; come back after a chase.', needsGeneral: false }),
   defendCity: o({ kind: 'defendCity', name: 'Defend City', help: 'Guard a city, its walls and its square.', needsGeneral: false }),
   digIn: o({ kind: 'digIn', name: 'Dig In', help: 'Build field defenses of your age and hold behind them.', needsGeneral: false }),

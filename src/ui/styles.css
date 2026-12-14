@@ -750,8 +750,11 @@ body {
   background: #0e171caf;
   border-color: #58636c77;
 }
-.rw-build .rw-bbtn.off .rw-bico { opacity: .78; }
-.rw-build .rw-bbtn.off img.rw-picon { filter: grayscale(.76) brightness(.82); }
+.rw-build .rw-bbtn.off .rw-bico {
+  filter: grayscale(1) drop-shadow(0 2px 1px #0008);
+  opacity: .78;
+}
+.rw-build .rw-bbtn.rw-age-locked .rw-bico { opacity: .48; }
 .rw-build .rw-bbtn.off kbd { color: #a1acb5; }
 .rw-build .rw-bbtn.rw-age-locked::after {
   content: '';
@@ -766,57 +769,109 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='11'%3E%3Cpath d='M2.5 5V3a2.5 2.5 0 0 1 5 0v2' fill='none' stroke='%23c1c8cc' stroke-width='1.2'/%3E%3Crect x='1' y='4' width='8' height='6' rx='1' fill='%23c1c8cc'/%3E%3C/svg%3E");
 }
 
-/* A confirmed army order stays at its clicked world point briefly, then fades. */
+/* The diamond pins the click while the banner can shift clear of the screen edges. */
 .rw-command-feedback {
   position: absolute;
   z-index: 12;
-  pointer-events: none;
-  transform: translate(-50%, -100%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  color: #9df0c6;
-  filter: drop-shadow(0 3px 5px #000b);
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  color: #9fedd8;
+  --edge: #63988d;
+  --field: #193437;
+  filter: drop-shadow(0 3px 4px #000a);
 }
 .rw-command-feedback[hidden] { display: none; }
 #ui > .rw-command-feedback { pointer-events: none; }
-.rw-command-feedback.attack { color: #ffcf79; }
-.rw-command-feedback-icon { display: block; width: 44px; height: 44px; animation: rw-command-bounce 650ms ease-out; }
+.rw-command-feedback.attack {
+  color: #ffda83;
+  --edge: #caa257;
+  --field: #542519;
+}
+.rw-command-feedback-banner {
+  position: absolute;
+  bottom: 22px;
+  left: calc(50% + var(--shift));
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 44px minmax(0, auto);
+  column-gap: 8px;
+  align-items: center;
+  padding: 2px 14px 2px 6px;
+  width: max-content;
+  max-width: 208px;
+  background: linear-gradient(105deg, var(--field), #141921 60%, #0d1218);
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px #080908b3, 0 0 0 1px #080908cc;
+  animation: rw-command-rise 240ms ease-out;
+}
+.rw-command-feedback.below .rw-command-feedback-banner { bottom: auto; top: 22px; }
+.rw-command-feedback-icon {
+  grid-row: 1 / 3;
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 2px 1px #000c);
+  animation: rw-command-bounce 620ms ease-out;
+}
 .rw-command-feedback-icon svg { width: 100%; height: 100%; }
-.rw-command-feedback-label {
-  padding: 5px 9px;
-  background: #111b22ed;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 700;
+.rw-command-feedback-label,
+.rw-command-feedback-target {
+  overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 1px black;
+}
+.rw-command-feedback-label {
+  align-self: end;
+  text-transform: uppercase;
+  font: 700 11px/15px "Segoe UI", sans-serif;
+  letter-spacing: .55px;
+}
+.rw-command-feedback-target {
+  align-self: start;
+  font: bold 17px/21px Georgia, serif;
+  color: #fff6da;
+}
+.rw-command-feedback::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: currentColor;
+  border: 2px solid #141921;
+  box-shadow: 0 0 0 1px currentColor;
 }
 .rw-command-feedback-ring {
   position: absolute;
+  left: 50%;
+  top: 50%;
   width: 42px;
-  height: 16px;
-  bottom: -9px;
+  height: 18px;
   border: 2px solid currentColor;
   border-radius: 50%;
-  animation: rw-command-ring 700ms ease-out both;
+  box-shadow: 0 0 5px currentColor;
+  animation: rw-command-ring 800ms ease-out both;
+}
+@keyframes rw-command-rise {
+  from { opacity: .55; transform: translate(-50%, 8px); }
 }
 @keyframes rw-command-bounce {
-  0% { transform: translateY(-22px) scale(1.2); opacity: 0; }
-  35% { transform: translateY(3px) scale(0.95); opacity: 1; }
-  65% { transform: translateY(-7px) scale(1.04); }
-  100% { transform: translateY(0) scale(1); }
+  0% { transform: translateY(-18px) rotate(-12deg) scale(1.3); }
+  32% { transform: translateY(4px) scale(.85); filter: brightness(1.8); }
+  57% { transform: translateY(-6px) rotate(4deg) scale(1.12); }
+  78% { transform: translateY(1px); }
 }
 @keyframes rw-command-ring {
-  from { transform: scale(0.5); opacity: 1; }
-  to { transform: scale(2); opacity: 0; }
+  from { transform: translate(-50%, -50%) scale(.35); opacity: 1; }
+  to { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rw-command-feedback-icon, .rw-command-feedback-ring { animation: none; }
+  .rw-command-feedback-icon, .rw-command-feedback-banner, .rw-command-feedback-ring { animation: none; }
   .rw-command-feedback-ring { display: none; }
 }
-.rw-build .rw-bbtn:is(:hover, :focus-visible, .on) {
+.rw-build .rw-bbtn:not(.off):is(:hover, :focus-visible, .on) {
   background-color: #6e5c36;
   border-color: #ffdc88;
   box-shadow: inset 0 0 10px #d0963859;
@@ -902,7 +957,6 @@ body {
 .rw-bbtn.off .rw-cost,
 .rw-tbtn.off .rw-cost,
 .rw-rbtn.off .rw-cost,
-.rw-bbtn.off .rw-bico,
 .rw-tbtn.off img,
 .rw-rbtn.off .rw-bico {
   opacity: 0.55;
@@ -2870,9 +2924,12 @@ body {
 .rw-bldpanel .rw-ptile .rw-ibtn-ico {
   color: #d7dde4;
 }
-.rw-bldpanel .rw-ptile.off .rw-ibtn-ico {
-  color: var(--rw-muted);
+/* Use a single greyscale pass on the entire tile, including painted and inline icons. */
+.rw-bldpanel .rw-ptile.off {
+  filter: grayscale(1);
+  border-color: #64707a;
 }
+.rw-bldpanel .rw-ptile.off .rw-ibtn-ico { opacity: .78; }
 .rw-bldpanel .rw-ptile.rw-danger .rw-ibtn-ico {
   color: #ff8f84;
 }
@@ -2904,7 +2961,7 @@ body {
   margin: 0;
 }
 .rw-bldpanel .rw-ptile.off img {
-  opacity: 0.55;
+  opacity: 1;
 }
 .rw-bldpanel .rw-loop {
   top: -4px;
@@ -3169,21 +3226,23 @@ body {
 .rw-bldpanel .rw-ptile.bp-tile.rw-agebtn .rw-ibtn-ico {
   color: var(--rw-accent);
 }
-/* Greyed: a dark veil over the tile (it keeps its colour); the population cap only a light one and a yellow edge. */
-.rw-bldpanel .rw-ptile.bp-tile.off,
+/* Only a future age gets a padlock. Keep affordable actions in colour, including pop-cap warnings. */
+.rw-bldpanel .rw-ptile.bp-tile.off {
+  background: #253038;
+  border-color: #52606a;
+  box-shadow: none;
+}
+.rw-bldpanel .rw-ptile.bp-tile.off:hover { border-color: #a4b1bc; }
 .rw-bldpanel .rw-ptile.bp-tile.rw-rdone {
   filter: saturate(0.35);
 }
-.rw-bldpanel .rw-ptile.bp-tile.off::after,
+.rw-bldpanel .rw-ptile.bp-tile.bp-locked::after,
 .rw-bldpanel .rw-ptile.bp-tile.warn::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(8, 10, 14, 0.5);
+  background: rgba(8, 10, 14, 0.38);
   pointer-events: none;
-}
-.rw-bldpanel .rw-ptile.bp-tile.bp-locked::after {
-  background: rgba(8, 10, 14, 0.62);
 }
 .rw-bldpanel .rw-ptile.bp-tile.warn {
   box-shadow: inset 0 0 0 1px rgba(232, 197, 71, 0.85);
@@ -3455,7 +3514,7 @@ img.rw-picon {
 }
 
 /* B1 army (icon wiring 2026-10-29): painted icons are full colour, so grey them on greyed and locked buttons. */
-.rw-ibtn.off img.rw-picon,
+.rw-ibtn.off:not(.rw-ptile) img.rw-picon,
 .rw-obtn.off img.rw-picon,
 .rw-cmds.rw-locked .rw-ibtn:not(.rw-retreat-btn) img.rw-picon {
   filter: grayscale(1) brightness(0.7);
@@ -3491,11 +3550,8 @@ img.rw-picon {
 }
 
 /* ==== Play-test icons, B5 buildings (2026-10-29) ==== */
-/* Painted icons are full colour: grey them on greyed, locked or unaffordable buttons. The train and
-   research tiles (bp-tile) already grey the whole tile with their own filter and veil. */
-.rw-bbtn.off img.rw-picon,
-.rw-rbtn.off:not(.bp-tile) img.rw-picon,
-.rw-ibtn.off:not(.bp-tile) img.rw-picon,
+/* Build and building panel buttons already grey both kinds of art on their wrapper. */
+.rw-rbtn.off:not(.rw-ptile) img.rw-picon,
 .rw-mbtn.off img.rw-picon,
 .rw-sbtn-sm.off img.rw-picon {
   filter: grayscale(1) brightness(0.7);

@@ -176,6 +176,7 @@ function patchAction(a: Action): void {
   a.reason = reason;
   a.warning = warning;
   a.root.classList.toggle('off', reason !== '');
+  a.root.ariaDisabled = String(reason !== '');
   a.root.classList.toggle('warn', reason === '' && warning !== '');
   a.root.title = a.title + (reason !== '' ? `\n${reason}` : warning !== '' ? `\n${warning}` : '');
 }

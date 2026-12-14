@@ -58,7 +58,7 @@ function plan(g: Gen): string {
   // ends) on 4 player maps, every line on 3 player maps.
   const lines = splitAngles(g);
   const pick = g.players === 4 ? [0, 2].map((k) => (k + g.rng.int(0, 1)) % 4) : lines.map((_, k) => k);
-  const r0 = Math.max(70, heart.r + 20);
+  const r0 = Math.max(70, heart.r + (g.geography?.range(12, 50) ?? 20));
   pick.forEach((k, idx) => {
     const info = buildArm(g, lines[k]!, { r0, amp: 10, taper: 60, half: noisyHalf(g, STREAM_HALF, 4.5, 6.5, 11 + idx * 3.7), row: 21 + idx * 5.3 });
     const stream: RiverFeature = { info, field: null, valley: STREAM_VALLEY, depth: STREAM_DEPTH, fords: [] };
@@ -82,7 +82,7 @@ function plan(g: Gen): string {
 
   // The hills: the same at the same places round every start, out on the open ground.
   const hills: Hill[] = [];
-  const spots = localGrid([40, 70, 100, 130, 20, 160, 55, 85, 115], [0.5, 0.75, 0.62, 0.9, 1.05].map((k) => Math.max(140, d * k)));
+  const spots = localGrid(g, [40, 70, 100, 130, 20, 160, 55, 85, 115], [0.5, 0.75, 0.62, 0.9, 1.05].map((k) => Math.max(140, d * k)));
   for (let set = 0; set < HILL_SETS; set++) {
     const r = g.rng.range(HILL_R_MIN, HILL_R_MAX);
     const h = g.rng.range(HILL_H_MIN, HILL_H_MAX);

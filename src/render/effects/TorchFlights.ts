@@ -30,6 +30,8 @@ const SPIN = 13;
 /** Far torches grow so they stay visible: from this distance (m), up to this many times. */
 const GROW_FROM = 60;
 const GROW_MAX = 2.2;
+const torchScale = (dx: number, dy: number, dz: number): number =>
+  Math.min(GROW_MAX, Math.max(1, Math.sqrt(dx * dx + dy * dy + dz * dz) / GROW_FROM));
 /** Trail puffs per second: smoke and embers. */
 const SMOKE_RATE = 14;
 const EMBER_RATE = 7;
@@ -180,7 +182,7 @@ export class TorchFlights {
   }
 
   /** Flames on the torch heads (additive layer, between its begin and end): two quads a torch, at most `max` torches. */
-  writeFlames(layer: BillboardLayer, now: number, max: number): void {
+  writeFlames(layer: BillboardLayer, now: number, max: number, camX: number, camY: number, camZ: number): void {
     if (this.live === 0) return;
     let n = 0;
     for (let i = 0; i < TORCH_CAP && n < max; i++) {
@@ -188,13 +190,17 @@ export class TorchFlights {
       n++;
       const t = this.t[i]!;
       this.head(i, t);
-      const x = this.x0[i]! + this.vx[i]! * t + dir.x * HEAD;
-      const y = arcY(this.y0[i]!, this.vy[i]!, t) + dir.y * HEAD;
-      const z = this.z0[i]! + this.vz[i]! * t + dir.z * HEAD;
+      const cx = this.x0[i]! + this.vx[i]! * t;
+      const cy = arcY(this.y0[i]!, this.vy[i]!, t);
+      const cz = this.z0[i]! + this.vz[i]! * t;
+      const g = torchScale(cx - camX, cy - camY, cz - camZ);
+      const x = cx + dir.x * HEAD * g;
+      const y = cy + dir.y * HEAD * g;
+      const z = cz + dir.z * HEAD * g;
       const h = idHash(i, 37);
       const flick = 0.8 + 0.25 * Math.sin(now * 29 + h * 20) + 0.15 * Math.sin(now * 15.7 + h * 7);
-      layer.push(x, y + 0.1, z, 0.42 * flick, now * 3 + h * 6, FRAME_PUFF, 2.4, 1.0, 0.26, 0.75);
-      layer.push(x, y + 0.05, z, 0.2 * flick, 0, FRAME_DOT, 3, 2.1, 0.9, 0.9);
+      layer.push(x, y + 0.1 * g, z, 0.55 * flick * g, now * 3 + h * 6, FRAME_PUFF, 2.4, 1.0, 0.26, 0.75);
+      layer.push(x, y + 0.05 * g, z, 0.26 * flick * g, 0, FRAME_DOT, 3, 2.1, 0.9, 0.9);
     }
   }
 
@@ -212,11 +218,7 @@ export class TorchFlights {
       const x = this.x0[i]! + this.vx[i]! * t;
       const y = arcY(this.y0[i]!, this.vy[i]!, t);
       const z = this.z0[i]! + this.vz[i]! * t;
-      const dx = x - camX;
-      const dy = y - camY;
-      const dz = z - camZ;
-      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      const g = d > GROW_FROM ? Math.min(GROW_MAX, d / GROW_FROM) : 1;
+      const g = torchScale(x - camX, y - camY, z - camZ);
       writeSpinMatrix(m, n * 16, this.ax[i]!, 0, this.az[i]!, this.a0[i]! + this.spin[i]! * t, g, g, g, x, y, z);
       n++;
     }

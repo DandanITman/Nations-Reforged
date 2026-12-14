@@ -23,7 +23,7 @@ import { razeBuilding, setGate, structureDefaults } from '../../src/sim/structur
 import type { Army, Building, City, Squad } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
 import { ofKind, run, type Logged } from './combatHelpers';
-import { addCity, flat, FORT_PLAYERS, makeWorld } from './fortsHelpers';
+import { addBuilding, addCity, flat, FORT_PLAYERS, makeWorld } from './fortsHelpers';
 
 /** Stone of a Motte and Stone Keep: 125 a meter, gate 1400, tower 1600 (data/forts.ts). */
 const PER_M = 125;
@@ -212,6 +212,56 @@ describe('siege damage (round 13)', () => {
 const ARMY = ['jp_taisho', 'jp_yari_ashigaru', 'jp_yari_ashigaru', 'jp_yari_ashigaru', 'jp_samurai', 'jp_samurai', 'jp_bushi_archer', 'jp_bushi_archer', 'jp_kunikuzushi', 'jp_kunikuzushi', 'jp_ram'];
 
 describe('Conquer City takes a walled city (round 13)', () => {
+  it('gives a ram time to reach the gate, then sends help if the gate is still untouched', () => {
+    const { w, city, pieces } = scene(13);
+    const gate = pieces.find(p => p.type === 'gate' && p.x < city.x)!;
+    const { a, s } = army(w, ARMY, 80, 300);
+    const ram = s.find(q => q.type.gun === 'ram')!;
+    const torching = () => s.filter(q => q.type.gun === null && q.order.kind === 'attackBuilding' && q.targetBuilding === gate.id);
+    w.issue({ kind: 'armyOrder', player: 0, army: a.id, order: { kind: 'siege', city: city.id } });
+    run(w, 200, () => brain(w, a).phase === 'breach' && ram.targetBuilding === gate.id);
+    expect(ram.targetBuilding).toBe(gate.id);
+    expect(torching()).toHaveLength(0);
+    run(w, 14, () => torching().length > 0);
+    expect(gate.integrity).toBe(gate.maxIntegrity);
+    expect(torching()).toHaveLength(2);
+  });
+
+  it('sends a small gate party, charges a real breach at once, then divides fighting, demolition and capture', () => {
+    const { w, city, pieces } = scene(13);
+    // Timber keeps this a gate assault. Stone also offers a faster improvised ladder route.
+    for (const p of pieces) p.fort!.material = 'wood';
+    const gate = pieces.find(p => p.type === 'gate' && p.x < city.x)!;
+    const market = addBuilding(w, 'market', 1, city.id, city.x, city.z + 16);
+    const other = addBuilding(w, 'farm', 1, city.id, city.x - 65, city.z + 19);
+    const guard = w.spawnSquad(1, 'en_billman', { x: city.x + 8, z: city.z - 4 }, -Math.PI / 2);
+    guard.stance = 'standGround';
+    const { a, s } = army(w, ['jp_taisho', ...Array(6).fill('jp_samurai'), 'jp_bushi_archer'], 215, city.z);
+    w.issue({ kind: 'armyOrder', player: 0, army: a.id, order: { kind: 'siege', city: city.id } });
+    let gateParty = 0;
+    let razers = 0;
+    let breach = -1;
+    let charge = -1;
+    const log = run(w, 400, () => {
+      const onBuilding = (id: number) => s.filter(q => q.order.kind === 'attackBuilding' && q.targetBuilding === id).length;
+      gateParty = Math.max(gateParty, onBuilding(gate.id));
+      razers = Math.max(razers, onBuilding(market.id));
+      if (breach < 0 && pieces.some(p => p.state === 'razed')) breach = w.time;
+      if (charge < 0 && a.label.startsWith('Storming')) charge = w.time;
+      return city.owner === 0;
+    });
+    expect(gateParty).toBe(2);
+    expect(ofKind(log, 'torchThrown').some(e => e.building === gate.id)).toBe(true);
+    expect(breach).toBeGreaterThan(0);
+    expect(charge).toBeGreaterThanOrEqual(breach);
+    expect(charge - breach).toBeLessThanOrEqual(1.05);
+    expect(guard.destroyed).toBe(true);
+    expect(razers).toBe(2);
+    expect(ofKind(log, 'torchThrown').some(e => e.building === market.id)).toBe(true);
+    expect(other.integrity).toBe(other.maxIntegrity);
+    expect(city.owner).toBe(0);
+  });
+
   it('keeps the ram on the gate when a defender gets close instead of reversing toward camp', () => {
     const { w, city, pieces } = scene(28);
     const gate = pieces.find((p) => p.type === 'gate' && p.x < city.x)!;
@@ -449,10 +499,36 @@ describe('Conquer City fills a dry ditch first (round 13)', () => {
 });
 
 describe('a Siege order with engines', () => {
+  const column = ['jp_taisho', 'jp_yari_ashigaru', 'jp_samurai', 'jp_bushi_archer', 'jp_kunikuzushi', 'jp_kunikuzushi'];
+
+  it('keeps soldiers running steadily as adjacent ranks converge on their siege positions', () => {
+    const { w, city } = scene(13);
+    const { a, s } = army(w, column, 80, 300);
+    w.issue({ kind: 'armyOrder', player: 0, army: a.id, order: { kind: 'siege', city: city.id } });
+    // Measure the headings players see. A real turn or a single dodge is fine, but these men
+    // used to flick left and right on successive ticks for over seven seconds.
+    const ranks = s.slice(1, 4);
+    const trace = ranks.flatMap(q => q.soldiers.map(so => ({ so, last: 0, flips: 0 })));
+    const minTurn = Math.sin(4 * Math.PI / 180);
+    let longest = 0;
+    run(w, 110, () => {
+      for (const r of trace) {
+        const turn = Math.sin(r.so.facing - r.so.prevFacing);
+        const side = r.so.speed > 1.5 && Math.abs(turn) > minTurn ? Math.sign(turn) : 0;
+        r.flips = side * r.last < 0 ? r.flips + 1 : 0;
+        r.last = side;
+        longest = Math.max(longest, r.flips);
+      }
+      return brain(w, a).phase === 'breach';
+    });
+    expect(ranks.every(q => q.anchor.x > 275)).toBe(true);
+    expect(longest).toBeLessThan(5);
+  });
+
   it('puts the engines to work and storms the city for both players and computer commanders', () => {
     for (const ai of [true, false]) {
       const { w, city, pieces } = scene(13, 0, !ai);
-      const { a } = army(w, ['jp_taisho', 'jp_yari_ashigaru', 'jp_samurai', 'jp_bushi_archer', 'jp_kunikuzushi', 'jp_kunikuzushi'], 80, 300);
+      const { a } = army(w, column, 80, 300);
       w.issue({ kind: 'armyOrder', player: 0, army: a.id, order: { kind: 'siege', city: city.id } });
       const phases = new Set<string>();
       run(w, 400, () => {
