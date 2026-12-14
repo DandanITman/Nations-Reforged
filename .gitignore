@@ -1,0 +1,56 @@
+# Dependencies, builds and local sessions
+node_modules/
+dist/
+coverage/
+.vite/
+.cache/
+.tmp/
+.backups/
+.shots/
+.codex/
+.agents/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+dbg.txt
+*.log
+*.tsbuildinfo
+*.local
+*.bak
+
+# Credentials and local settings
+.env
+.env.*
+!.env.example
+.npmrc
+.netrc
+.ssh/
+.aws/
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+credentials*.json
+*service-account*.json
+secrets.*
+
+# Only the portable asset build tools are shared from this folder.
+/.claude/*
+!/.claude/icons-webp.py
+!/.claude/sfx-build.sh
+!/.claude/sfx-build15.sh
+
+# Keep the game icon sources. The rest is local production material.
+/art/*
+!/art/icons-png/
+/promo/
+/docs/feedback*
+/docs/icons-*.md
+/docs/IDEAS_*
+/docs/shots-*/
+/docs/siege-proof/

@@ -1,0 +1,52 @@
+{
+  "_note": "Play-test round 14 picks. Sources and licences: docs/SOUND_PICKS.md. Trims: .claude/sfx-build.sh",
+  "clang": ["sword/sword-hit-qubodup.ogg", "sword/real-swords-10sword01.ogg", "sword/swords-clash-hq2.ogg"],
+  "swordArmor": ["armour/real-sword-armour-01armor02.ogg", "armour/clank-sword-fight.ogg"],
+  "shieldBash": ["shield/fx009-sword-contact-wood.ogg", "shield/sword-hitting-wood.ogg"],
+  "fleshHit": ["flesh/deep-cut-slash-gash.ogg", "flesh/sword-hits-the-body.ogg"],
+  "twang": ["bow/longbow-release-1.ogg", "bow/longbow-release-2.ogg"],
+  "whoosh": ["arrow/arrow-whoosh-1.ogg", "arrow/archery-flyby-2.ogg"],
+  "volley": ["arrow/volley-1.ogg", "arrow/volley-2.ogg", "arrow/volley-3.ogg", "arrow/volley-4.ogg"],
+  "arrowFlesh": ["arrow/large-swede-stab-whoosh.ogg"],
+  "arrowShield": ["arrow/arrow-into-wood-shed.ogg"],
+  "arrowGround": ["arrow/arrow-into-archery-target.ogg"],
+  "crack": ["gun/musket-ignition-fire.ogg"],
+  "boom": ["cannon/cannon-shot.ogg"],
+  "stoneHit": ["cannon/cannon-hit-wall.ogg"],
+  "warCry": ["voice/crowd-yells-charge.ogg"],
+  "yell": [
+    "voice/battle-cry-1.ogg",
+    "voice/battle-cry-2.ogg",
+    "voice/battle-cry-3.ogg",
+    "voice/battle-cry-4.ogg",
+    "voice/battle-cry-5.ogg",
+    "voice/battle-cry-6.ogg"
+  ],
+  "battleBed": ["ambience/battle-swords-shouting.ogg"],
+  "hooves": ["horse/horse-fast-gallop-dirt.ogg"],
+  "_round15": "Work blows (play-test round 15): docs/SOUND_PICKS.md, trims in .claude/sfx-build15.sh. Gains even out the variants.",
+  "hammer": [
+    { "file": "build/hammer-wood-outdoor-1.ogg", "gain": 0.5 },
+    { "file": "build/hammer-wood-outdoor-2.ogg", "gain": 0.55 },
+    { "file": "build/hammer-nail-board.ogg", "gain": 1.2 },
+    { "file": "build/hammer-outside.ogg", "gain": 1.1 }
+  ],
+  "chop": [
+    "wood/axe-chop-trunk-1.ogg",
+    { "file": "wood/axe-chop-trunk-2.ogg", "gain": 1.25 },
+    { "file": "wood/axe-felling-1.ogg", "gain": 0.75 },
+    { "file": "wood/axe-felling-2.ogg", "gain": 1.15 }
+  ],
+  "plow": [
+    "farm/dry-dirt-dig-1.ogg",
+    { "file": "farm/dry-dirt-dig-2.ogg", "gain": 0.85 },
+    "farm/spade-chop-dirt-1.ogg",
+    { "file": "farm/spade-chop-dirt-2.ogg", "gain": 1.15 }
+  ],
+  "pick": [
+    { "file": "mine/pickaxe-rock-1.ogg", "gain": 1.6 },
+    { "file": "mine/pickaxe-rock-2.ogg", "gain": 1.3 },
+    "mine/pickaxe-stone-wall-1.ogg",
+    { "file": "mine/pickaxe-stone-wall-2.ogg", "gain": 0.85 }
+  ]
+}

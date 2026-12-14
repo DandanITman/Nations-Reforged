@@ -1,0 +1,275 @@
+// Who the AI trains (docs/TECH.md section 25.4): the governor's preset by phase, citizens on repeat at
+// the capital (40 to 60 percent of the population, held to the work there is), the military's wanted
+// lines on repeat at the training buildings within the military's share of spending, the extra units
+// it asks for (generals, rams, engineers, priests, supply wagons), line upgrades, caravans for routes
+// that have none, and scholars at each university. Before the Medieval age, repeat training leaves out
+// units that cost wealth while the next age still waits for it (the military's rule for extras), as
+// repeat would drain it unit by unit.
+
+import { ageDef, LAST_AGE } from '../../../data/ages';
+import { BUILDINGS } from '../../../data/buildings';
+import { SCHOLAR } from '../../../data/scholars';
+import type { Cost } from '../../../data/resources';
+import type { UnitLine } from '../../../data/units';
+import { lineUpgradeFor, lineUpgradeSite, scholarsOfBuilding, trainProblem, unitsAliveOrQueued } from '../../economy';
+import type { Building } from '../../types';
+import { costValue } from './budget';
+import type { EconCtx } from './ctx';
+import {
+  CITIZEN_FOOD_MARGIN,
+  CITIZENS_EARLY,
+  CITIZENS_MIN,
+  EXTRA_QUEUE,
+  GOVERNOR_BY_PHASE,
+  MILITARY_FIRST,
+  MILITARY_RESERVE,
+  MILITARY_OVER,
+  SPARE_CITIZENS,
+  TOGGLE_GAP,
+  WALL_CREW,
+  WONDER_BUILDERS,
+} from './tuning';
+import { roleOf, unitDef as unitType } from './view';
+
+/** Every military line, for upgrades of lines the military did not name. */
+const LINES: readonly UnitLine[] = ['spear', 'shock', 'archers', 'gunpowder', 'lightCav', 'heavyCav', 'siege', 'artillery'];
+/** Line upgrades: squads of the line in the field, and bank totals (spending value) for the first wish and for any line. */
+const UPGRADE_SQUADS = 2;
+const UPGRADE_FIRST = 1200;
+const UPGRADE_RICH = 2500;
+/** Wealth kept over the next age's price before repeat trains units that cost wealth (before the Medieval age). */
+const AGE_WEALTH_MARGIN = 100;
+
+export class People {
+  /** Building id: sim time its repeat was last changed (no flapping). */
+  private readonly toggled = new Map<number, number>();
+
+  /** The governor's preset by phase (raiders lean military while building up). */
+  governor(ctx: EconCtx): void {
+    const phase = ctx.board.phase;
+    let want = GOVERNOR_BY_PHASE[phase] ?? 'balanced';
+    if (phase === 'build' && ctx.personality.style === 'raider') want = 'military';
+    if (ctx.ps.governor === want || !ctx.canIssue) return;
+    ctx.issue({ kind: 'setGovernor', player: ctx.player, focus: want, weights: null });
+  }
+
+  /** Citizens on repeat at the capital (or the first other Town Hall) while below the wanted count. */
+  citizens(ctx: EconCtx): void {
+    const view = ctx.view;
+    // The capital's Town Hall, or the first other one standing.
+    let hall: Building | null = null;
+    for (let i = 0; i < view.count && hall === null; i++) {
+      const h = view.cities[i]!.hall;
+      if (h !== null && h.state === 'done') hall = h;
+    }
+    if (hall === null) return;
+    const ps = ctx.ps;
+    // Work there is: gather slots, builders for sites, and the crews of a wall ring and a wonder.
+    const jobs = view.gatherSlots + SPARE_CITIZENS + 2 * view.sites + (view.pieceSites > 0 ? WALL_CREW : 0) + (view.wonderSites > 0 ? WONDER_BUILDERS : 0);
+    const target = Math.max(CITIZENS_MIN, Math.min(Math.round(ps.popCap * ctx.citizenShare()), jobs));
+    const have = view.citizens + view.queuedCitizens;
+    const bank = ctx.bank;
+    const early = view.citizens < CITIZENS_EARLY;
+    const type = view.citizenType;
+    const on = hall.repeat === type;
+    // Start with food to spare beyond the savings; stop once training eats into them (no flapping
+    // between). The first citizens ignore savings, but not a merchant waiting on its price.
+    const food = bank.res.food - bank.keep.food;
+    const fed = (early && !ctx.merchantWaits) || (on ? food >= 0 : food >= CITIZEN_FOOD_MARGIN);
+    const want = have < target && fed && ps.pop < ps.popCap;
+    if (want && !on) this.setRepeat(ctx, hall, type);
+    else if (!want && on) this.setRepeat(ctx, hall, null);
+  }
+
+  /** The military's wanted lines on repeat at each training building, within its share of spending. */
+  military(ctx: EconCtx): void {
+    const view = ctx.view;
+    const board = ctx.board;
+    const urgent = board.phase === 'defend' || board.threat !== null;
+    const share = board.militaryShare;
+    const spent = ctx.spend.share;
+    for (let i = 0; i < view.trainers.length; i++) {
+      if (!ctx.canIssue) return;
+      const b = view.trainers[i]!;
+      const typeId = this.lineFor(ctx, b, urgent);
+      // Japan puts more money into cavalry (its raids).
+      const allow = share + (b.type === 'stable' ? ctx.personality.raidShare * 0.5 : 0);
+      const under = urgent || spent < allow;
+      const over = !urgent && spent > allow + MILITARY_OVER;
+      // A merchant waiting on its price (the steady wealth) goes first unless the land is attacked:
+      // repeat would take every coin as it comes in.
+      const yieldTo = ctx.merchantWaits && !urgent;
+      if (typeId !== null && under && share > 0 && !yieldTo && ctx.bank.has(unitType(typeId)!.cost)) {
+        if (b.repeat !== typeId) this.setRepeat(ctx, b, typeId);
+        continue;
+      }
+      const cur = b.repeat;
+      if (cur === null || roleOf(cur) !== 'military') continue;
+      // A unit that costs wealth stops while the next age waits for it (lineFor left it out).
+      const short = cur !== typeId && !urgent && ageWealthShort(ctx, unitType(cur)?.cost ?? {});
+      if (typeId === null || over || share <= 0 || short || yieldTo) this.setRepeat(ctx, b, null);
+    }
+  }
+
+  /**
+   * While the military spends less than its share, hold back the price of a couple of squads of its
+   * first wanted line, so buildings and research leave that to the training buildings' repeat.
+   */
+  reserve(ctx: EconCtx): void {
+    const board = ctx.board;
+    if (board.militaryShare <= 0 || board.wantLines.length === 0) return;
+    const urgent = board.phase === 'defend' || board.threat !== null;
+    if (!urgent && ctx.spend.share >= board.militaryShare) return;
+    const trainers = ctx.view.trainers;
+    for (let i = 0; i < trainers.length; i++) {
+      const typeId = this.lineFor(ctx, trainers[i]!, urgent);
+      if (typeId === null) continue;
+      ctx.bank.keepBack(unitType(typeId)!.cost, MILITARY_RESERVE);
+      return;
+    }
+  }
+
+  /** The extra units the military asks for: each id as many times as it is listed (alive plus queued). */
+  extras(ctx: EconCtx): void {
+    const list = ctx.board.wantUnits;
+    const world = ctx.world;
+    const urgent = ctx.board.phase === 'defend' || ctx.board.threat !== null || ctx.board.militaryShare >= MILITARY_FIRST;
+    let made = 0;
+    for (let i = 0; i < list.length && made < 2; i++) {
+      if (!ctx.canIssue) return;
+      const id = list[i]!;
+      if (list.indexOf(id) !== i) continue;
+      const type = unitType(id);
+      if (type === undefined) continue;
+      let want = 0;
+      for (let k = i; k < list.length; k++) if (list[k] === id) want++;
+      if (unitsAliveOrQueued(world, ctx.player, id) >= want) continue;
+      // A legion's first general comes before the savings (play-test round 8: the testudo forms only near him).
+      const first = type.special === 'general' && ctx.personality.style === 'legion' && unitsAliveOrQueued(world, ctx.player, id) === 0;
+      if (!(urgent || first ? ctx.bank.has(type.cost) : ctx.bank.fits(type.cost))) continue;
+      const at = this.trainerFor(ctx, id);
+      if (at === null) continue;
+      if (ctx.issue({ kind: 'train', player: ctx.player, building: at.id, typeId: id, count: 1 })) {
+        ctx.bank.take(type.cost);
+        made++;
+      }
+    }
+  }
+
+  /**
+   * One line upgrade per think, for lines with squads in the field: the military's lines first, the
+   * rest when rich. A line with no squads yet is upgraded only when it is the military's first wish and
+   * the bank is comfortable (training it then makes the new unit).
+   */
+  upgrades(ctx: EconCtx): void {
+    if (!ctx.canIssue) return;
+    const board = ctx.board;
+    const rich = ctx.bank.total > UPGRADE_RICH;
+    const under = ctx.spend.share < board.militaryShare + 0.1;
+    if (!under && !rich) return;
+    const lines = board.wantLines;
+    const fielded = ctx.view.lineSquads;
+    for (let i = 0; i < lines.length + LINES.length; i++) {
+      const line = (i < lines.length ? lines[i]! : LINES[i - lines.length]!) as UnitLine;
+      if (i >= lines.length && (!rich || lines.includes(line))) continue;
+      const have = fielded[line] ?? 0;
+      // A line with no squads in the field only when it is the military's first wish.
+      if (have < UPGRADE_SQUADS && !(i === 0 && lines.length > 0 && ctx.bank.total > UPGRADE_FIRST)) continue;
+      const offer = lineUpgradeFor(ctx.world, ctx.player, line);
+      if (offer === null || !ctx.bank.fits(offer.cost)) continue;
+      // Play-test round 12: researched at a building that trains the line (none free, or already running: skip).
+      const at = lineUpgradeSite(ctx.world, ctx.player, line);
+      if (typeof at === 'string') continue;
+      if (ctx.slip()) return;
+      if (ctx.issue({ kind: 'upgradeLine', player: ctx.player, line, building: at.id })) {
+        ctx.bank.take(offer.cost);
+        ctx.spend.mil += costValue(offer.cost);
+      }
+      return;
+    }
+  }
+
+  /** A caravan for each route with none (cheap, and the steady wealth): before the savings of lesser wants. */
+  caravans(ctx: EconCtx): void {
+    const view = ctx.view;
+    if (view.routesMissing <= view.queuedCaravans || view.markets.length === 0 || !ctx.canIssue) return;
+    const type = unitType(view.caravanType);
+    const at = shortestQueue(view.markets);
+    if (type === undefined || at === null || !ctx.bank.has(type.cost) || trainProblem(ctx.world, at, type.id) !== '') return;
+    if (ctx.issue({ kind: 'train', player: ctx.player, building: at.id, typeId: type.id, count: 1 })) ctx.bank.take(type.cost);
+  }
+
+  /**
+   * Scholars on repeat at each university up to SCHOLAR.perBuilding (play-test round 14: per building,
+   * and they take no population, so the cap does not hold them back).
+   */
+  scholars(ctx: EconCtx): void {
+    const view = ctx.view;
+    const type = unitType(view.scholarType);
+    if (type === undefined) return;
+    for (let i = 0; i < view.universities.length; i++) {
+      const uni = view.universities[i]!;
+      const full = scholarsOfBuilding(ctx.world, uni) >= SCHOLAR.perBuilding;
+      const want = !full && ctx.bank.fits(type.cost);
+      if (want && uni.repeat !== type.id) this.setRepeat(ctx, uni, type.id);
+      else if (full && uni.repeat === type.id) this.setRepeat(ctx, uni, null);
+    }
+  }
+
+  /**
+   * The first wanted line `b` can train now (its current unit), or null. Unless `urgent`, a unit that
+   * costs wealth is left out while the next age's wealth is short (before the Medieval age).
+   */
+  private lineFor(ctx: EconCtx, b: Building, urgent: boolean): string | null {
+    const lines = ctx.board.wantLines;
+    const ps = ctx.ps;
+    for (let i = 0; i < lines.length; i++) {
+      const id = ps.lineUnit[lines[i] as UnitLine];
+      if (id === undefined) continue;
+      if (!urgent && ageWealthShort(ctx, unitType(id)!.cost)) continue;
+      if (trainProblem(ctx.world, b, id) === '') return id;
+    }
+    return null;
+  }
+
+  /** A finished own building that can train `id` now, with the shortest queue (at most EXTRA_QUEUE waiting). */
+  private trainerFor(ctx: EconCtx, id: string): Building | null {
+    const list = ctx.world.buildings;
+    let best: Building | null = null;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i]!;
+      if (b.owner !== ctx.player || b.state !== 'done' || b.queue.length > EXTRA_QUEUE) continue;
+      if (best !== null && b.queue.length >= best.queue.length) continue;
+      const def = BUILDINGS[b.type];
+      if (def.trainsLines.length === 0 && def.trainsRoles.length === 0) continue;
+      if (trainProblem(ctx.world, b, id) !== '') continue;
+      best = b;
+    }
+    return best;
+  }
+
+  private setRepeat(ctx: EconCtx, b: Building, typeId: string | null): void {
+    const last = this.toggled.get(b.id) ?? -Infinity;
+    if (ctx.time - last < TOGGLE_GAP || !ctx.canIssue) return;
+    if (ctx.issue({ kind: 'setRepeat', player: ctx.player, building: b.id, typeId })) this.toggled.set(b.id, ctx.time);
+  }
+}
+
+/**
+ * Before the Medieval age wealth comes in slowly and the next age needs it: true when spending `cost`'s
+ * wealth would leave less than that age's wealth and a margin (the military's rule for its extras).
+ */
+function ageWealthShort(ctx: EconCtx, cost: Cost): boolean {
+  const w = cost.wealth ?? 0;
+  if (w <= 0) return false;
+  const age = ctx.ps.age;
+  if (age >= 3 || age >= Math.min(LAST_AGE, ctx.world.rules.lastAge)) return false;
+  const need = ageDef(age + 1).cost.wealth ?? 0;
+  return ctx.bank.res.wealth - w < need + AGE_WEALTH_MARGIN;
+}
+
+function shortestQueue(list: readonly Building[]): Building | null {
+  let best: Building | null = null;
+  for (let i = 0; i < list.length; i++) if (best === null || list[i]!.queue.length < best.queue.length) best = list[i]!;
+  return best;
+}

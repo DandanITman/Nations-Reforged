@@ -1,0 +1,314 @@
+/* Objectives UI (milestone 7, docs/TECH.md section 26.6): the objective card in the bottom strip, and the
+   relic strip and the countdown and event banners at the top centre. */
+
+/* ---- Objective card ---- */
+.rw-objpanel .rw-obj-info {
+  width: 232px;
+}
+.rw-objpanel .rw-binfo-head .rw-x {
+  align-self: flex-start;
+}
+.rw-objpanel .rw-binfo-title {
+  flex: 1;
+}
+.rw-obj-name {
+  cursor: pointer;
+}
+.rw-obj-name:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+  text-underline-offset: 2px;
+}
+.rw-obj-tag {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(95, 202, 106, 0.16);
+  color: var(--rw-good);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.rw-obj-tag.rw-obj-spent {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--rw-muted);
+}
+.rw-obj-holder {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.rw-obj-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8a8f96;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.rw-obj-dot.none {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--rw-muted);
+}
+.rw-obj-capture .rw-pbar-fill {
+  transition: width 100ms linear, background-color 200ms ease;
+}
+.rw-obj-gives {
+  width: 212px;
+}
+.rw-obj-line {
+  position: relative;
+  padding-left: 11px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.rw-obj-line::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 6px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--rw-accent);
+}
+.rw-obj-unit {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 3px;
+  font-size: 12px;
+}
+.rw-obj-unit .rw-tbtn-icon {
+  margin: 0;
+}
+.rw-obj-unit-name {
+  font-weight: 600;
+}
+.rw-obj-quest {
+  width: 170px;
+}
+.rw-obj-quest-text {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rw-obj-ages {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1px 10px;
+  font-size: 11.5px;
+}
+.rw-obj-age {
+  color: var(--rw-muted);
+  white-space: nowrap;
+}
+.rw-obj-age-val {
+  font-variant-numeric: tabular-nums;
+}
+.rw-obj-age.now {
+  color: var(--rw-accent);
+  font-weight: 700;
+}
+.rw-obj-side {
+  width: 176px;
+}
+.rw-obj-btn {
+  width: 100%;
+  box-sizing: border-box;
+}
+.rw-obj-btn .rw-bico {
+  color: var(--rw-player, #d7dde4);
+}
+.rw-obj-reason,
+.rw-obj-note {
+  font-size: 11px;
+  line-height: 1.3;
+}
+.rw-obj-reason {
+  color: var(--rw-warn);
+}
+/* A refused click lights the reason up instead of repeating it. */
+.rw-obj-reason.deny {
+  color: var(--rw-bad);
+  font-weight: 600;
+  animation: rw-deny 260ms ease-in-out;
+}
+.rw-obj-note {
+  color: var(--rw-bad);
+  font-weight: 600;
+}
+.rw-obj-note.good {
+  color: var(--rw-good);
+}
+.rw-obj-reason[hidden],
+.rw-obj-note[hidden],
+.rw-objpanel .rw-binfo-row[hidden] {
+  display: none;
+}
+
+/* ---- Top centre: relic strip and banners ---- */
+#ui > .rw-obj-top {
+  pointer-events: none;
+}
+.rw-obj-top {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 520px;
+  max-width: calc(100% - 2 * 330px);
+  min-width: 280px;
+}
+.rw-obj-banners {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.rw-obj-banner {
+  --rw-tone: var(--rw-calm);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 5px 16px 7px;
+  border-top: 3px solid var(--rw-tone);
+  background: var(--rw-panel-strong);
+  text-align: center;
+  animation: rw-obj-in 200ms ease-out;
+}
+.rw-obj-banner[hidden],
+.rw-obj-banner-hint[hidden],
+.rw-obj-relics[hidden] {
+  display: none;
+}
+.rw-obj-banner[data-tone="good"] {
+  --rw-tone: var(--rw-good);
+}
+.rw-obj-banner[data-tone="warn"] {
+  --rw-tone: var(--rw-warn);
+}
+.rw-obj-banner[data-tone="bad"] {
+  --rw-tone: var(--rw-bad);
+  background: rgba(60, 18, 16, 0.92);
+}
+.rw-obj-banner.rw-obj-jump {
+  cursor: pointer;
+}
+.rw-obj-banner.rw-obj-jump:hover {
+  filter: brightness(1.18);
+}
+.rw-obj-banner-title {
+  color: var(--rw-tone);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.rw-obj-banner-text {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rw-obj-banner-hint {
+  color: var(--rw-muted);
+  font-size: 11.5px;
+}
+@keyframes rw-obj-in {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.rw-obj-relics {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  font-size: 11px;
+}
+.rw-obj-relics-label {
+  color: var(--rw-muted);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.rw-obj-relic-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rw-obj-relic {
+  --rw-dot: #f3dc8c;
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--rw-dot);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.rw-obj-relic.housed {
+  background: var(--rw-dot);
+}
+.rw-obj-relic.ground {
+  opacity: 0.8;
+}
+.rw-obj-relics-count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Icon round: painted icons (src/ui/iconFiles.ts) ---- */
+/* A greyed button greys its painted icon too (currentColor no longer reaches it). */
+.rw-obj-btn.off img.rw-picon {
+  filter: grayscale(1) brightness(0.7);
+}
+/* A relic dot with its painted icon: a larger ring round the picture, filled softly while housed. */
+.rw-obj-relic[data-pic] {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  padding: 1px;
+  border-width: 2px;
+}
+.rw-obj-relic[data-pic].housed {
+  background: color-mix(in srgb, var(--rw-dot) 45%, transparent);
+}
+.rw-obj-relic[data-pic].ground {
+  border-style: dashed;
+}
+.rw-obj-relics-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rw-obj-relics-ico {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.rw-obj-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rw-obj-banner-ico {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}

@@ -1,0 +1,106 @@
+// Time controls (docs/TECH.md section 28.2, GDD 17): small top right buttons for the game menu, pause
+// and speed; the "Paused" banner; the FPS readout when the setting asks for it; a short note under the
+// buttons when the game was saved (TECH 17).
+
+import { el, isolatePointer, setText } from '../ui/dom';
+import { iconOr } from '../ui/iconFiles';
+import { SPEEDS, speedLabel, type SimClock } from './clock';
+
+const svg = (body: string): string =>
+  `<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}</svg>`;
+
+// Painted icons (hud/*.png) where the files exist, else the inline SVGs.
+const MENU_ICON = iconOr('hud', 'menu', svg('<path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="#d6dbe1" stroke-width="1.5" stroke-linecap="round" fill="none"/>'));
+const PAUSE_ICON = iconOr('hud', 'pause', svg('<rect x="4" y="3.5" width="2.6" height="9" rx="0.6" fill="#d6dbe1"/><rect x="9.4" y="3.5" width="2.6" height="9" rx="0.6" fill="#d6dbe1"/>'));
+const PLAY_ICON = iconOr('hud', 'play', svg('<path d="M5 3.4v9.2l7.4-4.6z" fill="#f0c75e"/>'));
+const SLOWER_ICON = iconOr('hud', 'slower', svg('<path d="M3.5 8h9" stroke="#d6dbe1" stroke-width="1.6" stroke-linecap="round"/>'));
+const FASTER_ICON = iconOr('hud', 'faster', svg('<path d="M3.5 8h9M8 3.5v9" stroke="#d6dbe1" stroke-width="1.6" stroke-linecap="round"/>'));
+
+/** How long a flash note shows (ms). */
+const NOTE_MS = 2500;
+
+export interface TimeControlsDeps {
+  togglePause(): void;
+  stepSpeed(dir: 1 | -1): void;
+  openMenu(): void;
+}
+
+function iconButton(icon: string, title: string, onClick: () => void): HTMLButtonElement {
+  const b = el('button', 'rw-time-btn');
+  b.type = 'button';
+  b.tabIndex = -1;
+  b.title = title;
+  b.innerHTML = icon;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+export class TimeControls {
+  readonly root: HTMLDivElement;
+  private readonly pauseBtn: HTMLButtonElement;
+  private readonly slower: HTMLButtonElement;
+  private readonly faster: HTMLButtonElement;
+  private readonly speed: HTMLSpanElement;
+  private readonly banner: HTMLDivElement;
+  private readonly fps: HTMLDivElement;
+  private readonly note: HTMLDivElement;
+  private noteTimer: ReturnType<typeof setTimeout> | undefined;
+  private shownPaused: boolean | null = null;
+  private shownSpeed = -1;
+
+  constructor(parent: HTMLElement, deps: TimeControlsDeps) {
+    this.root = el('div', 'rw-panel rw-time');
+    const menu = iconButton(MENU_ICON, 'Game menu (Escape)', () => deps.openMenu());
+    this.pauseBtn = iconButton(PAUSE_ICON, 'Pause (P)', () => deps.togglePause());
+    this.slower = iconButton(SLOWER_ICON, 'Slower (-)', () => deps.stepSpeed(-1));
+    this.faster = iconButton(FASTER_ICON, 'Faster (+)', () => deps.stepSpeed(1));
+    this.speed = el('span', 'rw-time-speed', '1x');
+    this.speed.title = 'Game speed';
+    this.root.append(menu, el('span', 'rw-time-sep'), this.pauseBtn, this.slower, this.speed, this.faster);
+    isolatePointer(this.root);
+
+    this.banner = el('div', 'rw-paused', 'Paused');
+    this.banner.hidden = true;
+    this.fps = el('div', 'rw-panel rw-fps');
+    this.fps.hidden = true;
+    this.note = el('div', 'rw-panel rw-time-note');
+    this.note.hidden = true;
+    parent.append(this.root, this.banner, this.fps, this.note);
+  }
+
+  /** A short note under the controls for a moment ("Game saved", "Autosaved"). */
+  flash(text: string, ms = NOTE_MS): void {
+    setText(this.note, text);
+    this.note.hidden = false;
+    if (this.noteTimer !== undefined) clearTimeout(this.noteTimer);
+    this.noteTimer = setTimeout(() => {
+      this.noteTimer = undefined;
+      this.note.hidden = true;
+    }, ms);
+  }
+
+  /** Reflect the clock (cheap when nothing changed). */
+  sync(clock: SimClock): void {
+    if (clock.paused !== this.shownPaused) {
+      this.shownPaused = clock.paused;
+      this.pauseBtn.innerHTML = clock.paused ? PLAY_ICON : PAUSE_ICON;
+      this.pauseBtn.title = clock.paused ? 'Resume (P)' : 'Pause (P)';
+      this.pauseBtn.classList.toggle('on', clock.paused);
+      this.banner.hidden = !clock.paused;
+    }
+    if (clock.speed !== this.shownSpeed) {
+      this.shownSpeed = clock.speed;
+      setText(this.speed, speedLabel(clock.speed));
+      this.speed.classList.toggle('fast', clock.speed > 1);
+      this.speed.classList.toggle('slow', clock.speed < 1);
+      this.slower.disabled = clock.speed <= SPEEDS[0]!;
+      this.faster.disabled = clock.speed >= SPEEDS[SPEEDS.length - 1]!;
+    }
+  }
+
+  /** The FPS readout (hidden when `show` is false). */
+  setFps(show: boolean, fps: number): void {
+    if (this.fps.hidden === show) this.fps.hidden = !show;
+    if (show) setText(this.fps, `${Math.round(fps)} fps`);
+  }
+}

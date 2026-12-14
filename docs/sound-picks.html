@@ -1,0 +1,1627 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound Picks</title>
+<style>
+:root {
+  --bg: #f6f4ef; --panel: #ffffff; --ink: #1d1c1a; --muted: #5f5b54; --line: #dcd7cc;
+  --accent: #8a4b14; --accent-ink: #ffffff; --pick: #fff3df;
+  --cc0: #1f7a3a; --ccby: #9a6400; --site: #2b5f9e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15140f; --panel: #1f1d18; --ink: #ece7dc; --muted: #a9a294; --line: #37342c;
+    --accent: #e0a15a; --accent-ink: #1a1408; --pick: #2c2516;
+    --cc0: #5fc47c; --ccby: #e3b04b; --site: #79a8e8;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15140f; --panel: #1f1d18; --ink: #ece7dc; --muted: #a9a294; --line: #37342c;
+  --accent: #e0a15a; --accent-ink: #1a1408; --pick: #2c2516;
+  --cc0: #5fc47c; --ccby: #e3b04b; --site: #79a8e8;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.bar { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.bar h1 { font-size: 17px; margin: 0 auto 0 0; }
+.bar .count { color: var(--muted); }
+button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+.intro { color: var(--muted); max-width: 820px; }
+.intro b { color: var(--ink); }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 6px; }
+nav.toc a { text-decoration: none; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+nav.toc a span { color: var(--muted); }
+section { margin-top: 28px; scroll-margin-top: 64px; }
+header.cat h2 { margin: 0 0 4px; font-size: 20px; }
+header.cat p { margin: 2px 0; max-width: 900px; }
+.game { color: var(--ink); }
+.found { color: var(--muted); font-size: 13px; }
+code { background: var(--pick); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.card.on { background: var(--pick); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.card h3 { margin: 0; font-size: 15px; }
+.card p { margin: 0; }
+.pick { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--muted); }
+.pick input { width: 18px; height: 18px; accent-color: var(--accent); }
+.pid { font-family: ui-monospace, Consolas, monospace; }
+.desc { font-size: 14px; }
+audio { width: 100%; height: 36px; }
+.nopreview { font-size: 13px; color: var(--muted); border: 1px dashed var(--line); border-radius: 8px; padding: 8px; }
+.meta { font-size: 13px; color: var(--muted); }
+.badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; }
+.badge.cc0 { color: var(--cc0); }
+.badge.ccby { color: var(--ccby); }
+.badge.site { color: var(--site); }
+.credit { font-size: 12px; color: var(--muted); word-break: break-word; }
+.notes { font-size: 13px; color: var(--muted); }
+.src { font-size: 13px; color: var(--accent); margin-top: auto; }
+dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; width: min(640px, 92vw); }
+dialog textarea { width: 100%; height: 220px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; font: 13px ui-monospace, Consolas, monospace; }
+.legend { font-size: 13px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>Sound picks for Nations Reforged</h1>
+  <span class="count" id="count">0 ticked</span>
+  <button id="clear">Clear</button>
+  <button class="primary" id="copy">Copy my picks</button>
+</div>
+<main>
+<p class="intro">Each card is one free sound. Press play to hear the preview, tick the ones you like, then press <b>Copy my picks</b> and paste the text back to Claude. Nothing goes in the game until you approve it. Your ticks are kept in this browser if you close the page. 127 picks in 23 groups, checked 2026-10-28: every source page and licence was read, and every preview link answered.</p>
+<p class="legend"><span class="badge cc0">CC0</span> free, no credit needed <span class="badge ccby">CC-BY</span> free, credit line needed in the game credits <span class="badge site">Mixkit licence</span> free in a game, no credit, do not resell the raw file</p>
+<nav class="toc"><a href="#build-done">Building complete <span>9</span></a><a href="#build-hammer">Building placed / construction hammering <span>8</span></a><a href="#sword-sword">Sword on sword cling <span>6</span></a><a href="#sword-armour">Sword on armour clang <span>5</span></a><a href="#sword-shield">Sword on shield / shield bash <span>5</span></a><a href="#flesh-hit">Flesh hit and stab <span>6</span></a><a href="#bow-release">Bow release <span>6</span></a><a href="#arrow-flyby">Arrow flyby whoosh <span>5</span></a><a href="#arrow-volley">Arrow volley (many arrows) <span>5</span></a><a href="#arrow-flesh">Arrow hits flesh <span>5</span></a><a href="#arrow-shield">Arrow hits wooden shield <span>5</span></a><a href="#arrow-ground">Arrow hits ground or wood <span>5</span></a><a href="#musket">Musket single and volley <span>6</span></a><a href="#cannon-fire">Cannon fire <span>5</span></a><a href="#cannon-ground">Cannonball impact on ground <span>4</span></a><a href="#cannon-wall">Cannonball on stone wall <span>4</span></a><a href="#collapse">Wall or building collapse <span>6</span></a><a href="#war-cry">Charge war cry / battle yell (group) <span>5</span></a><a href="#soldier-yell">Single soldier yell <span>6</span></a><a href="#death-scream">Death scream <span>5</span></a><a href="#groan">Wounded groan <span>5</span></a><a href="#battle-ambience">Battle crowd ambience loop <span>5</span></a><a href="#horse-gallop">Horse gallop charge <span>6</span></a></nav>
+<section id="build-done">
+  <header class="cat">
+    <h2>Building complete</h2>
+    <p class="game">Game sound: <code>chime</code>. Replaces the chime when one of your buildings finishes. Ideal: one final hammer blow, then a short horn or bell. Tick a hammer below and a horn or bell here and they can be joined into one file.</p>
+    <p class="found">Hard: no free 1 to 3 s medieval &quot;construction finished&quot; sting exists. These are brass stings, horns and bells to trim or join to a hammer blow.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="build-done-1" data-name="Tada Fanfare A" data-cat="build-done">
+  <label class="pick"><input type="checkbox" value="build-done-1"><span class="pid">build-done-1</span></label>
+  <h3>Tada Fanfare A</h3>
+  <p class="desc">Short royal brass &#x27;ta-da&#x27; trumpet sting, bright and clean.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/397/397355_4284968-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by plasterbrain</span> · 1.7 s · 41 KB</p>
+  
+  <p class="notes">Best fit for length. 3 variants in different keys: F (397354) and G (397353). Orchestral sample library, not a live recording.</p>
+  <a class="src" href="https://freesound.org/people/plasterbrain/sounds/397355/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-done-2" data-name="Successful horns fanfare" data-cat="build-done">
+  <label class="pick"><input type="checkbox" value="build-done-2"><span class="pid">build-done-2</span></label>
+  <h3>Successful horns fanfare</h3>
+  <p class="desc">Short success fanfare played on horns.</p>
+  <audio controls preload="none" src="https://assets.mixkit.co/active_storage/sfx/722/722-preview.mp3"></audio>
+  <p class="meta"><span class="badge site">Mixkit licence</span> <span class="author">by Mixkit</span> · 3 s · 93 KB</p>
+  
+  <p class="notes">Mixkit id 722 on the horn and fanfare pages.</p>
+  <a class="src" href="https://mixkit.co/free-sound-effects/horn/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-done-3" data-name="WinBrass" data-cat="build-done">
+  <label class="pick"><input type="checkbox" value="build-done-3"><span class="pid">build-done-3</span></label>
+  <h3>WinBrass</h3>
+  <p class="desc">Short brass and trombone &#x27;job well done&#x27; jingle for the end of a game action.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/521/521639_7724198-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Fupicat</span> · 3.8 s · 62 KB</p>
+  
+  <p class="notes">Sister sound WinHarpsichord (521642, 3.8 s, CC0, tagged medieval).</p>
+  <a class="src" href="https://freesound.org/people/Fupicat/sounds/521639/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-done-4" data-name="Battle horn 1" data-cat="build-done">
+  <label class="pick"><input type="checkbox" value="build-done-4"><span class="pid">build-done-4</span></label>
+  <h3>Battle horn 1</h3>
+  <p class="desc">A war horn blown once, with echo. Good to play after a final hammer blow.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/392/392180_4478330-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by kirmm</span> · 4.8 s · 111 KB</p>
+  
+  <p class="notes">Real horn recording. Trim the echo tail to about 2 s.</p>
+  <a class="src" href="https://freesound.org/people/kirmm/sounds/392180/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-done-5" data-name="Medieval battle horn" data-cat="build-done">
+  <label class="pick"><input type="checkbox" value="build-done-5"><span class="pid">build-done-5</span></label>
+  <h3>Medieval battle horn</h3>
+  <p class="desc">Single medieval battle horn call.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/175/175946_2542588-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by freefire66</span> · 4.5 s · 102 KB</p>
+  
+  <p class="notes">Could also serve as the army horn.</p>
+  <a class="src" href="https://freesound.org/people/freefire66/sounds/175946/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-done-6" data-name="Tollbell" data-cat="build-done">
+  <label class="pick"><input type="checkbox" value="build-done-6"><span class="pid">build-done-6</span></label>
+  <h3>Tollbell</h3>
+  <p class="desc">One deep toll-bell strike with a long ring.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/118/118840_796067-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by daytripper</span> · 4.0 s · 91 KB</p>
+  
+  <p class="notes">Bell to play after a hammer blow. Alternative: egomassive &#x27;Bell.ogg&#x27; (536731, 4.6 s, CC0).</p>
+  <a class="src" href="https://freesound.org/people/daytripper/sounds/118840/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-done-7" data-name="Medieval Fanfare (2 trumpets)" data-cat="build-done">
+  <label class="pick"><input type="checkbox" value="build-done-7"><span class="pid">build-done-7</span></label>
+  <h3>Medieval Fanfare (2 trumpets)</h3>
+  <p class="desc">Real two-trumpet medieval fanfare written for a stage play.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/26/26198_145749-hq.mp3"></audio>
+  <p class="meta"><span class="badge ccby">CC-BY 3.0</span> <span class="author">by tobyk</span> · 7.1 s · 121 KB</p>
+  <p class="credit"><b>Credit line:</b> &quot;Medieval Fanfare.aiff&quot; by tobyk (https://freesound.org/s/26198/), licensed under CC BY 3.0</p>
+  <p class="notes">Most authentic, but long. Trim to the first 2 or 3 s.</p>
+  <a class="src" href="https://freesound.org/people/tobyk/sounds/26198/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-done-8" data-name="Grand brass fanfare" data-cat="build-done">
+  <label class="pick"><input type="checkbox" value="build-done-8"><span class="pid">build-done-8</span></label>
+  <h3>Grand brass fanfare</h3>
+  <p class="desc">Short grand orchestral brass fanfare.</p>
+  <audio controls preload="none" src="https://assets.mixkit.co/active_storage/sfx/631/631-preview.mp3"></audio>
+  <p class="meta"><span class="badge site">Mixkit licence</span> <span class="author">by Mixkit</span> · 5 s · 164 KB</p>
+  
+  <p class="notes">Related: &#x27;Orchestra triumphant trumpets&#x27; id 2285 (4 s), &#x27;Medieval show fanfare announcement&#x27; id 226 (8 s).</p>
+  <a class="src" href="https://mixkit.co/free-sound-effects/fanfare/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-done-9" data-name="Trumpet Fanfare (royal entrance)" data-cat="build-done">
+  <label class="pick"><input type="checkbox" value="build-done-9"><span class="pid">build-done-9</span></label>
+  <h3>Trumpet Fanfare (royal entrance)</h3>
+  <p class="desc">Trumpet fanfare for a royal entrance.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/350/350428_4557960-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by bevibeldesign</span> · 8.7 s · 195 KB</p>
+  
+  <p class="notes">Long. Use the first phrase, or keep it for a bigger event like age-up.</p>
+  <a class="src" href="https://freesound.org/people/bevibeldesign/sounds/350428/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="build-hammer">
+  <header class="cat">
+    <h2>Building placed / construction hammering</h2>
+    <p class="game">Game sound: <code>hammer, buildPlace (new)</code>. hammer: the work blows while builders work. buildPlace: one thump when you place a building (silent today).</p>
+    <p class="found">Easy: many real recordings.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="build-hammer-1" data-name="Metal medieval construction" data-cat="build-hammer">
+  <label class="pick"><input type="checkbox" value="build-hammer-1"><span class="pid">build-hammer-1</span></label>
+  <h3>Metal medieval construction</h3>
+  <p class="desc">Single construction knock: metal tool on wood.</p>
+  <audio controls preload="none" src="https://assets.mixkit.co/active_storage/sfx/818/818-preview.mp3"></audio>
+  <p class="meta"><span class="badge site">Mixkit licence</span> <span class="author">by Mixkit</span> · 1 s · 38 KB</p>
+  
+  <p class="notes">Good &#x27;building placed&#x27; thud or final blow. Also id 830 &#x27;Hammer hit on wood&#x27; (1 s).</p>
+  <a class="src" href="https://mixkit.co/free-sound-effects/construction/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-hammer-2" data-name="Hammering or knocking" data-cat="build-hammer">
+  <label class="pick"><input type="checkbox" value="build-hammer-2"><span class="pid">build-hammer-2</span></label>
+  <h3>Hammering or knocking</h3>
+  <p class="desc">Short burst of a hammer knocking a nail into wood.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/202/202231_3725006-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by deraj</span> · 2.5 s · 59 KB</p>
+  
+  <p class="notes">Cut into single blows.</p>
+  <a class="src" href="https://freesound.org/people/deraj/sounds/202231/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-hammer-3" data-name="Hammering nails into board" data-cat="build-hammer">
+  <label class="pick"><input type="checkbox" value="build-hammer-3"><span class="pid">build-hammer-3</span></label>
+  <h3>Hammering nails into board</h3>
+  <p class="desc">Real recording of nails hammered into a wooden board.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/207/207782_2046066-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Dvideoguy</span> · 4.5 s · 99 KB</p>
+  
+  <p class="notes">Cut into single blows.</p>
+  <a class="src" href="https://freesound.org/people/Dvideoguy/sounds/207782/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-hammer-4" data-name="Slow hammering on wood, outdoors" data-cat="build-hammer">
+  <label class="pick"><input type="checkbox" value="build-hammer-4"><span class="pid">build-hammer-4</span></label>
+  <h3>Slow hammering on wood, outdoors</h3>
+  <p class="desc">Slow metal-hammer blows on wood with light outdoor air behind.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/125/125531_2273305-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by krissyeliot</span> · 10.2 s · 221 KB</p>
+  
+  <p class="notes">Outdoor feel suits building sites. Cut single blows.</p>
+  <a class="src" href="https://freesound.org/people/krissyeliot/sounds/125531/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-hammer-5" data-name="Nail in wood (room)" data-cat="build-hammer">
+  <label class="pick"><input type="checkbox" value="build-hammer-5"><span class="pid">build-hammer-5</span></label>
+  <h3>Nail in wood (room)</h3>
+  <p class="desc">Someone hammering a nail into wood. Many blows.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/118/118341_1535323-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Julien_Matthey</span> · 25.6 s · 444 KB</p>
+  
+  <p class="notes">Indoor room sound. Cut into several variants.</p>
+  <a class="src" href="https://freesound.org/people/Julien_Matthey/sounds/118341/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-hammer-6" data-name="Steel on wood, single hit" data-cat="build-hammer">
+  <label class="pick"><input type="checkbox" value="build-hammer-6"><span class="pid">build-hammer-6</span></label>
+  <h3>Steel on wood, single hit</h3>
+  <p class="desc">One clean hammer hit on a tree stump, 24-bit 96 kHz.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/386/386226_1655965-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by ldezem</span> · 0.75 s · 14 KB</p>
+  
+  <p class="notes">Ideal final blow before a horn or bell.</p>
+  <a class="src" href="https://freesound.org/people/ldezem/sounds/386226/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-hammer-7" data-name="Sawing wood" data-cat="build-hammer">
+  <label class="pick"><input type="checkbox" value="build-hammer-7"><span class="pid">build-hammer-7</span></label>
+  <h3>Sawing wood</h3>
+  <p class="desc">Old hand saw sawing a piece of wood.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/118/118031_2122986-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by greggace</span> · 16 s · 78 KB</p>
+  
+  <p class="notes">Saw layer for the work sound.</p>
+  <a class="src" href="https://freesound.org/people/greggace/sounds/118031/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="build-hammer-8" data-name="100 CC0 metal and wood SFX (pack)" data-cat="build-hammer">
+  <label class="pick"><input type="checkbox" value="build-hammer-8"><span class="pid">build-hammer-8</span></label>
+  <h3>100 CC0 metal and wood SFX (pack)</h3>
+  <p class="desc">Pack of 100 metal and wood sounds, with wood and metal hammer hits.</p>
+  <p class="nopreview">No preview to play here. Listen on the source page.</p>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by rubberduck</span> · various · 2 MB zip</p>
+  
+  <p class="notes">Zip only, no single-file preview. Also Kenney &#x27;Impact Sounds&#x27; (CC0, 130 files): https://kenney.nl/assets/impact-sounds</p>
+  <a class="src" href="https://opengameart.org/content/100-cc0-metal-and-wood-sfx" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="sword-sword">
+  <header class="cat">
+    <h2>Sword on sword cling</h2>
+    <p class="game">Game sound: <code>clang</code>. A parried blow.</p>
+    <p class="found">Easy: one pack has 40 real swords.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="sword-sword-1" data-name="Real swords 10SWORD01" data-cat="sword-sword">
+  <label class="pick"><input type="checkbox" value="sword-sword-1"><span class="pid">sword-sword-1</span></label>
+  <h3>Real swords 10SWORD01</h3>
+  <p class="desc">Two real swords striking with a bright metal ring, recorded live.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/1/1464_1402-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by lostchocolatelab</span> · 0.54 s · 47 KB</p>
+  
+  <p class="notes">Part of the &#x27;Sword&#x27; pack with 40 variants (freesound.org/people/lostchocolatelab/packs/94/). Recorded at a fair: some crowd behind.</p>
+  <a class="src" href="https://freesound.org/people/lostchocolatelab/sounds/1464/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-sword-2" data-name="Sword Clash (Bird_man)" data-cat="sword-sword">
+  <label class="pick"><input type="checkbox" value="sword-sword-2"><span class="pid">sword-sword-2</span></label>
+  <h3>Sword Clash (Bird_man)</h3>
+  <p class="desc">Short single clash of two swords.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/275/275159_4745081-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Bird_man</span> · 0.55 s · 95 KB</p>
+  
+  <p class="notes">Single hit.</p>
+  <a class="src" href="https://freesound.org/people/Bird_man/sounds/275159/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-sword-3" data-name="Sword Clash (loudernoises)" data-cat="sword-sword">
+  <label class="pick"><input type="checkbox" value="sword-sword-3"><span class="pid">sword-sword-3</span></label>
+  <h3>Sword Clash (loudernoises)</h3>
+  <p class="desc">Two blades hitting each other, tight and punchy.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/334/334169_5859881-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by loudernoises</span> · 0.52 s · 89 KB</p>
+  
+  <p class="notes">Single hit, layered.</p>
+  <a class="src" href="https://freesound.org/people/loudernoises/sounds/334169/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-sword-4" data-name="Sword Hit (qubodup)" data-cat="sword-sword">
+  <label class="pick"><input type="checkbox" value="sword-sword-4"><span class="pid">sword-sword-4</span></label>
+  <h3>Sword Hit (qubodup)</h3>
+  <p class="desc">Strong but light sword-on-sword hit.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/442/442769_71257-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by qubodup</span> · 0.76 s · 132 KB</p>
+  
+  <p class="notes">Mix of several CC0 sounds.</p>
+  <a class="src" href="https://freesound.org/people/qubodup/sounds/442769/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-sword-5" data-name="Swords Clash HQ #2" data-cat="sword-sword">
+  <label class="pick"><input type="checkbox" value="sword-sword-5"><span class="pid">sword-sword-5</span></label>
+  <h3>Swords Clash HQ #2</h3>
+  <p class="desc">Stereo sword clash with a longer metallic ring.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/364/364530_3908740-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Christopherderp</span> · 1.87 s · 321 KB</p>
+  
+  <p class="notes">Longer tail: good for a hero duel, maybe too long for mass melee.</p>
+  <a class="src" href="https://freesound.org/people/Christopherderp/sounds/364530/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-sword-6" data-name="Machete vs. Spatula (18 hits)" data-cat="sword-sword">
+  <label class="pick"><input type="checkbox" value="sword-sword-6"><span class="pid">sword-sword-6</span></label>
+  <h3>Machete vs. Spatula (18 hits)</h3>
+  <p class="desc">Raw recordings of a spatula striking a machete: sharp metal clinks.</p>
+  <audio controls preload="none" src="https://opengameart.org/sites/default/files/machete_vs_spatula_1.wav"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by CYBERDEViL</span> · 144 KB</p>
+  
+  <p class="notes">18 variants, each its own WAV (machete_vs_spatula_1 to _18). Bigger set: &#x27;Medieval sound effects - Weapon impacts&#x27; (CC0, two 7z files of about 80 MB).</p>
+  <a class="src" href="https://opengameart.org/content/machete-vs-spatula" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="sword-armour">
+  <header class="cat">
+    <h2>Sword on armour clang</h2>
+    <p class="game">Game sound: <code>swordArmor (new)</code>. A blow stopped by armour. Plays the synth &quot;tick&quot; until a file is added.</p>
+    <p class="found">Medium: few true plate or mail hits.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="sword-armour-1" data-name="Real sword on armour 01ARMOR02" data-cat="sword-armour">
+  <label class="pick"><input type="checkbox" value="sword-armour-1"><span class="pid">sword-armour-1</span></label>
+  <h3>Real sword on armour 01ARMOR02</h3>
+  <p class="desc">Real sword hitting armour: short dull metal clank.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/1/1417_1402-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by lostchocolatelab</span> · 0.35 s · 30 KB</p>
+  
+  <p class="notes">Pack of 13 armour hits (freesound.org/people/lostchocolatelab/packs/93/). Best real set found. Some crowd behind.</p>
+  <a class="src" href="https://freesound.org/people/lostchocolatelab/sounds/1417/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-armour-2" data-name="clank (Sword Fight pack)" data-cat="sword-armour">
+  <label class="pick"><input type="checkbox" value="sword-armour-2"><span class="pid">sword-armour-2</span></label>
+  <h3>clank (Sword Fight pack)</h3>
+  <p class="desc">Metal clank of armour being hit by a blade.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/616/616492_702542-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Empiremonkey</span> · 0.52 s · 90 KB</p>
+  
+  <p class="notes">Pack &#x27;Sword Fight&#x27; has 12 sounds (strikes, blocks, clank).</p>
+  <a class="src" href="https://freesound.org/people/Empiremonkey/sounds/616492/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-armour-3" data-name="Sword Impact (velcronator)" data-cat="sword-armour">
+  <label class="pick"><input type="checkbox" value="sword-armour-3"><span class="pid">sword-armour-3</span></label>
+  <h3>Sword Impact (velcronator)</h3>
+  <p class="desc">Sword hitting leather or armour, with blood at the end.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/733/733887_6703998-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by velcronator</span> · 1.39 s · 359 KB</p>
+  
+  <p class="notes">Blends armour and flesh. Could also be a flesh hit.</p>
+  <a class="src" href="https://freesound.org/people/velcronator/sounds/733887/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-armour-4" data-name="Hit Impact Sword 3" data-cat="sword-armour">
+  <label class="pick"><input type="checkbox" value="sword-armour-4"><span class="pid">sword-armour-4</span></label>
+  <h3>Hit Impact Sword 3</h3>
+  <p class="desc">Big, heavy sword hit.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/547/547042_7614679-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by CogFireStudios</span> · 1.3 s · 225 KB</p>
+  
+  <p class="notes">Not armour exactly: use as a heavy plate hit.</p>
+  <a class="src" href="https://freesound.org/people/CogFireStudios/sounds/547042/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-armour-5" data-name="Sword blade lashes chainmail" data-cat="sword-armour">
+  <label class="pick"><input type="checkbox" value="sword-armour-5"><span class="pid">sword-armour-5</span></label>
+  <h3>Sword blade lashes chainmail</h3>
+  <p class="desc">Blade hitting chainmail, about 1 second.</p>
+  <p class="nopreview">No preview to play here. Listen on the source page.</p>
+  <p class="meta"><span class="badge site">Mixkit licence</span> <span class="author">by Mixkit</span> · about 1 s</p>
+  
+  <p class="notes">Find it on the page by its title. Same page: &#x27;Sword strikes armor&#x27;, &#x27;Sword pierces armor&#x27;, &#x27;Sword cuts a chainmail&#x27;.</p>
+  <a class="src" href="https://mixkit.co/free-sound-effects/sword/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="sword-shield">
+  <header class="cat">
+    <h2>Sword on shield / shield bash</h2>
+    <p class="game">Game sound: <code>shieldBash (new)</code>. A blow taken on a shield. Plays the synth &quot;knock&quot; until a file is added.</p>
+    <p class="found">Hard: no good free wooden shield bash. These are sword on wood and block stand-ins.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="sword-shield-1" data-name="block1 (Sword Fight pack)" data-cat="sword-shield">
+  <label class="pick"><input type="checkbox" value="sword-shield-1"><span class="pid">sword-shield-1</span></label>
+  <h3>block1 (Sword Fight pack)</h3>
+  <p class="desc">Light block sound for a fight game.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/616/616495_702542-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Empiremonkey</span> · 0.93 s · 160 KB</p>
+  
+  <p class="notes">Same pack has block2 and block3.</p>
+  <a class="src" href="https://freesound.org/people/Empiremonkey/sounds/616495/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-shield-2" data-name="Sword Hitting Wood" data-cat="sword-shield">
+  <label class="pick"><input type="checkbox" value="sword-shield-2"><span class="pid">sword-shield-2</span></label>
+  <h3>Sword Hitting Wood</h3>
+  <p class="desc">Live recording of a sword hitting a block of wood: short thock.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/783/783059_16503936-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by hushless</span> · 0.21 s · 74 KB</p>
+  
+  <p class="notes">Best stand-in for blade on a wooden shield. Very short: good for mass battles.</p>
+  <a class="src" href="https://freesound.org/people/hushless/sounds/783059/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-shield-3" data-name="FX_009 sword contact wood 1" data-cat="sword-shield">
+  <label class="pick"><input type="checkbox" value="sword-shield-3"><span class="pid">sword-shield-3</span></label>
+  <h3>FX_009 sword contact wood 1</h3>
+  <p class="desc">Metal sword striking a wooden object.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/390/390766_7350412-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by d00121058</span> · 0.46 s · 135 KB</p>
+  
+  <p class="notes">From the &#x27;Demon Blade_Sound_FX&#x27; pack.</p>
+  <a class="src" href="https://freesound.org/people/d00121058/sounds/390766/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-shield-4" data-name="Heavy sword on sword or shield" data-cat="sword-shield">
+  <label class="pick"><input type="checkbox" value="sword-shield-4"><span class="pid">sword-shield-4</span></label>
+  <h3>Heavy sword on sword or shield</h3>
+  <p class="desc">A run of heavy sword strikes on a shield or sword.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/588/588278_6461270-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by marchelonia</span> · 19.2 s · 2.6 MB</p>
+  
+  <p class="notes">Many hits in one file: cut single hits. Shield not certain.</p>
+  <a class="src" href="https://freesound.org/people/marchelonia/sounds/588278/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="sword-shield-5" data-name="10 Impact/Shield Blocks" data-cat="sword-shield">
+  <label class="pick"><input type="checkbox" value="sword-shield-5"><span class="pid">sword-shield-5</span></label>
+  <h3>10 Impact/Shield Blocks</h3>
+  <p class="desc">Ten dull impacts made by striking cardboard, for shield blocks or body hits.</p>
+  <p class="nopreview">No preview to play here. Listen on the source page.</p>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by StarNinjas</span> · 129 KB</p>
+  
+  <p class="notes">10 variants in one zip. Soft: good as a shield-wall bash layer.</p>
+  <a class="src" href="https://opengameart.org/content/10-impactshield-blocks" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="flesh-hit">
+  <header class="cat">
+    <h2>Flesh hit and stab</h2>
+    <p class="game">Game sound: <code>fleshHit (new)</code>. A blow that wounds or kills. Plays the synth &quot;hit&quot; until a file is added.</p>
+    <p class="found">Easy: many melon and watermelon stabs.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="flesh-hit-1" data-name="Bloody Blade" data-cat="flesh-hit">
+  <label class="pick"><input type="checkbox" value="flesh-hit-1"><span class="pid">flesh-hit-1</span></label>
+  <h3>Bloody Blade</h3>
+  <p class="desc">Short wet blade cut into flesh.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/323/323525_4336114-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Kreastricon62</span> · 0.66 s · 57 KB</p>
+  
+  <p class="notes">Made for a game.</p>
+  <a class="src" href="https://freesound.org/people/Kreastricon62/sounds/323525/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="flesh-hit-2" data-name="Slicing through flesh" data-cat="flesh-hit">
+  <label class="pick"><input type="checkbox" value="flesh-hit-2"><span class="pid">flesh-hit-2</span></label>
+  <h3>Slicing through flesh</h3>
+  <p class="desc">Sharp, bloody slice into a body.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/504/504615_7704891-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by NeoSpica</span> · 0.89 s · 1.1 MB</p>
+  
+  <p class="notes">Mix of several CC0 sounds.</p>
+  <a class="src" href="https://freesound.org/people/NeoSpica/sounds/504615/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="flesh-hit-3" data-name="Deep Cut / Slash / Gash" data-cat="flesh-hit">
+  <label class="pick"><input type="checkbox" value="flesh-hit-3"><span class="pid">flesh-hit-3</span></label>
+  <h3>Deep Cut / Slash / Gash</h3>
+  <p class="desc">Very short deep cut, punchy and wet.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/420/420674_6544098-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by SypherZent</span> · 0.37 s · 64 KB</p>
+  
+  <p class="notes">Short: good for mass melee.</p>
+  <a class="src" href="https://freesound.org/people/SypherZent/sounds/420674/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="flesh-hit-4" data-name="Sword hits the body" data-cat="flesh-hit">
+  <label class="pick"><input type="checkbox" value="flesh-hit-4"><span class="pid">flesh-hit-4</span></label>
+  <h3>Sword hits the body</h3>
+  <p class="desc">Sword impact on a body.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/411/411122_1424100-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by vdovitsky</span> · 1.67 s · 289 KB</p>
+  
+  <p class="notes">Single hit.</p>
+  <a class="src" href="https://freesound.org/people/vdovitsky/sounds/411122/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="flesh-hit-5" data-name="Sword stab 2" data-cat="flesh-hit">
+  <label class="pick"><input type="checkbox" value="flesh-hit-5"><span class="pid">flesh-hit-5</span></label>
+  <h3>Sword stab 2</h3>
+  <p class="desc">Blade stab into flesh.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/395/395373_1675920-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by ihitokage</span> · 1.8 s · 58 KB</p>
+  
+  <p class="notes">From the &#x27;Melee Fight Sounds&#x27; pack.</p>
+  <a class="src" href="https://freesound.org/people/ihitokage/sounds/395373/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="flesh-hit-6" data-name="Flesh Stabs and Slashes 2" data-cat="flesh-hit">
+  <label class="pick"><input type="checkbox" value="flesh-hit-6"><span class="pid">flesh-hit-6</span></label>
+  <h3>Flesh Stabs and Slashes 2</h3>
+  <p class="desc">Long take of many stabs and slashes into a watermelon.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/635/635049_5756735-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by sillygrizzlies</span> · 68.9 s · 19 MB</p>
+  
+  <p class="notes">Many variants in one file: cut them up.</p>
+  <a class="src" href="https://freesound.org/people/sillygrizzlies/sounds/635049/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="bow-release">
+  <header class="cat">
+    <h2>Bow release</h2>
+    <p class="game">Game sound: <code>twang</code>. Every arrow shot.</p>
+    <p class="found">Easy: several real longbow recordings.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="bow-release-1" data-name="Longbow Release 1" data-cat="bow-release">
+  <label class="pick"><input type="checkbox" value="bow-release-1"><span class="pid">bow-release-1</span></label>
+  <h3>Longbow Release 1</h3>
+  <p class="desc">Clean, tight twang of a real longbow loosing an arrow.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/394/394178_7280678-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by saturdaysoundguy</span> · 0.53 s · 77 KB</p>
+  
+  <p class="notes">Pairs with Longbow Release 2 and Arrow Loose for variants.</p>
+  <a class="src" href="https://freesound.org/people/saturdaysoundguy/sounds/394178/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="bow-release-2" data-name="Longbow Release 2" data-cat="bow-release">
+  <label class="pick"><input type="checkbox" value="bow-release-2"><span class="pid">bow-release-2</span></label>
+  <h3>Longbow Release 2</h3>
+  <p class="desc">Shorter, snappier longbow string release.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/394/394179_7280678-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by saturdaysoundguy</span> · 0.30 s · 44 KB</p>
+  
+  <p class="notes">Same session as Longbow Release 1.</p>
+  <a class="src" href="https://freesound.org/people/saturdaysoundguy/sounds/394179/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="bow-release-3" data-name="Arrow Loose" data-cat="bow-release">
+  <label class="pick"><input type="checkbox" value="bow-release-3"><span class="pid">bow-release-3</span></label>
+  <h3>Arrow Loose</h3>
+  <p class="desc">Longbow twang with a little arrow air after it.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/394/394185_7280678-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by saturdaysoundguy</span> · 0.43 s · 64 KB</p>
+  
+  <p class="notes">Third variant from the same session.</p>
+  <a class="src" href="https://freesound.org/people/saturdaysoundguy/sounds/394185/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="bow-release-4" data-name="Bow Release" data-cat="bow-release">
+  <label class="pick"><input type="checkbox" value="bow-release-4"><span class="pid">bow-release-4</span></label>
+  <h3>Bow Release</h3>
+  <p class="desc">Bow release when firing an arrow, university recording.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/384/384915_984733-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Ali_6868</span> · 0.75 s · 130 KB</p>
+  
+  <p class="notes">4 release variants in the pack (384915 to 384918).</p>
+  <a class="src" href="https://freesound.org/people/Ali_6868/sounds/384915/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="bow-release-5" data-name="Bow Release (40 lb recurve)" data-cat="bow-release">
+  <label class="pick"><input type="checkbox" value="bow-release-5"><span class="pid">bow-release-5</span></label>
+  <h3>Bow Release (40 lb recurve)</h3>
+  <p class="desc">Studio recording of a 40 lb recurve bow release.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/209/209399_2475994-hq.mp3"></audio>
+  <p class="meta"><span class="badge ccby">CC-BY 4.0</span> <span class="author">by sgossner</span> · 0.59 s · 29 KB</p>
+  <p class="credit"><b>Credit line:</b> &quot;Bow Release&quot; by sgossner (https://freesound.org/s/209399/), licensed under CC BY 4.0</p>
+  <p class="notes">Only recurve pick. Dry studio.</p>
+  <a class="src" href="https://freesound.org/people/sgossner/sounds/209399/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="bow-release-6" data-name="Archery single shot foley" data-cat="bow-release">
+  <label class="pick"><input type="checkbox" value="bow-release-6"><span class="pid">bow-release-6</span></label>
+  <h3>Archery single shot foley</h3>
+  <p class="desc">Arrow nocked, drawn and fired from a 40 lb English longbow, outdoors.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/534/534955_579267-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by JoeDinesSound</span> · 2.9 s · 826 KB</p>
+  
+  <p class="notes">3 variants. Has the draw: trim to the release.</p>
+  <a class="src" href="https://freesound.org/people/JoeDinesSound/sounds/534955/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="arrow-flyby">
+  <header class="cat">
+    <h2>Arrow flyby whoosh</h2>
+    <p class="game">Game sound: <code>whoosh</code>. Arrows flying close past the camera, and a soft whoosh on each shot.</p>
+    <p class="found">Easy.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="arrow-flyby-1" data-name="ARCHERY flyby 2" data-cat="arrow-flyby">
+  <label class="pick"><input type="checkbox" value="arrow-flyby-1"><span class="pid">arrow-flyby-1</span></label>
+  <h3>ARCHERY flyby 2</h3>
+  <p class="desc">Real arrow passing close by the microphone.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/394/394181_7280678-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by saturdaysoundguy</span> · 0.44 s · 64 KB</p>
+  
+  <p class="notes">Also &#x27;Arrow Loose and Flyby&#x27; (394180, CC0).</p>
+  <a class="src" href="https://freesound.org/people/saturdaysoundguy/sounds/394181/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-flyby-2" data-name="Arrow Whoosh 1" data-cat="arrow-flyby">
+  <label class="pick"><input type="checkbox" value="arrow-flyby-2"><span class="pid">arrow-flyby-2</span></label>
+  <h3>Arrow Whoosh 1</h3>
+  <p class="desc">Arrow flying through the air, short whoosh.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/384/384908_984733-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Ali_6868</span> · 0.81 s · 141 KB</p>
+  
+  <p class="notes">3 variants (384908, 384909, 384910).</p>
+  <a class="src" href="https://freesound.org/people/Ali_6868/sounds/384908/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-flyby-3" data-name="Arrow whoosh (Mixkit)" data-cat="arrow-flyby">
+  <label class="pick"><input type="checkbox" value="arrow-flyby-3"><span class="pid">arrow-flyby-3</span></label>
+  <h3>Arrow whoosh (Mixkit)</h3>
+  <p class="desc">Short arrow whoosh past the listener.</p>
+  <audio controls preload="none" src="https://assets.mixkit.co/active_storage/sfx/1491/1491-preview.mp3"></audio>
+  <p class="meta"><span class="badge site">Mixkit licence</span> <span class="author">by Mixkit</span> · about 1 s</p>
+  
+  <p class="notes">Mixkit id 1491.</p>
+  <a class="src" href="https://mixkit.co/free-sound-effects/arrow/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-flyby-4" data-name="Arrow whizz in battle" data-cat="arrow-flyby">
+  <label class="pick"><input type="checkbox" value="arrow-flyby-4"><span class="pid">arrow-flyby-4</span></label>
+  <h3>Arrow whizz in battle</h3>
+  <p class="desc">Arrow whizzing past in a battle.</p>
+  <audio controls preload="none" src="https://assets.mixkit.co/active_storage/sfx/2767/2767-preview.mp3"></audio>
+  <p class="meta"><span class="badge site">Mixkit licence</span> <span class="author">by Mixkit</span> · about 1 s</p>
+  
+  <p class="notes">Same page: &#x27;Arrow shot through air&#x27; (id 2771).</p>
+  <a class="src" href="https://mixkit.co/free-sound-effects/arrow/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-flyby-5" data-name="Arrows Fly By" data-cat="arrow-flyby">
+  <label class="pick"><input type="checkbox" value="arrow-flyby-5"><span class="pid">arrow-flyby-5</span></label>
+  <h3>Arrows Fly By</h3>
+  <p class="desc">Several arrow flybys made with a bamboo stick.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/394/394004_7414526-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by DigPro120</span> · 4.5 s · 110 KB</p>
+  
+  <p class="notes">Several passes in one file: cut into singles.</p>
+  <a class="src" href="https://freesound.org/people/DigPro120/sounds/394004/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="arrow-volley">
+  <header class="cat">
+    <h2>Arrow volley (many arrows)</h2>
+    <p class="game">Game sound: <code>volley (new)</code>. One rain of arrows per squad volley, on top of each shot (silent today).</p>
+    <p class="found">Medium: few, and most are mixes.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="arrow-volley-1" data-name="volley of arrows01" data-cat="arrow-volley">
+  <label class="pick"><input type="checkbox" value="arrow-volley-1"><span class="pid">arrow-volley-1</span></label>
+  <h3>volley of arrows01</h3>
+  <p class="desc">A group of arrows loosed at staggered times, landing in wood.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/474/474121_9264063-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by mcaseydesign</span> · 2.7 s · 522 KB</p>
+  
+  <p class="notes">Best CC0 volley found. Designed mix.</p>
+  <a class="src" href="https://freesound.org/people/mcaseydesign/sounds/474121/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-volley-2" data-name="Archers-shooting" data-cat="arrow-volley">
+  <label class="pick"><input type="checkbox" value="arrow-volley-2"><span class="pid">arrow-volley-2</span></label>
+  <h3>Archers-shooting</h3>
+  <p class="desc">A line of archers loosing together: layered releases and swishes.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/222/222608_1904290-hq.mp3"></audio>
+  <p class="meta"><span class="badge ccby">CC-BY 4.0</span> <span class="author">by copyc4t</span> · 0.81 s</p>
+  <p class="credit"><b>Credit line:</b> &quot;Archers-shooting.wav&quot; by copyc4t (https://freesound.org/s/222608/), CC BY 4.0; contains &quot;bow_sound.wav&quot; by Anton (https://freesound.org/s/54/) and &quot;Bow Releases.wav&quot; by Benboncan (https://freesound.org/s/85019/), CC BY</p>
+  <p class="notes">Release only, no flight tail.</p>
+  <a class="src" href="https://freesound.org/people/copyc4t/sounds/222608/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-volley-3" data-name="Five arrows whoosh by" data-cat="arrow-volley">
+  <label class="pick"><input type="checkbox" value="arrow-volley-3"><span class="pid">arrow-volley-3</span></label>
+  <h3>Five arrows whoosh by</h3>
+  <p class="desc">Five arrows whooshing past in close succession.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675821_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 5.6 s · 783 KB</p>
+  
+  <p class="notes">Old film library, some hiss. Layer copies for a bigger rain.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675821/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-volley-4" data-name="Arrows fly by (long reel)" data-cat="arrow-volley">
+  <label class="pick"><input type="checkbox" value="arrow-volley-4"><span class="pid">arrow-volley-4</span></label>
+  <h3>Arrows fly by (long reel)</h3>
+  <p class="desc">Many arrows flying past and striking things.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/438/438618_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 104 s · 17 MB</p>
+  
+  <p class="notes">Long old film reel: source to cut flybys and hits from.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/438618/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-volley-5" data-name="crossbows_firing" data-cat="arrow-volley">
+  <label class="pick"><input type="checkbox" value="arrow-volley-5"><span class="pid">arrow-volley-5</span></label>
+  <h3>crossbows_firing</h3>
+  <p class="desc">Several crossbows fire together and bolts hit rock.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/494/494084_10247258-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by sidequesting</span> · 4.8 s · 835 KB</p>
+  
+  <p class="notes">Crossbow, not longbow: less twang.</p>
+  <a class="src" href="https://freesound.org/people/sidequesting/sounds/494084/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="arrow-flesh">
+  <header class="cat">
+    <h2>Arrow hits flesh</h2>
+    <p class="game">Game sound: <code>arrowFlesh (new)</code>. An arrow that wounds or kills. Plays the synth &quot;hit&quot; until a file is added.</p>
+    <p class="found">Hard: no real arrow-into-body recordings except one old film clip. Melon stand-ins.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="arrow-flesh-1" data-name="Melon_Impacts_3" data-cat="arrow-flesh">
+  <label class="pick"><input type="checkbox" value="arrow-flesh-1"><span class="pid">arrow-flesh-1</span></label>
+  <h3>Melon_Impacts_3</h3>
+  <p class="desc">Real longbow arrows shot into a melon: wet meaty thunks.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/207/207804_3354618-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by DaleT92</span> · 4.8 s · 690 KB</p>
+  
+  <p class="notes">Best flesh stand-in. Several hits per file: trim. Pack also has 207805 and 207806.</p>
+  <a class="src" href="https://freesound.org/people/DaleT92/sounds/207804/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-flesh-2" data-name="Large Swede Stab with Whoosh" data-cat="arrow-flesh">
+  <label class="pick"><input type="checkbox" value="arrow-flesh-2"><span class="pid">arrow-flesh-2</span></label>
+  <h3>Large Swede Stab with Whoosh</h3>
+  <p class="desc">Whoosh then a hard stab into a swede: dense flesh hit.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/385/385966_4705955-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by minituffy</span> · 0.75 s · 123 KB</p>
+  
+  <p class="notes">Short and game-ready.</p>
+  <a class="src" href="https://freesound.org/people/minituffy/sounds/385966/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-flesh-3" data-name="Three Flesh Impacts" data-cat="arrow-flesh">
+  <label class="pick"><input type="checkbox" value="arrow-flesh-3"><span class="pid">arrow-flesh-3</span></label>
+  <h3>Three Flesh Impacts</h3>
+  <p class="desc">Three separate wet flesh hits.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/344/344409_4986214-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by jawbutch</span> · 5.5 s · 1.5 MB</p>
+  
+  <p class="notes">3 variants in one file.</p>
+  <a class="src" href="https://freesound.org/people/jawbutch/sounds/344409/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-flesh-4" data-name="ArrowHit01" data-cat="arrow-flesh">
+  <label class="pick"><input type="checkbox" value="arrow-flesh-4"><span class="pid">arrow-flesh-4</span></label>
+  <h3>ArrowHit01</h3>
+  <p class="desc">Designed arrow strike: towel whip, grapefruit stab and knife thud.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/218/218464_4072480-hq.mp3"></audio>
+  <p class="meta"><span class="badge ccby">CC-BY 4.0</span> <span class="author">by Yap_Audio_Production</span> · 3.4 s · 87 KB</p>
+  <p class="credit"><b>Credit line:</b> &quot;ArrowHit01.mp3&quot; by Yap_Audio_Production (https://freesound.org/s/218464/), licensed under CC BY 4.0</p>
+  <p class="notes">3 variants (218462 to 218464), all CC BY 4.0.</p>
+  <a class="src" href="https://freesound.org/people/Yap_Audio_Production/sounds/218464/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-flesh-5" data-name="Shooting person with arrow" data-cat="arrow-flesh">
+  <label class="pick"><input type="checkbox" value="arrow-flesh-5"><span class="pid">arrow-flesh-5</span></label>
+  <h3>Shooting person with arrow</h3>
+  <p class="desc">Old film effect of a person hit by an arrow.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675825_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 8.7 s · 1.2 MB</p>
+  
+  <p class="notes">Only true arrow-into-body recording found. Hiss likely. Trim.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675825/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="arrow-shield">
+  <header class="cat">
+    <h2>Arrow hits wooden shield</h2>
+    <p class="game">Game sound: <code>arrowShield (new)</code>. An arrow stopped by a shield. Plays the synth &quot;knock&quot; until a file is added.</p>
+    <p class="found">Hard: nothing records an arrow into a shield. Arrow and knife into wood stand-ins.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="arrow-shield-1" data-name="11 Toing Flecha" data-cat="arrow-shield">
+  <label class="pick"><input type="checkbox" value="arrow-shield-1"><span class="pid">arrow-shield-1</span></label>
+  <h3>11 Toing Flecha</h3>
+  <p class="desc">Impact then a springy toing, like an arrow quivering in wood.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/443/443575_9184212-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by checholio</span> · 0.47 s · 177 KB</p>
+  
+  <p class="notes">Only CC0 clip with the quiver. May sound a little cartoony.</p>
+  <a class="src" href="https://freesound.org/people/checholio/sounds/443575/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-shield-2" data-name="Arrow into wood (shed)" data-cat="arrow-shield">
+  <label class="pick"><input type="checkbox" value="arrow-shield-2"><span class="pid">arrow-shield-2</span></label>
+  <h3>Arrow into wood (shed)</h3>
+  <p class="desc">Real longbow arrow fired into a wooden shed: solid wood thunk.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/534/534956_579267-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by JoeDinesSound</span> · 1.5 s · 439 KB</p>
+  
+  <p class="notes">Best real arrow-into-wood. A plank wall is close to a plank shield.</p>
+  <a class="src" href="https://freesound.org/people/JoeDinesSound/sounds/534956/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-shield-3" data-name="Hard arrow thuds into soft wood" data-cat="arrow-shield">
+  <label class="pick"><input type="checkbox" value="arrow-shield-3"><span class="pid">arrow-shield-3</span></label>
+  <h3>Hard arrow thuds into soft wood</h3>
+  <p class="desc">Arrow thudding into soft wood.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675823_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 0.99 s · 140 KB</p>
+  
+  <p class="notes">Old film library, some hiss.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675823/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-shield-4" data-name="Knife throw 1" data-cat="arrow-shield">
+  <label class="pick"><input type="checkbox" value="arrow-shield-4"><span class="pid">arrow-shield-4</span></label>
+  <h3>Knife throw 1</h3>
+  <p class="desc">Thrown knife sticking into wood.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/196/196562_1510982-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by kylepyke</span> · 0.81 s · 237 KB</p>
+  
+  <p class="notes">Stand-in: knife, not arrow. Variant 2 is 196563.</p>
+  <a class="src" href="https://freesound.org/people/kylepyke/sounds/196562/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-shield-5" data-name="Arrow Impact (NWN)" data-cat="arrow-shield">
+  <label class="pick"><input type="checkbox" value="arrow-shield-5"><span class="pid">arrow-shield-5</span></label>
+  <h3>Arrow Impact (NWN)</h3>
+  <p class="desc">Whoosh plus wood impact, made as a game arrow hit.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/205/205938_3842302-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Twisted_Euphoria</span> · 0.61 s · 58 KB</p>
+  
+  <p class="notes">Game-ready length.</p>
+  <a class="src" href="https://freesound.org/people/Twisted_Euphoria/sounds/205938/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="arrow-ground">
+  <header class="cat">
+    <h2>Arrow hits ground or wood</h2>
+    <p class="game">Game sound: <code>arrowGround (new)</code>. An arrow that misses. Plays the synth &quot;thud&quot; until a file is added.</p>
+    <p class="found">Medium: arrow into wood is easy, arrow into dirt found nothing.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="arrow-ground-1" data-name="Hard arrow thud into wooden post" data-cat="arrow-ground">
+  <label class="pick"><input type="checkbox" value="arrow-ground-1"><span class="pid">arrow-ground-1</span></label>
+  <h3>Hard arrow thud into wooden post</h3>
+  <p class="desc">Arrow hitting a wooden post with a hard thud.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675822_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 0.90 s · 127 KB</p>
+  
+  <p class="notes">Old film library, some hiss.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675822/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-ground-2" data-name="Arrow shot into hard wood" data-cat="arrow-ground">
+  <label class="pick"><input type="checkbox" value="arrow-ground-2"><span class="pid">arrow-ground-2</span></label>
+  <h3>Arrow shot into hard wood</h3>
+  <p class="desc">Several takes of arrows shot into hard wood.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675819_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 13.9 s · 1.9 MB</p>
+  
+  <p class="notes">Many hits: cut into variants.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675819/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-ground-3" data-name="Arrow into archery target" data-cat="arrow-ground">
+  <label class="pick"><input type="checkbox" value="arrow-ground-3"><span class="pid">arrow-ground-3</span></label>
+  <h3>Arrow into archery target</h3>
+  <p class="desc">Real longbow arrow hitting a fabric target: soft dull thud.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/534/534946_579267-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by JoeDinesSound</span> · 1.0 s · 283 KB</p>
+  
+  <p class="notes">8 target variants (534945 to 534952). Closest free match to an arrow into earth.</p>
+  <a class="src" href="https://freesound.org/people/JoeDinesSound/sounds/534946/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-ground-4" data-name="Arrow Impact 4" data-cat="arrow-ground">
+  <label class="pick"><input type="checkbox" value="arrow-ground-4"><span class="pid">arrow-ground-4</span></label>
+  <h3>Arrow Impact 4</h3>
+  <p class="desc">Arrow hitting its target, university recording.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/384/384911_984733-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Ali_6868</span> · 1.0 s · 173 KB</p>
+  
+  <p class="notes">4 variants (384911 to 384914). Surface not stated.</p>
+  <a class="src" href="https://freesound.org/people/Ali_6868/sounds/384911/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="arrow-ground-5" data-name="Arrow_Hit_1" data-cat="arrow-ground">
+  <label class="pick"><input type="checkbox" value="arrow-ground-5"><span class="pid">arrow-ground-5</span></label>
+  <h3>Arrow_Hit_1</h3>
+  <p class="desc">Carbon arrow into a foam butt at close range in a small room.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/708/708223_14777969-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Mythmazter</span> · 1.8 s · 511 KB</p>
+  
+  <p class="notes">Small-room sound: may need EQ outdoors.</p>
+  <a class="src" href="https://freesound.org/people/Mythmazter/sounds/708223/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="musket">
+  <header class="cat">
+    <h2>Musket single and volley</h2>
+    <p class="game">Game sound: <code>crack, gunVolley (new)</code>. crack: each musket shot. gunVolley: one line volley per squad (silent today).</p>
+    <p class="found">Easy for single shots. Clean line volleys are rare.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="musket-1" data-name="Old musket bang (France)" data-cat="musket">
+  <label class="pick"><input type="checkbox" value="musket-1"><span class="pid">musket-1</span></label>
+  <h3>Old musket bang (France)</h3>
+  <p class="desc">Real outdoor black powder musket shots with natural mountain echo.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/538/538795_11519060-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by bruno.auzet</span> · 3.6 s · 708 KB</p>
+  
+  <p class="notes">Single shots. Best near single-shot pick.</p>
+  <a class="src" href="https://freesound.org/people/bruno.auzet/sounds/538795/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="musket-2" data-name="Musket shots, Historic Jamestown" data-cat="musket">
+  <label class="pick"><input type="checkbox" value="musket-2"><span class="pid">musket-2</span></label>
+  <h3>Musket shots, Historic Jamestown</h3>
+  <p class="desc">Musket firing demo at Historic Jamestown (matchlock era site).</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/662/662875_14530623-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by alppdcjr12</span> · 8.9 s · 124 KB</p>
+  
+  <p class="notes">Several shots: cut into singles. Uploaded as mp3, modest quality.</p>
+  <a class="src" href="https://freesound.org/people/alppdcjr12/sounds/662875/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="musket-3" data-name="Musket shot (performance)" data-cat="musket">
+  <label class="pick"><input type="checkbox" value="musket-3"><span class="pid">musket-3</span></label>
+  <h3>Musket shot (performance)</h3>
+  <p class="desc">A single real musket fired outdoors.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/234/234869_3883507-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by mlsulli</span> · 2.4 s · 266 KB</p>
+  
+  <p class="notes">Single shot.</p>
+  <a class="src" href="https://freesound.org/people/mlsulli/sounds/234869/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="musket-4" data-name="Musket ignition and fire" data-cat="musket">
+  <label class="pick"><input type="checkbox" value="musket-4"><span class="pid">musket-4</span></label>
+  <h3>Musket ignition and fire</h3>
+  <p class="desc">Pan flash, then the bang of one musket.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/347/347647_6207707-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by fennelliott</span> · 2.0 s · 352 KB</p>
+  
+  <p class="notes">Single shot with the priming flash.</p>
+  <a class="src" href="https://freesound.org/people/fennelliott/sounds/347647/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="musket-5" data-name="Musket volley (old film)" data-cat="musket">
+  <label class="pick"><input type="checkbox" value="musket-5"><span class="pid">musket-5</span></label>
+  <h3>Musket volley (old film)</h3>
+  <p class="desc">A line of muskets firing together.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675623_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 10.1 s · 1.4 MB</p>
+  
+  <p class="notes">Volley (for gunVolley). Old film effect, may have tape noise. Also &#x27;Muskets firing in battle&#x27; (675624, 38.6 s).</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675623/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="musket-6" data-name="Revolutionary War reenactment 2" data-cat="musket">
+  <label class="pick"><input type="checkbox" value="musket-6"><span class="pid">musket-6</span></label>
+  <h3>Revolutionary War reenactment 2</h3>
+  <p class="desc">Long reenactment battle: musket volleys, cannon, yelling, fife and drum.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/125/125932_296888-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by alienistcog</span> · 5:46 · 58 MB</p>
+  
+  <p class="notes">Volleys to cut out, or a far battle bed. Has voices and music in places.</p>
+  <a class="src" href="https://freesound.org/people/alienistcog/sounds/125932/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="cannon-fire">
+  <header class="cat">
+    <h2>Cannon fire</h2>
+    <p class="game">Game sound: <code>boom</code>. Every cannon shot.</p>
+    <p class="found">OK: one real reenactment cannon, the rest old film or designed.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="cannon-fire-1" data-name="Civil War cannon (reenactment)" data-cat="cannon-fire">
+  <label class="pick"><input type="checkbox" value="cannon-fire-1"><span class="pid">cannon-fire-1</span></label>
+  <h3>Civil War cannon (reenactment)</h3>
+  <p class="desc">A real black powder field cannon fired at a reenactment.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/125/125348_2266204-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by adeluc4</span> · 2.5 s · 469 KB</p>
+  
+  <p class="notes">Single shot, near. Best real pick.</p>
+  <a class="src" href="https://freesound.org/people/adeluc4/sounds/125348/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="cannon-fire-2" data-name="Cannon shot (public domain)" data-cat="cannon-fire">
+  <label class="pick"><input type="checkbox" value="cannon-fire-2"><span class="pid">cannon-fire-2</span></label>
+  <h3>Cannon shot (public domain)</h3>
+  <p class="desc">A cannon fired, from a US Government video.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/187/187767_71257-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by qubodup</span> · 12.3 s · 621 KB</p>
+  
+  <p class="notes">Long tail. Check by ear that it is not modern artillery.</p>
+  <a class="src" href="https://freesound.org/people/qubodup/sounds/187767/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="cannon-fire-3" data-name="Distant cannon fire (old film)" data-cat="cannon-fire">
+  <label class="pick"><input type="checkbox" value="cannon-fire-3"><span class="pid">cannon-fire-3</span></label>
+  <h3>Distant cannon fire (old film)</h3>
+  <p class="desc">Several far-off cannon booms rolling across a field.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675613_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 35.7 s · 4.9 MB</p>
+  
+  <p class="notes">Far booms to cut. May have noise.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675613/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="cannon-fire-4" data-name="Bombardment, sharp cannon blasts" data-cat="cannon-fire">
+  <label class="pick"><input type="checkbox" value="cannon-fire-4"><span class="pid">cannon-fire-4</span></label>
+  <h3>Bombardment, sharp cannon blasts</h3>
+  <p class="desc">A run of sharp near cannon blasts, like a battery firing.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675136_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 32.4 s · 4.5 MB</p>
+  
+  <p class="notes">Many blasts, near to mid. Old film effect.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675136/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="cannon-fire-5" data-name="Cannon fire (Battle at sea)" data-cat="cannon-fire">
+  <label class="pick"><input type="checkbox" value="cannon-fire-5"><span class="pid">cannon-fire-5</span></label>
+  <h3>Cannon fire (Battle at sea)</h3>
+  <p class="desc">Game-ready cannon firing sound.</p>
+  <audio controls preload="none" src="https://opengameart.org/sites/default/files/cannon_fire_1.ogg"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Thimras</span> · 180 KB</p>
+  
+  <p class="notes">Part of an 11-file set (fire, miss, hits, wall hits). Probably designed, not recorded.</p>
+  <a class="src" href="https://opengameart.org/content/battle-at-sea" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="cannon-ground">
+  <header class="cat">
+    <h2>Cannonball impact on ground</h2>
+    <p class="game">Game sound: <code>shotThud</code>. A ball landing or skipping on the ground.</p>
+    <p class="found">Hard: no real cannonball in dirt. Heavy thud stand-ins.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="cannon-ground-1" data-name="Big log thrown on dirt" data-cat="cannon-ground">
+  <label class="pick"><input type="checkbox" value="cannon-ground-1"><span class="pid">cannon-ground-1</span></label>
+  <h3>Big log thrown on dirt</h3>
+  <p class="desc">A very large log hitting earth: deep dull thud with soil.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/584/584891_13194852-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by KrystianPawlowski</span> · 14.8 s · 2.5 MB</p>
+  
+  <p class="notes">Several hits. Best stand-in for a ball landing.</p>
+  <a class="src" href="https://freesound.org/people/KrystianPawlowski/sounds/584891/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="cannon-ground-2" data-name="Stone dropping to ground" data-cat="cannon-ground">
+  <label class="pick"><input type="checkbox" value="cannon-ground-2"><span class="pid">cannon-ground-2</span></label>
+  <h3>Stone dropping to ground</h3>
+  <p class="desc">A heavy stone hitting the ground, several takes.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/369/369981_1196518-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by northern87</span> · 27.1 s · 3.4 MB</p>
+  
+  <p class="notes">Many hits to cut into variants.</p>
+  <a class="src" href="https://freesound.org/people/northern87/sounds/369981/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="cannon-ground-3" data-name="Heavy stone impact on ground" data-cat="cannon-ground">
+  <label class="pick"><input type="checkbox" value="cannon-ground-3"><span class="pid">cannon-ground-3</span></label>
+  <h3>Heavy stone impact on ground</h3>
+  <p class="desc">A heavy stone thrown onto the ground: short punchy thud.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/513/513694_914915-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by kasparsj</span> · 1.1 s · 142 KB</p>
+  
+  <p class="notes">Small: pitch down for weight.</p>
+  <a class="src" href="https://freesound.org/people/kasparsj/sounds/513694/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="cannon-ground-4" data-name="Giant heavy fall (foley)" data-cat="cannon-ground">
+  <label class="pick"><input type="checkbox" value="cannon-ground-4"><span class="pid">cannon-ground-4</span></label>
+  <h3>Giant heavy fall (foley)</h3>
+  <p class="desc">Very heavy bass thud made with bags and cushions, two impacts.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/457/457531_9159316-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Breviceps</span> · 5.8 s · 1.1 MB</p>
+  
+  <p class="notes">No dirt: use as the low layer only.</p>
+  <a class="src" href="https://freesound.org/people/Breviceps/sounds/457531/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="cannon-wall">
+  <header class="cat">
+    <h2>Cannonball on stone wall</h2>
+    <p class="game">Game sound: <code>stoneHit</code>. Heavy shot or a siege stone striking stone.</p>
+    <p class="found">Medium.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="cannon-wall-1" data-name="Cannon hit wall (no splash)" data-cat="cannon-wall">
+  <label class="pick"><input type="checkbox" value="cannon-wall-1"><span class="pid">cannon-wall-1</span></label>
+  <h3>Cannon hit wall (no splash)</h3>
+  <p class="desc">A cannonball smashing into a stone fort wall with crumbling stone.</p>
+  <audio controls preload="none" src="https://opengameart.org/sites/default/files/cannon_hit_wall_no_splash.ogg"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Thimras</span> · 114 KB</p>
+  
+  <p class="notes">Made for exactly this.</p>
+  <a class="src" href="https://opengameart.org/content/battle-at-sea" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="cannon-wall-2" data-name="Concrete smash 2" data-cat="cannon-wall">
+  <label class="pick"><input type="checkbox" value="cannon-wall-2"><span class="pid">cannon-wall-2</span></label>
+  <h3>Concrete smash 2</h3>
+  <p class="desc">Boulder-like smash of concrete, brick and rubble.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/522/522099_11537497-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by magnuswaker</span> · 1.3 s · 718 KB</p>
+  
+  <p class="notes">Real demolition rubble: good masonry crunch.</p>
+  <a class="src" href="https://freesound.org/people/magnuswaker/sounds/522099/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="cannon-wall-3" data-name="Stone impacts with debris" data-cat="cannon-wall">
+  <label class="pick"><input type="checkbox" value="cannon-wall-3"><span class="pid">cannon-wall-3</span></label>
+  <h3>Stone impacts with debris</h3>
+  <p class="desc">Strong stone-on-stone hits with scattering debris.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/554/554148_9250976-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Nox_Sound</span> · 12.0 s · 6.6 MB</p>
+  
+  <p class="notes">3 takes, 96 kHz field recording.</p>
+  <a class="src" href="https://freesound.org/people/Nox_Sound/sounds/554148/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="cannon-wall-4" data-name="Stone impact rubble debris 14" data-cat="cannon-wall">
+  <label class="pick"><input type="checkbox" value="cannon-wall-4"><span class="pid">cannon-wall-4</span></label>
+  <h3>Stone impact rubble debris 14</h3>
+  <p class="desc">Short stone impact with rubble chips.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/569/569510_3248005-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Sheyvan</span> · 1.0 s · 142 KB</p>
+  
+  <p class="notes">Part of the &#x27;Stone&#x27; pack with numbered variants.</p>
+  <a class="src" href="https://freesound.org/people/Sheyvan/sounds/569510/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="collapse">
+  <header class="cat">
+    <h2>Wall or building collapse</h2>
+    <p class="game">Game sound: <code>crumble</code>. A building or wall piece razed.</p>
+    <p class="found">Easy.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="collapse-1" data-name="Wall falls down (old film)" data-cat="collapse">
+  <label class="pick"><input type="checkbox" value="collapse-1"><span class="pid">collapse-1</span></label>
+  <h3>Wall falls down (old film)</h3>
+  <p class="desc">A large wall collapsing with rumble and falling debris.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675899_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 16.8 s · 2.3 MB</p>
+  
+  <p class="notes">One long event. May have noise.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675899/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="collapse-2" data-name="Wooden building collapses quickly" data-cat="collapse">
+  <label class="pick"><input type="checkbox" value="collapse-2"><span class="pid">collapse-2</span></label>
+  <h3>Wooden building collapses quickly</h3>
+  <p class="desc">A wooden building cracking and crashing down fast.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675900_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 5.1 s · 723 KB</p>
+  
+  <p class="notes">Good for gates, palisades, towers.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675900/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="collapse-3" data-name="House collapses, long" data-cat="collapse">
+  <label class="pick"><input type="checkbox" value="collapse-3"><span class="pid">collapse-3</span></label>
+  <h3>House collapses, long</h3>
+  <p class="desc">Falling beam, a big crash inside, then the whole house coming down.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675967_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 49.0 s · 6.7 MB</p>
+  
+  <p class="notes">Long: cut into parts.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675967/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="collapse-4" data-name="Bridge collapse (foley)" data-cat="collapse">
+  <label class="pick"><input type="checkbox" value="collapse-4"><span class="pid">collapse-4</span></label>
+  <h3>Bridge collapse (foley)</h3>
+  <p class="desc">Staged wooden collapse made with branches and logs.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/508/508546_5026978-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Wdomino</span> · 10.1 s · 3.7 MB</p>
+  
+  <p class="notes">Clean modern recording, wood only.</p>
+  <a class="src" href="https://freesound.org/people/Wdomino/sounds/508546/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="collapse-5" data-name="Big falling debris crash" data-cat="collapse">
+  <label class="pick"><input type="checkbox" value="collapse-5"><span class="pid">collapse-5</span></label>
+  <h3>Big falling debris crash</h3>
+  <p class="desc">Tiles, stone and metal crashing onto a hard floor outdoors.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/703/703247_13504080-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by xkeril</span> · 4.7 s · 876 KB</p>
+  
+  <p class="notes">Some metal clatter.</p>
+  <a class="src" href="https://freesound.org/people/xkeril/sounds/703247/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="collapse-6" data-name="Stones falls and debris" data-cat="collapse">
+  <label class="pick"><input type="checkbox" value="collapse-6"><span class="pid">collapse-6</span></label>
+  <h3>Stones falls and debris</h3>
+  <p class="desc">Stones falling and settling, debris trickle.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/550/550342_9250976-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by Nox_Sound</span> · 28.0 s · 7.7 MB</p>
+  
+  <p class="notes">5 takes. Rubble tail after a collapse.</p>
+  <a class="src" href="https://freesound.org/people/Nox_Sound/sounds/550342/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="war-cry">
+  <header class="cat">
+    <h2>Charge war cry / battle yell (group)</h2>
+    <p class="game">Game sound: <code>warCry (new)</code>. A squad starts a charge (silent today).</p>
+    <p class="found">Hard: group charge yells are rare. Old film recordings and one modern crowd.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="war-cry-1" data-name="Men Rallying (old film)" data-cat="war-cry">
+  <label class="pick"><input type="checkbox" value="war-cry-1"><span class="pid">war-cry-1</span></label>
+  <h3>Men Rallying (old film)</h3>
+  <p class="desc">A group of men yelling and surging forward; no clear words.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/480/480809_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 22.8 s · 482 KB</p>
+  
+  <p class="notes">Mono, some noise. Same pack: 480805, 480802 (not checked).</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/480809/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="war-cry-2" data-name="Men Yelling While Fighting" data-cat="war-cry">
+  <label class="pick"><input type="checkbox" value="war-cry-2"><span class="pid">war-cry-2</span></label>
+  <h3>Men Yelling While Fighting</h3>
+  <p class="desc">A group of men yelling for a fight scene, no clear words.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/486/486193_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 12.4 s · 266 KB</p>
+  
+  <p class="notes">Old film recording, some noise.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/486193/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="war-cry-3" data-name="Crowd Yells Charge" data-cat="war-cry">
+  <label class="pick"><input type="checkbox" value="war-cry-3"><span class="pid">war-cry-3</span></label>
+  <h3>Crowd Yells Charge</h3>
+  <p class="desc">A crowd yells and roars as if charging into battle.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/764/764158_11744683-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by ShangusBurger</span> · 11.0 s · 248 KB</p>
+  
+  <p class="notes">They shout the English word &#x27;charge&#x27;: the roar after it may work alone. Clean modern recording.</p>
+  <a class="src" href="https://freesound.org/people/ShangusBurger/sounds/764158/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="war-cry-4" data-name="People screaming charging into battle" data-cat="war-cry">
+  <label class="pick"><input type="checkbox" value="war-cry-4"><span class="pid">war-cry-4</span></label>
+  <h3>People screaming charging into battle</h3>
+  <p class="desc">A crowd screaming and howling in a charge; leans to agony.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/563/563011_6253486-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by florianreichelt</span> · 18.5 s · 411 KB</p>
+  
+  <p class="notes">Tags lean horror: listen first.</p>
+  <a class="src" href="https://freesound.org/people/florianreichelt/sounds/563011/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="war-cry-5" data-name="Men Grunting and Growling" data-cat="war-cry">
+  <label class="pick"><input type="checkbox" value="war-cry-5"><span class="pid">war-cry-5</span></label>
+  <h3>Men Grunting and Growling</h3>
+  <p class="desc">A group of men growling low before a charge.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/480/480807_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 25.4 s · 543 KB</p>
+  
+  <p class="notes">Not a yell: a layer under one.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/480807/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="soldier-yell">
+  <header class="cat">
+    <h2>Single soldier yell</h2>
+    <p class="game">Game sound: <code>yell (new)</code>. A man cuts an enemy down: one kill in five near the camera (silent today).</p>
+    <p class="found">Not hard.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="soldier-yell-1" data-name="Male Attack Cry" data-cat="soldier-yell">
+  <label class="pick"><input type="checkbox" value="soldier-yell-1"><span class="pid">soldier-yell-1</span></label>
+  <h3>Male Attack Cry</h3>
+  <p class="desc">Short wordless male warrior attack cry.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/695/695376_7805242-hq.mp3"></audio>
+  <p class="meta"><span class="badge ccby">CC-BY 4.0</span> <span class="author">by F.M.Audio</span> · 1.0 s · 24 KB</p>
+  <p class="credit"><b>Credit line:</b> &quot;Male Attack Cry 1.wav&quot; by F.M.Audio (https://freesound.org/s/695376/), licensed under CC BY 4.0</p>
+  <p class="notes">2 cries (695376, 695377) and 8 grunts (695378 up). Credit each file used.</p>
+  <a class="src" href="https://freesound.org/people/F.M.Audio/sounds/695376/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="soldier-yell-2" data-name="Battle Cry 1-6 (Medieval Combat)" data-cat="soldier-yell">
+  <label class="pick"><input type="checkbox" value="soldier-yell-2"><span class="pid">soldier-yell-2</span></label>
+  <h3>Battle Cry 1-6 (Medieval Combat)</h3>
+  <p class="desc">One man shouting a short battle cry, dry.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/323/323079_5514134-hq.mp3"></audio>
+  <p class="meta"><span class="badge ccby">CC-BY 4.0</span> <span class="author">by LiamG_SFX</span> · 1.5 s · 35 KB</p>
+  <p class="credit"><b>Credit line:</b> &quot;Battle Cry 1&quot; by LiamG_SFX (https://freesound.org/s/323079/), licensed under CC BY 4.0</p>
+  <p class="notes">6 variants (323079 to 323084). Check each file&#x27;s own licence: some of this author&#x27;s sounds are NC.</p>
+  <a class="src" href="https://freesound.org/people/LiamG_SFX/sounds/323079/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="soldier-yell-3" data-name="Battle man scream" data-cat="soldier-yell">
+  <label class="pick"><input type="checkbox" value="soldier-yell-3"><span class="pid">soldier-yell-3</span></label>
+  <h3>Battle man scream</h3>
+  <p class="desc">Short male battle shout.</p>
+  <audio controls preload="none" src="https://assets.mixkit.co/active_storage/sfx/2175/2175-preview.mp3"></audio>
+  <p class="meta"><span class="badge site">Mixkit licence</span> <span class="author">by Mixkit</span> · about 1 s · 52 KB</p>
+  
+  <p class="notes">Mixkit id 2175.</p>
+  <a class="src" href="https://mixkit.co/free-sound-effects/medieval-battle/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="soldier-yell-4" data-name="Fighting man&#x27;s voice" data-cat="soldier-yell">
+  <label class="pick"><input type="checkbox" value="soldier-yell-4"><span class="pid">soldier-yell-4</span></label>
+  <h3>Fighting man&#x27;s voice</h3>
+  <p class="desc">Short male fighting shout.</p>
+  <audio controls preload="none" src="https://assets.mixkit.co/active_storage/sfx/2171/2171-preview.mp3"></audio>
+  <p class="meta"><span class="badge site">Mixkit licence</span> <span class="author">by Mixkit</span> · about 1 s · 30 KB</p>
+  
+  <p class="notes">Siblings: 2172, 2170.</p>
+  <a class="src" href="https://mixkit.co/free-sound-effects/battle/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="soldier-yell-5" data-name="Warrior&#x27;s Battle Chants/Shouts" data-cat="soldier-yell">
+  <label class="pick"><input type="checkbox" value="soldier-yell-5"><span class="pid">soldier-yell-5</span></label>
+  <h3>Warrior&#x27;s Battle Chants/Shouts</h3>
+  <p class="desc">A run of &#x27;ha&#x27; war shouts by one male voice, made for RTS units.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/160/160769_71257-hq.mp3"></audio>
+  <p class="meta"><span class="badge ccby">CC-BY 4.0</span> <span class="author">by qubodup (Iwan Gabovitch)</span> · 30.0 s · 681 KB</p>
+  <p class="credit"><b>Credit line:</b> &quot;Warrior Battle Chants and Shouts&quot; Copyright 2012 Iwan Gabovitch (https://freesound.org/s/160769/), licensed under CC BY 4.0</p>
+  <p class="notes">Many shouts in one file: cut them apart.</p>
+  <a class="src" href="https://freesound.org/people/qubodup/sounds/160769/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="soldier-yell-6" data-name="Male Grunt/Yelling sounds" data-cat="soldier-yell">
+  <label class="pick"><input type="checkbox" value="soldier-yell-6"><span class="pid">soldier-yell-6</span></label>
+  <h3>Male Grunt/Yelling sounds</h3>
+  <p class="desc">Studio screams, yells and grunts from 4 male voices.</p>
+  <p class="nopreview">No preview to play here. Listen on the source page.</p>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by HaelDB</span> · 9.7 MB zip</p>
+  
+  <p class="notes">About 40 to 48 sounds. Zip only. Also offered as OGA-BY: use CC0.</p>
+  <a class="src" href="https://opengameart.org/content/male-gruntyelling-sounds" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="death-scream">
+  <header class="cat">
+    <h2>Death scream</h2>
+    <p class="game">Game sound: <code>deathCry (new)</code>. A man dies: about one death in three near the camera, at most about three a second (silent today).</p>
+    <p class="found">Not hard.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="death-scream-1" data-name="Male Death Cry 1-6" data-cat="death-scream">
+  <label class="pick"><input type="checkbox" value="death-scream-1"><span class="pid">death-scream-1</span></label>
+  <h3>Male Death Cry 1-6</h3>
+  <p class="desc">Short wordless death cry of a man killed in melee.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/695/695384_7805242-hq.mp3"></audio>
+  <p class="meta"><span class="badge ccby">CC-BY 4.0</span> <span class="author">by F.M.Audio</span> · 0.6 s · 16 KB</p>
+  <p class="credit"><b>Credit line:</b> &quot;Male Death Cry 1.wav&quot; by F.M.Audio (https://freesound.org/s/695384/), licensed under CC BY 4.0</p>
+  <p class="notes">6 variants (695384 to 695389). Best fit. Credit each file used.</p>
+  <a class="src" href="https://freesound.org/people/F.M.Audio/sounds/695384/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="death-scream-2" data-name="Man&#x27;s death scream (old film)" data-cat="death-scream">
+  <label class="pick"><input type="checkbox" value="death-scream-2"><span class="pid">death-scream-2</span></label>
+  <h3>Man&#x27;s death scream (old film)</h3>
+  <p class="desc">Classic film male death scream.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675813_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 3.8 s · 81 KB</p>
+  
+  <p class="notes">Some tape noise.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675813/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="death-scream-3" data-name="Medium Male Pain Grunts" data-cat="death-scream">
+  <label class="pick"><input type="checkbox" value="death-scream-3"><span class="pid">death-scream-3</span></label>
+  <h3>Medium Male Pain Grunts</h3>
+  <p class="desc">A series of longer male pain cries, suited to deaths.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/610/610998_1038806-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by unfa</span> · 24.4 s · 551 KB</p>
+  
+  <p class="notes">Many cries in one file: cut them apart. Clean studio.</p>
+  <a class="src" href="https://freesound.org/people/unfa/sounds/610998/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="death-scream-4" data-name="Human fighter pain scream" data-cat="death-scream">
+  <label class="pick"><input type="checkbox" value="death-scream-4"><span class="pid">death-scream-4</span></label>
+  <h3>Human fighter pain scream</h3>
+  <p class="desc">Short male scream when struck.</p>
+  <audio controls preload="none" src="https://assets.mixkit.co/active_storage/sfx/2768/2768-preview.mp3"></audio>
+  <p class="meta"><span class="badge site">Mixkit licence</span> <span class="author">by Mixkit</span> · about 1 s · 35 KB</p>
+  
+  <p class="notes">Works for a hit or a death.</p>
+  <a class="src" href="https://mixkit.co/free-sound-effects/medieval-battle/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="death-scream-5" data-name="11 male human pain/death sounds" data-cat="death-scream">
+  <label class="pick"><input type="checkbox" value="death-scream-5"><span class="pid">death-scream-5</span></label>
+  <h3>11 male human pain/death sounds</h3>
+  <p class="desc">Pack of male pain and death screams and groans for war games.</p>
+  <p class="nopreview">No preview to play here. Listen on the source page.</p>
+  <p class="meta"><span class="badge ccby">CC-BY 3.0</span> <span class="author">by Michel Baradari</span> · 512 KB 7z</p>
+  <p class="credit"><b>Credit line:</b> &quot;11 male human pain/death sounds&quot; by Michel Baradari (http://apollo-music.de), https://opengameart.org/content/11-male-human-paindeath-sounds, licensed under CC BY 3.0</p>
+  <p class="notes">11 variants. 7z only.</p>
+  <a class="src" href="https://opengameart.org/content/11-male-human-paindeath-sounds" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="groan">
+  <header class="cat">
+    <h2>Wounded groan</h2>
+    <p class="game">Game sound: <code>groan (new)</code>. A man is wounded: a quarter of wounds close by (silent today).</p>
+    <p class="found">Easy.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="groan-1" data-name="wounded man (pack)" data-cat="groan">
+  <label class="pick"><input type="checkbox" value="groan-1"><span class="pid">groan-1</span></label>
+  <h3>wounded man (pack)</h3>
+  <p class="desc">Short screams and grunts of a man being wounded.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/567/567989_12744684-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by AncientWarrior</span> · 25.0 s · 507 KB</p>
+  
+  <p class="notes">Pack has about 20 single takes (woundedMale2 to 23).</p>
+  <a class="src" href="https://freesound.org/people/AncientWarrior/sounds/567989/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="groan-2" data-name="Short Male Pain Grunts" data-cat="groan">
+  <label class="pick"><input type="checkbox" value="groan-2"><span class="pid">groan-2</span></label>
+  <h3>Short Male Pain Grunts</h3>
+  <p class="desc">A series of short, clean male pain grunts.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/610/610991_1038806-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by unfa</span> · 26.0 s · 598 KB</p>
+  
+  <p class="notes">Many grunts in one file: cut them apart.</p>
+  <a class="src" href="https://freesound.org/people/unfa/sounds/610991/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="groan-3" data-name="Male Grunts and Screams" data-cat="groan">
+  <label class="pick"><input type="checkbox" value="groan-3"><span class="pid">groan-3</span></label>
+  <h3>Male Grunts and Screams</h3>
+  <p class="desc">Deep male pain grunts recorded for games, one per file.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/547/547209_129727-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by MrFossy</span> · 0.3 s · 9 KB</p>
+  
+  <p class="notes">16 files in the pack. Licence checked on this one only.</p>
+  <a class="src" href="https://freesound.org/people/MrFossy/sounds/547209/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="groan-4" data-name="Pain part 2: groan" data-cat="groan">
+  <label class="pick"><input type="checkbox" value="groan-4"><span class="pid">groan-4</span></label>
+  <h3>Pain part 2: groan</h3>
+  <p class="desc">A man groaning in pain and suffering.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/344/344681_5583936-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by kentspublicdomain</span> · 47.5 s · 1.0 MB</p>
+  
+  <p class="notes">One long take: cut out groans.</p>
+  <a class="src" href="https://freesound.org/people/kentspublicdomain/sounds/344681/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="groan-5" data-name="Fighting man voice of pain" data-cat="groan">
+  <label class="pick"><input type="checkbox" value="groan-5"><span class="pid">groan-5</span></label>
+  <h3>Fighting man voice of pain</h3>
+  <p class="desc">Short male pained grunt.</p>
+  <audio controls preload="none" src="https://assets.mixkit.co/active_storage/sfx/2173/2173-preview.mp3"></audio>
+  <p class="meta"><span class="badge site">Mixkit licence</span> <span class="author">by Mixkit</span> · about 1 s · 17 KB</p>
+  
+  <p class="notes">Sibling &#x27;Man in pain&#x27; (2197).</p>
+  <a class="src" href="https://mixkit.co/free-sound-effects/fight/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="battle-ambience">
+  <header class="cat">
+    <h2>Battle crowd ambience loop</h2>
+    <p class="game">Game sound: <code>(not hooked yet)</code>. A battle bed under big fights. Needs a second loop strip in Mixer.ts and a battle size measure: a follow-up once a file is picked.</p>
+    <p class="found">Hard: no clean CC0 medieval battle loop. The two best are CC-BY.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="battle-ambience-1" data-name="Ambient battle noise: swords and shouting" data-cat="battle-ambience">
+  <label class="pick"><input type="checkbox" value="battle-ambience-1"><span class="pid">battle-ambience-1</span></label>
+  <h3>Ambient battle noise: swords and shouting</h3>
+  <p class="desc">Long medieval battle bed of angry shouting and clanging blades.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/192/192072_3482490-hq.mp3"></audio>
+  <p class="meta"><span class="badge ccby">CC-BY 4.0</span> <span class="author">by pfranzen</span> · 4:43 · 6.3 MB</p>
+  <p class="credit"><b>Credit line:</b> &quot;Ambient battle noise: swords and shouting&quot; by pfranzen (https://freesound.org/s/192072/), licensed under CC BY 4.0</p>
+  <p class="notes">Best fit. Not a clean loop: cut and crossfade.</p>
+  <a class="src" href="https://freesound.org/people/pfranzen/sounds/192072/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="battle-ambience-2" data-name="Ancient battle mix (Yle archive)" data-cat="battle-ambience">
+  <label class="pick"><input type="checkbox" value="battle-ambience-2"><span class="pid">battle-ambience-2</span></label>
+  <h3>Ancient battle mix (Yle archive)</h3>
+  <p class="desc">1980s archive battle mix: horses, men shouting, swords and armour.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/258/258207_4415905-hq.mp3"></audio>
+  <p class="meta"><span class="badge ccby">CC-BY 4.0</span> <span class="author">by YleArkisto</span> · 2:07 · 2.9 MB</p>
+  <p class="credit"><b>Credit line:</b> &quot;Vanhan ajan sota, taistelu, miekkailu / Ancient, old time battle&quot; by YleArkisto (https://freesound.org/s/258207/), licensed under CC BY 4.0</p>
+  <p class="notes">Has cavalry in it.</p>
+  <a class="src" href="https://freesound.org/people/YleArkisto/sounds/258207/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="battle-ambience-3" data-name="Hand to hand battle, many voices" data-cat="battle-ambience">
+  <label class="pick"><input type="checkbox" value="battle-ambience-3"><span class="pid">battle-ambience-3</span></label>
+  <h3>Hand to hand battle, many voices</h3>
+  <p class="desc">Melee with many voices yelling and armour noise.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675138_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 16.2 s · 340 KB</p>
+  
+  <p class="notes">Short: loop with a crossfade. Some noise.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675138/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="battle-ambience-4" data-name="Large crowd fighting with swords" data-cat="battle-ambience">
+  <label class="pick"><input type="checkbox" value="battle-ambience-4"><span class="pid">battle-ambience-4</span></label>
+  <h3>Large crowd fighting with swords</h3>
+  <p class="desc">A large crowd fighting, sword clashes behind.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/675/675093_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 22.8 s · 484 KB</p>
+  
+  <p class="notes">Indoor room colour. Pairs with 675138.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/675093/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="battle-ambience-5" data-name="SwordBattle2 (layer)" data-cat="battle-ambience">
+  <label class="pick"><input type="checkbox" value="battle-ambience-5"><span class="pid">battle-ambience-5</span></label>
+  <h3>SwordBattle2 (layer)</h3>
+  <p class="desc">A long run of two swords clashing, no voices.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/175/175951_2542588-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by freefire66</span> · 1:28 · 1.5 MB</p>
+  
+  <p class="notes">Swords only: a layer under a crowd bed.</p>
+  <a class="src" href="https://freesound.org/people/freefire66/sounds/175951/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+<section id="horse-gallop">
+  <header class="cat">
+    <h2>Horse gallop charge</h2>
+    <p class="game">Game sound: <code>hooves</code>. Cavalry starting a charge.</p>
+    <p class="found">Medium: real many-horse recordings are rare.</p>
+  </header>
+  <div class="grid">
+<article class="card" data-id="horse-gallop-1" data-name="A herd of horses" data-cat="horse-gallop">
+  <label class="pick"><input type="checkbox" value="horse-gallop-1"><span class="pid">horse-gallop-1</span></label>
+  <h3>A herd of horses</h3>
+  <p class="desc">About a dozen horses running past close, with some neighs.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/547/547967_969948-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by gurek</span> · 19.3 s · 447 KB</p>
+  
+  <p class="notes">Top pick for a cavalry charge. Cut the peak pass to 3 to 5 s.</p>
+  <a class="src" href="https://freesound.org/people/gurek/sounds/547967/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="horse-gallop-2" data-name="Horses ride past (team)" data-cat="horse-gallop">
+  <label class="pick"><input type="checkbox" value="horse-gallop-2"><span class="pid">horse-gallop-2</span></label>
+  <h3>Horses ride past (team)</h3>
+  <p class="desc">Close up in a team of running horses, voices behind.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/479/479767_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 32.4 s · 689 KB</p>
+  
+  <p class="notes">Old film recording, a little lo-fi. Cut the voices out.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/479767/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="horse-gallop-3" data-name="Horses heavy breathing (group)" data-cat="horse-gallop">
+  <label class="pick"><input type="checkbox" value="horse-gallop-3"><span class="pid">horse-gallop-3</span></label>
+  <h3>Horses heavy breathing (group)</h3>
+  <p class="desc">A small group of horses running past and stopping, heavy breathing.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/479/479741_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 24.1 s · 507 KB</p>
+  
+  <p class="notes">Good for cavalry arriving or halting.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/479741/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="horse-gallop-4" data-name="Horses gallop by (hard ground)" data-cat="horse-gallop">
+  <label class="pick"><input type="checkbox" value="horse-gallop-4"><span class="pid">horse-gallop-4</span></label>
+  <h3>Horses gallop by (hard ground)</h3>
+  <p class="desc">One or two horses gallop fast into the foreground on hard ground.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/479/479742_2524442-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by craigsmith</span> · 41.2 s · 911 KB</p>
+  
+  <p class="notes">Long, starts with breathing. Cut the gallop.</p>
+  <a class="src" href="https://freesound.org/people/craigsmith/sounds/479742/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="horse-gallop-5" data-name="Horse fast gallop in the dirt" data-cat="horse-gallop">
+  <label class="pick"><input type="checkbox" value="horse-gallop-5"><span class="pid">horse-gallop-5</span></label>
+  <h3>Horse fast gallop in the dirt</h3>
+  <p class="desc">A single horse in a fast gallop on dirt.</p>
+  <audio controls preload="none" src="https://assets.mixkit.co/active_storage/sfx/77/77-preview.mp3"></audio>
+  <p class="meta"><span class="badge site">Mixkit licence</span> <span class="author">by Mixkit</span> · 13 s · 452 KB</p>
+  
+  <p class="notes">Clean modern recording. Also id 83 (concrete).</p>
+  <a class="src" href="https://mixkit.co/free-sound-effects/horse/" target="_blank" rel="noopener">Open source page</a>
+</article>
+<article class="card" data-id="horse-gallop-6" data-name="Galloping horse (field recording)" data-cat="horse-gallop">
+  <label class="pick"><input type="checkbox" value="horse-gallop-6"><span class="pid">horse-gallop-6</span></label>
+  <h3>Galloping horse (field recording)</h3>
+  <p class="desc">Real field recording of a horse galloping in a race, with wind.</p>
+  <audio controls preload="none" src="https://cdn.freesound.org/previews/574/574317_3454747-hq.mp3"></audio>
+  <p class="meta"><span class="badge cc0">CC0</span> <span class="author">by GiordanoFabricio</span> · 44.5 s · 839 KB</p>
+  
+  <p class="notes">Wind noise. Use the cleanest pass.</p>
+  <a class="src" href="https://freesound.org/people/GiordanoFabricio/sounds/574317/" target="_blank" rel="noopener">Open source page</a>
+</article>
+  </div>
+</section>
+</main>
+<dialog id="out">
+  <p id="outmsg">Copied. Paste it back to Claude.</p>
+  <textarea id="outtext" readonly></textarea>
+  <p><button id="close">Close</button></p>
+</dialog>
+<script>
+(function () {
+  var KEY = 'row-sound-picks';
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.card input[type=checkbox]'));
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+  function save(ids) { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (e) {} }
+  function picked() { return boxes.filter(function (b) { return b.checked; }); }
+  function refresh() {
+    boxes.forEach(function (b) { b.closest('.card').classList.toggle('on', b.checked); });
+    var n = picked().length;
+    document.getElementById('count').textContent = n + ' ticked';
+    save(picked().map(function (b) { return b.value; }));
+  }
+  var saved = load();
+  boxes.forEach(function (b) { b.checked = saved.indexOf(b.value) >= 0; b.addEventListener('change', refresh); });
+  refresh();
+  // One preview at a time.
+  document.addEventListener('play', function (ev) {
+    document.querySelectorAll('audio').forEach(function (a) { if (a !== ev.target) a.pause(); });
+  }, true);
+  function text() {
+    var groups = {};
+    var order = [];
+    picked().forEach(function (b) {
+      var c = b.closest('.card');
+      var cat = c.getAttribute('data-cat');
+      if (!groups[cat]) { groups[cat] = []; order.push(cat); }
+      groups[cat].push(c.getAttribute('data-id') + ' (' + c.getAttribute('data-name') + ')');
+    });
+    if (order.length === 0) return 'Sound picks: none ticked.';
+    return 'Sound picks (docs/sound-picks.html):\n' + order.map(function (k) { return k + ': ' + groups[k].join(', '); }).join('\n');
+  }
+  function show(t, msg) {
+    document.getElementById('outtext').value = t;
+    document.getElementById('outmsg').textContent = msg;
+    var d = document.getElementById('out');
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    document.getElementById('outtext').select();
+  }
+  document.getElementById('copy').addEventListener('click', function () {
+    var t = text();
+    var done = function () { show(t, 'Copied. Paste it back to Claude.'); };
+    var manual = function () {
+      var ta = document.createElement('textarea');
+      ta.value = t; document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      show(t, ok ? 'Copied. Paste it back to Claude.' : 'Copy this text and paste it back to Claude.');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, manual);
+    else manual();
+  });
+  document.getElementById('close').addEventListener('click', function () {
+    var d = document.getElementById('out');
+    if (d.close) d.close(); else d.removeAttribute('open');
+  });
+  document.getElementById('clear').addEventListener('click', function () {
+    if (!confirm('Untick every pick?')) return;
+    boxes.forEach(function (b) { b.checked = false; });
+    refresh();
+  });
+})();
+</script>
+</body>
+</html>

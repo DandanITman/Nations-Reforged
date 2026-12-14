@@ -1,0 +1,3584 @@
+/* Global layout. UI module styles go below the marker line. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0d1117;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  user-select: none;
+}
+#app {
+  position: fixed;
+  inset: 0;
+}
+#view {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#ui > * {
+  pointer-events: auto;
+}
+/* ---- UI module styles below ---- */
+:root {
+  --rw-panel: rgba(14, 18, 24, 0.82);
+  --rw-panel-strong: rgba(12, 15, 20, 0.9);
+  --rw-border: rgba(255, 255, 255, 0.11);
+  --rw-text: #e6e9ed;
+  --rw-muted: #98a2ad;
+  --rw-accent: #f0c75e;
+  --rw-enemy: #ef7b70;
+  --rw-good: #5fca6a;
+  --rw-warn: #e8c547;
+  --rw-bad: #ec5a4f;
+  --rw-calm: #7fb8e8;
+  --rw-card-w: 176px;
+  --rw-gap: 12px;
+  /* Minimap canvas (220) + padding + border. The bottom panel keeps clear of it. */
+  --rw-minimap-w: 230px;
+}
+
+.rw-panel {
+  box-sizing: border-box;
+  background: var(--rw-panel);
+  border: 1px solid var(--rw-border);
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  color: var(--rw-text);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+/* Top bar */
+.rw-topbar {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rw-res,
+.rw-clock {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rw-res {
+  min-width: 34px;
+}
+.rw-clock {
+  min-width: 56px;
+}
+.rw-ico {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.rw-ico svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rw-val {
+  font-weight: 600;
+}
+.rw-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--rw-border);
+}
+.rw-age {
+  color: var(--rw-accent);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* Debug readout */
+#ui > .rw-debug {
+  pointer-events: none;
+}
+.rw-debug {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 10px;
+  row-gap: 1px;
+  padding: 6px 10px;
+  font: 12px/1.35 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.rw-debug-key {
+  color: var(--rw-muted);
+}
+.rw-debug-val {
+  text-align: right;
+}
+
+/* Bottom selection panel. The strip passes clicks through; only the panel takes them. */
+#ui > .rw-bottom {
+  pointer-events: none;
+}
+.rw-bottom {
+  position: absolute;
+  left: var(--rw-gap);
+  right: calc(var(--rw-minimap-w) + var(--rw-gap) * 2);
+  bottom: var(--rw-gap);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+.rw-tag-enemy {
+  flex: none;
+  margin-left: auto;
+  padding: 0 4px;
+  border: 1px solid var(--rw-enemy);
+  border-radius: 3px;
+  color: var(--rw-enemy);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 13px;
+}
+
+/* Small muted icon in panel rows. */
+.rw-mico {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  color: var(--rw-muted);
+}
+.rw-mico svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* City healing (play-test round 1): green, pulsing while healing, dim while waiting for resources. */
+@keyframes rw-heal-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Text button (the outcome overlay). */
+.rw-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 124px;
+  margin: 0;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  color: var(--rw-text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.rw-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.rw-btn:active {
+  background: rgba(255, 255, 255, 0.22);
+}
+.rw-btn-label {
+  font-weight: 600;
+}
+
+/* Hit chance tooltip by the cursor (placed with a transform in viewport pixels). */
+#ui > .rw-tip {
+  pointer-events: none;
+}
+.rw-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  gap: 5px;
+  padding: 3px 8px;
+  background: var(--rw-panel-strong);
+  border: 1px solid var(--rw-border);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  color: var(--rw-text);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  will-change: transform;
+}
+.rw-tip[hidden],
+.rw-tip-key[hidden] {
+  display: none;
+}
+.rw-tip-key {
+  color: var(--rw-muted);
+}
+.rw-tip-val {
+  font-weight: 600;
+}
+.rw-tip[data-tone="low"] .rw-tip-val {
+  color: var(--rw-bad);
+}
+.rw-tip[data-tone="mid"] .rw-tip-val {
+  color: var(--rw-warn);
+}
+.rw-tip[data-tone="high"] .rw-tip-val {
+  color: var(--rw-good);
+}
+.rw-tip[data-tone="out"] .rw-tip-val {
+  color: var(--rw-muted);
+  font-weight: 400;
+}
+
+/* Minimap */
+.rw-minimap {
+  position: absolute;
+  right: var(--rw-gap);
+  bottom: var(--rw-gap);
+  padding: 4px;
+  background: var(--rw-panel-strong);
+  border-color: rgba(255, 255, 255, 0.18);
+  border-radius: 5px;
+  line-height: 0;
+}
+.rw-minimap-canvas {
+  display: block;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* ---- Economy UI (milestone 3) ---- */
+
+/* Top bar: amount over a small rate; a red mark when capped. */
+.rw-topbar {
+  gap: 12px;
+  padding: 5px 12px;
+}
+.rw-res {
+  position: relative;
+  min-width: 52px;
+}
+.rw-res[hidden] {
+  display: none;
+}
+.rw-res-num {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+.rw-rate {
+  color: var(--rw-muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+.rw-res.capped .rw-rate {
+  color: var(--rw-bad);
+  font-weight: 700;
+}
+.rw-res.capped::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: -1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rw-bad);
+  box-shadow: 0 0 0 1.5px rgba(14, 18, 24, 0.9);
+}
+.rw-pop {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 60px;
+}
+.rw-pop.full .rw-val {
+  color: var(--rw-bad);
+}
+.rw-gov-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 3px 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  color: var(--rw-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rw-gov-btn .rw-ico {
+  color: var(--rw-accent);
+}
+.rw-gov-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+.rw-gov-btn.on {
+  background: rgba(240, 199, 94, 0.2);
+  border-color: rgba(240, 199, 94, 0.8);
+}
+.rw-gov-btn.off .rw-gov-label {
+  color: var(--rw-muted);
+}
+
+/* Small close button in panel heads. */
+.rw-x {
+  appearance: none;
+  margin: 0 0 0 auto;
+  padding: 0 6px;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  color: var(--rw-muted);
+  font: 600 16px/18px system-ui, sans-serif;
+  cursor: pointer;
+}
+.rw-x:hover {
+  color: var(--rw-text);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Economy Governor drop-down under the top bar. */
+.rw-gov {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 330px;
+  padding: 8px 10px 10px;
+  z-index: 10;
+}
+.rw-gov[hidden] {
+  display: none;
+}
+.rw-gov-head,
+.rw-build-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.rw-gov-title,
+.rw-build-title {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.rw-gov-foci {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.rw-gov-focus {
+  appearance: none;
+  margin: 0;
+  padding: 4px 0;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  color: var(--rw-muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rw-gov-focus:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--rw-text);
+}
+.rw-gov-focus.on {
+  color: #ffffff;
+  background: rgba(240, 199, 94, 0.2);
+  border-color: rgba(240, 199, 94, 0.85);
+}
+.rw-gov-hint {
+  margin: 6px 0 4px;
+  color: var(--rw-muted);
+  font-size: 11.5px;
+}
+.rw-gov-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: opacity 120ms;
+}
+.rw-gov-sliders.dim {
+  opacity: 0.55;
+}
+.rw-gov-row {
+  display: grid;
+  grid-template-columns: 16px 72px 1fr 26px;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.rw-gov-row[hidden] {
+  display: none;
+}
+.rw-gov-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--rw-muted);
+}
+.rw-gov-range {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--rw-accent);
+  cursor: pointer;
+}
+
+/* Corner notifications, top right under the top bar. */
+.rw-notes {
+  position: absolute;
+  top: 56px;
+  right: var(--rw-gap);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  width: 300px;
+  pointer-events: none;
+}
+#ui > .rw-notes {
+  pointer-events: none;
+}
+.rw-note {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  background: var(--rw-panel-strong);
+  border: 1px solid var(--rw-border);
+  border-left: 3px solid var(--rw-calm);
+  border-radius: 5px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  color: var(--rw-text);
+  font-size: 12.5px;
+  line-height: 1.3;
+  transition: opacity 0.6s ease;
+}
+.rw-note.pop {
+  animation: rw-note-in 180ms ease-out;
+}
+.rw-note.fading {
+  opacity: 0;
+}
+.rw-note-link {
+  cursor: pointer;
+}
+.rw-note-link:hover {
+  background: rgba(30, 36, 46, 0.95);
+}
+.rw-note-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rw-calm);
+}
+/* Notice icon (painted or MONO file): a fixed 28 px slot in place of the dot, so the card never jumps. */
+.rw-note-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: -3px 0;
+}
+.rw-note-icon[hidden],
+.rw-note-iconed .rw-note-dot {
+  display: none;
+}
+.rw-note-text {
+  min-width: 0;
+}
+.rw-note-badge {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--rw-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+.rw-note-badge[hidden] {
+  display: none;
+}
+.rw-note-good {
+  border-left-color: var(--rw-good);
+}
+.rw-note-good .rw-note-dot {
+  background: var(--rw-good);
+}
+.rw-note-warn {
+  border-left-color: var(--rw-warn);
+}
+.rw-note-warn .rw-note-dot {
+  background: var(--rw-warn);
+}
+.rw-note-bad {
+  border-left-color: var(--rw-bad);
+  background: rgba(60, 18, 16, 0.92);
+}
+.rw-note-bad .rw-note-dot {
+  background: var(--rw-bad);
+}
+.rw-note-quiet {
+  border-left-color: rgba(255, 255, 255, 0.25);
+  color: var(--rw-muted);
+  font-size: 12px;
+}
+.rw-note-quiet .rw-note-dot {
+  background: rgba(255, 255, 255, 0.35);
+}
+/* An AI speaking (TECH 25.6): its colour on the edge, a seal and a tint, its name in front of its words. */
+.rw-note-ai {
+  --rw-note-color: var(--rw-calm);
+  border-left-width: 4px;
+  border-left-color: var(--rw-note-color);
+  background: var(--rw-panel-strong);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rw-note-color) 24%, transparent), transparent 75%),
+    var(--rw-panel-strong);
+  font-size: 13px;
+}
+.rw-note-ai .rw-note-dot {
+  width: 9px;
+  height: 9px;
+  background: var(--rw-note-color);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18);
+}
+.rw-note-who {
+  margin-right: 0.35em;
+  font-weight: 700;
+  color: var(--rw-note-color);
+  color: color-mix(in srgb, var(--rw-note-color) 60%, #fff);
+}
+.rw-note-words {
+  font-style: italic;
+}
+@keyframes rw-note-in {
+  from {
+    transform: translateX(14px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Reason under the cursor while placing. */
+#ui > .rw-cursor-note {
+  pointer-events: none;
+}
+.rw-cursor-note {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  padding: 3px 8px;
+  background: rgba(60, 18, 16, 0.92);
+  border: 1px solid rgba(236, 90, 79, 0.7);
+  border-radius: 4px;
+  color: #ffd9d4;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  will-change: transform;
+}
+.rw-cursor-note[hidden] {
+  display: none;
+}
+
+/* Bottom strip: build menu above the squad panel or the building panel. */
+.rw-bottom {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.rw-bottom > .rw-build {
+  order: -1;
+}
+
+/* Cost rows: resource icon and amount. */
+.rw-cost {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 7px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.rw-cost-part,
+.rw-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.rw-cost-ico {
+  display: inline-flex;
+  width: 11px;
+  height: 11px;
+}
+.rw-cost-ico svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rw-time {
+  margin-left: auto;
+  color: var(--rw-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.rw-time .rw-cost-ico {
+  color: var(--rw-muted);
+}
+.rw-cost-free,
+.rw-muted {
+  color: var(--rw-muted);
+  font-size: 11px;
+}
+
+/* Build menu. */
+/* Two rows of villager commands. Costs and requirements share one stable strip below. */
+.rw-build {
+  pointer-events: auto;
+  container-type: inline-size;
+  width: min(664px, 100%);
+  padding: 7px 9px 0;
+  background: linear-gradient(180deg, #252929f7, #10161af7);
+  border-color: #a58b58a6;
+  box-shadow: inset 0 1px 0 #ffedb61c, 0 5px 18px #0007;
+}
+.rw-build[hidden], .rw-build-foot [hidden] { display: none; }
+.rw-build-hint {
+  color: var(--rw-muted);
+  font-size: 11px;
+}
+.rw-build-grid {
+  --plot: clamp(34px, calc((100cqw - 82px) / 12), 48px);
+  display: flex;
+  justify-content: safe center;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 7px;
+}
+.rw-build-group + .rw-build-group {
+  padding-left: 7px;
+  border-left: 1px solid #ffe8a61f;
+}
+.rw-build-caption {
+  display: block;
+  color: #e8cd91;
+  text-align: center;
+  font: 650 10px/15px system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  margin-bottom: 4px;
+}
+.rw-build-tiles {
+  display: grid;
+  grid-template-rows: repeat(2, var(--plot));
+  grid-auto-columns: var(--plot);
+  grid-auto-flow: column;
+  gap: 3px;
+}
+.rw-build .rw-bbtn {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: 2px;
+  background: radial-gradient(ellipse at 50% 30%, #80704a61, #232a2d 75%);
+  border: 1px solid #857c61;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 1px #ffffff22, inset 0 -2px #0004;
+  transition: border-color .09s, background-color .09s;
+}
+.rw-build .rw-bico {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  filter: drop-shadow(0 2px 1px #0008);
+}
+.rw-build .rw-bbtn kbd {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  font-size: 9px;
+  line-height: 12px;
+  min-width: 9px;
+  padding: 0 2px;
+  text-align: center;
+  background: #101316e8;
+  color: #ffedbb;
+  border: 0;
+  border-radius: 2px;
+}
+.rw-build .rw-bbtn.off {
+  background: #0e171caf;
+  border-color: #58636c77;
+}
+.rw-build .rw-bbtn.off .rw-bico { opacity: .78; }
+.rw-build .rw-bbtn.off img.rw-picon { filter: grayscale(.76) brightness(.82); }
+.rw-build .rw-bbtn.off kbd { color: #a1acb5; }
+.rw-build .rw-bbtn.off::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  width: 10px;
+  height: 11px;
+  background: #171b20;
+  border: 1px solid #171b20;
+  border-radius: 2px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='11'%3E%3Cpath d='M2.5 5V3a2.5 2.5 0 0 1 5 0v2' fill='none' stroke='%23c1c8cc' stroke-width='1.2'/%3E%3Crect x='1' y='4' width='8' height='6' rx='1' fill='%23c1c8cc'/%3E%3C/svg%3E");
+}
+.rw-build .rw-bbtn:is(:hover, :focus-visible, .on) {
+  background-color: #6e5c36;
+  border-color: #ffdc88;
+  box-shadow: inset 0 0 10px #d0963859;
+}
+.rw-build .rw-bbtn.off:hover { border-color: #ce9880; }
+.rw-build .rw-bbtn:active { transform: translateY(1px); }
+.rw-build-foot, .rw-build-detail, .rw-build-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.rw-build-foot {
+  height: 30px;
+  border-top: 1px solid #e5c08230;
+  font-size: 11px;
+  color: #c3cdd1;
+}
+.rw-build-foot strong { color: #ffe5ab; font-size: 12px; }
+.rw-build-foot .rw-x { margin-left: auto; flex: none; }
+.rw-build-summary kbd {
+  color: #d4d9dc;
+  font: 600 10px/14px system-ui, sans-serif;
+  padding: 0 4px;
+  margin-left: 6px;
+  border: 1px solid #ffffff36;
+  border-radius: 3px;
+}
+.rw-build-chosen, .rw-build-note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rw-build-chosen { flex-shrink: 0; max-width: 38%; }
+.rw-build-price, .rw-build-price .rw-cost { display: flex; flex-wrap: nowrap; color: #f3f2ec; }
+.rw-build-note.blocked { color: #ffb59c; }
+@container (max-width: 520px) {
+  .rw-build-caption { letter-spacing: .025em; font-size: 9px; }
+  .rw-build-grid { gap: 3px; }
+  .rw-build-group + .rw-build-group { padding-left: 3px; }
+}
+
+.rw-bbtn,
+.rw-tbtn,
+.rw-rbtn {
+  appearance: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 5px 7px 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  color: var(--rw-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.rw-bbtn:hover,
+.rw-tbtn:hover,
+.rw-rbtn:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+.rw-bbtn:active,
+.rw-tbtn:active,
+.rw-rbtn:active {
+  background: rgba(255, 255, 255, 0.2);
+}
+.rw-bbtn.on {
+  background: rgba(240, 199, 94, 0.2);
+  border-color: rgba(240, 199, 94, 0.85);
+}
+.rw-bbtn.off,
+.rw-tbtn.off,
+.rw-rbtn.off {
+  color: var(--rw-muted);
+  background: rgba(255, 255, 255, 0.025);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.rw-bbtn.off .rw-cost,
+.rw-tbtn.off .rw-cost,
+.rw-rbtn.off .rw-cost,
+.rw-bbtn.off .rw-bico,
+.rw-tbtn.off img,
+.rw-rbtn.off .rw-bico {
+  opacity: 0.55;
+}
+.rw-tbtn.warn {
+  border-color: rgba(232, 197, 71, 0.6);
+}
+.rw-bbtn.deny,
+.rw-tbtn.deny,
+.rw-rbtn.deny,
+.rw-sbtn-sm.deny,
+.rw-btn.deny {
+  animation: rw-deny 260ms ease-in-out;
+}
+@keyframes rw-deny {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+.rw-bbtn kbd,
+.rw-tbtn kbd,
+.rw-rbtn kbd {
+  margin-left: auto;
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+  color: var(--rw-muted);
+  font: 600 10px/14px ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+.rw-bbtn-top,
+.rw-tbtn-top,
+.rw-rbtn-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.rw-bbtn-name,
+.rw-tbtn-name,
+.rw-rbtn-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rw-bico {
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: #d7dde4;
+}
+.rw-bico svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rw-bico-lg {
+  width: 30px;
+  height: 30px;
+  color: var(--rw-player, #d7dde4);
+}
+
+/* Building panel. */
+.rw-bpanel {
+  --rw-player: #8a8f96;
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 100%;
+  padding: 8px;
+  border-left: 3px solid var(--rw-player);
+}
+.rw-bpanel[hidden],
+.rw-bbody[hidden],
+.rw-bside[hidden] {
+  display: none;
+}
+.rw-binfo {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 200px;
+  flex: none;
+}
+.rw-binfo-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rw-binfo-title {
+  min-width: 0;
+}
+.rw-binfo-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.rw-binfo-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  color: var(--rw-muted);
+  font-size: 11.5px;
+}
+.rw-capital,
+.rw-level {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(240, 199, 94, 0.16);
+  color: var(--rw-accent);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.rw-level {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--rw-text);
+}
+.rw-binfo-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.rw-binfo-key {
+  color: var(--rw-muted);
+}
+.rw-binfo-val {
+  margin-left: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rw-binfo-hint {
+  color: var(--rw-muted);
+  font-size: 11px;
+  font-style: italic;
+}
+.rw-binfo-integrity[hidden] {
+  display: none;
+}
+.rw-workers .rw-binfo-val {
+  margin-left: auto;
+}
+.rw-sbtn-sm {
+  appearance: none;
+  flex: none;
+  width: 22px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+  color: var(--rw-text);
+  font: 700 13px/18px system-ui, sans-serif;
+  cursor: pointer;
+}
+.rw-sbtn-sm:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.rw-sbtn-sm.off {
+  color: var(--rw-muted);
+  opacity: 0.6;
+}
+.rw-sbtn-sm.rw-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.rw-sbtn-sm.rw-icon-btn svg {
+  width: 10px;
+  height: 10px;
+}
+.rw-pbar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.rw-pbar-fill {
+  width: 0;
+  height: 100%;
+  background: var(--rw-calm);
+  transition: width 100ms linear;
+}
+.rw-pbar-build .rw-pbar-fill {
+  background: var(--rw-accent);
+}
+.rw-pbar-hp .rw-pbar-fill {
+  background: var(--rw-good);
+}
+.rw-pbar-research .rw-pbar-fill {
+  background: #8fb8ff;
+}
+.rw-bbody {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-left: 10px;
+  border-left: 1px solid var(--rw-border);
+}
+.rw-bside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 150px;
+  padding-left: 10px;
+  border-left: 1px solid var(--rw-border);
+}
+.rw-bsection {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rw-bsection-head {
+  height: 16px;
+  color: var(--rw-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rw-tgrid {
+  display: grid;
+  grid-template-columns: repeat(2, 160px);
+  gap: 4px;
+}
+.rw-tbtn-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: -2px 0 -2px -2px;
+}
+.rw-tbtn-bottom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rw-loop {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--rw-accent);
+  color: #1a1408;
+  box-shadow: 0 0 0 1.5px rgba(14, 18, 24, 0.9);
+}
+.rw-loop[hidden] {
+  display: none;
+}
+.rw-loop svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rw-tbtn.repeat {
+  border-color: rgba(240, 199, 94, 0.75);
+}
+.rw-rlist {
+  display: grid;
+  grid-template-columns: repeat(2, 200px);
+  gap: 4px;
+}
+.rw-rbtn-track {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--rw-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.rw-rbtn-effect {
+  color: var(--rw-muted);
+  font-size: 11px;
+  line-height: 1.25;
+}
+.rw-rdone {
+  justify-content: center;
+  cursor: default;
+  color: var(--rw-muted);
+  border-style: dashed;
+}
+.rw-rdone:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.rw-agebtn {
+  margin-top: 2px;
+  border-color: rgba(240, 199, 94, 0.55);
+  background: rgba(240, 199, 94, 0.1);
+}
+.rw-agebtn .rw-rbtn-name {
+  color: var(--rw-accent);
+}
+.rw-agebtn.off .rw-rbtn-name {
+  color: var(--rw-muted);
+}
+.rw-upbtn,
+.rw-farmbtn {
+  width: 200px;
+}
+.rw-queue-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rw-qitem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 32px;
+  padding: 2px 0 3px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+}
+.rw-qitem:hover {
+  background: rgba(236, 90, 79, 0.2);
+  border-color: rgba(236, 90, 79, 0.6);
+}
+.rw-qicon {
+  width: 22px;
+  height: 22px;
+}
+.rw-qitem .rw-pbar {
+  width: 26px;
+  height: 3px;
+}
+.rw-queue-empty {
+  color: var(--rw-muted);
+  font-size: 11.5px;
+  font-style: italic;
+}
+.rw-research-now {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rw-rnow-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rw-cancel-site {
+  min-width: 0;
+}
+.rw-cancel-site .rw-mico {
+  color: var(--rw-bad);
+}
+
+/* Hidden text buttons. */
+.rw-btn[hidden] {
+  display: none;
+}
+
+/* ---- Sieges, forts and capture UI (milestone 4) ---- */
+
+/* Build menu: a label row before the standalone forts. */
+.rw-build-sep {
+  grid-column: 1 / -1;
+  margin-top: 3px;
+  color: var(--rw-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Building panel: razed tag, low integrity, the Town Hall's capture state. */
+.rw-tag-razed {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(236, 90, 79, 0.16);
+  color: var(--rw-bad);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.rw-pbar-hp .rw-pbar-fill.low {
+  background: var(--rw-bad);
+}
+.rw-capture {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rw-capture-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 6px 5px;
+  border: 1px solid rgba(236, 90, 79, 0.55);
+  border-radius: 4px;
+  background: rgba(60, 18, 16, 0.55);
+}
+.rw-capture-bar[hidden],
+.rw-capture .rw-binfo-row[hidden] {
+  display: none;
+}
+.rw-capture-head .rw-binfo-key {
+  color: #ffd9d4;
+  font-weight: 600;
+}
+.rw-capture-head .rw-mico {
+  color: var(--rw-bad);
+}
+.rw-pbar-capture {
+  height: 6px;
+}
+.rw-pbar-capture .rw-pbar-fill {
+  background: var(--rw-bad);
+}
+.rw-warnrow .rw-binfo-key,
+.rw-warnrow .rw-binfo-val {
+  color: var(--rw-warn);
+}
+.rw-badrow {
+  color: var(--rw-bad);
+  font-weight: 600;
+}
+
+/* Building panel: the Defense section of a Town Hall, extra train buttons, traps on a gate or tower. */
+.rw-defbtn {
+  width: 190px;
+}
+.rw-rbtn.on {
+  background: rgba(240, 199, 94, 0.2);
+  border-color: rgba(240, 199, 94, 0.85);
+}
+.rw-rbtn[hidden] {
+  display: none;
+}
+.rw-tbtn-extra {
+  border-style: dashed;
+}
+.rw-hosttraps {
+  width: 230px;
+}
+.rw-traprow {
+  gap: 6px;
+}
+.rw-trap-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rw-trap-state {
+  color: var(--rw-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* City menus above the building panel: Fortify layouts and the trap list. */
+.rw-bottom > .rw-defmenu {
+  order: -1;
+}
+.rw-defmenu {
+  pointer-events: auto;
+  max-width: 100%;
+  padding: 8px;
+}
+.rw-defmenu[hidden] {
+  display: none;
+}
+.rw-defgrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(150px, 200px));
+  gap: 5px;
+}
+.rw-rbtn-sub {
+  color: var(--rw-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.rw-rbtn-detail {
+  color: var(--rw-muted);
+  font-size: 10.5px;
+}
+.rw-fortbtn.off .rw-rbtn-sub {
+  color: var(--rw-muted);
+}
+.rw-upwalls {
+  border-color: rgba(240, 199, 94, 0.45);
+}
+
+/* The selected trap's card. */
+.rw-trappanel .rw-upbtn {
+  width: 220px;
+}
+
+/* Floating capture bars over contested cities (positioned by transform from the top left). */
+#ui > .rw-capbars {
+  pointer-events: none;
+}
+.rw-capbars {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.rw-capbar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 96px;
+  margin: -24px 0 0 -48px;
+  will-change: transform;
+}
+.rw-capbar[hidden] {
+  display: none;
+}
+.rw-capbar-label {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgba(12, 15, 20, 0.78);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.rw-capbar-track {
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.75);
+  border-radius: 3px;
+  background: rgba(12, 15, 20, 0.7);
+  box-shadow: 0 0 0 1px var(--rw-capturer, rgba(255, 255, 255, 0.3));
+}
+.rw-capbar-fill {
+  width: 0;
+  height: 100%;
+  background: var(--rw-bad);
+}
+
+/* Victory and defeat overlay. */
+.rw-outcome {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 8, 12, 0.45);
+}
+#ui > .rw-outcome {
+  pointer-events: none;
+}
+.rw-outcome[hidden] {
+  display: none;
+}
+.rw-outcome-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 320px;
+  padding: 18px 28px 16px;
+  border-top: 3px solid var(--rw-accent);
+  text-align: center;
+  animation: rw-outcome-in 320ms ease-out;
+}
+.rw-outcome-card.rw-defeat {
+  border-top-color: var(--rw-bad);
+}
+.rw-outcome-title {
+  color: var(--rw-accent);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.rw-defeat .rw-outcome-title {
+  color: var(--rw-bad);
+}
+.rw-outcome-sub {
+  font-size: 14px;
+}
+.rw-outcome-time {
+  color: var(--rw-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.rw-outcome-stats {
+  max-width: 420px;
+  color: var(--rw-muted);
+  font-size: 12px;
+}
+.rw-btn.rw-outcome-close {
+  justify-content: center;
+  margin-top: 6px;
+}
+@keyframes rw-outcome-in {
+  from {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* ---- Armies, generals, field works, alerts and objectives UI (milestones 5 and 7) ---- */
+
+/* Cursor hint while a target tool waits (calm), the red reason otherwise. */
+.rw-cursor-note.rw-cursor-hint {
+  background: rgba(14, 18, 24, 0.9);
+  border-color: rgba(240, 199, 94, 0.6);
+  color: #f6e7bd;
+  font-weight: 600;
+}
+.rw-cursor-note.rw-cursor-hint.rw-cursor-bad {
+  background: rgba(60, 18, 16, 0.92);
+  border-color: rgba(236, 90, 79, 0.7);
+  color: #ffd9d4;
+}
+
+/* Ground previews of the target tools. */
+#ui > .rw-target-overlay {
+  pointer-events: none;
+}
+.rw-target-overlay {
+  position: fixed;
+  left: 0;
+  top: 0;
+}
+.rw-target-overlay[hidden] {
+  display: none;
+}
+
+/* Notification stack: the alert mutes button on top, then the cards. */
+.rw-notes-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  width: 100%;
+  pointer-events: none;
+}
+.rw-notes-list > .rw-note {
+  pointer-events: auto;
+}
+.rw-note-alert {
+  border-left-width: 4px;
+}
+.rw-alertset {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+.rw-alertset-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--rw-border);
+  border-radius: 50%;
+  background: var(--rw-panel-strong);
+  color: var(--rw-muted);
+  cursor: pointer;
+}
+.rw-alertset-btn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rw-alertset-btn:hover,
+.rw-alertset-btn.on {
+  color: var(--rw-text);
+  border-color: rgba(240, 199, 94, 0.7);
+}
+.rw-alertset-btn.some-muted {
+  color: var(--rw-warn);
+}
+.rw-alertset-pop {
+  position: absolute;
+  top: 28px;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 170px;
+  padding: 8px 10px;
+}
+.rw-alertset-pop[hidden] {
+  display: none;
+}
+.rw-alertset-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.rw-alertset-check {
+  margin: 0;
+  accent-color: var(--rw-accent);
+  cursor: pointer;
+}
+.rw-alertset-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* A waiting target tool: its button pulses. */
+@keyframes rw-wait {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(240, 199, 94, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(240, 199, 94, 0.45);
+  }
+}
+
+/* Floating army labels (placed by transform from the top left). */
+#ui > .rw-armylabels {
+  pointer-events: none;
+}
+.rw-armylabels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.rw-armylabel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 180px;
+  margin: -30px 0 0 -90px;
+  text-align: center;
+  will-change: transform;
+}
+.rw-armylabel[hidden] {
+  display: none;
+}
+.rw-armylabel-name {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: rgba(12, 15, 20, 0.78);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.rw-armylabel-state {
+  max-width: 100%;
+  overflow: hidden;
+  color: #f6e7bd;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+/* Town Hall: the bell. */
+.rw-rbtn.rw-bellbtn.on .rw-bico {
+  color: var(--rw-warn);
+}
+
+/* Victory and defeat overlay buttons. */
+.rw-outcome-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* Market card (play-test round 1): one row per good with Buy and Sell. Plain; the GUI pass restyles it. */
+.rw-mrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.rw-mrow-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 64px;
+}
+.rw-mbtn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 2px 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+  color: var(--rw-text);
+  font: 600 12px/16px system-ui, sans-serif;
+  cursor: pointer;
+}
+.rw-mbtn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.rw-mbtn.off {
+  color: var(--rw-muted);
+  opacity: 0.6;
+}
+.rw-mbtn.deny {
+  animation: rw-deny 260ms ease-in-out;
+}
+
+/* ==== Compact HUD (TECH 32): base. Icon buttons, segments, badges and the fast tooltip. ==== */
+:root {
+  --rw-ibtn: 34px;
+  --rw-ibtn-sm: 26px;
+  --rw-tile: 56px;
+}
+/* Visually hidden text: names stay in the DOM for the tutorial, tests and screen readers. */
+.rw-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.rw-ibtn {
+  appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--rw-ibtn);
+  height: var(--rw-ibtn);
+  margin: 0;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  color: var(--rw-text);
+  font: inherit;
+  cursor: pointer;
+}
+.rw-ibtn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.rw-ibtn:active {
+  background: rgba(255, 255, 255, 0.22);
+}
+.rw-ibtn[hidden] {
+  display: none;
+}
+.rw-ibtn.rw-leave-wide {
+  width: auto;
+  gap: 4px;
+  padding: 0 8px 0 5px;
+}
+.rw-leave-wide .rw-ibtn-name {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rw-ibtn-ico {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+.rw-ibtn-ico svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rw-ibtn.on {
+  background: rgba(240, 199, 94, 0.22);
+  border-color: rgba(240, 199, 94, 0.9);
+  color: #fff6d8;
+}
+.rw-ibtn.on:hover {
+  background: rgba(240, 199, 94, 0.3);
+}
+.rw-ibtn.some {
+  border-color: rgba(240, 199, 94, 0.5);
+}
+.rw-ibtn.off {
+  color: var(--rw-muted);
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+.rw-ibtn.off .rw-ibtn-ico {
+  opacity: 0.5;
+}
+.rw-ibtn.warn {
+  border-color: rgba(232, 197, 71, 0.6);
+}
+.rw-ibtn.waiting {
+  animation: rw-wait 1s ease-in-out infinite;
+}
+.rw-ibtn.deny {
+  animation: rw-deny 260ms ease-in-out;
+}
+.rw-ibtn-sm {
+  width: var(--rw-ibtn-sm);
+  height: var(--rw-ibtn-sm);
+}
+.rw-ibtn-sm .rw-ibtn-ico {
+  width: 16px;
+  height: 16px;
+}
+/* Hotkey badge, top left. */
+.rw-ibtn > kbd {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  padding: 0 2px;
+  background: rgba(8, 10, 14, 0.72);
+  border-radius: 2px;
+  color: #b9c2cc;
+  font: 700 8.5px/10px ui-monospace, "Cascadia Mono", Consolas, monospace;
+  pointer-events: none;
+}
+.rw-ibtn > kbd[hidden] {
+  display: none;
+}
+/* Count badge, bottom right. */
+.rw-ibtn-badge {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  padding: 0 2px;
+  background: rgba(8, 10, 14, 0.72);
+  border-radius: 2px;
+  color: var(--rw-text);
+  font: 700 9px/11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.rw-ibtn-badge[hidden] {
+  display: none;
+}
+/* Red actions: Retreat, Disband. */
+.rw-ibtn.rw-danger {
+  color: #ff8f84;
+  border-color: rgba(236, 90, 79, 0.5);
+  background: rgba(236, 90, 79, 0.1);
+}
+.rw-ibtn.rw-danger:hover {
+  background: rgba(236, 90, 79, 0.24);
+}
+.rw-ibtn.rw-danger.off {
+  color: var(--rw-muted);
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+/* Joined buttons: one choice of several. */
+.rw-seg {
+  display: inline-flex;
+  flex: none;
+}
+.rw-seg > .rw-ibtn {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.rw-seg > .rw-ibtn:first-child {
+  margin-left: 0;
+  border-radius: 4px 0 0 4px;
+}
+.rw-seg > .rw-ibtn:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.rw-seg > .rw-ibtn.on,
+.rw-seg > .rw-ibtn.some {
+  z-index: 1;
+}
+
+/* Fast tooltip (HudTip): name and key, help lines, the greyed reason. */
+#ui > .rw-hudtip {
+  pointer-events: none;
+}
+.rw-hudtip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 35;
+  box-sizing: border-box;
+  max-width: 270px;
+  padding: 5px 8px 6px;
+  background: rgba(10, 13, 18, 0.95);
+  border: 1px solid rgba(240, 199, 94, 0.3);
+  border-radius: 5px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+  color: var(--rw-text);
+  font-size: 12px;
+  line-height: 1.3;
+  will-change: transform;
+}
+.rw-hudtip[hidden] {
+  display: none;
+}
+.rw-hudtip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.rw-hudtip-head kbd {
+  margin-left: auto;
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+  color: var(--rw-muted);
+  font: 600 10px/14px ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+.rw-hudtip-line {
+  margin-top: 2px;
+  color: #c3cad2;
+}
+.rw-hudtip-reason,
+.rw-hudtip-warn {
+  margin-top: 3px;
+  font-weight: 600;
+}
+.rw-hudtip-reason {
+  color: #ff8f84;
+}
+.rw-hudtip-warn {
+  color: var(--rw-warn);
+}
+
+/* ==== Compact HUD: squad tiles, commands, army panel, skills, armies bar, dock ==== */
+/* Top bar: tighter, and on narrow screens it moves to the left so it never runs under the time controls. */
+.rw-topbar {
+  gap: 9px;
+  padding: 4px 10px;
+}
+.rw-res {
+  min-width: 46px;
+}
+@media (max-width: 1240px) {
+  .rw-gov-label {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .rw-topbar {
+    left: var(--rw-gap);
+    transform: none;
+  }
+  .rw-gov {
+    left: var(--rw-gap);
+    transform: none;
+  }
+}
+
+/* The strip: armies bar, then the dock row (army panel and skills side by side), then the squad or
+   building panel. Nothing in it grows past two rows of squad tiles. */
+.rw-bottom > .rw-armies {
+  order: -3;
+  align-self: flex-start;
+}
+.rw-dock-row {
+  order: -1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  pointer-events: none;
+}
+.rw-dock-row[hidden] {
+  display: none;
+}
+.rw-dock-row > .rw-panel {
+  pointer-events: auto;
+}
+
+/* Squad panel: the tile column, then the commands. */
+.rw-sel {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  padding: 5px 6px 6px;
+}
+.rw-sel[hidden],
+.rw-cmds[hidden] {
+  display: none;
+}
+.rw-tilecol {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* Reserve the same width throughout a volley so the command buttons stay under the cursor. */
+@media (min-width: 980px) {
+  .rw-tilecol:has(.rw-gun-ranks:not([hidden])) { width: 190px; }
+  .rw-gun-ranks:not([hidden]) {
+    position: absolute;
+    top: 20px;
+    left: calc(var(--rw-tile) + 9px);
+    right: 2px;
+    display: grid;
+    gap: 7px;
+    font-weight: 600;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    line-height: 17px;
+    color: var(--rw-muted);
+  }
+  .rw-gun-rank {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 3px;
+    background: linear-gradient(#ffffff28, #ffffff28) bottom / 100% 3px no-repeat;
+  }
+  .rw-gun-rank strong, .rw-gun-rank i { color: #f8bd70; }
+  .rw-gun-rank.rw-ready strong, .rw-gun-rank.rw-ready i { color: #90e2c2; }
+  .rw-gun-rank i {
+    grid-column: 1 / -1;
+    height: 3px;
+    transform-origin: left;
+    background: currentColor;
+    transition: transform .1s linear;
+  }
+}
+@media (max-width: 979.99px) {
+  .rw-gun-ranks { display: none; }
+}
+.rw-sel-head {
+  height: 15px;
+  padding-left: 1px;
+  overflow: hidden;
+  color: var(--rw-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Tiles wrap in whole columns (SelectionPanel.fitTiles sets --rw-cols); past two rows the grid scrolls. */
+.rw-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 3px;
+  width: calc(var(--rw-cols, 8) * (var(--rw-tile) + 3px) - 3px);
+  max-width: 100%;
+  max-height: calc(var(--rw-tile) * 2 + 3px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+.rw-tiles.rw-tiles-scroll {
+  width: calc(var(--rw-cols, 8) * (var(--rw-tile) + 3px) + 9px);
+  scrollbar-gutter: stable;
+}
+.rw-tile {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--rw-tile);
+  height: var(--rw-tile);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-left: 3px solid var(--rw-player, #8a8f96);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.rw-tile:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+.rw-tile.rw-unique {
+  box-shadow: inset 0 0 0 1px rgba(240, 199, 94, 0.75);
+}
+.rw-tile.rw-enemy {
+  background: rgba(239, 123, 112, 0.09);
+  border-top-color: rgba(239, 123, 112, 0.75);
+  border-right-color: rgba(239, 123, 112, 0.75);
+  border-bottom-color: rgba(239, 123, 112, 0.75);
+}
+/* An idle citizen: yellow edge. */
+.rw-tile.idle {
+  border-top-color: rgba(232, 197, 71, 0.85);
+  border-right-color: rgba(232, 197, 71, 0.85);
+  border-bottom-color: rgba(232, 197, 71, 0.85);
+}
+.rw-tile.rw-retreating {
+  background: rgba(200, 70, 50, 0.16);
+}
+.rw-tile-badge {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  width: 30px;
+  height: 30px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.rw-tile-rank,
+.rw-tile-state,
+.rw-tile-heal {
+  position: absolute;
+  display: flex;
+  pointer-events: none;
+}
+.rw-tile-rank {
+  left: 2px;
+  top: 2px;
+  width: 8px;
+  height: 13px;
+  color: var(--rw-accent);
+}
+.rw-tile-state {
+  right: 2px;
+  top: 2px;
+  width: 13px;
+  height: 13px;
+  color: #c9d1d9;
+}
+.rw-tile-state[data-state="engaged"] {
+  color: #ff9b8f;
+}
+.rw-tile-state[data-state="charging"] {
+  color: var(--rw-accent);
+}
+.rw-tile-state[data-state="retreating"] {
+  color: #ff8f84;
+}
+/* Round 10b: out of supply (fights worse). */
+.rw-tile-state[data-state="noSupply"] {
+  color: #e8b04a;
+}
+.rw-tile-heal {
+  right: 2px;
+  bottom: 9px;
+  width: 12px;
+  height: 12px;
+  color: var(--rw-good);
+}
+.rw-tile-heal[data-state="healing"] {
+  animation: rw-heal-pulse 1.4s ease-in-out infinite;
+}
+.rw-tile-heal[data-state="waiting"] {
+  opacity: 0.5;
+}
+.rw-tile-rank svg,
+.rw-tile-state svg,
+.rw-tile-heal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rw-tile-rank[hidden],
+.rw-tile-state[hidden],
+.rw-tile-heal[hidden],
+.rw-tile-wound[hidden] {
+  display: none;
+}
+.rw-tile-count {
+  position: absolute;
+  left: 3px;
+  bottom: 8px;
+  color: #fff;
+  font: 700 11px/12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+}
+.rw-tile-volley {
+  position: absolute;
+  bottom: 8px;
+  right: 3px;
+  font: 700 10px/12px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff6cc;
+  text-shadow: 0 1px 2px #090c0e;
+  pointer-events: none;
+}
+.rw-tile-heal:not([hidden]) + .rw-tile-volley { display: none; }
+.rw-tile-volley[data-phase='reload'] { color: #f8bd70; }
+.rw-tile-volley[data-phase='loaded'] { color: #90e2c2; }
+.rw-tile-bar {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+.rw-tile-fill,
+.rw-tile-wound {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.rw-tile-fill {
+  left: 0;
+  background: var(--rw-good);
+  /* Play-test round 13: health drops slide like the bar over the squad (SelectionPanel sets the colour). */
+  transition: width 0.2s ease-out;
+}
+.rw-tile-fill[data-tone="mid"] {
+  background: var(--rw-warn);
+}
+.rw-tile-fill[data-tone="low"] {
+  background: var(--rw-bad);
+}
+/* The wounded: a lighter, striped end of the living part. */
+.rw-tile-wound {
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.75) 0 2px, rgba(255, 255, 255, 0.35) 2px 4px);
+  /* Play-test round 13: slide with the fill so the stripe stays at its end. */
+  transition: left 0.2s ease-out, width 0.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rw-tile-heal[data-state="healing"] {
+    animation: none;
+  }
+}
+.rw-tile.rw-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left-color: var(--rw-border);
+  color: var(--rw-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: default;
+}
+
+/* Commands: the icon row, then the stance row. */
+.rw-cmds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: none;
+  padding-left: 8px;
+  border-left: 1px solid var(--rw-border);
+}
+.rw-cmdrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: calc(var(--rw-ibtn) * 8 + 21px);
+}
+.rw-stance {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.rw-stance[hidden] {
+  display: none;
+}
+/* Play-test round 10b: the squad ability buttons after the stances (ui/AbilityBar.ts). */
+.rw-abil {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+}
+.rw-abil[hidden],
+.rw-abil .rw-skill[hidden] {
+  display: none;
+}
+.rw-stance-key {
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+  color: var(--rw-muted);
+  font: 600 10px/16px ui-monospace, "Cascadia Mono", Consolas, monospace;
+  cursor: help;
+}
+.rw-cmds.rw-locked .rw-ibtn:not(.rw-retreat-btn) {
+  opacity: 0.45;
+}
+
+/* Army panel: who, the order icons, doctrine and actions. */
+.rw-army {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 5px 6px;
+  border-left: 3px solid var(--rw-player, #8a8f96);
+}
+.rw-army[hidden] {
+  display: none;
+}
+.rw-army-id {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 104px;
+  min-width: 0;
+  cursor: default;
+}
+.rw-army-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+.rw-army-title .rw-bico {
+  width: 14px;
+  height: 14px;
+  color: var(--rw-player, #d7dde4);
+}
+.rw-army-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rw-army-gen,
+.rw-achip-gen {
+  display: inline-flex;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  color: var(--rw-accent);
+}
+.rw-army-gen svg,
+.rw-achip-gen svg,
+.rw-achip-ico svg,
+.rw-achip-state svg,
+.rw-obtn-ico svg,
+.rw-obtn-gen svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rw-army-gen[hidden],
+.rw-achip-gen[hidden] {
+  display: none;
+}
+.rw-army-size {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rw-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.rw-army-label {
+  overflow: hidden;
+  color: var(--rw-accent);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 12px;
+  max-height: 24px;
+  white-space: normal;
+}
+.rw-army.rw-army-retreating .rw-army-label {
+  color: #f1b3a8;
+}
+/* Play-test round 12: the general's aura line; amber while squads stand outside it. */
+.rw-army-aura {
+  overflow: hidden;
+  color: var(--rw-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: help;
+}
+.rw-army-aura[hidden] {
+  display: none;
+}
+.rw-army-aura.rw-army-aura-out {
+  color: var(--rw-warn);
+  font-weight: 600;
+}
+.rw-army-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.rw-army-acts {
+  display: flex;
+  gap: 3px;
+}
+
+/* Order menu: two rows of 34 px icons. */
+.rw-ordermenu {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rw-orow {
+  display: flex;
+  gap: 3px;
+}
+.rw-obtn {
+  appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--rw-ibtn);
+  height: var(--rw-ibtn);
+  margin: 0;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  color: var(--rw-text);
+  font: inherit;
+  cursor: pointer;
+}
+.rw-obtn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.rw-obtn.on {
+  background: rgba(240, 199, 94, 0.22);
+  border-color: rgba(240, 199, 94, 0.9);
+  color: #fff6d8;
+}
+.rw-obtn.waiting {
+  animation: rw-wait 1s ease-in-out infinite;
+}
+.rw-obtn.off {
+  color: var(--rw-muted);
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+.rw-obtn.off .rw-obtn-ico,
+.rw-obtn.off .rw-obtn-gen {
+  opacity: 0.5;
+}
+.rw-obtn.deny {
+  animation: rw-deny 260ms ease-in-out;
+}
+.rw-obtn-ico {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+/* Needs a general: a small star in the corner. */
+.rw-obtn-gen {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: flex;
+  width: 9px;
+  height: 9px;
+  color: var(--rw-accent);
+  pointer-events: none;
+}
+.rw-obtn.rw-obtn-retreat {
+  color: #ff8f84;
+  background: rgba(236, 90, 79, 0.1);
+  border-color: rgba(236, 90, 79, 0.5);
+}
+.rw-obtn.rw-obtn-retreat:hover {
+  background: rgba(236, 90, 79, 0.24);
+}
+.rw-obtn.rw-obtn-retreat.off {
+  color: var(--rw-muted);
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+/* General skills: three icons with a cooldown shade and an auto-cast pill. */
+.rw-skills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px 6px 6px;
+}
+.rw-skills[hidden] {
+  display: none;
+}
+.rw-skills-head {
+  display: flex;
+  align-items: center;
+  cursor: default;
+}
+.rw-skills-head .rw-bico {
+  width: 14px;
+  height: 14px;
+  color: var(--rw-accent);
+}
+.rw-skills-row {
+  display: flex;
+  gap: 4px;
+}
+.rw-skill {
+  position: relative;
+}
+.rw-skillbtn {
+  overflow: hidden;
+}
+/* Siege Camp while the camp stands: the button strikes it (play-test round 5). */
+.rw-skillbtn.strike {
+  box-shadow: inset 0 0 0 2px rgba(240, 181, 74, 0.85);
+}
+.rw-skill-cd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.rw-skill-time {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font: 700 10.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+}
+.rw-skill-auto {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  background: rgba(8, 10, 14, 0.9);
+  color: var(--rw-muted);
+  font: 700 8.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  cursor: pointer;
+}
+.rw-skill-auto input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.rw-skill-auto.on {
+  background: var(--rw-accent);
+  border-color: var(--rw-accent);
+  color: #1a1408;
+}
+.rw-skill-auto[hidden] {
+  display: none;
+}
+
+/* Play-test round 10: the general's group. His skills and a hero's war cry in a grid three wide (two
+   rows, the army panel's height); the orders that need a general in their own gold-edged group in the
+   army panel, shown only while the army has a general. */
+.rw-skills-grid {
+  display: grid;
+  grid-template-columns: repeat(3, var(--rw-ibtn));
+  gap: 5px;
+}
+.rw-skill[hidden] {
+  display: none;
+}
+.rw-army-gencmds {
+  display: flex;
+  align-items: flex-start;
+  gap: 3px;
+  padding-left: 5px;
+  border-left: 2px solid rgba(240, 199, 94, 0.55);
+}
+.rw-army-gencmds[hidden] {
+  display: none;
+}
+.rw-army-gencmds-ico {
+  display: flex;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  color: var(--rw-accent);
+}
+.rw-army-gencmds-ico svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Armies bar: Make Army, Send All, then one-line army chips. */
+.rw-armies {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 3px;
+}
+.rw-armies[hidden] {
+  display: none;
+}
+.rw-armies-send {
+  position: relative;
+  display: flex;
+}
+.rw-armies-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+  padding: 6px;
+}
+.rw-armies-pop[hidden] {
+  display: none;
+}
+.rw-armies-pop > .rw-bsection-head {
+  margin-bottom: 4px;
+}
+.rw-armies-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+.rw-achip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 26px;
+  margin: 0;
+  padding: 0 6px 0 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-left: 3px solid var(--rw-player, #8a8f96);
+  border-radius: 4px;
+  color: var(--rw-text);
+  font: inherit;
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rw-achip:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+.rw-achip.on {
+  background: rgba(240, 199, 94, 0.18);
+  border-color: rgba(240, 199, 94, 0.85);
+  border-left-color: var(--rw-player, #8a8f96);
+}
+.rw-achip-ico {
+  display: inline-flex;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--rw-player, #d7dde4);
+}
+.rw-achip-name {
+  max-width: 84px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.rw-achip-count {
+  color: var(--rw-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.rw-achip-state {
+  display: inline-flex;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: #c9d1d9;
+}
+.rw-achip-state:empty {
+  display: none;
+}
+
+/* Corner notes: narrower, newest on top, and they stop above the minimap and the idle citizen button. */
+.rw-notes {
+  bottom: calc(var(--rw-minimap-w) + var(--rw-gap) * 2 + var(--rw-idle-btn) + 6px);
+  width: 240px;
+  overflow: hidden;
+}
+.rw-notes-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.rw-note {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+
+/* ==== Compact HUD: building panel (scoped under .rw-bldpanel) ==== */
+/* Info column, then the sections of 34 px tiles (rw-ptile), then the queue. Names, costs and effects are in
+   the tooltips; the tiles keep their old classes (rw-tbtn, rw-rbtn, rw-farmbtn, ...) for the tutorial. */
+.rw-bldpanel {
+  gap: 8px;
+  padding: 6px 8px;
+}
+.rw-bldpanel .rw-binfo {
+  width: 156px;
+  gap: 3px;
+}
+.rw-bldpanel .rw-binfo-head {
+  gap: 6px;
+}
+.rw-bldpanel .rw-bico-lg {
+  width: 22px;
+  height: 22px;
+}
+.rw-bldpanel .rw-binfo-title {
+  flex: 1;
+  min-width: 0;
+}
+.rw-bldpanel .rw-binfo-name {
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rw-bldpanel .rw-binfo-sub {
+  gap: 1px 5px;
+  font-size: 10.5px;
+}
+.rw-bldpanel .rw-capital,
+.rw-bldpanel .rw-level,
+.rw-bldpanel .rw-tag-razed,
+.rw-bldpanel .rw-tag-enemy {
+  font-size: 9.5px;
+}
+.rw-bldpanel .rw-binfo-row {
+  gap: 5px;
+  font-size: 11px;
+  line-height: 14px;
+}
+.rw-bldpanel .rw-binfo-hint {
+  font-size: 10.5px;
+  line-height: 1.25;
+}
+.rw-bldpanel .rw-sbtn-sm {
+  width: 18px;
+  height: 16px;
+  font-size: 12px;
+  line-height: 14px;
+}
+.rw-bldpanel .rw-pbar {
+  height: 4px;
+}
+.rw-bldpanel .rw-capture {
+  gap: 2px;
+}
+.rw-bldpanel .rw-capture-bar {
+  gap: 2px;
+  padding: 3px 5px 4px;
+}
+.rw-bldpanel .rw-bbody {
+  gap: 8px;
+  padding-left: 8px;
+}
+.rw-bldpanel .rw-bside {
+  width: auto;
+  min-width: 64px;
+  max-width: 150px;
+  gap: 4px;
+  padding-left: 8px;
+}
+.rw-bldpanel .rw-bsection {
+  gap: 2px;
+}
+.rw-bldpanel .rw-bsection-head {
+  height: 12px;
+  font-size: 9.5px;
+  line-height: 12px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.rw-bldpanel .rw-prow,
+.rw-bldpanel .rw-tgrid,
+.rw-bldpanel .rw-rlist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.rw-bldpanel .rw-tgrid,
+.rw-bldpanel .rw-rlist {
+  max-width: calc(8 * (var(--rw-ibtn) + 3px));
+}
+/* The tile: overrides the tall card look of rw-rbtn, rw-tbtn and the fixed widths of the old cards. */
+.rw-bldpanel .rw-ptile {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: var(--rw-ibtn);
+  height: var(--rw-ibtn);
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+}
+.rw-bldpanel .rw-ptile.rw-ibtn-sm {
+  width: var(--rw-ibtn-sm);
+  height: var(--rw-ibtn-sm);
+}
+.rw-bldpanel .rw-ptile[hidden] {
+  display: none;
+}
+.rw-bldpanel .rw-ptile .rw-ibtn-ico {
+  color: #d7dde4;
+}
+.rw-bldpanel .rw-ptile.off .rw-ibtn-ico {
+  color: var(--rw-muted);
+}
+.rw-bldpanel .rw-ptile.rw-danger .rw-ibtn-ico {
+  color: #ff8f84;
+}
+.rw-bldpanel .rw-ptile > kbd {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 2px;
+  background: rgba(8, 10, 14, 0.72);
+  color: #b9c2cc;
+  font: 700 8.5px/10px ui-monospace, "Cascadia Mono", Consolas, monospace;
+  pointer-events: none;
+}
+.rw-bldpanel .rw-ptile > kbd[hidden] {
+  display: none;
+}
+/* Unit tiles: the badge fills the tile. */
+.rw-bldpanel .rw-tbtn .rw-ibtn-ico,
+.rw-bldpanel .rw-upbtn .rw-ibtn-ico {
+  width: 26px;
+  height: 26px;
+}
+.rw-bldpanel .rw-ptile .rw-tbtn-icon {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.rw-bldpanel .rw-ptile.off img {
+  opacity: 0.55;
+}
+.rw-bldpanel .rw-loop {
+  top: -4px;
+  right: -4px;
+  width: 13px;
+  height: 13px;
+  padding: 1.5px;
+}
+.rw-bldpanel .rw-ptile-up {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  display: flex;
+  width: 7px;
+  height: 11px;
+  color: var(--rw-good);
+  pointer-events: none;
+}
+.rw-bldpanel .rw-ptile-up svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rw-bldpanel .rw-agebtn {
+  margin: 0;
+  border-color: rgba(240, 199, 94, 0.6);
+  background: rgba(240, 199, 94, 0.12);
+}
+.rw-bldpanel .rw-agebtn .rw-ibtn-ico {
+  color: var(--rw-accent);
+}
+.rw-bldpanel .rw-agebtn.off .rw-ibtn-ico {
+  color: var(--rw-muted);
+}
+.rw-bldpanel .rw-rdone {
+  border-style: dashed;
+  opacity: 0.55;
+  cursor: default;
+}
+.rw-bldpanel .rw-bellbtn.on .rw-ibtn-ico {
+  color: var(--rw-warn);
+}
+.rw-bldpanel .rw-cancel-site {
+  margin-left: 2px;
+}
+.rw-bldpanel .rw-research-now {
+  gap: 2px;
+  max-width: 150px;
+}
+.rw-bldpanel .rw-rnow-name {
+  font-size: 11px;
+}
+.rw-bldpanel .rw-queue-list {
+  gap: 3px;
+  max-width: 150px;
+}
+.rw-bldpanel .rw-qitem {
+  gap: 1px;
+  width: 26px;
+  padding: 1px 0 2px;
+}
+.rw-bldpanel .rw-qicon {
+  width: 18px;
+  height: 18px;
+}
+.rw-bldpanel .rw-qitem .rw-pbar {
+  width: 20px;
+  height: 2px;
+}
+.rw-bldpanel .rw-queue-empty {
+  font-size: 10.5px;
+}
+.rw-bldpanel .rw-hosttraps {
+  width: 200px;
+}
+.rw-bldpanel .rw-traprow {
+  gap: 4px;
+}
+/* Market: a column per good (icon, Buy price, Sell price), the row names on the left. */
+.rw-mgrid {
+  display: grid;
+  grid-template-rows: 16px 20px 20px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(38px, auto);
+  gap: 2px 3px;
+  align-items: center;
+}
+.rw-mlabel {
+  padding-right: 2px;
+  color: var(--rw-muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rw-mgood {
+  display: flex;
+  justify-content: center;
+  height: 16px;
+}
+.rw-mgood svg {
+  width: 15px;
+  height: 15px;
+}
+.rw-bldpanel .rw-mbtn {
+  position: relative;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 4px;
+  font: 600 11px/18px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.rw-bldpanel .rw-mbuy {
+  border-color: rgba(95, 202, 106, 0.4);
+}
+.rw-bldpanel .rw-msell {
+  border-color: rgba(240, 199, 94, 0.4);
+}
+.rw-bldpanel .rw-mbtn.off {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* ==== Idle citizen button (play-test round 4): bottom right, just above the minimap's left edge. ==== */
+:root {
+  --rw-idle-btn: 38px;
+}
+.rw-ibtn.rw-idle-btn {
+  position: absolute;
+  right: var(--rw-gap);
+  bottom: calc(var(--rw-gap) + var(--rw-minimap-w) + 6px);
+  width: var(--rw-idle-btn);
+  height: var(--rw-idle-btn);
+  background: var(--rw-panel-strong);
+  border-color: rgba(240, 199, 94, 0.6);
+  color: #f3e3b0;
+}
+.rw-ibtn.rw-idle-btn:hover {
+  background: rgba(40, 44, 52, 0.95);
+  border-color: rgba(240, 199, 94, 0.9);
+}
+.rw-ibtn.rw-idle-btn .rw-ibtn-ico {
+  width: 24px;
+  height: 24px;
+}
+.rw-ibtn.rw-idle-btn .rw-ibtn-badge {
+  font-size: 10px;
+  color: var(--rw-accent);
+}
+.rw-ibtn.rw-idle-btn.off {
+  opacity: 0.55;
+  background: var(--rw-panel);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--rw-muted);
+}
+
+/* Play-test round 8: key caps on every command. Order menu buttons get the icon buttons' corner badge. */
+.rw-obtn > kbd {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  padding: 0 2px;
+  background: rgba(8, 10, 14, 0.72);
+  border-radius: 2px;
+  color: #b9c2cc;
+  font: 700 8.5px/10px ui-monospace, "Cascadia Mono", Consolas, monospace;
+  pointer-events: none;
+}
+.rw-obtn > kbd[hidden] {
+  display: none;
+}
+/* Shift layer caps: the arrow sits tight against the key. */
+.rw-ibtn > kbd.rw-key-shift,
+.rw-obtn > kbd.rw-key-shift {
+  padding: 0 1px;
+  letter-spacing: -0.5px;
+}
+/* The commands players use most (input/commandKeys.ts MAIN_KEYS): a bright cap. */
+.rw-ibtn > kbd.rw-key-main,
+.rw-obtn > kbd.rw-key-main,
+.rw-bldpanel .rw-ptile > kbd.rw-key-main {
+  background: var(--rw-accent);
+  color: #1a1408;
+  font-size: 9.5px;
+  line-height: 11px;
+}
+.rw-stance-key.rw-key-main {
+  border-color: rgba(240, 199, 94, 0.75);
+  color: var(--rw-accent);
+}
+.rw-army-docrow {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* ==== Building panel: train and research grid (play-test round 8, train-grid, src/ui/trainGrid.ts) ==== */
+/* Square tiles in Age of Empires 4 style: bronze units, teal upgrades and research, a gold rim on unique
+   units. Age pips top left, queue count (or tech level) top right, repeat or lock bottom left, the key
+   bottom right. 44 px at 1080p, down to 34 px at 720p. The queues are strips of two rows beside the grid. */
+.rw-bldpanel {
+  --bp-tile: clamp(34px, 4.1vh, 44px);
+  /* Play-test round 15: queue icons at three quarters of a tile (they were half), the first item a card of 3 by 2. */
+  --bp-q: calc(var(--bp-tile) * 0.78);
+  /* Tiles per row: 8 keeps a Barracks with its line upgrades on one row (6 would wrap it to two). */
+  --bp-cols: 8;
+}
+.rw-bldpanel .bp-prod-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.rw-bldpanel .bp-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: calc(var(--bp-cols) * var(--bp-tile) + (var(--bp-cols) - 1) * 3px + 1px);
+}
+.rw-bldpanel .bp-note {
+  max-width: calc(var(--bp-cols) * var(--bp-tile) + (var(--bp-cols) - 1) * 3px + 1px);
+}
+.rw-bldpanel .rw-ptile.bp-tile {
+  width: var(--bp-tile);
+  height: var(--bp-tile);
+  overflow: hidden;
+  border-radius: 3px;
+}
+.rw-bldpanel .rw-ptile.bp-unit {
+  background: linear-gradient(180deg, #6b4b2c, #3d2a18);
+  border-color: rgba(201, 150, 90, 0.6);
+}
+.rw-bldpanel .rw-ptile.bp-unit:hover {
+  background: linear-gradient(180deg, #80593a, #4b3420);
+  border-color: rgba(230, 182, 116, 0.9);
+}
+.rw-bldpanel .rw-ptile.bp-tech {
+  background: linear-gradient(180deg, #23605a, #133b38);
+  border-color: rgba(96, 190, 174, 0.6);
+}
+.rw-bldpanel .rw-ptile.bp-tech:hover {
+  background: linear-gradient(180deg, #2c766e, #194a46);
+  border-color: rgba(130, 220, 204, 0.9);
+}
+.rw-bldpanel .rw-ptile.bp-tile.bp-unique,
+.rw-bldpanel .rw-ptile.bp-tile.rw-agebtn {
+  border-color: var(--rw-accent);
+  box-shadow: inset 0 0 0 1px rgba(240, 199, 94, 0.5);
+}
+.rw-bldpanel .rw-ptile.bp-tile.repeat {
+  border-color: var(--rw-accent);
+}
+.rw-bldpanel .rw-ptile.bp-tile .rw-ibtn-ico {
+  width: 60%;
+  height: 60%;
+  color: #e6f1ee;
+}
+.rw-bldpanel .rw-ptile.bp-tile.rw-tbtn .rw-ibtn-ico,
+.rw-bldpanel .rw-ptile.bp-tile.rw-upbtn .rw-ibtn-ico {
+  width: 76%;
+  height: 76%;
+}
+.rw-bldpanel .rw-ptile.bp-tile.rw-agebtn .rw-ibtn-ico {
+  color: var(--rw-accent);
+}
+/* Greyed: a dark veil over the tile (it keeps its colour); the population cap only a light one and a yellow edge. */
+.rw-bldpanel .rw-ptile.bp-tile.off,
+.rw-bldpanel .rw-ptile.bp-tile.rw-rdone {
+  filter: saturate(0.35);
+}
+.rw-bldpanel .rw-ptile.bp-tile.off::after,
+.rw-bldpanel .rw-ptile.bp-tile.warn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 10, 14, 0.5);
+  pointer-events: none;
+}
+.rw-bldpanel .rw-ptile.bp-tile.bp-locked::after {
+  background: rgba(8, 10, 14, 0.62);
+}
+.rw-bldpanel .rw-ptile.bp-tile.warn {
+  box-shadow: inset 0 0 0 1px rgba(232, 197, 71, 0.85);
+}
+.rw-bldpanel .rw-ptile.bp-tile.warn::after {
+  background: rgba(8, 10, 14, 0.25);
+}
+.rw-bldpanel .bp-pips {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 1.5px;
+  pointer-events: none;
+}
+.rw-bldpanel .bp-pip {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #f3d98a;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.8);
+}
+.rw-bldpanel .bp-pip-num {
+  color: #f3d98a;
+  font: 700 8.5px/10px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-shadow: 0 1px 1px #000;
+}
+.rw-bldpanel .rw-ptile.bp-tile > kbd {
+  top: auto;
+  left: auto;
+  right: 1px;
+  bottom: 1px;
+  z-index: 2;
+  font-size: 9px;
+}
+.rw-bldpanel .bp-count {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  z-index: 2;
+  min-width: 9px;
+  padding: 0 2px;
+  border-radius: 2px;
+  background: rgba(8, 10, 14, 0.8);
+  color: #fff;
+  font: 700 9px/11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+.rw-bldpanel .bp-count[hidden] {
+  display: none;
+}
+.rw-bldpanel .bp-tile .rw-ptile-up {
+  z-index: 2;
+}
+.rw-bldpanel .bp-tile .rw-loop {
+  top: auto;
+  right: auto;
+  left: 1px;
+  bottom: 1px;
+  z-index: 2;
+  width: 12px;
+  height: 12px;
+  padding: 1.5px;
+  box-shadow: none;
+}
+.rw-bldpanel .bp-lock {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  z-index: 2;
+  display: flex;
+  width: 11px;
+  height: 11px;
+  color: #dfe4ea;
+  pointer-events: none;
+}
+.rw-bldpanel .bp-lock svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Queue strips: two rows of icons, filled column by column; the first is a card with its bar (below). */
+.rw-bldpanel .bp-queues {
+  display: flex;
+  gap: 6px;
+}
+.rw-bldpanel .bp-queues:empty {
+  display: none;
+}
+.rw-bldpanel .bp-queue {
+  display: grid;
+  grid-template-rows: repeat(2, var(--bp-q));
+  grid-auto-flow: column;
+  grid-auto-columns: var(--bp-q);
+  gap: 2px;
+}
+/* An empty strip keeps the first card's room (.bp-qnow, 3 columns), so the centred panel does not jump on the first
+   click. An empty research strip beside a unit strip takes no room (nor the flex gap). */
+.rw-bldpanel .bp-tqueue,
+.rw-bldpanel .bp-rqueue:only-child {
+  min-width: calc(var(--bp-q) * 3 + 6px);
+}
+.rw-bldpanel .bp-rqueue:empty:not(:only-child) {
+  display: none;
+}
+.rw-bldpanel .bp-qitem {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--bp-q);
+  height: var(--bp-q);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+.rw-bldpanel .bp-qitem:hover {
+  background: rgba(236, 90, 79, 0.25);
+  border-color: rgba(236, 90, 79, 0.7);
+}
+.rw-bldpanel .bp-qicon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rw-bldpanel .bp-qbtn {
+  appearance: none;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: #bfe3dc;
+  cursor: pointer;
+}
+.rw-bldpanel .bp-qbtn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rw-bldpanel .bp-qitem .bp-qbar {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  height: 3px;
+  margin: 0;
+}
+/* Play-test round 15: every queue item shows a red cancel mark on hover (the whole item is the target). */
+.rw-bldpanel .bp-qitem:hover::after {
+  content: "\00d7";
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--rw-bad);
+  color: #fff;
+  font: 700 13px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+/* The item in progress: a card of 3 by 2 queue cells, its icon large, its name and time left over its bar. */
+.rw-bldpanel .bp-queue {
+  gap: 3px;
+}
+.rw-bldpanel .bp-qitem.bp-qnow {
+  grid-row: 1 / span 2;
+  grid-column: 1 / span 3;
+  width: calc(var(--bp-q) * 3 + 6px);
+  height: calc(var(--bp-q) * 2 + 3px);
+  max-width: none;
+}
+.rw-bldpanel .bp-tqueue .bp-qnow {
+  background: linear-gradient(180deg, #6b4b2c, #3d2a18);
+  border-color: rgba(230, 182, 116, 0.9);
+}
+.rw-bldpanel .bp-rqueue .bp-qnow {
+  background: linear-gradient(180deg, #23605a, #133b38);
+  border-color: rgba(130, 220, 204, 0.9);
+}
+.rw-bldpanel .bp-queue .bp-qnow:hover {
+  border-color: rgba(236, 90, 79, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(236, 90, 79, 0.6);
+}
+.rw-bldpanel .bp-qnow .bp-qicon {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 27px);
+  object-fit: contain;
+}
+.rw-bldpanel .bp-qnow .bp-qbtn {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 3px 3px 24px;
+  justify-content: center;
+}
+.rw-bldpanel .bp-qnow .bp-qbtn > * {
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+}
+.rw-bldpanel .bp-qnow .bp-qname,
+.rw-bldpanel .bp-qnow .bp-qtime {
+  position: absolute;
+  bottom: 10px;
+  z-index: 2;
+  color: #fff;
+  font: 600 10.5px/12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rw-bldpanel .bp-qnow .bp-qname {
+  left: 4px;
+  right: 34px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rw-bldpanel .bp-qnow .bp-qtime {
+  right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.rw-bldpanel .bp-qnow .bp-qbar {
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+  height: 5px;
+  pointer-events: none;
+}
+
+/* Painted icon files (src/ui/iconFiles.ts) fill the same box as the inline SVG they replace. */
+img.rw-picon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.rw-sbtn-sm.rw-icon-btn img.rw-picon {
+  width: 14px;
+  height: 14px;
+}
+
+/* MONO icon files (monoOr in src/ui/iconFiles.ts): the white silhouette masks the text colour. */
+.rw-micon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: currentColor;
+  -webkit-mask: var(--rw-mask) center / contain no-repeat;
+  mask: var(--rw-mask) center / contain no-repeat;
+  pointer-events: none;
+}
+
+/* B1 army (icon wiring 2026-10-29): painted icons are full colour, so grey them on greyed and locked buttons. */
+.rw-ibtn.off img.rw-picon,
+.rw-obtn.off img.rw-picon,
+.rw-cmds.rw-locked .rw-ibtn:not(.rw-retreat-btn) img.rw-picon {
+  filter: grayscale(1) brightness(0.7);
+}
+/* MONO rank icons are square: give them the 13 px box of the tile state (the chevron slot is 8 px wide). */
+.rw-tile-rank .rw-micon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+/* Idle civil tile: the idle state icon in the yellow of the tile edge. */
+.rw-tile.idle .rw-tile-state {
+  color: rgba(232, 197, 71, 0.95);
+}
+/* Dig In: the field works it builds in this age, small in the bottom right corner. */
+.rw-dig-works {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: flex;
+  gap: 1px;
+  padding: 0 1px;
+  background: rgba(8, 10, 14, 0.72);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.rw-dig-works[hidden] {
+  display: none;
+}
+.rw-dig-works img.rw-picon {
+  width: 11px;
+  height: 11px;
+}
+
+/* ==== Play-test icons, B5 buildings (2026-10-29) ==== */
+/* Painted icons are full colour: grey them on greyed, locked or unaffordable buttons. The train and
+   research tiles (bp-tile) already grey the whole tile with their own filter and veil. */
+.rw-bbtn.off img.rw-picon,
+.rw-rbtn.off:not(.bp-tile) img.rw-picon,
+.rw-ibtn.off:not(.bp-tile) img.rw-picon,
+.rw-mbtn.off img.rw-picon,
+.rw-sbtn-sm.off img.rw-picon {
+  filter: grayscale(1) brightness(0.7);
+}
+/* Market column heads: a small Buy or Sell icon before the text. */
+.rw-mlabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.rw-mlabel-ico {
+  display: inline-flex;
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+/* Line upgrade mark: the painted icon needs a square box (the chevrons are 7 by 11 px). */
+.rw-bldpanel .rw-ptile-up:has(> img.rw-picon) {
+  width: 12px;
+  height: 12px;
+}
+
+/* Play-test round 10b: the Forge panel's second row, the nation's own techs under its crest. */
+.rw-bldpanel .bp-crest-row {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  color: var(--rw-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rw-bldpanel .bp-crest {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+.rw-bldpanel .bp-crest > img,
+.rw-bldpanel .bp-crest > svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Play-test round 10b: a signature building's power (signaturePanel.ts): a big button with a cooldown sweep. */
+.rw-sigrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rw-ibtn.rw-sigpower {
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border-color: rgba(240, 199, 94, 0.55);
+  background: radial-gradient(circle at 50% 40%, rgba(240, 199, 94, 0.22), rgba(255, 255, 255, 0.05));
+}
+.rw-sigpower .rw-ibtn-ico {
+  width: 34px;
+  height: 34px;
+}
+.rw-sigpower .rw-ibtn-ico img {
+  width: 100%;
+  height: 100%;
+}
+.rw-sigpower.on {
+  box-shadow: 0 0 8px rgba(240, 199, 94, 0.75);
+}
+.rw-sigsweep {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(rgba(8, 10, 14, 0.68) var(--rw-cd, 0deg), transparent 0);
+  pointer-events: none;
+}
+.rw-sigsweep[hidden] {
+  display: none;
+}
+.rw-sigwords {
+  min-width: 0;
+}
+.rw-signame {
+  color: #f3dc9a;
+  font-size: 12px;
+  font-weight: 700;
+}
+.rw-sigstate {
+  color: var(--rw-muted);
+  font-size: 11px;
+}
+.rw-sigpassive {
+  margin-top: 4px;
+  color: var(--rw-muted);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+/* ==== Play-test round 11: Delete (ui/deleteButton.ts). Armed after one press: a small red note above it. ==== */
+.rw-ibtn.rw-delete-btn.armed {
+  color: #fff;
+  background: rgba(236, 90, 79, 0.5);
+  border-color: rgba(255, 143, 132, 0.95);
+}
+.rw-del-note {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 2px 6px;
+  background: rgba(70, 14, 10, 0.92);
+  border: 1px solid rgba(236, 90, 79, 0.85);
+  border-radius: 3px;
+  color: #ffd7d2;
+  font: 600 11px/14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: rw-del-note-in 140ms ease-out;
+}
+.rw-del-note[hidden] {
+  display: none;
+}
+.rw-bldpanel .rw-delete-btn {
+  flex: none;
+  margin-left: auto;
+}
+@keyframes rw-del-note-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

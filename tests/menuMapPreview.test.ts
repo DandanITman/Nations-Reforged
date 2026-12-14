@@ -1,0 +1,225 @@
+// Map preview on the skirmish setup (play-test round 11): the preview key follows the lobby, the preview map
+// is the map the match plays, the cache and the loader (debounce, one build at a time, newest wins), and the
+// setup screen shows the map's name and hook beside the preview and numbers the player swatches.
+
+import { describe, expect, it } from 'vitest';
+import { MAPS } from '../src/data/maps';
+import { createMatch } from '../src/game/match';
+import { buildOptions, defaultLobby, lobbyRules, setAiCount, type LobbyState } from '../src/menu/lobby';
+import {
+  buildPreviewMap,
+  keyString,
+  PreviewCache,
+  PreviewLoader,
+  previewKeyOf,
+  type PreviewKey,
+  type PreviewMap,
+  type PreviewRunner,
+  type PreviewTimers,
+} from '../src/menu/mapPreview';
+import { asHtml, FakeEl, installFakeDom } from './ui/fakeDom';
+
+/** Timers the test runs by hand. */
+function fakeTimers(): PreviewTimers & { run(): void; count(): number } {
+  let next = 1;
+  const live = new Map<number, () => void>();
+  return {
+    set(f) {
+      const id = next++;
+      live.set(id, f);
+      return id;
+    },
+    clear(h) {
+      live.delete(h as number);
+    },
+    run() {
+      const fs = [...live.values()];
+      live.clear();
+      for (const f of fs) f();
+    },
+    count: () => live.size,
+  };
+}
+
+/** A runner that holds each job until the test finishes it, with a tiny stand-in map. */
+function heldRunner(): PreviewRunner & { jobs: { key: PreviewKey; done: (m: PreviewMap) => void }[] } {
+  const jobs: { key: PreviewKey; done: (m: PreviewMap) => void }[] = [];
+  return { jobs, run: (key, done) => void jobs.push({ key, done }) };
+}
+
+const stub = (seed: number): PreviewMap => ({ seed }) as PreviewMap;
+
+function lobby(edit: (s: LobbyState) => void = () => undefined): LobbyState {
+  const s = defaultLobby(4242);
+  s.size = 'small';
+  edit(s);
+  return s;
+}
+
+describe('preview key', () => {
+  it('follows the map, size, player count and seed, with Random resolved as the match resolves it', () => {
+    const s = lobby((x) => {
+      x.map = 'random';
+      setAiCount(x, 2);
+    });
+    const key = previewKeyOf(s)!;
+    expect(key).toEqual({ kind: lobbyRules(s).map, size: 'small', players: 3, seed: 4242 });
+    expect(keyString(key)).toBe(`${key.kind}|small|3|4242`);
+  });
+
+  it('is null while the seed field holds no valid seed', () => {
+    expect(previewKeyOf(lobby((x) => (x.seed = Number.NaN)))).toBeNull();
+    expect(previewKeyOf(lobby((x) => (x.seed = 0)))).toBeNull();
+  });
+});
+
+describe('preview map', () => {
+  it('is the map the match plays (terrain, starts, deposits and sites), also for a Random pick', () => {
+    for (const s of [
+      lobby(),
+      lobby((x) => {
+        x.map = 'random';
+        x.seed = 777;
+        setAiCount(x, 2);
+      }),
+    ]) {
+      const preview = buildPreviewMap(previewKeyOf(s)!);
+      const played = createMatch(buildOptions(s)).world.map;
+      expect(preview.kind).toBe(played.kind);
+      expect(preview.width).toBe(played.width);
+      expect(preview.starts).toEqual(played.starts);
+      expect(preview.starts.length).toBe(s.players.length);
+      expect(preview.deposits).toEqual(played.deposits);
+      expect(preview.sites).toEqual(played.sites);
+      expect(preview.trees.length).toBe(played.trees.length);
+      expect(Array.from(preview.heights)).toEqual(Array.from(played.heights));
+      expect(Array.from(preview.kinds)).toEqual(Array.from(played.kinds));
+    }
+  });
+
+  it('survives a structured clone (the worker posts it to the page)', () => {
+    const m = buildPreviewMap(previewKeyOf(lobby())!);
+    const c = structuredClone(m);
+    expect(c.heights).toBeInstanceOf(Float32Array);
+    expect(c.starts).toEqual(m.starts);
+    expect(c.sites.length).toBe(m.sites.length);
+  });
+});
+
+describe('preview cache', () => {
+  it('drops the least recently used entry', () => {
+    const c = new PreviewCache<number>(2);
+    c.set('a', 1);
+    c.set('b', 2);
+    expect(c.get('a')).toBe(1);
+    c.set('c', 3);
+    expect(c.get('b')).toBeUndefined();
+    expect(c.get('a')).toBe(1);
+    expect(c.get('c')).toBe(3);
+    expect(c.size).toBe(2);
+  });
+});
+
+describe('preview loader', () => {
+  const key = (seed: number): PreviewKey => ({ kind: 'openPlains', size: 'small', players: 2, seed });
+
+  it('waits for the last of quick changes and builds only that one', () => {
+    const timers = fakeTimers();
+    const runner = heldRunner();
+    const got: number[] = [];
+    const loader = new PreviewLoader(runner, (k) => got.push(k.seed), new PreviewCache(4), timers, 100);
+    expect(loader.request(key(1))).toBeNull();
+    expect(loader.request(key(2))).toBeNull();
+    expect(loader.request(key(3))).toBeNull();
+    expect(timers.count()).toBe(1);
+    timers.run();
+    expect(runner.jobs.map((j) => j.key.seed)).toEqual([3]);
+    expect(loader.pending).toBe(true);
+    runner.jobs[0]!.done(stub(3));
+    expect(got).toEqual([3]);
+    expect(loader.pending).toBe(false);
+    // Built once: the next ask is answered at once from the cache.
+    expect(loader.request(key(3))?.seed).toBe(3);
+  });
+
+  it('builds one map at a time and hands over only the newest', () => {
+    const timers = fakeTimers();
+    const runner = heldRunner();
+    const got: number[] = [];
+    const cache = new PreviewCache<PreviewMap>(4);
+    const loader = new PreviewLoader(runner, (k) => got.push(k.seed), cache, timers, 100);
+    loader.request(key(1));
+    timers.run();
+    loader.request(key(2));
+    timers.run();
+    // Seed 1 is still building: seed 2 waits for it.
+    expect(runner.jobs.length).toBe(1);
+    runner.jobs[0]!.done(stub(1));
+    expect(got).toEqual([]);
+    expect(cache.get(keyString(key(1)))?.seed).toBe(1);
+    expect(runner.jobs.map((j) => j.key.seed)).toEqual([1, 2]);
+    runner.jobs[1]!.done(stub(2));
+    expect(got).toEqual([2]);
+  });
+
+  it('going back to a cached map cancels the wait, and dispose stops everything', () => {
+    const timers = fakeTimers();
+    const runner = heldRunner();
+    const got: number[] = [];
+    const cache = new PreviewCache<PreviewMap>(4);
+    cache.set(keyString(key(1)), stub(1));
+    const loader = new PreviewLoader(runner, (k) => got.push(k.seed), cache, timers, 100);
+    expect(loader.request(key(2))).toBeNull();
+    expect(loader.request(key(1))?.seed).toBe(1);
+    expect(loader.pending).toBe(false);
+    timers.run();
+    expect(runner.jobs.length).toBe(0);
+    loader.request(key(5));
+    loader.dispose();
+    timers.run();
+    expect(runner.jobs.length).toBe(0);
+    expect(got).toEqual([]);
+  });
+});
+
+describe('setup screen', () => {
+  installFakeDom();
+  // The setup screen looks up child inputs by tag, and listens on the window.
+  const plainQuery = FakeEl.prototype.querySelector;
+  FakeEl.prototype.querySelector = function (this: FakeEl, sel: string): FakeEl | null {
+    if (/^[a-z]+$/.test(sel)) return this.all().find((e) => e.tagName === sel.toUpperCase()) ?? null;
+    return plainQuery.call(this, sel);
+  };
+  (globalThis as unknown as { window: unknown }).window = { addEventListener() {}, removeEventListener() {}, devicePixelRatio: 1 };
+
+  it('shows the map name, hook and facts beside the preview and follows map and size changes', async () => {
+    const { SkirmishSetup } = await import('../src/menu/SkirmishSetup');
+    const parent = new FakeEl('div');
+    const s = defaultLobby(55);
+    const setup = new SkirmishSetup(asHtml(parent), s, { onBack() {}, onStart() {}, debug: false });
+    const text = (cls: string): string => parent.find(cls)[0]!.textContent;
+    expect(parent.find('rw-mapprev-frame').length).toBe(1);
+    expect(text('rw-mapprev-name')).toBe(MAPS[s.map as 'nileValley'].name);
+    expect(text('rw-mapprev-hook')).toBe(MAPS[s.map as 'nileValley'].hook);
+    expect(text('rw-mapprev-facts')).toContain('640 m, 2 players, seed 55');
+    // Swatches carry the slot numbers the starts are drawn with.
+    expect(parent.find('rw-swatch').map((e) => e.textContent)).toEqual(['1', '2']);
+
+    const rules = parent.find('rw-setup-rules')[0]!;
+    const mapSelect = rules.all().find((e) => e.tagName === 'SELECT')! as FakeEl & { value: string };
+    mapSelect.value = 'lakelands';
+    mapSelect.dispatch('change');
+    expect(text('rw-mapprev-name')).toBe('Lakelands');
+    expect(text('rw-mapprev-hook')).toBe(MAPS.lakelands.hook);
+
+    rules.all().find((e) => e.tagName === 'BUTTON' && e.textContent === 'Large')!.dispatch('click');
+    expect(text('rw-mapprev-facts')).toContain('800 m');
+    expect(setup.snapshot().size).toBe('large');
+
+    mapSelect.value = 'random';
+    mapSelect.dispatch('change');
+    expect(text('rw-mapprev-name')).toBe(MAPS[lobbyRules(setup.snapshot()).map].name);
+    expect(text('rw-mapprev-facts')).toContain('Random pick from the seed');
+    setup.dispose();
+  });
+});

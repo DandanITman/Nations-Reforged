@@ -1,0 +1,650 @@
+// Group marches (play-test round 4, Age of Empires and Rise of Nations style). A move of 2 or more
+// military squads walks as one formation: melee in front, ranged behind, engines and the general at
+// the rear, cavalry on the wings (formation.ts planFormation). One leader path is planned for the
+// whole group; each squad's slot is the leader's spot plus its formation offset, turned with the
+// group's facing. The leader waits while the squads form up, walks at the pace of the slowest squad,
+// slows down when squads fall behind or while it wheels, and turns toward the ordered facing near
+// the end. Squads near their slots keep the leader's pace; squads far from them catch up at full
+// speed. Play-test round 10: only squads in formation set the pace. A member more than STRAY_FAR from its
+// slot (a squad that just joined or was just trained, a straggler) sprints (SPRINT times its run speed) and
+// holds neither the leader nor the form-up back until it is within STRAY_NEAR of its slot; one too slow to
+// catch up even sprinting (an engine behind foot) still sets the pace. Priests never set it. A squad whose straight line to its slot is blocked follows a short path round the obstacle
+// (budgeted per tick), and a slot on blocked ground moves to walkable ground nearby.
+//
+// The formation breaks per squad when it engages: any new order (an attack, a stop, an attack move
+// that meets an enemy, the army brain), a melee (Squad.engaged), a retreat or the bell takes the
+// squad out of the group, and it fights or walks on by itself. At the end each squad walks the last
+// meters to its own slot of the plan and turns to the ordered facing.
+//
+// State lives on the squads' motion records (motion.ts), so a world's groups go with its squads.
+// The leader is stepped once per tick, by the first member stepMovement meets (world.squads order).
+
+import { angleDiff, smoothstep, turnToward, type Vec2 } from '../../core/math';
+import { offGround } from '../combat/wallMen';
+import { isHeavy } from '../nav/heavy';
+import type { NavGrid } from '../nav/NavGrid';
+import type { Squad, SquadOrder } from '../types';
+import type { GroupSlot } from './formation';
+import { motionOf, syncLayout, type SquadMotion } from './motion';
+import { assignSlots } from './slots';
+
+const DEG = Math.PI / 180;
+/** Squads farther than this from the group centre do not join it: they walk to their slots alone (m). */
+const JOIN_FAR = 90;
+/** Shorter leader paths skip the form-up wait (m). */
+const FORM_PATH = 30;
+/** Formed up when the mean squad is this close to its slot and the worst this close (m). */
+const FORM_MEAN = 3;
+const FORM_WORST = 10;
+/** Most time the leader waits for the squads to form up (s). */
+const FORM_MAX = 8;
+/** Squads this far behind their slots catch up on their own and do not hold the leader back (m). */
+const LAG_FAR = 30;
+/** The leader slows from full pace at LAG_START of the worst lag (squads walking straight to their slots) to LAG_MIN of it at LAG_FULL (m). */
+const LAG_START = 6;
+const LAG_FULL = 25;
+const LAG_MIN = 0.35;
+/** Formation turn rate: at most MAX_TURN, and slow enough that the outer squads keep up. */
+const MAX_TURN = 40 * DEG;
+const TURN_SWING = 1.2;
+/** The leader slows to WHEEL_MIN of its pace while it has a lot of turn left. */
+const WHEEL_START = 20 * DEG;
+const WHEEL_FULL = 75 * DEG;
+const WHEEL_MIN = 0.25;
+/** On the last leg, the formation turns to the ordered facing this far out (at least, m), if that is no more than END_TURN_MAX away from the way it walks. */
+const END_TURN = 20;
+const END_TURN_MAX = 100 * DEG;
+/** A squad matches the leader's speed plus this much per meter it is off its slot (1/s). */
+const CATCH_GAIN = 1.2;
+/** Squads further than this from their slot face the way they walk; nearer ones face the group front (m). */
+const FACE_WALK = 2.5;
+/** A slot behind the squad (more than BEHIND off the front) within BEHIND_NEAR: wait for it, facing front. */
+const BEHIND = 100 * DEG;
+const BEHIND_NEAR = 8;
+/** The squad turns to walk: it slows from full speed at 15 degrees of turn left to SQUAD_WHEEL_MIN at 60. */
+const SQUAD_WHEEL_MIN = 0.15;
+/** Snap radius for a slot on blocked ground (m). */
+const SNAP = 8;
+/** Path nodes group members may expand per tick round obstacles, and the least worth starting. */
+const PATH_BUDGET = 6000;
+const PATH_MIN = 800;
+/** Replan a member's way round an obstacle when it gets this old (s) or its end is this far off the slot (m). */
+const PATH_AGE = 2;
+const PATH_DRIFT = 6;
+const WAYPOINT_R = 1;
+/** A member sprints to its slot at SPRINT times its run speed once farther than STRAY_FAR from it, until within STRAY_NEAR (m). */
+export const SPRINT = 1.35;
+const STRAY_FAR = 12;
+const STRAY_NEAR = 1.5;
+/** A straggler still sets the pace unless its sprint beats the pace of the squads in formation by this factor. */
+const CATCH_MIN = 1.1;
+
+export interface MarchGroup {
+  owner: number;
+  /** Any member barred from ditches: the leader path is planned as heavy. */
+  heavy: boolean;
+  members: Squad[];
+  /** Each member's anchor offset in the group frame (lx right, lz forward of the leader). */
+  lx: number[];
+  lz: number[];
+  /** The move order each member was given. A different order object means the squad left. */
+  orders: SquadOrder[];
+  /** Leader waypoints, next first. */
+  path: Vec2[];
+  x: number;
+  z: number;
+  facing: number;
+  /** Ordered facing at the end. */
+  endFacing: number;
+  /** Leader speed this tick (m/s) and the pace of the slowest member. */
+  speed: number;
+  pace: number;
+  /** Farthest member offset from the leader (m). */
+  radius: number;
+  state: 'form' | 'march';
+  /** Seconds in the current state. */
+  t: number;
+  /** Movement step count of the last leader step. */
+  stamp: number;
+}
+
+const tmp: Vec2 = { x: 0, z: 0 };
+const snap: Vec2 = { x: 0, z: 0 };
+const from: Vec2 = { x: 0, z: 0 };
+let budget = PATH_BUDGET;
+
+/** Called at the start of each movement step. */
+export function resetGroupBudget(): void {
+  budget = PATH_BUDGET;
+}
+
+/** True when the squad sets the pace of a march it walks in (priests keep up on their own and never do). */
+export function setsPace(sq: Squad): boolean {
+  return sq.type.role !== 'priest';
+}
+
+/** True while the squad sprints to catch up with its march (setSprint). */
+export function sprinting(sq: Squad): boolean {
+  return motionOf(sq).sprintOrder === sq.order;
+}
+
+/** Sprint (SPRINT times the run speed) while the current order lasts, or stop. Group and army marches use it. */
+export function setSprint(sq: Squad, on: boolean): void {
+  motionOf(sq).sprintOrder = on ? sq.order : null;
+}
+
+const runOf = (sq: Squad): number => sq.type.runSpeed * sq.speedMult;
+
+/**
+ * Pace of a march (m/s): the slowest run speed among the pace setters in formation (among every pace
+ * setter when none is in formation). A sprinting straggler whose sprint does not beat that pace by
+ * CATCH_MIN still sets it, at its run speed, so it catches up in the end.
+ */
+export function marchPace(squads: readonly Squad[]): number {
+  let v = Infinity;
+  for (let i = 0; i < squads.length; i++) if (setsPace(squads[i]!) && !sprinting(squads[i]!)) v = Math.min(v, runOf(squads[i]!));
+  if (v === Infinity) for (let i = 0; i < squads.length; i++) if (setsPace(squads[i]!)) v = Math.min(v, runOf(squads[i]!));
+  if (v === Infinity) for (let i = 0; i < squads.length; i++) v = Math.min(v, runOf(squads[i]!));
+  if (v === Infinity) return 1;
+  const formed = v;
+  for (let i = 0; i < squads.length; i++) {
+    const sq = squads[i]!;
+    if (setsPace(sq) && sprinting(sq) && runOf(sq) * SPRINT < formed * CATCH_MIN) v = Math.min(v, runOf(sq));
+  }
+  return Math.max(0.3, v);
+}
+
+/**
+ * Start a group march for a planned formation move (orders.ts orderMove). Returns the squads that do
+ * not march with the group and need plain moves to their slots: those too far from the rest, or every
+ * squad when the leader finds no path. Empty when all marched off as one group.
+ */
+export function startGroup(
+  nav: NavGrid,
+  squads: readonly Squad[],
+  plan: readonly GroupSlot[],
+  target: Vec2,
+  frontage: (sq: Squad, files: number) => number | null,
+): Squad[] {
+  const n = plan.length;
+  const bySlot: Squad[] = [];
+  for (const slot of plan) {
+    const sq = squads.find((s) => s.id === slot.squadId);
+    if (sq !== undefined) bySlot.push(sq);
+  }
+  if (bySlot.length !== n) return bySlot;
+  // Drop the squad farthest from the centre while it is more than JOIN_FAR away (orders only, small n).
+  const near: number[] = [];
+  for (let i = 0; i < n; i++) near.push(i);
+  const far: Squad[] = [];
+  let cx = 0;
+  let cz = 0;
+  for (;;) {
+    cx = 0;
+    cz = 0;
+    for (const i of near) {
+      cx += bySlot[i]!.anchor.x;
+      cz += bySlot[i]!.anchor.z;
+    }
+    cx /= near.length;
+    cz /= near.length;
+    let worst = -1;
+    let worstD = JOIN_FAR;
+    for (let k = 0; k < near.length; k++) {
+      const a = bySlot[near[k]!]!.anchor;
+      const d = Math.hypot(a.x - cx, a.z - cz);
+      if (d > worstD) {
+        worstD = d;
+        worst = k;
+      }
+    }
+    if (worst < 0 || near.length <= 2) break;
+    far.push(bySlot[near[worst]!]!);
+    near.splice(worst, 1);
+  }
+  if (worstSpread(bySlot, near, cx, cz) > JOIN_FAR) return bySlot;
+  const endFacing = plan[0]!.facing;
+  // March facing the way to go; the shape turns to the ordered facing near the end.
+  const f0 = Math.hypot(target.x - cx, target.z - cz) > 0.5 ? Math.atan2(target.x - cx, target.z - cz) : endFacing;
+  const c0 = Math.cos(f0);
+  const s0 = Math.sin(f0);
+  // Leader start: the best fit of the formation, facing f0, to where the squads stand. Each squad puts the
+  // leader somewhere; the squads within STRAY_FAR of the middle of those spots make the fit, and the rest
+  // (a squad that just joined, a straggler) sprint to their slots instead of pulling the box toward them.
+  const fx: number[] = [];
+  const fz: number[] = [];
+  let heavy = false;
+  let radius = 0;
+  for (const i of near) {
+    const sq = bySlot[i]!;
+    const p = plan[i]!;
+    fx.push(sq.anchor.x - (p.lx * c0 + p.lz * s0));
+    fz.push(sq.anchor.z - (-p.lx * s0 + p.lz * c0));
+    if (isHeavy(sq.type)) heavy = true;
+    radius = Math.max(radius, Math.hypot(p.lx, p.lz));
+  }
+  const mx = lowerMedian(fx.slice());
+  const mz = lowerMedian(fz.slice());
+  let ox = 0;
+  let oz = 0;
+  let fit = 0;
+  for (let k = 0; k < fx.length; k++) {
+    if (Math.hypot(fx[k]! - mx, fz[k]! - mz) > STRAY_FAR) continue;
+    ox += fx[k]!;
+    oz += fz[k]!;
+    fit++;
+  }
+  // Most of the squads are spread out (no box to join yet): fit every one and form up as before.
+  if (fit * 2 < fx.length) {
+    ox = 0;
+    oz = 0;
+    for (let k = 0; k < fx.length; k++) {
+      ox += fx[k]!;
+      oz += fz[k]!;
+    }
+    fit = fx.length;
+  }
+  ox /= fit;
+  oz /= fit;
+  const owner = bySlot[near[0]!]!.owner;
+  nav.mover = owner;
+  nav.heavy = heavy;
+  if (!nav.isWalkable(ox, oz) && nav.nearestWalkableInto(ox, oz, 20, tmp)) {
+    ox = tmp.x;
+    oz = tmp.z;
+  }
+  from.x = ox;
+  from.z = oz;
+  const path = nav.findPath(from, target);
+  if (path === null || path.length === 0) {
+    nav.mover = -1;
+    nav.heavy = false;
+    return bySlot;
+  }
+  const end = path[path.length - 1]!;
+  let pathLen = 0;
+  let px = ox;
+  let pz = oz;
+  for (const w of path) {
+    pathLen += Math.hypot(w.x - px, w.z - pz);
+    px = w.x;
+    pz = w.z;
+  }
+  const members: Squad[] = [];
+  const g: MarchGroup = {
+    owner,
+    heavy,
+    members,
+    lx: [],
+    lz: [],
+    orders: [],
+    path,
+    x: ox,
+    z: oz,
+    facing: f0,
+    endFacing,
+    speed: 0,
+    pace: 1,
+    radius,
+    state: 'march',
+    t: 0,
+    stamp: Number.NaN,
+  };
+  const ce = Math.cos(endFacing);
+  const se = Math.sin(endFacing);
+  let lag = 0;
+  let lagN = 0;
+  for (const i of near) {
+    const sq = bySlot[i]!;
+    const p = plan[i]!;
+    const m = motionOf(sq);
+    if (p.files !== sq.files) {
+      sq.files = p.files;
+      assignSlots(sq, sq.anchor.x, sq.anchor.z, sq.facing);
+      syncLayout(sq, m);
+    }
+    // The squad's own end spot: its slot around where the leader path ends, on walkable ground.
+    nav.mover = sq.owner;
+    nav.heavy = isHeavy(sq.type);
+    let tx = end.x + p.lx * ce + p.lz * se;
+    let tz = end.z - p.lx * se + p.lz * ce;
+    if (!nav.isWalkable(tx, tz)) {
+      if (nav.nearestWalkableInto(tx, tz, SNAP, tmp)) {
+        tx = tmp.x;
+        tz = tmp.z;
+      } else {
+        tx = end.x;
+        tz = end.z;
+      }
+    }
+    m.settle = 0;
+    m.group = g;
+    m.groupIndex = members.length;
+    m.groupPath = null;
+    m.groupPathAge = 0;
+    sq.moving = true;
+    sq.path = [{ x: tx, z: tz }];
+    sq.order = { kind: 'move', target: { x: tx, z: tz }, facing: endFacing, frontage: frontage(sq, p.files) };
+    members.push(sq);
+    g.lx.push(p.lx);
+    g.lz.push(p.lz);
+    g.orders.push(sq.order);
+    const off = Math.hypot(sq.anchor.x - (ox + p.lx * c0 + p.lz * s0), sq.anchor.z - (oz - p.lx * s0 + p.lz * c0));
+    // Left out of the fit: it sprints to its slot and does not hold the form-up.
+    setSprint(sq, fit < near.length && off > STRAY_FAR);
+    if (sprinting(sq) || !setsPace(sq)) continue;
+    lag += off;
+    lagN++;
+  }
+  nav.mover = -1;
+  nav.heavy = false;
+  g.pace = marchPace(members);
+  // Spread out at the start of a long march: form up first.
+  if (pathLen > FORM_PATH && lagN > 0 && lag / lagN > FORM_MEAN) g.state = 'form';
+  return far;
+}
+
+/** The lower median of `v` (sorts it in place). */
+function lowerMedian(v: number[]): number {
+  v.sort((a, b) => a - b);
+  return v.length === 0 ? 0 : v[(v.length - 1) >> 1]!;
+}
+
+/** Farthest of the `near` squads from (cx, cz) (m). */
+function worstSpread(squads: readonly Squad[], near: readonly number[], cx: number, cz: number): number {
+  let d = 0;
+  for (const i of near) d = Math.max(d, Math.hypot(squads[i]!.anchor.x - cx, squads[i]!.anchor.z - cz));
+  return d;
+}
+
+/** Take the squad out of its group. A squad still on the group's order walks on alone to its own end spot. */
+function leave(nav: NavGrid, g: MarchGroup, sq: Squad): void {
+  const m = motionOf(sq);
+  if (m.group === g) {
+    m.group = null;
+    m.groupIndex = -1;
+    m.groupPath = null;
+  }
+  const o = sq.order;
+  if (sq.destroyed || o.kind !== 'move' || !g.orders.includes(o)) return;
+  const a = sq.anchor;
+  const t = o.target;
+  nav.mover = sq.owner;
+  nav.heavy = isHeavy(sq.type);
+  if (Math.hypot(t.x - a.x, t.z - a.z) < 0.3) sq.path = [];
+  else if (nav.lineWalkableXZ(a.x, a.z, t.x, t.z)) sq.path = [{ x: t.x, z: t.z }];
+  else sq.path = nav.findPath(a, t) ?? [];
+  nav.mover = -1;
+  nav.heavy = false;
+}
+
+/** World position of member i's slot for the leader's current pose, written to `out`. */
+function slotOf(g: MarchGroup, i: number, out: Vec2): void {
+  const c = Math.cos(g.facing);
+  const s = Math.sin(g.facing);
+  const lx = g.lx[i]!;
+  const lz = g.lz[i]!;
+  out.x = g.x + lx * c + lz * s;
+  out.z = g.z - lx * s + lz * c;
+}
+
+/**
+ * Where member i should stand now: its slot, moved onto walkable ground within SNAP when it lies on
+ * blocked ground (a lake, a wood), else the leader's own spot. Uses nav.mover and nav.heavy as set.
+ */
+function slotTarget(g: MarchGroup, i: number, nav: NavGrid, out: Vec2): void {
+  slotOf(g, i, out);
+  if (nav.isWalkable(out.x, out.z)) return;
+  if (nav.nearestWalkableInto(out.x, out.z, SNAP, snap)) {
+    out.x = snap.x;
+    out.z = snap.z;
+  } else {
+    out.x = g.x;
+    out.z = g.z;
+  }
+}
+
+/** True while the squad still marches with `g` (its order unchanged, not fighting, retreating or sheltering). */
+function stillIn(g: MarchGroup, i: number, sq: Squad): boolean {
+  return (
+    !sq.destroyed &&
+    sq.garrison < 0 &&
+    !sq.retreating &&
+    !sq.engaged &&
+    sq.order === g.orders[i] &&
+    motionOf(sq).group === g &&
+    !offGround(sq)
+  );
+}
+
+/** Step the leader of `g` once this tick (stepMovement calls it before the anchors move). */
+export function stepGroup(g: MarchGroup, nav: NavGrid, dt: number, stamp: number): void {
+  if (g.stamp === stamp) return;
+  g.stamp = stamp;
+  // Members that engaged or took another order leave; keep the rest packed.
+  const ms = g.members;
+  let k = 0;
+  for (let i = 0; i < ms.length; i++) {
+    const sq = ms[i]!;
+    if (!stillIn(g, i, sq)) {
+      leave(nav, g, sq);
+      continue;
+    }
+    ms[k] = sq;
+    g.lx[k] = g.lx[i]!;
+    g.lz[k] = g.lz[i]!;
+    g.orders[k] = g.orders[i]!;
+    motionOf(sq).groupIndex = k;
+    k++;
+  }
+  ms.length = k;
+  g.lx.length = k;
+  g.lz.length = k;
+  g.orders.length = k;
+  if (k === 0) return;
+  if (k === 1) {
+    // One squad is no formation: it walks on alone.
+    finish(g, nav);
+    return;
+  }
+  g.t += dt;
+
+  // How far the squads are from their slots. Squads far off, sprinting stragglers, priests, or squads on
+  // their way round an obstacle catch up on their own and do not hold the leader back.
+  let worst = 0;
+  let sum = 0;
+  let counted = 0;
+  // The same over every member within LAG_FAR: the form-up waits on them while none is in formation.
+  let worstAll = 0;
+  let sumAll = 0;
+  let countedAll = 0;
+  nav.mover = g.owner;
+  nav.heavy = g.heavy;
+  for (let i = 0; i < k; i++) {
+    const sq = ms[i]!;
+    slotTarget(g, i, nav, tmp);
+    const a = sq.anchor;
+    const d = Math.hypot(a.x - tmp.x, a.z - tmp.z);
+    let sprint = sprinting(sq);
+    if (!sprint && d > STRAY_FAR) sprint = true;
+    else if (sprint && d < STRAY_NEAR) sprint = false;
+    setSprint(sq, sprint);
+    if (d > LAG_FAR) continue;
+    const det = motionOf(sq).groupPath;
+    const open = det === null || det.length === 0;
+    sumAll += d;
+    countedAll++;
+    if (d > worstAll && open) worstAll = d;
+    if (sprint || !setsPace(sq)) continue;
+    sum += d;
+    counted++;
+    if (d > worst && open) worst = d;
+  }
+  nav.mover = -1;
+  nav.heavy = false;
+  g.pace = marchPace(ms);
+  const mean = counted > 0 ? sum / counted : 0;
+
+  if (g.state === 'form') {
+    g.speed = 0;
+    // The squads in formation decide while they are most of the group; a spread group forms up as a whole.
+    const most = counted * 2 >= k;
+    const formMean = most ? mean : countedAll > 0 ? sumAll / countedAll : 0;
+    const formWorst = most ? worst : worstAll;
+    if ((formMean < FORM_MEAN && formWorst < FORM_WORST) || g.t > FORM_MAX || countedAll === 0) {
+      g.state = 'march';
+      g.t = 0;
+    }
+    return;
+  }
+
+  const path = g.path;
+  if (path.length === 0) {
+    finish(g, nav);
+    return;
+  }
+  nav.mover = g.owner;
+  nav.heavy = g.heavy;
+  const wp = path[0]!;
+  let dx = wp.x - g.x;
+  let dz = wp.z - g.z;
+  let d = Math.hypot(dx, dz);
+  const leg = d > 1e-6 ? Math.atan2(dx, dz) : g.facing;
+  let want = leg;
+  if (path.length === 1 && d < Math.max(END_TURN, g.radius) && Math.abs(angleDiff(leg, g.endFacing)) <= END_TURN_MAX) want = g.endFacing;
+  const turnRate = Math.min(MAX_TURN, (TURN_SWING * g.pace) / Math.max(5, g.radius));
+  g.facing = turnToward(g.facing, want, turnRate * dt);
+  const left = Math.abs(angleDiff(g.facing, want));
+  const wheel = 1 - (1 - WHEEL_MIN) * smoothstep(WHEEL_START, WHEEL_FULL, left);
+  const cohesion = 1 - (1 - LAG_MIN) * smoothstep(LAG_START, LAG_FULL, worst);
+  let terrain = nav.speedFactorAt(g.x, g.z);
+  if (terrain <= 0) terrain = 0.5;
+  g.speed = g.pace * wheel * cohesion * terrain;
+  let step = g.speed * dt;
+  while (step > 0 && path.length > 0) {
+    const w = path[0]!;
+    dx = w.x - g.x;
+    dz = w.z - g.z;
+    d = Math.hypot(dx, dz);
+    if (step >= d) {
+      g.x = w.x;
+      g.z = w.z;
+      step -= d;
+      path.shift();
+    } else {
+      g.x += (dx / d) * step;
+      g.z += (dz / d) * step;
+      step = 0;
+    }
+  }
+  nav.mover = -1;
+  nav.heavy = false;
+  if (path.length === 0) finish(g, nav);
+}
+
+/** The leader is at the end: every member walks the last meters to its own end spot alone. */
+function finish(g: MarchGroup, nav: NavGrid): void {
+  g.speed = 0;
+  const ms = g.members.slice();
+  for (const sq of ms) leave(nav, g, sq);
+  g.members.length = 0;
+  g.lx.length = 0;
+  g.lz.length = 0;
+  g.orders.length = 0;
+}
+
+/**
+ * Move a member's anchor for this tick (movement.ts stepAnchor, with nav.mover and nav.heavy set for
+ * the squad). `speed` is the squad's full speed, `turn` its turn step this tick.
+ */
+export function followGroup(sq: Squad, m: SquadMotion, nav: NavGrid, dt: number, speed: number, turn: number): void {
+  const g = m.group!;
+  slotTarget(g, m.groupIndex, nav, tmp);
+  const sx = tmp.x;
+  const sz = tmp.z;
+  const a = sq.anchor;
+  const ex = sx - a.x;
+  const ez = sz - a.z;
+  const d = Math.sqrt(ex * ex + ez * ez);
+  // Straight to the slot when the way is open, else round the obstacle on a short path.
+  let tx = sx;
+  let tz = sz;
+  if (d > 0.5 && !nav.lineWalkableXZ(a.x, a.z, sx, sz)) {
+    let det = m.groupPath;
+    if (det !== null) {
+      m.groupPathAge += dt;
+      const e = det[det.length - 1];
+      if (e === undefined || m.groupPathAge > PATH_AGE || Math.hypot(e.x - sx, e.z - sz) > PATH_DRIFT) det = null;
+    }
+    if (det === null && budget >= PATH_MIN) {
+      tmp.x = sx;
+      tmp.z = sz;
+      det = nav.findPathLimited(a, tmp, budget) ?? [];
+      budget -= 1 + nav.lastExpanded;
+      m.groupPathAge = 0;
+    }
+    while (det !== null && det.length > 0 && Math.hypot(det[0]!.x - a.x, det[0]!.z - a.z) < WAYPOINT_R) det.shift();
+    m.groupPath = det;
+    if (det !== null && det.length > 0) {
+      tx = det[0]!.x;
+      tz = det[0]!.z;
+    } else {
+      // No way found yet: wait where it stands.
+      tx = a.x;
+      tz = a.z;
+    }
+  } else {
+    m.groupPath = null;
+  }
+  const dx = tx - a.x;
+  const dz = tz - a.z;
+  const dd = Math.sqrt(dx * dx + dz * dz);
+  let v = Math.min(speed, g.speed + d * CATCH_GAIN);
+  let want = g.facing;
+  if (dd > 1e-6) {
+    const walk = Math.atan2(dx, dz);
+    if (d < BEHIND_NEAR && Math.abs(angleDiff(g.facing, walk)) > BEHIND) {
+      // The slot is just behind: let it come, shuffling back facing the front.
+      v = Math.min(v, d * 0.5);
+    } else if (dd > FACE_WALK) {
+      want = walk;
+    }
+  }
+  sq.facing = turnToward(sq.facing, want, turn);
+  if (want !== g.facing) v *= 1 - (1 - SQUAD_WHEEL_MIN) * smoothstep(15 * DEG, 60 * DEG, Math.abs(angleDiff(sq.facing, want)));
+  let terrain = nav.speedFactorAt(a.x, a.z);
+  if (terrain <= 0) terrain = 0.5;
+  // Wait for soldiers that fall far behind (forests, bridges, crowding), as on a plain move.
+  const cohesion = m.lag > 3 ? Math.max(0.3, 1 - (m.lag - 3) / 6) : 1;
+  const step = v * terrain * cohesion * dt;
+  if (dd <= 1e-6) return;
+  if (step >= dd) {
+    a.x = tx;
+    a.z = tz;
+  } else {
+    a.x += (dx / dd) * step;
+    a.z += (dz / dd) * step;
+  }
+}
+
+/** Cap the squad's speed at `pace` (m/s) while its current order lasts (NaN: no cap). Army march legs use it. */
+export function setPace(sq: Squad, pace: number): void {
+  const m = motionOf(sq);
+  m.pace = pace;
+  m.paceOrder = pace === pace ? sq.order : null;
+}
+
+/** Where the squad's slot in its group march is now (null when it walks in none). Tests and render. */
+export function groupSlotOf(sq: Squad): Vec2 | null {
+  const m = motionOf(sq);
+  if (m.group === null || groupOf(sq) === null) return null;
+  const out = { x: 0, z: 0 };
+  slotOf(m.group, m.groupIndex, out);
+  return out;
+}
+
+/** The group march the squad walks in, or null (render and tests). */
+export function groupOf(sq: Squad): MarchGroup | null {
+  const m = motionOf(sq);
+  return m.group !== null && m.group.orders[m.groupIndex] === sq.order ? m.group : null;
+}

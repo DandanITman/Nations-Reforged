@@ -1,0 +1,210 @@
+// HUD (docs/TECH.md sections 14, 22.5, 23.4, 24.7 and 26.6): top bar with resources and the Economy
+// Governor, corner notifications (alert priority, stacking, mutes, countdowns), the bottom panel (squad
+// cards, the selected building's or trap's panel), the build menu for citizens (with wonders), the Fortify
+// and trap menus of a city, floating capture bars over contested cities, the victory and defeat overlay,
+// and the debug readout. Milestone 5: the armies bar (Make Army, Send All, a chip per army), the army panel
+// (order menu with target picking, doctrine, reinforce), general skills, and floating army
+// labels. Last round: toasts of every tone (UiState.toast) and AI messages show as corner cards. Fix round
+// (TECH 31): the rare site card, and the idle merchant card when a rare resource lies free in the land.
+// Play-test round 1 (TECH 32): the compact HUD. The army panel and the skill bar share one dock row, and the
+// fast tooltip (HudTip) shows every title under the HUD. Play-test round 4: the idle citizen button above
+// the minimap.
+
+import type { Selection } from '../input/Selection';
+import type { RTSCamera } from '../render/camera/RTSCamera';
+import type { World } from '../sim/World';
+import type { Command } from '../sim/types';
+import { ArmiesBar } from './ArmiesBar';
+import { ArmyLabels } from './ArmyLabels';
+import { ArmyPanel } from './ArmyPanel';
+import { BuildingPanel } from './BuildingPanel';
+import { BuildMenu } from './BuildMenu';
+import { CaptureBars } from './CaptureBars';
+import { DebugReadout } from './DebugReadout';
+import { DefenseMenu } from './DefenseMenu';
+import { ageName } from './econText';
+import { el } from './dom';
+import { GovernorPanel } from './GovernorPanel';
+import { HudTip } from './HudTip';
+import { IdleButton } from './IdleButton';
+import { Notifications } from './Notifications';
+import { refusedNote, toastNote } from './notify';
+import { OutcomeOverlay, type OutcomeActions } from './OutcomeOverlay';
+import { RareCard } from './rares/RareCard';
+import { RareWatch } from './rares/rareNotice';
+import { SelectionPanel } from './SelectionPanel';
+import { SkillBar } from './SkillBar';
+import { TopBar } from './TopBar';
+import { TrapPanel } from './TrapPanel';
+
+export interface HudDeps {
+  world: World;
+  selection: Selection;
+  camera: RTSCamera;
+  humanPlayer: number;
+  issue: (cmd: Command) => void;
+  debug: boolean;
+  /** Buttons for the victory and defeat overlay (the game shell: post-match screen, main menu). */
+  outcome?: OutcomeActions;
+  /** The idle citizen button: select the next idle citizen and centre on it (the input controller's period key). */
+  nextIdleCitizen?: () => void;
+}
+
+/** Seconds between number refreshes (about 10 Hz). */
+const REFRESH_INTERVAL = 0.1;
+
+export class Hud {
+  private readonly deps: HudDeps;
+  readonly topBar: TopBar;
+  readonly notifications: Notifications;
+  private readonly panel: SelectionPanel;
+  private readonly buildingPanel: BuildingPanel;
+  private readonly trapPanel: TrapPanel;
+  private readonly buildMenu: BuildMenu;
+  private readonly defenseMenu: DefenseMenu;
+  private readonly governor: GovernorPanel;
+  private readonly captureBars: CaptureBars;
+  private readonly armyLabels: ArmyLabels;
+  private readonly armiesBar: ArmiesBar;
+  private readonly armyPanel: ArmyPanel;
+  private readonly skillBar: SkillBar;
+  /** Play-test round 4: the selected hero's war cry, beside the skill bar. */
+  /** The army panel and the skill bar side by side, above the squad panel. */
+  private readonly dockRow: HTMLDivElement;
+  private readonly tip: HudTip;
+  private readonly rareCard: RareCard;
+  private readonly rareWatch: RareWatch;
+  private readonly idleButton: IdleButton;
+  readonly outcome: OutcomeOverlay;
+  private readonly debug: DebugReadout | null;
+  private acc = REFRESH_INTERVAL;
+  private uiDirty = true;
+  /** Listener removers for the UI state and the selection (dispose). */
+  private readonly offs: (() => void)[] = [];
+
+  constructor(root: HTMLElement, deps: HudDeps) {
+    this.deps = deps;
+    const { world, selection, camera, humanPlayer, issue } = deps;
+    const ui = selection.ui;
+    // Capture bars and army labels float over the world, under every panel.
+    this.captureBars = new CaptureBars(root, { world, camera });
+    this.armyLabels = new ArmyLabels(root, { world, camera, humanPlayer });
+    this.topBar = new TopBar(root);
+    this.governor = new GovernorPanel(root, { player: humanPlayer, issue, close: () => ui.setGovernor(false) });
+    this.topBar.governorButton.addEventListener('click', () => ui.setGovernor(!ui.governor));
+    this.notifications = new Notifications(root, {
+      world,
+      player: humanPlayer,
+      jump: (x, z) => camera.focus(x, z),
+      onAlert: (x, z) => ui.setLastAlert(x, z),
+    });
+    this.panel = new SelectionPanel(root, deps);
+    // Panels raise refusals straight here; everything else raises toasts through the UI state.
+    const toast = (text: string): void => this.notifications.add(refusedNote(text));
+    this.offs.push(ui.onToast((text, tone = 'bad') => this.notifications.add(toastNote(text, tone))));
+    // The armies bar, army panel and skill buttons, the build and city menus, and the building and trap
+    // panels share the bottom strip with the squad panel.
+    this.armiesBar = new ArmiesBar(this.panel.root, { world, selection, camera, humanPlayer, issue });
+    this.dockRow = el('div', 'rw-dock-row');
+    this.dockRow.hidden = true;
+    this.panel.root.append(this.dockRow);
+    this.armyPanel = new ArmyPanel(this.dockRow, { world, selection, humanPlayer, issue });
+    this.skillBar = new SkillBar(this.dockRow, { world, selection, humanPlayer, issue });
+    this.buildMenu = new BuildMenu(this.panel.root, { world, selection, player: humanPlayer });
+    this.defenseMenu = new DefenseMenu(this.panel.root, { world, selection, humanPlayer, issue, toast });
+    this.buildingPanel = new BuildingPanel(this.panel.root, { world, selection, humanPlayer, issue, toast });
+    this.trapPanel = new TrapPanel(this.panel.root, { world, selection, humanPlayer, issue, toast });
+    this.rareCard = new RareCard(this.panel.root, { world, selection, camera, humanPlayer, issue });
+    this.rareWatch = new RareWatch(world, humanPlayer, (spec) => this.notifications.add(spec));
+    this.idleButton = new IdleButton(root, { world, humanPlayer, next: () => deps.nextIdleCitizen?.() });
+    this.outcome = new OutcomeOverlay(root, { world, humanPlayer, actions: deps.outcome });
+    this.debug = deps.debug ? new DebugReadout(root) : null;
+    this.tip = new HudTip(root);
+    // Escape closes the small popovers too (after tools and placement, before menus).
+    ui.addCloser(() => this.notifications.closeSettings() || this.armiesBar.closeMenu());
+    this.offs.push(
+      ui.onChange(() => {
+        this.uiDirty = true;
+      }),
+      selection.onChange(() => {
+        this.uiDirty = true;
+      }),
+    );
+  }
+
+  /** Stop listening to the UI state and the selection, and drop the rare card's hotkeys (the game removes the DOM). */
+  dispose(): void {
+    for (const off of this.offs) off();
+    this.offs.length = 0;
+    this.rareCard.dispose();
+    this.tip.dispose();
+  }
+
+  /** dt: render frame seconds. fps and simMs feed the debug readout. */
+  update(dt: number, fps: number, simMs: number): void {
+    // Selection and menu changes show at once; numbers refresh at about 10 Hz.
+    this.panel.sync();
+    this.armyPanel.sync();
+    this.skillBar.sync();
+    const dock = this.armyPanel.root.hidden && this.skillBar.root.hidden;
+    if (this.dockRow.hidden !== dock) this.dockRow.hidden = dock;
+    this.buildingPanel.sync();
+    this.trapPanel.sync();
+    this.rareCard.sync();
+    this.rareCard.tick(dt);
+    if (this.uiDirty) this.syncMenus();
+    this.notifications.update(dt);
+    this.captureBars.update();
+    this.armyLabels.update(dt);
+    this.idleButton.update(dt);
+    this.acc += dt;
+    if (this.acc < REFRESH_INTERVAL) return;
+    const step = this.acc;
+    this.acc = this.acc >= 2 * REFRESH_INTERVAL ? 0 : this.acc - REFRESH_INTERVAL;
+
+    const { world, humanPlayer } = this.deps;
+    const ps = world.player(humanPlayer);
+    this.topBar.setTime(world.time);
+    if (ps) {
+      this.topBar.update(ps, ageName(ps.age));
+      this.governor.update(ps);
+    }
+    this.panel.refresh();
+    this.armiesBar.refresh();
+    this.armyPanel.refresh();
+    this.skillBar.refresh();
+    this.buildingPanel.refresh();
+    this.trapPanel.refresh();
+    this.rareCard.refresh();
+    this.rareWatch.refresh();
+    // Citizens can die or leave the selection between selection events.
+    this.syncMenus();
+    this.buildMenu.refresh();
+    this.defenseMenu.refresh(step);
+    this.outcome.update();
+    this.tip.refresh();
+    if (this.debug) {
+      let soldiers = 0;
+      const squads = world.squads;
+      for (let i = 0; i < squads.length; i++) {
+        const list = squads[i]!.soldiers;
+        for (let j = 0; j < list.length; j++) if (list[j]!.alive) soldiers++;
+      }
+      this.debug.update(fps, simMs, squads.length, soldiers, this.deps.camera.height);
+    }
+  }
+
+  /** Build menu only while citizens are selected; the city menu with its Town Hall; governor panel follows its flag. */
+  private syncMenus(): void {
+    this.uiDirty = false;
+    const ui = this.deps.selection.ui;
+    const citizens = this.panel.hasCitizens;
+    if (ui.buildMenu && !citizens) ui.setBuildMenu(false);
+    this.buildMenu.setShown(ui.buildMenu && citizens);
+    this.defenseMenu.sync();
+    this.governor.setOpen(ui.governor);
+    this.topBar.setGovernorOpen(ui.governor);
+    // Closing a menu above flagged a change that is already applied.
+    this.uiDirty = false;
+  }
+}

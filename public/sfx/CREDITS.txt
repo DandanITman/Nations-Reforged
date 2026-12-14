@@ -1,0 +1,5 @@
+Sound credits (CC BY 4.0, changed: trimmed or looped)
+- "Battle Cry 1" to "Battle Cry 6" by LiamG_SFX (https://freesound.org/s/323079/ to https://freesound.org/s/323084/), licensed under CC BY 4.0.
+- "Ambient battle noise: swords and shouting" by pfranzen (https://freesound.org/s/192072/), licensed under CC BY 4.0.
+All other files are CC0 or Mixkit licence. Full list: docs/SOUND_PICKS.md (Approved, and Round 15 for the work blows).
+Work blows (round 15, CC0, thanks to): krissyeliot, CapsLok, sgrowe, JesterWhoo, tomattka, ernstBWP, TRP, Sadiquecat, lollosound (freesound.org).

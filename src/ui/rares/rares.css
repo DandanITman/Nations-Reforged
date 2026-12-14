@@ -1,0 +1,107 @@
+/* Rare resources UI (fix round, docs/TECH.md section 31): the rare site card in the bottom strip. */
+
+.rw-rarepanel .rw-rare-info {
+  width: 224px;
+}
+.rw-rarepanel .rw-binfo-head .rw-x {
+  align-self: flex-start;
+}
+.rw-rarepanel .rw-binfo-title {
+  flex: 1;
+}
+.rw-rare-ico {
+  color: var(--rw-rare, #d7dde4);
+}
+.rw-rare-name {
+  cursor: pointer;
+}
+.rw-rare-name:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+  text-underline-offset: 2px;
+}
+.rw-rare-tag {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(95, 202, 106, 0.16);
+  color: var(--rw-good);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.rw-rare-worker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.rw-rare-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8a8f96;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.rw-rare-dot.none {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--rw-muted);
+}
+.rw-rare-gives {
+  width: 200px;
+}
+.rw-rare-line {
+  position: relative;
+  padding-left: 11px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.rw-rare-line::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 6px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--rw-rare, var(--rw-accent));
+}
+.rw-rare-side {
+  width: 176px;
+}
+.rw-rare-btn {
+  width: 100%;
+  box-sizing: border-box;
+}
+.rw-rare-btn .rw-bico {
+  color: var(--rw-rare, #d7dde4);
+}
+.rw-rare-reason,
+.rw-rare-note {
+  font-size: 11px;
+  line-height: 1.3;
+}
+.rw-rare-reason {
+  color: var(--rw-warn);
+}
+/* A refused press lights the reason up instead of repeating it. */
+.rw-rare-reason.deny {
+  color: var(--rw-bad);
+  font-weight: 600;
+  animation: rw-deny 260ms ease-in-out;
+}
+.rw-rare-note {
+  color: var(--rw-bad);
+  font-weight: 600;
+}
+.rw-rare-note.good {
+  color: var(--rw-good);
+}
+.rw-rare-reason[hidden],
+.rw-rare-note[hidden],
+.rw-rare-tag[hidden] {
+  display: none;
+}
+/* Icon round: a greyed Send a merchant greys its painted icon too. */
+.rw-rare-btn.off img.rw-picon {
+  filter: grayscale(1) brightness(0.7);
+}
