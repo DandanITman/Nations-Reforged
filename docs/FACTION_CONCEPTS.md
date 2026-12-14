@@ -127,3 +127,67 @@ Each faction needs a complete five-age roster. Age progressions below are themat
 Every prototype should receive a distinct silhouette and architecture set, readable ability indicators, and an AI plan before becoming selectable in skirmish. Numeric bonuses should follow playtests rather than define the faction's identity.
 
 </details>
+
+## Empires Beyond the Horizon
+
+The proposed first expansion would add **Inca, Mexica, Mongols, Haudenosaunee, Khmer and Byzantines** to Japan, Egypt, England and Rome, growing the roster from four to ten. It would also introduce independent settlements that any faction could work with.
+
+These are design sketches for later. Building counts are rough targets for the core build menu. Difficulty describes how much the player manages. Names, cultural details and balance still need review.
+
+### Inca first
+
+**Easy · About eight core buildings including the Town Hall.** Start with a village that feeds and houses its workers. On hillsides, farms climb the slope in steps. Connect villages to Tambos along the Qhapaq Ñan road network. Llama caravans refill the stores and chasqui runners open them for passing infantry.
+
+**Mit'a** calls workers away from gathering for a timed public works project. Finish a road before the next caravan leaves, or put stone mastery to work building a citadel. **Machu Picchu** is the proposed wonder.
+
+| Building | Replaces | What the player does there |
+| --- | --- | --- |
+| Ayllu Village | House and Farm | Add housing and assign growers to terraces |
+| Stone Workshop | Forge | Improve stone construction and equipment |
+| Tambo | Market and Supply Fort | Trade by caravan and stock the road |
+| House of Knowledge | Library and University | Train scholars and choose research |
+| Temple of the Sun | Temple | Train priests and house relics |
+| Kallanka | Barracks and Siege Works | Train infantry and runners, then unlock siege production |
+| Mountain Citadel | Border Fort | Secure a pass or road junction |
+
+The Inca would skip the Stable. Fast runners and road links give infantry a way to respond across the empire. Each merged building unlocks its later functions at the usual age.
+
+### The other five launch candidates
+
+| Faction | Core buildings and difficulty | Signature choice |
+| --- | --- | --- |
+| Mexica | 10 · Medium | Grow food on chinampas near water. Spend prestige from Warrior Schools on veteran training or Great Temple ceremonies. |
+| Mongols | 6 · Easy | Move ger Houses, Pastures, Encampments and Trading Camps as the frontier shifts. The capital stays fixed and packed camps stop producing. |
+| Haudenosaunee | 9 · Medium | Longhouses support several families. Move the Council Fire to share a town's specialty or connect Woodland Outposts by forest trails. |
+| Khmer | 12 · Medium | Direct Baray water to irrigation or a crossing. Build around a Temple Complex and Elephant Yard, then link districts through Angkor Wat. |
+| Byzantines | 17 · Hard | Replace the Supply Fort with an Aqueduct. Place Cisterns to boost nearby districts, appoint governors at the Imperial Palace and combine Temple and University in the Great Basilica. |
+
+### Ideas for later expansions
+
+| Faction | What changes in play |
+| --- | --- |
+| Maya · 11 · Medium | Read the next calendar cycle at the Observatory and time Stepped Temple and Palace projects around Harvest, Wisdom, Creation, Courage and Prosperity. |
+| Lakota · 5 · Very easy | Relocate Lodge Camps between Gathering Grounds and use Horse Corrals to maintain mobility. |
+| Mapuche | Ruka Settlements share resources at Community Grounds. Frontier Forts let players adapt a technology encountered at the border. |
+| Ancestral Pueblo | Add floors to cliffside villages and share communal storehouses when flat ground runs short. |
+| Tupi | Cluster forest gardens around a communal house. Preserving nearby trees sustains woodland village production. |
+| Mali | Route caravan earnings through the Gold Exchange and Trading Quarter. Fund learning at the Grand Mosque or save in the Treasury. |
+| Venice · 15 · Hard | Use Merchant Guild income and Bank credit to renew Arsenal mercenaries or fund diplomacy at the Doge's Palace. |
+| Norse · 8 · Easy | Homesteads provision Longhall expeditions. Choose a destination at the Great Hall and commemorate a successful return with a Runestone. |
+| Ottomans | Give a conquered city autonomy through a Provincial Palace. Connect its Grand Bazaar and Külliye to support growth or invest in the Imperial Foundry. |
+| Aksum | Use Trading Quarters and the Royal Mint to finance Granite Stelae for civic growth or a Highland Citadel to protect trade. |
+
+### Independent settlements
+
+Place **two to six communities** on a map. Trade or complete a quest to earn an embassy, then negotiate for local technology, recruits or a defense pact. A visible foreign quarter shows who holds the agreement. Conquest grants the settlement and ends its special perks.
+
+| Community | Possible agreement |
+| --- | --- |
+| Berbers | Caravan guides extend supply range between stops. |
+| Swiss Cantons | Hire a company to guard a pass for a fixed term. |
+| Cherokee | A council agreement lets neighboring towns share a research project. |
+| Tibetan Kingdoms | Mountain shelters replenish travelers on high routes. |
+| Maasai | Shared grazing grounds help herds recover between migrations. |
+| Javanese Kingdoms | Irrigation crews connect a second farm district to a reservoir. |
+| Armenian Principalities | Stoneworkers restore damaged town defenses during a truce. |
+| Polynesian settlements | Navigators chart distant shorelines and mark usable crossings. |

@@ -371,8 +371,56 @@ export function university(m: Mesher, s: Style, w: number, d: number): void {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Temple: a shrine with a torii (Japan), a temple with pylons (Egypt), a church with a spire (England).
+// Temple: a shrine and pagoda, sun temple, parish church, or Roman rotunda.
 // ---------------------------------------------------------------------------------------------
+
+/** Set back each upper storey, leaving a wide band of upturned eaves visible from above. */
+function shrineRoof(m: Mesher, s: Style, z: number, y: number): void {
+  const early = s.era === 1;
+  const roofCol = early ? s.roof : s.era === 2 ? COMMON.slate : [0.057, 0.22, 0.17] as const;
+  const shrine: Style = { ...s, roof: roofCol, roofEdge: tone(roofCol, 0.56), accent2: COMMON.gold };
+  for (let level = 0; level < (early ? 1 : 2); level++) {
+    const span = 4 - level * 0.81;
+    curvedRoof(m, shrine, 0, z, span, span - 0.68, y, 1.33, 0.97, false, false, COMMON.white);
+    const w = span - 0.81;
+    const d = w - 0.68;
+    m.set(s.cloth).block(0, y + 0.15, z, w, 1.88, d);
+    m.set(COMMON.vermilion);
+    for (const x of [-w / 2, 0, w / 2]) for (const side of [-1, 1]) {
+      m.block(x, y + 0.16, z + side * d / 2, 0.19, 1.87, 0.19);
+    }
+    y += 2.03;
+    m.block(0, y - 0.28, z, w + 0.32, 0.27, d + 0.32);
+    m.set(COMMON.gold).block(0, y - 0.34, z, w + 0.26, 0.08, d + 0.26);
+  }
+  if (early) {
+    const top = gableRoof(m, 0, z, 3.19, 2.51, y, 1.98, 0.61, true, s.roof, s.roofEdge, s.wall, 0.33, 4, 'thatch');
+    chigi(m, s, 2.17, z, top - 0.1, 5);
+    return;
+  }
+  const peak = curvedRoof(m, shrine, 0, z, 2.38, 2.38, y, 1.58, 0.76, false, false, COMMON.white);
+  m.set(COMMON.gold).cyl(0, z, peak, peak + 2.24, 0.15, 0.01, 8);
+  for (let k = 0; k < 5; k++) {
+    const r = 0.41 - k * 0.05;
+    m.cyl(0, z, peak + 0.24 + k * 0.28, peak + 0.37 + k * 0.28, r, r * 0.6, 8);
+  }
+}
+
+/** A stained-glass rose set against the gable over the church door. */
+function roseWindow(m: Mesher, x: number, y: number, z: number): void {
+  m.push().move(x, y, z);
+  m.set(COMMON.slateEdge).rod([0, 0, 0], [0, 0, 0.12], 0.84, 12);
+  m.set(COMMON.gold).rod([0, 0, 0.11], [0, 0, 0.15], 0.74, 12);
+  m.player().rod([0, 0, 0.14], [0, 0, 0.18], 0.63, 12);
+  m.set(COMMON.canvas);
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 4;
+    const u = 0.64 * Math.cos(a), v = 0.64 * Math.sin(a);
+    m.beam([u, v, 0.19], [-u, -v, 0.19], 0.065);
+  }
+  m.set(COMMON.gold).rod([0, 0, 0.18], [0, 0, 0.26], 0.22, 8);
+  m.pop();
+}
 
 export function temple(m: Mesher, s: Style, w: number, d: number): void {
   if (s.nation === 'rome') {
@@ -383,28 +431,22 @@ export function temple(m: Mesher, s: Style, w: number, d: number): void {
   const hd = d / 2;
   pad(m, w, d, s.nation === 'japan' ? COMMON.paving : s.ground);
   if (s.nation === 'japan') {
-    // Raised shrine hall: thatch with chigi (era 1), bark or copper roofs later.
-    const cz = -1.7;
-    m.set(s.era >= 2 ? COMMON.vermilion : s.timber);
+    // Raised shrine hall: thatch with chigi (era 1), slate or copper pagoda later.
+    const cz = -1.5;
+    patch(m, -1.05, cz + 2, 1.05, hd - 0.06, COMMON.gravel);
+    m.set(COMMON.vermilion);
     for (let i = 0; i < 3; i++) for (const sz of [-1, 1]) m.cyl(-1.9 + i * 1.9, cz + sz * 1.5, PAD_Y - 0.2, PAD_Y + 1.0, 0.13, 0.13, 6, false);
     m.set(s.wood).box(-2.5, PAD_Y + 0.9, cz - 2.0, 2.5, PAD_Y + 1.1, cz + 2.0);
     const y0 = PAD_Y + 1.1;
     m.set(s.era >= 2 ? COMMON.white : s.wall).box(-2.0, y0, cz - 1.5, 2.0, y0 + 2.2, cz + 1.5);
-    m.set(s.era >= 2 ? COMMON.vermilion : s.timber);
+    m.set(COMMON.vermilion);
     for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) m.block(sx * 2.0, y0, cz + sz * 1.5, 0.2, 2.2, 0.2);
     m.body(-2.5, cz - 2.0, 2.5, cz + 2.0, y0 + 2.2);
     m.set(s.door).box(-0.7, y0, cz + 1.48, 0.7, y0 + 1.8, cz + 1.56);
     // Steps.
-    m.set(s.wood).box(-0.8, PAD_Y, cz + 2.0, 0.8, PAD_Y + 0.5, cz + 2.6);
-    if (s.era === 1) {
-      const top = gableRoof(m, 0, cz, 4.0, 3.0, y0 + 2.2, 2.4, 0.55, true, s.roof, s.roofEdge, s.wall, 0.4, 0, 'thatch');
-      chigi(m, s, 2.6, cz, top - 0.1, 5);
-    } else {
-      const roofCol = s.era === 2 ? tone(s.wood, 0.75) : [0.18, 0.38, 0.3] as const;
-      const ss: Style = { ...s, roof: roofCol, roofEdge: tone(roofCol, 0.75) };
-      curvedRoof(m, ss, 0, cz, 4.0, 3.0, y0 + 2.2, 1.9, 0.8, true, false, COMMON.white);
-    }
-    torii(m, 0, 3.3, 2.8, 3.6, s.era === 1 ? s.timber : COMMON.vermilion);
+    for (let k = 0; k < 4; k++) m.set(s.wood).block(0, PAD_Y, cz + 2.16 + k * 0.32, 1.85, 0.26 * (4 - k), 0.32);
+    shrineRoof(m, s, cz, y0 + 2.2);
+    torii(m, 0, 3.3, 2.8, 4.06);
     // Sacred rope fence behind and lanterns along the path.
     lantern(m, s, -1.9, 1.4);
     lantern(m, s, 1.9, 1.4);
@@ -415,15 +457,24 @@ export function temple(m: Mesher, s: Style, w: number, d: number): void {
     return;
   }
   if (s.nation === 'egypt') {
-    // Pylon gate in front of a columned hall.
-    pylon(m, s, 0, 3.3, w - 0.6, 1.6, s.era === 1 ? 4.6 : 5.4, 1.8);
+    // Twin gilt obelisks, a stepped sun sanctuary and an open roof terrace behind the pylons.
+    const gateH = s.era === 1 ? 4.6 : 5.4;
+    pylon(m, s, 0, 3.3, w - 0.6, 1.6, gateH, 1.8);
+    const sunY = PAD_Y + gateH * 0.66 + 1.66;
+    m.set(s.accent).rod([0, sunY, 3.11], [0, sunY, 3.56], 0.98, 14);
+    m.set(COMMON.gold).rod([0, sunY, 3.09], [0, sunY, 3.61], 0.78, 14);
     const cz = -1.9;
-    const hallTop = hall(m, s, 0, cz, 7.0, 4.2, 4.0, { roof: 'flat', ov: 0.1, wall: s.era === 4 ? s.wall2 : s.stone });
+    const hallTop = hall(m, s, 0, cz, 6.2, 4.2, 4.0, { roof: 'flat', ov: 0.1, wall: s.era === 4 ? s.wall2 : s.stone });
     for (const x of [-2.7, -0.9, 0.9, 2.7]) column(m, s, x, 0.9, PAD_Y, 3.8, 0.3, s.era === 4 ? s.wall2 : s.stone);
     m.set(s.roof).box(-3.3, PAD_Y + 3.8, cz + 2.1, 3.3, PAD_Y + 4.05, 1.4);
-    if (s.era >= 2) obelisk(m, -3.8, -hd + 0.6, 0.35, 4.6, s.stone);
-    if (s.era >= 2) obelisk(m, 3.8, -hd + 0.6, 0.35, 4.6, s.stone);
-    if (s.era === 4) m.set(s.glass).box(-2.2, hallTop - 0.1, cz - 1.2, 2.2, hallTop + 0.6, cz + 1.2);
+    for (const side of [-1, 1]) obelisk(m, side * 3.85, 0.05, 0.82, gateH + 3.93, s.wall2);
+    const base = hallTop - 0.97;
+    for (let i = 0; i < 3; i++) {
+      const width = 3.34 - i * 0.61;
+      m.set(s.stone).block(0, base + i * 0.86, cz, width, 0.86, width);
+      m.set(s.accent).block(0, base + i * 0.86 + 0.68, cz, width + 0.1, 0.18, width + 0.1);
+    }
+    m.set(COMMON.gold).frustum(0, cz, base + 2.58, base + 4.03, 1.95, 1.95, 0.08, 0.08);
     return;
   }
   // England: a church with a tower and spire.
@@ -434,10 +485,18 @@ export function temple(m: Mesher, s: Style, w: number, d: number): void {
   hall(m, s, -0.9, -3.6, 2.8, 1.1, s.era === 1 ? 2.0 : 2.8, { roof: roofKind, ridgeX: false, door: false, windows: false, wall: nave, ov: 0.25, rise: 1.6, body: false });
   // Tower and spire by the west door.
   const tw = s.era === 1 ? 1.8 : 2.2;
-  spireTower(m, s, 2.4, 2.3, tw, s.era === 1 ? 4.2 : 6.4, s.era === 1 ? 2.4 : 5.6, s.era === 1 ? s.timber : nave, s.era === 1 ? s.roof : s.era === 4 ? COMMON.lead : tone(s.stone, 0.9));
+  const towerH = s.era === 1 ? 4.4 : 6.4;
+  spireTower(m, s, 2.4, 2.3, tw, towerH, s.era === 1 ? 3.5 : 5.6, s.era === 1 ? s.timber : nave, s.era === 1 ? s.roof : COMMON.slateEdge);
+  const towerTop = PAD_Y + towerH + 0.15;
+  m.set(COMMON.gold).block(2.4, towerTop - 0.28, 2.3, tw + 0.24, 0.15, tw + 0.24);
   if (s.era >= 3) onFace(m, 2.4, 2.3, tw, tw, 0, () => clockFace(m, 0, PAD_Y + 4.6, 0.5));
   m.set(s.door).box(-1.5, PAD_Y + plinthOf(s), 2.38, -0.3, PAD_Y + 2.2, 2.46);
-  m.set(s.glass).box(-1.25, PAD_Y + 2.5, 2.38, -0.55, PAD_Y + 3.3, 2.46);
+  roseWindow(m, -0.9, PAD_Y + (s.era === 1 ? 3.2 : 3.87), 2.4);
+  for (const side of [-1, 1]) {
+    const x = -0.9 + side * 0.87;
+    m.set(s.stone).block(x, PAD_Y, 2.55, 0.29, 2.1, 0.53);
+    m.set(COMMON.slateEdge).beam([x + side * 0.23, PAD_Y + 2.07, 2.65], [-0.9, PAD_Y + 2.78, 2.65], 0.24);
+  }
   // Churchyard.
   for (const [x, z] of [
     [2.6, -1.6],
@@ -451,6 +510,5 @@ export function temple(m: Mesher, s: Style, w: number, d: number): void {
     yardTree(m, -3.5, 3.4, 2.8, COMMON.leafDark, s.timber);
   }
   fence(m, s, [-hw + 0.3, hd - 0.3, 0.8, hd - 0.3], s.era >= 3 ? 'stone' : 'rail', 0.8);
-  const towerTop = PAD_Y + (s.era === 1 ? 4.2 : 6.4) + 0.15;
   banner(m, s, 2.4 - tw / 2 + 0.2, 2.3 + tw / 2 - 0.2, towerTop, 2.4, 1.2, 0.8, 'flag', 1);
 }

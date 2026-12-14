@@ -20,6 +20,9 @@ export interface ScoutRec {
   cell: number;
   /** Sim time the goal was given. */
   at: number;
+  /** Shortest route remaining on this ride, and when it last decreased. */
+  remaining: number;
+  progressAt: number;
   /** Ruin objective id (mode 'ruin'), or -1. */
   ruin: number;
   /** Think on the next tick, out of turn. */
@@ -73,7 +76,10 @@ export function scoutsOf(world: World): ScoutsState {
 export function recOf(st: ScoutsState, sq: Squad): ScoutRec {
   let r = st.recs.get(sq.id);
   if (r === undefined) {
-    r = { owner: sq.owner, mode: 'none', gx: 0, gz: 0, ex: 0, ez: 0, cell: -1, at: -Infinity, ruin: -1, now: true, idleUntil: -Infinity };
+    r = {
+      owner: sq.owner, mode: 'none', gx: 0, gz: 0, ex: 0, ez: 0, cell: -1, at: -Infinity,
+      remaining: Infinity, progressAt: -Infinity, ruin: -1, now: true, idleUntil: -Infinity,
+    };
     st.recs.set(sq.id, r);
   }
   return r;

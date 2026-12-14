@@ -1,0 +1,15 @@
+#ui > .rw-match-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  filter: drop-shadow(0 1px 2px #000);
+}
+#ui > .rw-match-cursor.active { opacity: 1; }
+#ui button.rw-mouse-over:not(:disabled) {
+  outline: 1px solid #f0c75e;
+  outline-offset: -1px;
+  filter: brightness(1.2);
+}

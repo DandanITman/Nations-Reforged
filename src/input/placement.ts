@@ -1,11 +1,10 @@
-// Placement rules for the build cursor (docs/TECH.md section 22.5): default facing toward the nearest own
-// Town Hall, 15 degree rotation steps, and farms snapping to free farm slots. Plain functions, no DOM.
+// All hand-placed buildings start on the same world axes. Q and E adjust the facing in 15 degree steps.
 
 import { wrapAngle } from '../core/math';
 import { BUILDINGS, CITY_MIN_SPACING, FARMS_PER_LEVEL, type BuildingTypeId } from '../data/buildings';
 import type { Cost } from '../data/resources';
 import { hallCost } from '../sim/economy';
-import type { Building, City, FarmSlot } from '../sim/types';
+import type { City, FarmSlot } from '../sim/types';
 import type { World } from '../sim/World';
 
 /** Q and E turn the ghost by this much (15 degrees). */
@@ -23,13 +22,8 @@ export function buildCost(world: World, player: number, type: BuildingTypeId): C
   return type === 'town_hall' ? hallCost(world, player) : BUILDINGS[type].cost;
 }
 
-/** Facing (radians) at (x, z) that looks toward (tx, tz). forward(f) = (sin f, cos f). */
-export function faceToward(x: number, z: number, tx: number, tz: number): number {
-  const dx = tx - x;
-  const dz = tz - z;
-  if (dx * dx + dz * dz < 1e-9) return 0;
-  return Math.atan2(dx, dz);
-}
+/** World grid facing, independent of player, settlement and camera rotation. */
+export const GRID_FACING = 0;
 
 /** `rot` turned by `steps` rotation steps (positive turns counter-clockwise seen from above, north up). */
 export function rotateSteps(rot: number, steps: number): number {
@@ -39,25 +33,6 @@ export function rotateSteps(rot: number, steps: number): number {
 /** Round to the placement grid. */
 export function snapToGrid(v: number, step = PLACE_GRID): number {
   return Math.round(v / step) * step;
-}
-
-/** `player`'s finished or rising Town Hall nearest (x, z), excluding `skip`, or null. */
-export function nearestOwnTownHall(world: World, player: number, x: number, z: number): Building | null {
-  let best: Building | null = null;
-  let bestD2 = Infinity;
-  const list = world.buildings;
-  for (let i = 0; i < list.length; i++) {
-    const b = list[i]!;
-    if (b.owner !== player || b.type !== 'town_hall' || b.state === 'razed') continue;
-    const dx = b.x - x;
-    const dz = b.z - z;
-    const d2 = dx * dx + dz * dz;
-    if (d2 < bestD2) {
-      bestD2 = d2;
-      best = b;
-    }
-  }
-  return best;
 }
 
 /** `player`'s city nearest (x, z), or null. */
@@ -182,24 +157,4 @@ export function snapFarm(
   const dx = slot.x - x;
   const dz = slot.z - z;
   return dx * dx + dz * dz <= FARM_SNAP_REACH * FARM_SNAP_REACH ? slot : null;
-}
-
-/** Default facing of a farm placed by hand at (x, z): the nearest own Town Hall's, like its fields, else `fallback`. */
-export function farmFacing(world: World, player: number, x: number, z: number, fallback: number): number {
-  const th = nearestOwnTownHall(world, player, x, z);
-  return th ? th.rot : fallback;
-}
-
-/**
- * Default facing for a new building at (x, z): toward the nearest own Town Hall, else `fallback`
- * (the caller passes a facing toward the camera).
- */
-export function defaultFacing(world: World, player: number, x: number, z: number, fallback: number): number {
-  const th = nearestOwnTownHall(world, player, x, z);
-  if (!th) return fallback;
-  const dx = th.x - x;
-  const dz = th.z - z;
-  // On top of the hall (placing a hall, or right next to it): keep the fallback.
-  if (dx * dx + dz * dz < 4) return fallback;
-  return faceToward(x, z, th.x, th.z);
 }

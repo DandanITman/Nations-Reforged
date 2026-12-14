@@ -36,7 +36,7 @@ import { MinimapFog } from './minimapFog';
 import { drawSprite, HALO_DARK, HALO_WHITE, markerSprite } from './minimapIcons';
 import { renderMinimapTerrain } from './minimapTerrain';
 import { renderTerritoryTint } from './minimapTerritory';
-import { drawObjectiveMarks } from './objectives/minimapMarks';
+import { drawObjectiveMarks, drawRaidWarnings } from './objectives/minimapMarks';
 import { drawRareMarks, rareMarkPad } from './rares/minimapRares';
 import { drawDepositMarks } from './minimapDeposits';
 import { drawRoadLines } from './minimapRoads';
@@ -154,7 +154,7 @@ export class Minimap {
     this.canvas.style.width = `${this.cssW}px`;
     this.canvas.style.height = `${this.cssH}px`;
     this.canvas.title =
-      'Click or drag to move the camera. Right click to move the selected squads, or on a rare site to send the selected merchants there. While an army order waits for a target, click to pick it. Grey, dark and gold marks are stone, metal and gold deposits.';
+      'Click or drag to move the camera. Right click to move the selected squads, or on a rare site to send the selected merchants there. While an army order waits for a target, click to pick it. Grey, dark and gold marks are stone, metal and gold deposits. Raid arrows point from the entry point to the settlement marked in yellow.';
     this.ctx = this.canvas.getContext('2d');
     this.frame.append(this.canvas);
     root.append(this.frame);
@@ -337,6 +337,7 @@ export class Minimap {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
       ctx.stroke();
     }
+    drawRaidWarnings(ctx, world, human, now, d, kx, kz);
   }
 
   /** A short bar across the squad's front with a nub pointing along its facing. */

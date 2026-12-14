@@ -18,7 +18,8 @@ import type { Selection } from '../input/Selection';
 import { keyLabel, PANEL_KEYS, type HotkeyAction } from '../input/UiState';
 import { wonderBlockReason, wonderOffer } from '../input/wonders';
 import { houseProblem, nationBuildingProblem } from '../sim/cities';
-import { firstHallFree } from '../sim/economy';
+import { WOOD_RADIUS, WOOD_TREES } from '../sim/cities/placement';
+import { firstHallFree, TREE } from '../sim/economy';
 import type { World } from '../sim/World';
 import type { PlayerState } from '../sim/types';
 import { borderHint } from './borderText';
@@ -67,12 +68,12 @@ export const BUILD_KEYS: ReadonlyMap<BuildingTypeId, string> = new Map(
 /** One-line hint per type for the tooltip. */
 const HINT: Record<BuildingTypeId, string> = {
   town_hall: 'Founds a new city. Trains citizens and scouts, and researches the next age.',
-  farm: 'Food. Goes on a farm slot of a city.',
-  woodcutter: 'Timber. Needs a forest nearby.',
-  mine: 'Stone, metal or gold (Wealth). Goes next to a deposit.',
+  farm: `${BUILDINGS.farm.workers} workers · Food. Uses one field in your city.`,
+  woodcutter: `${BUILDINGS.woodcutter.workers} workers · Needs ${WOOD_TREES} trees within ${WOOD_RADIUS} m. Closer trees mean shorter walks.`,
+  mine: `${BUILDINGS.mine.workers} workers · Place beside stone, metal or gold.`,
   market: 'Trade routes, caravans, merchants and supply wagons.',
   library: 'Research: tracks and upgrades.',
-  university: 'Scholars study knowledge here.',
+  university: `${BUILDINGS.university.workers} scholars · Produces Knowledge.`,
   temple: 'Trains priests.',
   barracks: 'Trains foot soldiers.',
   stable: 'Trains cavalry.',
@@ -253,7 +254,7 @@ export class BuildMenu {
     this.summary.append(
       el('strong', 'rw-build-title', 'Build'),
       el('kbd', '', 'Shift'), el('span', '', 'Queue'),
-      el('kbd', '', 'Q / E'), el('span', '', 'Rotate'),
+      el('kbd', '', 'Q / E'), el('span', '', 'Rotate 15°'),
     );
     this.detail.append(this.chosenName, this.price, this.hint);
     this.detail.hidden = true;
@@ -312,6 +313,7 @@ export class BuildMenu {
       const head = b.label === def.name ? def.name : `${b.label} (${def.name})`;
       b.root.title =
         `${head}: ${HINT[b.type]}${borderHint(def.borderBonus)}\n${costText(buildCost(world, player, b.type))}. Build time ${formatDuration(def.buildTime)} for one citizen.` +
+        (b.type === 'woodcutter' ? `\nWorkers look within ${TREE.reach} m first, then up to ${TREE.far} m. Tree density does not change capacity.` : '') +
         (b.type === 'town_hall' && firstHallFree(world, player) ? '\nYour first new city costs no Wealth.' : '') +
         (reason !== '' ? `\n${reason}` : '');
     }

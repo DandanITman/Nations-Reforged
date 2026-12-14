@@ -174,7 +174,10 @@ export interface FarmSite {
 export function farmSiteAt(world: World, owner: number, x: number, z: number, rot: number): FarmSite | string {
   const ref = farmSlotNear(world, owner, x, z);
   if (ref !== null && !ref.free) return 'Field already has a farm';
-  if (ref !== null && ref.unlocked) return { city: ref.city, index: ref.index, x: ref.slot.x, z: ref.slot.z, rot: ref.slot.rot, onSlot: true };
+  // A rotated field must pass the full ground test and update the reserved footprint.
+  if (ref !== null && ref.unlocked && rot === ref.slot.rot) {
+    return { city: ref.city, index: ref.index, x: ref.slot.x, z: ref.slot.z, rot, onSlot: true };
+  }
   const city = world.getCity(world.territory.cityAt(x, z));
   if (city === undefined || city.owner !== owner || city.ruined) return 'Must be in your territory';
   const open = unlockedFarmSlots(city);

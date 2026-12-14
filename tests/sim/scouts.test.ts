@@ -90,6 +90,72 @@ describe('Auto Scout', () => {
     expect(scout.soldiers.every((s) => s.alive)).toBe(true);
   });
 
+  it('rides along a cliff when fleeing straight away from a threat is blocked', () => {
+    const w = world(240);
+    const nav = w.map.nav;
+    for (let z = 0; z < nav.rows; z++) for (let x = 50; x < nav.cols; x++) nav.setCell(x, z, 0);
+    const scout = w.spawnSquad(0, 'jp_scout', { x: 90, z: 120 }, 0);
+    const foe = w.spawnSquad(1, 'en_billman', { x: 50, z: 120 }, 0);
+    w.issue({ kind: 'setStance', squadIds: [foe.id], stance: 'holdFire' });
+    run(w, 1.5); // Let the scout see the threat before choosing its first goal.
+    on(w, scout);
+    let closest = Infinity;
+    run(w, 6, () => {
+      closest = Math.min(closest, d(scout, foe.anchor.x, foe.anchor.z));
+      expect(scout.soldiers[0]!.pos.x).toBeLessThan(100);
+    });
+    expect(closest).toBeGreaterThanOrEqual(40);
+    expect(Math.abs(scout.soldiers[0]!.pos.z - 120)).toBeGreaterThan(20);
+    expect(scout.autoScout).toBe(true);
+  });
+
+  it.each(['ridge', 'ditch'])('heads for connected fog instead of an uncrossable %s', (barrier) => {
+    const w = world(480);
+    const nav = w.map.nav;
+    if (barrier === 'ridge') {
+      for (let z = 0; z < nav.rows; z++) nav.setCell(64, z, 0);
+    } else {
+      nav.setDitch(Array.from({ length: nav.rows }, (_, z) => nav.index(64, z)), true, 0.5);
+    }
+    const scout = w.spawnSquad(0, 'jp_scout', { x: 120, z: 220 }, Math.PI / 2);
+    run(w, 1.5);
+    on(w, scout);
+    expect(scout.order.kind).toBe('move');
+    const target = scout.path[scout.path.length - 1]!;
+    expect(target.x).toBeLessThan(128);
+    expect(w.vision.explored(0, target.x, target.z)).toBe(false);
+    expect(nav.heavy).toBe(false);
+    expect(nav.mover).toBe(-1);
+  });
+
+  it('can leave a starting cell that just became blocked', () => {
+    const w = world();
+    const scout = w.spawnSquad(0, 'jp_scout', { x: 121, z: 221 }, 0);
+    run(w, 1);
+    const nav = w.map.nav;
+    nav.addObstacle([nav.cellAt(scout.anchor.x, scout.anchor.z)]);
+    on(w, scout);
+    run(w, 8);
+    expect(d(scout, 121, 221)).toBeGreaterThan(10);
+    expect(nav.isWalkable(scout.anchor.x, scout.anchor.z)).toBe(true);
+  });
+
+  it('keeps making progress around a long cliff even while riding away from the goal', () => {
+    const w = world(400);
+    const nav = w.map.nav;
+    for (let z = 0; z < 150; z++) nav.setCell(100, z, 0);
+    const scout = w.spawnSquad(0, 'jp_scout', { x: 155, z: 100 }, Math.PI / 2);
+    w.vision.reveal(0, 45, 100, 188, 3);
+    run(w, 1.5);
+    on(w, scout);
+    const target = scout.path[scout.path.length - 1]!;
+    expect(target.x).toBeGreaterThan(202);
+    run(w, 33);
+    expect(scout.path[scout.path.length - 1]).toEqual(target);
+    run(w, 77);
+    expect(w.vision.explored(0, target.x, target.z)).toBe(true);
+  });
+
   it("keeps out of a seen Town Hall's reach", () => {
     const w = world();
     const city = addCity(w, 1, 330, 240);

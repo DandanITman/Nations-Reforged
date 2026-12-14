@@ -1,0 +1,34 @@
+#ui > .rw-workplace {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  color: #fff1cb;
+  padding: 4px 9px;
+  background: linear-gradient(#252725f7, #0e1217f7);
+  border: 1px solid #ae945f;
+  box-shadow: 0 2px 6px #0009;
+  border-radius: 5px;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rw-workplace-row,
+.rw-workplace-people {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.rw-workplace-row { gap: 9px; }
+.rw-workplace-people svg {
+  width: 14px;
+  height: 20px;
+  stroke: #c0c5cb;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  fill: none;
+}
+.rw-workplace-people .filled { stroke: #ffe5a1; fill: #f6c85c; }
+.rw-workplace-detail { margin-top: 2px; font-size: 12px; color: #e1e4df; }

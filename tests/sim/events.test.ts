@@ -70,11 +70,14 @@ describe('raiders', () => {
     // Its place is the target's capital area (no other city, no farms yet).
     const capital = world.getCity(world.player(a.target).capital)!;
     expect(Math.hypot(a.x - capital.x, a.z - capital.z)).toBeLessThan(1);
+    const approach = world.mapEvents.find((e) => e.id === a.event)?.raid;
+    expect(approach?.city).toBe(capital.id);
     expect(world.squads.some((s) => s.owner === NEUTRAL)).toBe(false);
 
     run(world, wait + 0.2, log);
     expect(ofKind(log, 'eventStarted')).toEqual([expect.objectContaining({ eventKind: 'raiders', target: a.target })]);
     const raid = objOf(world).raids[0]!;
+    expect(approach).toMatchObject({ fromX: raid.ex, fromZ: raid.ez });
     const raiders = raid.squads.map((id) => world.getSquad(id)!);
     expect(raiders).toHaveLength(RAIDERS.squads[1]!);
     // The nearest edge to the target, inset a little.

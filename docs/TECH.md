@@ -289,6 +289,7 @@ The same seed always gives the same map.
 | F | Toggle tight and loose formation |
 | R | Attack Move tool: left click a spot, squads march there and fight what they meet (section 32) |
 | W A S D, arrows, screen edge | Pan camera |
+| F8 or the cursor button | Toggle mouse confinement during a match. Escape releases it. |
 | Q and E, or middle drag | Rotate camera |
 | Mouse wheel | Zoom (into strategic zoom when far) |
 | Space | Jump to the selection |
@@ -520,7 +521,7 @@ Each player starts with a finished capital Town Hall at their start area (with i
 ### 22.5 UI and input
 
 - **Top bar:** each resource with its rate per minute and a red mark when capped; population used and cap; age name; clock; an Economy Governor button.
-- **Citizens selected:** a build menu (building buttons with costs; greyed with the reason when not allowed). Placement mode shows the ghost (green valid, red invalid with the reason under the cursor); left click places, Shift keeps placing, right click or Escape cancels; the building faces the city's Town Hall by default and Q and E rotate it while placing (instead of the camera).
+- **Building placement** starts on the world grid. A green ghost marks a legal position. Red comes with a reason. Q and E turn the ghost in 15° steps, and the search for a nearby legal position preserves that facing. Left click places, Shift keeps placing, and right click or Escape cancels. Workplaces show capacity during placement and construction, then assigned gatherers when selected.
 - **A building selected:** its panel shows train buttons (cost, time; right click toggles repeat), the queue with progress and cancel, rally point (right click on the ground), research list and the age-up button (library), line upgrade buttons (training buildings), the Auto Farms button (Town Hall), worker count with add and remove (gather buildings), and construction progress for sites.
 - **Notifications** (top right, under the top bar): stacked cards that fade after a while: route missing (with the region; click jumps there), research done, new age, building done, city level, not enough resources or population. Milestone 5 adds attack alerts.
 - **Hotkeys:** B opens the build menu for selected citizens; period (.) selects the next idle citizen; Ctrl + period selects all idle citizens.
@@ -1034,7 +1035,7 @@ Matches ran too long. Four changes make the economy faster. `SAVE_VERSION` is no
 - Armies: while a sweep lives, `keepHand` refreshes `manualAt` of a squad in an army, so the brain takes it back `ARMY.overrideHold` after the attack move ends. The AI never sends it.
 - Module note: `orderAttack` stays in `combat/index.ts` and `sweep.ts` imports it from there. That makes an import cycle (index, targeting, sweep, index). It is safe because the function is only called during the combat step.
 - Input: R (`routeKey` action `'attackMove'`, Alt + R swallowed) and an Attack Move button after Stop in the squad command bar (military selections, lit while the tool is out) call `toggleAttackMove` (`src/input/combatOrders.ts`). The tool (`UiState` tool `{ kind: 'attackMove' }`, `ToolMode` point mode) takes a left click on the ground or the minimap. Right click and Escape cancel. A click on an enemy squad or structure attacks it at once instead. Civil units in the selection get a plain move. Without a military squad: the toast "Select military squads first".
-- Forgiving right-click (`InputController.attackTargetAt`): an enemy within `ATTACK_PICK_PX` (28 px) of a soldier, or `ATTACK_ICON_PX` (30 px) of a badge at strategic zoom, is attacked. A hit within the selection radii (14 px, 22 px) always wins. A near miss loses to a building under the cursor that takes the click, so the hover crosshair and the click agree.
+- Left clicks on open terrain have 23 px of tolerance. The game remembers the unit under the pointer at press time. Right clicks (`InputController.attackTargetAt`) reach enemies within 28 px of a soldier or 30 px of a strategic badge. A direct hit (14 px, 26 px for badges) wins. A near miss yields to a building that can take the order.
 - Markers: `Markers.showAttackMove` flashes red (`0xff4034`) order dots and arrows (`showMoveOrder` sets them back to white). A selected own squad marching on an attack move draws a red dashed line to its goal.
 - Tests: `tests/sim/attackMove.test.ts`, `tests/input/hotkeys.test.ts`, `tests/input/combatOrders.test.ts`, `tests/input/pickEnemy.test.ts`, `tests/render/markers.test.ts`.
 

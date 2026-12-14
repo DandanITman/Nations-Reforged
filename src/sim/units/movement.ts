@@ -443,6 +443,27 @@ function boxOpen(nav: NavGrid, x0: number, z0: number, x1: number, z1: number): 
   return true;
 }
 
+/**
+ * A file can fall across a ridge or stream even though the anchor is on open ground.
+ * Fold the slot toward the anchor at the first terrain barrier. Sample only obstructed
+ * slots, in half-cell steps. Leave gates, walls and siege positioning to their own rules.
+ */
+function foldSlot(nav: NavGrid, ax: number, az: number, tx: number, tz: number, out: Vec2): boolean {
+  const dx = tx - ax;
+  const dz = tz - az;
+  const steps = Math.ceil(Math.hypot(dx, dz) * 2 / nav.cell);
+  for (let i = 1; i <= steps; i++) {
+    const cell = nav.cellAt(ax + dx * (i / steps), az + dz * (i / steps));
+    if (cell < 0 || nav.terrainSpeed(cell) === 0) {
+      out.x = ax + dx * ((i - 1) / steps);
+      out.z = az + dz * ((i - 1) / steps);
+      return nav.lineWalkableXZ(ax, az, out.x, out.z);
+    }
+    if (nav.passSpeed(cell) === 0) return false;
+  }
+  return false;
+}
+
 function stepSoldiers(
   world: World,
   sq: Squad,
@@ -629,9 +650,9 @@ function stepSoldiers(
         tx = tmp.x;
         tz = tmp.z;
       }
-      const dx = tx - px;
-      const dz = tz - pz;
-      const d = Math.sqrt(dx * dx + dz * dz);
+      let dx = tx - px;
+      let dz = tz - pz;
+      let d = Math.sqrt(dx * dx + dz * dz);
       maxSp = catchUp * terrain * fit;
 
       // Is the straight line to the slot blocked? A short line whose cell box is all open is clear
@@ -646,6 +667,14 @@ function stepSoldiers(
         const z1 = pcz < tcz ? tcz : pcz;
         const short = x1 - x0 <= 2 && z1 - z0 <= 2;
         blocked = !(short && boxOpen(nav, x0, z0, x1, z1)) && !nav.lineWalkableXZ(px, pz, tx, tz);
+      }
+      if (blocked && !ringed && !sq.engaged && foldSlot(nav, ax, az, tx, tz, tmp)) {
+        tx = tmp.x;
+        tz = tmp.z;
+        dx = tx - px;
+        dz = tz - pz;
+        d = Math.sqrt(dx * dx + dz * dz);
+        blocked = d > DIRECT_DIST && !nav.lineWalkableXZ(px, pz, tx, tz);
       }
       // Blocked: follow (or plan) a local detour to the slot. An empty detour marks a plan that
       // gave nothing to follow; it waits DETOUR_RETRY before searching again.

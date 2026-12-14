@@ -137,9 +137,17 @@ export function pedimentPorch(m: Mesher, s: Style, x0: number, x1: number, z: nu
 }
 
 // ---------------------------------------------------------------------------------------------
-// Temple: an Etruscan temple on a podium (era 1), a Maison Carree with a marble pediment (2), the
-// Baroque church with an obelisk fountain (3), a domed travertine church (4).
+// Temple: a domed sanctuary with timber or marble portico (eras 1 and 2), a Baroque church with
+// an obelisk fountain (3), a domed travertine church (4).
 // ---------------------------------------------------------------------------------------------
+
+/** A green bronze dome with a gilded rim, visible above the tile roofs from every angle. */
+function sanctuary(m: Mesher, s: Style, z: number, y: number, radius: number): void {
+  const drum = 1.62;
+  const bronze: RGB = s.era === 1 ? [0.125, 0.245, 0.185] : [0.063, 0.263, 0.22];
+  domeOnDrum(m, s, 0, z, radius, y, drum, bronze, 16);
+  m.set(COMMON.gold).cyl(0, z, y + drum - 0.06, y + drum + 0.09, radius + 0.12, radius + 0.12, 16);
+}
 
 export function romeTemple(m: Mesher, s: Style, w: number, d: number): void {
   const hw = w / 2;
@@ -154,6 +162,7 @@ export function romeTemple(m: Mesher, s: Style, w: number, d: number): void {
     for (const x of [-2.5, -0.9, 0.9, 2.5]) column(m, s, x, 2.3, top, 2.8, 0.26, s.timber);
     m.set(s.timber).box(-2.85, top + 2.8, -4.1, 2.85, top + 3.15, 2.65);
     const rt = tileRoof(m, s, 0, -0.72, 5.7, 6.75, top + 3.15, 1.3, 0.4, false, s.trim);
+    sanctuary(m, s, -1.75, top + 3.15, 1.91);
     // Terracotta acroteria on the ridge ends.
     m.set(COMMON.amphora);
     m.block(0, rt - 0.2, 2.75, 0.3, 0.55, 0.25);
@@ -174,6 +183,7 @@ export function romeTemple(m: Mesher, s: Style, w: number, d: number): void {
     for (const sx of [-1, 1]) for (const z of [1.1, 0.0, -1.1, -2.2, -3.3]) column(m, s, sx * 2.5, z, top, 4.0, 0.2, s.trim);
     m.set(s.trim).box(-2.75, top + 4.0, -4.05, 2.75, top + 4.55, 2.45);
     const rt = tileRoof(m, s, 0, -0.8, 5.5, 6.5, top + 4.55, 1.1, 0.25, false, s.trim);
+    sanctuary(m, s, -1.55, top + 4.55, 2.24);
     m.set(COMMON.gold);
     m.block(0, rt - 0.2, 2.5, 0.3, 0.45, 0.2);
     for (const sx of [-1, 1]) m.block(sx * 2.75, top + 4.55, 2.5, 0.25, 0.4, 0.2);
@@ -189,7 +199,7 @@ export function romeTemple(m: Mesher, s: Style, w: number, d: number): void {
     // pediment over the door, volutes down to the lower storey) and a lead dome on a drum behind.
     const cz = -1.6;
     hall(m, s, 0, cz, 4.4, 5.4, 5.2, { roof: 'tile', ridgeX: false, ov: 0.15, windows: false, door: false, wall: s.wall2 });
-    domeOnDrum(m, s, 0, cz - 1.0, 1.55, wallTopOf(s, 5.2) + 0.7, 1.1, COMMON.lead, 12);
+    sanctuary(m, s, cz - 0.53, wallTopOf(s, 5.2), 2.02);
     const fz = cz + 2.7;
     const y0 = PAD_Y + plinthOf(s);
     m.set(s.stone).box(-2.9, FOUNDATION, fz, 2.9, y0 + 4.2, fz + 0.5);
@@ -228,7 +238,7 @@ export function romeTemple(m: Mesher, s: Style, w: number, d: number): void {
       for (const u of f === 0 ? [-2.2, 2.2] : [-1.6, 0, 1.6]) m.box(u - 0.18, PAD_Y + 1.6, -0.02, u + 0.18, PAD_Y + 4.6, 0.04);
     });
   }
-  domeOnDrum(m, s, 0, cz, 2.2, top - 0.2, 1.3, tone(s.stone, 1.06), 12);
+  sanctuary(m, s, cz, top - 0.2, 2.2);
   const y0 = PAD_Y + plinthOf(s);
   m.set(s.door).box(-0.8, y0, cz + 2.88, 0.8, y0 + 3.2, cz + 2.96);
   m.set(s.trim);

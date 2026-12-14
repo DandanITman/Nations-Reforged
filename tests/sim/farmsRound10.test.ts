@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, FARMS_PER_LEVEL } from '../../src/data/buildings';
-import { checkPlacement, farmSiteAt, unlockedFarmSlots } from '../../src/sim/cities';
+import { checkPlacement, farmSiteAt, snapPlacement, unlockedFarmSlots } from '../../src/sim/cities';
 import { rectsOverlap } from '../../src/sim/cities/geometry';
 import { setupSkirmishPlayer } from '../../src/sim/economy';
 import type { Building, City, FarmSlot, SimEvent } from '../../src/sim/types';
@@ -40,6 +40,32 @@ const freeUnder = (world: World, city: City, b: Building, gap: number): FarmSlot
 const refusals = (log: SimEvent[]): string[] => log.flatMap((e) => (e.kind === 'refused' ? [e.reason] : []));
 
 describe('farm fields move for buildings (play-test round 10)', () => {
+  it('honours manual rotation on a reserved field and stores the final footprint', () => {
+    const world = econWorld();
+    const city = world.cities[0]!;
+    const field = city.farmSlots[0]!;
+    const rot = field.rot + Math.PI / 2;
+    expect(checkPlacement(world, 0, 'farm', field.x, field.z, rot).ok).toBe(true);
+    world.issue({ kind: 'build', player: 0, squadIds: [], building: 'farm', x: field.x, z: field.z, rot });
+    world.step();
+    const farm = world.buildings.find(b => b.type === 'farm')!;
+    expect(farm.rot).toBeCloseTo(rot);
+    expect(city.farmSlots.find(s => s.building === farm.id)?.rot).toBeCloseTo(rot);
+  });
+
+  it('moves a refused building onto the same grid without changing the chosen facing', () => {
+    const w = econWorld();
+    const hall = w.buildings[0]!;
+    const rot = Math.PI / 12;
+    const x = Math.round(hall.x) + 10;
+    const z = Math.round(hall.z);
+    expect(checkPlacement(w, 0, 'barracks', x, z, rot).ok).toBe(false);
+    const spot = snapPlacement(w, 0, 'barracks', x, z, rot, undefined, 6, 0.5)!;
+    expect(spot.rot).toBe(rot);
+    expect(Number.isInteger(2 * spot.x) && Number.isInteger(2 * spot.z)).toBe(true);
+    expect(checkPlacement(w, 0, 'barracks', spot.x, spot.z, spot.rot).ok).toBe(true);
+  });
+
   it('places a building over a free slot and moves only that slot, then Auto Farms still works', () => {
     const world = econWorld();
     const city = capitalOf(world);

@@ -8,7 +8,8 @@ import type { Vec2 } from '../../core/math';
 import { hostile } from '../cities/sides';
 import { releaseCombat } from '../combat';
 import { structureWeapon } from '../combat/structureFire';
-import { NODE_LIMIT } from '../nav/NavGrid';
+import { isHeavy } from '../nav/heavy';
+import { NODE_LIMIT, type NavGrid } from '../nav/NavGrid';
 import { autoExplore, dropTask, squadTask } from '../objectives';
 import type { Squad } from '../types';
 import { orderMove, type MoveCommand } from '../units/orders';
@@ -22,7 +23,6 @@ import {
   FORWARD,
   GIVE_UP,
   GRID,
-  KEEP,
   MIN_LEG,
   NEAR,
   PATHS_PER_TICK,
@@ -38,6 +38,7 @@ import {
   STALE_CAP,
   STALE_DIST,
   STALE_MIN,
+  STALL,
   THINK,
 } from './tuning';
 
@@ -56,6 +57,39 @@ const move: MoveCommand = { kind: 'move', squadIds: [0], target: goal, facing: n
 const one: Squad[] = [];
 
 const dist = (ax: number, az: number, bx: number, bz: number): number => Math.hypot(ax - bx, az - bz);
+
+/** Fan out to both sides of the escape line. At a cliff face the best ride may be parallel to it. */
+const ESCAPE_TURNS = [0, 1, -1, 2, -2, 3, -3, 4, -4].map((k) => k * Math.PI / 8);
+
+/** Pick a clear run before spending a path search. Try shorter legs in tight corners. */
+function escapeGoal(nav: NavGrid, sq: Squad, ps: PlayerScouts, fx: number, fz: number): void {
+  const { x, z } = sq.anchor;
+  const away = Math.atan2(x - fx, z - fz);
+  let best = -Infinity;
+  // If there is no clear line, let the normal planner look for a way round the obstacle.
+  goal.x = x + Math.sin(away) * FLEE;
+  goal.z = z + Math.cos(away) * FLEE;
+  for (let len = FLEE; len >= nav.cell; len *= 0.5) {
+    for (const turn of ESCAPE_TURNS) {
+      const gx = x + Math.sin(away + turn) * len;
+      const gz = z + Math.cos(away + turn) * len;
+      if (!nav.lineWalkableXZ(x, z, gx, gz)) continue;
+      // Keep clear of other visible threats too. Ties follow the fixed order above.
+      let clearance = Infinity;
+      for (let i = 0; i < ps.threats.length; i += 2) {
+        clearance = Math.min(clearance, dist(gx, gz, ps.threats[i]!, ps.threats[i + 1]!) - FLEE_R);
+      }
+      for (let i = 0; i < ps.danger.length; i += 3) {
+        clearance = Math.min(clearance, dist(gx, gz, ps.danger[i]!, ps.danger[i + 1]!) - ps.danger[i + 2]!);
+      }
+      if (clearance <= best) continue;
+      best = clearance;
+      goal.x = gx;
+      goal.z = gz;
+    }
+    if (best >= 0) break;
+  }
+}
 
 /** One sim tick: each scout on Auto Scout thinks once a second (out of turn when it asked to). */
 export function stepScouts(world: World, dt: number): void {
@@ -121,11 +155,13 @@ function think(world: World, st: ScoutsState, sq: Squad, r: ScoutRec): void {
   if (flee) {
     if (r.mode === 'flee' && time - r.at < FLEE_KEEP && sq.order.kind === 'move') return;
     if (r.mode === 'ruin') dropTask(world, sq.id);
-    const d = Math.max(1e-6, dist(ax, az, fx, fz));
-    const map = world.map;
-    const x = Math.min(map.width - 2, Math.max(2, ax + ((ax - fx) / d) * FLEE));
-    const z = Math.min(map.depth - 2, Math.max(2, az + ((az - fz) / d) * FLEE));
-    drive(world, st, ps, sq, r, x, z, 'flee', -1);
+    const nav = world.map.nav;
+    nav.mover = p;
+    nav.heavy = isHeavy(sq.type);
+    escapeGoal(nav, sq, ps, fx, fz);
+    nav.mover = -1;
+    nav.heavy = false;
+    drive(world, st, ps, sq, r, goal.x, goal.z, 'flee', -1);
     return;
   }
 
@@ -140,16 +176,29 @@ function think(world: World, st: ScoutsState, sq: Squad, r: ScoutRec): void {
   // 3. Known safe ruins close by.
   if (pickRuin(world, st, ps, sq, r)) return;
 
-  // 4. Keep riding to the goal while it is unseen and safe, for a while at most.
+  // 4. A long detour may initially lead away from a safe goal. Check the remaining
+  // route, not elapsed travel time or straight-line distance to the other side.
   const vision = world.vision;
   if (r.mode === 'explore' || r.mode === 'refresh') {
     const age = time - r.at;
     const there = sq.order.kind !== 'move' && dist(ax, az, r.ex, r.ez) < NEAR;
     const seen = r.mode === 'explore' ? vision.explored(p, r.gx, r.gz) : vision.visible(p, r.gx, r.gz);
     const safe = inDanger(ps, r.gx, r.gz, 0) < 0 && nearestThreat(ps, r.gx, r.gz, AVOID) < 0;
-    if (!there && !seen && age < KEEP && sq.order.kind === 'move' && safe) return;
+    if (!seen && safe && sq.order.kind === 'move') {
+      let left = 0;
+      let prev = sq.anchor;
+      for (const wp of sq.path) {
+        left += dist(prev.x, prev.z, wp.x, wp.z);
+        prev = wp;
+      }
+      if (left < r.remaining - 1) {
+        r.remaining = left;
+        r.progressAt = time;
+      }
+      if (time - r.progressAt < STALL) return;
+    }
     if (seen && age < MIN_LEG) return;
-    if (!seen && (there || age >= KEEP) && r.cell >= 0) {
+    if (!seen && (there || time - r.progressAt >= STALL) && r.cell >= 0) {
       if (r.mode === 'explore') ps.skip.add(r.cell);
       else ps.seenAt[r.cell] = time;
     }
@@ -162,12 +211,21 @@ function think(world: World, st: ScoutsState, sq: Squad, r: ScoutRec): void {
     return;
   }
   st.picksLeft--;
+  // Match the path planner's layer. A walkable cell beyond a cliff or ditch can be
+  // completely disconnected from the scout, even when it is the closest fog on the grid.
+  const nav = world.map.nav;
+  nav.mover = p;
+  nav.heavy = isHeavy(sq.type);
+  // A footprint may have just covered the anchor. Use the same start snap as findPath.
+  const from = nav.nearestWalkableInto(ax, az, nav.cell * 4, goal) ? nav.cellAt(goal.x, goal.z) : -1;
   let mode: ScoutMode = 'explore';
-  let cell = pickUnexplored(world, st, ps, sq);
+  let cell = pickUnexplored(world, st, ps, sq, from);
   if (cell < 0) {
     mode = 'refresh';
-    cell = pickStale(world, st, ps, sq);
+    cell = pickStale(world, st, ps, sq, from);
   }
+  nav.mover = -1;
+  nav.heavy = false;
   if (cell < 0) {
     r.mode = 'none';
     r.idleUntil = time + RETRY;
@@ -274,7 +332,7 @@ function goodSpot(st: ScoutsState, ps: PlayerScouts, sq: Squad, x: number, z: nu
 }
 
 /** Nearest unexplored walkable grid cell, a cell ahead counting nearer than one behind; -1 when none. */
-function pickUnexplored(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squad): number {
+function pickUnexplored(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squad, from: number): number {
   const vision = world.vision;
   const nav = world.map.nav;
   const p = sq.owner;
@@ -284,7 +342,6 @@ function pickUnexplored(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squ
   const fc = Math.cos(sq.facing);
   let best = Infinity;
   let found = -1;
-  nav.mover = p;
   for (let gz = 0; gz < ps.rows; gz++) {
     for (let gx = 0; gx < ps.cols; gx++) {
       const i = gz * ps.cols + gx;
@@ -296,17 +353,16 @@ function pickUnexplored(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squ
       const d = Math.hypot(dx, dz);
       const cos = d > 1e-6 ? (dx * fs + dz * fc) / d : 0;
       const score = d * (1 - FORWARD * cos);
-      if (score >= best || !goodSpot(st, ps, sq, x, z)) continue;
+      if (score >= best || !nav.connected(from, nav.cellAt(x, z)) || !goodSpot(st, ps, sq, x, z)) continue;
       best = score;
       found = i;
     }
   }
-  nav.mover = -1;
   return found;
 }
 
 /** All explored: the walkable cell not seen the longest (at least STALE_MIN), less a little for distance; -1 when none. */
-function pickStale(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squad): number {
+function pickStale(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squad, from: number): number {
   const p = sq.owner;
   refreshSeen(world, ps, p);
   const vision = world.vision;
@@ -316,7 +372,6 @@ function pickStale(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squad): 
   const az = sq.anchor.z;
   let best = -Infinity;
   let found = -1;
-  nav.mover = p;
   for (let gz = 0; gz < ps.rows; gz++) {
     for (let gx = 0; gx < ps.cols; gx++) {
       const i = gz * ps.cols + gx;
@@ -326,12 +381,11 @@ function pickStale(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squad): 
       const z = (gz + 0.5) * GRID;
       if (!vision.explored(p, x, z) || vision.visible(p, x, z) || !nav.isWalkable(x, z)) continue;
       const score = Math.min(age, STALE_CAP) - STALE_DIST * dist(ax, az, x, z);
-      if (score <= best || !goodSpot(st, ps, sq, x, z)) continue;
+      if (score <= best || !nav.connected(from, nav.cellAt(x, z)) || !goodSpot(st, ps, sq, x, z)) continue;
       best = score;
       found = i;
     }
   }
-  nav.mover = -1;
   return found;
 }
 
@@ -381,14 +435,18 @@ function drive(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squad, r: Sc
   r.gz = z;
   r.cell = cell;
   r.at = time;
+  r.remaining = Infinity;
+  r.progressAt = time;
   r.ruin = -1;
   nav.mover = sq.owner;
+  nav.heavy = isHeavy(sq.type);
   const ok = nav.nearestWalkableInto(x, z, SNAP, goal);
   nav.mover = -1;
+  nav.heavy = false;
   if (!ok) {
     if (cell >= 0) ps.skip.add(cell);
     r.mode = 'none';
-    r.now = true;
+    r.now = mode !== 'flee';
     return;
   }
   move.squadIds[0] = sq.id;

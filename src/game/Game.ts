@@ -9,6 +9,7 @@ import { Music } from '../audio/music/Music';
 import { ARMY_ORDERS } from '../data/armies';
 import type { GameRules } from '../data/maps';
 import type { PlayerInfo } from '../data/players';
+import { MatchCursor } from '../input/MatchCursor';
 import { InputController } from '../input/InputController';
 import { Selection } from '../input/Selection';
 import { isTypingTarget, RTSCamera } from '../render/camera/RTSCamera';
@@ -114,6 +115,7 @@ export class Game {
   /** The tutorial card when this match is a tutorial (TECH 29), else null. */
   private readonly tutorialHud: TutorialHud | null;
   private readonly music: Music;
+  private readonly cursor: MatchCursor;
   private readonly controls: TimeControls;
   private readonly menu: GameMenu;
 
@@ -245,6 +247,7 @@ export class Game {
       };
       window.addEventListener('pointerdown', buttons, true);
       window.addEventListener('pointerup', buttons, true);
+      window.addEventListener('pointercancel', buttons, true);
       window.addEventListener('blur', () => {
         this.pointerButtons = 0;
       });
@@ -279,6 +282,7 @@ export class Game {
       stepSpeed: (dir) => this.stepSpeed(dir),
       openMenu: () => this.openMenu(),
     });
+    this.cursor = new MatchCursor(uiRoot, this.controls.mouseLock, message => this.controls.flash(message));
     this.menu = new GameMenu(uiRoot, {
       onClose: () => {
         this.clock.held = false;
@@ -344,7 +348,8 @@ export class Game {
     try {
       return make();
     } catch (err) {
-      this.listeners.release();
+      this.cursor.dispose();
+    this.listeners.release();
       for (const off of this.settingsSubs) off();
       this.settingsSubs.length = 0;
       for (const c of Array.from(this.uiRoot.children)) if (!this.uiBefore.has(c)) c.remove();
@@ -400,6 +405,7 @@ export class Game {
   /** Open the in-game menu (the sim holds while it is open). */
   openMenu(): void {
     if (this.disposed) return;
+    this.cursor.release();
     this.clock.held = true;
     this.menu.open();
   }
@@ -644,6 +650,12 @@ export class Game {
       }
       // Keys aimed at the page (not the menu's own controls) never reach the game under the menu.
       if (!this.menu.contains(e.target)) e.stopImmediatePropagation();
+      return;
+    }
+    if ((e.code === 'F8' && !isTypingTarget(e.target)) || (e.code === 'Escape' && this.cursor.active)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) this.cursor.toggle();
       return;
     }
     if (e.code !== 'Escape') return;

@@ -102,6 +102,34 @@ describe('building models', () => {
     }
   });
 
+  it('keeps the stable low, the paired barracks standards visible and the temple tallest at strategic zoom', () => {
+    for (const nation of NATION_IDS) for (let era = 1; era <= 4; era++) {
+      const stable = buildModel('stable', nation, era);
+      const barracks = buildModel('barracks', nation, era);
+      const temple = buildModel('temple', nation, era);
+      const label = `${nation} era ${era}`;
+      // Small yard props disappear first. Both standards must still clear the stable's roofline.
+      const info = barracks.geometry.getAttribute('bInfo');
+      const pos = barracks.geometry.getAttribute('position');
+      const standards = new Set<number>();
+      for (let i = 0; i < pos.count; i++) {
+        if (Math.round(info.getY(i)) !== Layer.Core || info.getX(i) !== 1) continue;
+        if (pos.getZ(i) > 0 && pos.getY(i) > stable.height + 0.5) standards.add(Math.sign(pos.getX(i)));
+      }
+      expect(standards, label).toEqual(new Set([-1, 1]));
+      let shrineHeight = 0;
+      const shrine = temple.geometry.getAttribute('position');
+      const layers = temple.geometry.getAttribute('bInfo');
+      for (let i = 0; i < shrine.count; i++) {
+        if (Math.round(layers.getY(i)) === Layer.Core) shrineHeight = Math.max(shrineHeight, shrine.getY(i));
+      }
+      expect(shrineHeight, label).toBeGreaterThan(barracks.height + 0.5);
+      stable.geometry.dispose();
+      barracks.geometry.dispose();
+      temple.geometry.dispose();
+    }
+  });
+
   it('the Town Hall is the biggest and tallest-bannered building of each nation and era', () => {
     // City buildings only: standalone forts stand apart and may be as big, and a nation's signature
     // building (play-test round 10b: keep, castra, relay station, stables) is meant to rival the hall.
@@ -202,6 +230,8 @@ describe('sites, rubble and crops', () => {
     ['town_hall', 'japan', 3],
     ['farm', 'egypt', 1],
     ['mine', 'england', 4],
+    ['barracks', 'japan', 3],
+    ['stable', 'rome', 2],
     ['temple', 'egypt', 2],
     ['siege_works', 'japan', 1],
     ['university', 'england', 2],

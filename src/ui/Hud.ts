@@ -35,6 +35,7 @@ import { RareWatch } from './rares/rareNotice';
 import { SelectionPanel } from './SelectionPanel';
 import { SkillBar } from './SkillBar';
 import { TopBar } from './TopBar';
+import { WorkerBadge } from './WorkerBadge';
 import { TrapPanel } from './TrapPanel';
 
 export interface HudDeps {
@@ -63,6 +64,7 @@ export class Hud {
   private readonly buildMenu: BuildMenu;
   private readonly defenseMenu: DefenseMenu;
   private readonly governor: GovernorPanel;
+  private readonly workers: WorkerBadge;
   private readonly captureBars: CaptureBars;
   private readonly armyLabels: ArmyLabels;
   private readonly armiesBar: ArmiesBar;
@@ -87,6 +89,7 @@ export class Hud {
     const { world, selection, camera, humanPlayer, issue } = deps;
     const ui = selection.ui;
     // Capture bars and army labels float over the world, under every panel.
+    this.workers = new WorkerBadge(root, world, camera);
     this.captureBars = new CaptureBars(root, { world, camera });
     this.armyLabels = new ArmyLabels(root, { world, camera, humanPlayer });
     this.topBar = new TopBar(root);
@@ -155,6 +158,7 @@ export class Hud {
     if (this.uiDirty) this.syncMenus();
     this.notifications.update(dt);
     this.captureBars.update();
+    this.workers.selected(this.deps.selection.building, this.deps.humanPlayer);
     this.armyLabels.update(dt);
     this.idleButton.update(dt);
     this.acc += dt;

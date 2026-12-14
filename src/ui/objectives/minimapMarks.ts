@@ -11,7 +11,7 @@ import type { Squad } from '../../sim/types';
 import type { World } from '../../sim/World';
 import { cssColor, NEUTRAL_COLOR, playerColor } from '../dom';
 import { OBJECTIVE_PATHS, type ObjectiveGlyph } from './objectiveIcons';
-import { contestSeen, damBroken, holdCapturer, questRaid } from './objectiveText';
+import { contestSeen, damBroken, holdCapturer, questRaid, raidWarning } from './objectiveText';
 
 /** CSS size of the minimap's longer side (Minimap SIZE): marks are sized in these pixels. */
 export const MINIMAP_CSS = 220;
@@ -208,6 +208,71 @@ export function slotOffset(slot: number, count: number, unit: number): number {
 }
 
 // ---- Drawing (browser only) ----
+
+/** The entry chevrons and yellow target stay put, even when a wave is moving under fog. */
+export function drawRaidWarnings(
+  ctx: CanvasRenderingContext2D, world: World, viewer: number, now: number, dpr: number, kx: number, kz: number,
+): void {
+  for (const event of world.mapEvents) {
+    const warning = raidWarning(world, event, viewer);
+    if (!warning) continue;
+    const { city, fromX, fromZ, quest } = warning;
+    const x = city.x * kx;
+    const z = city.z * kz;
+    const dx = (x - fromX * kx) / dpr;
+    const dz = (z - fromZ * kz) / dpr;
+    const distance = Math.hypot(dx, dz);
+    const phase = (now % 1400) / 1400;
+    const pulse = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+    const arrow = quest ? '#ffa635' : '#ff6042';
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, x, z);
+    ctx.rotate(Math.atan2(dz, dx));
+    ctx.lineCap = ctx.lineJoin = 'round';
+    // A moving dashed line gives the general approach, not the actual path around obstacles.
+    if (distance > 28) {
+      ctx.beginPath();
+      ctx.moveTo(-distance + 12, 0);
+      ctx.lineTo(-12, 0);
+      ctx.setLineDash([3, 4]);
+      ctx.lineDashOffset = -phase * 14;
+      ctx.strokeStyle = '#321713';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.strokeStyle = arrow;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // A double chevron at the actual entry, shortened to a single arrow for towns near the edge.
+    ctx.beginPath();
+    const start = -Math.max(15, distance) + 1;
+    for (let i = 0; i < (distance > 23 ? 2 : 1); i++) {
+      const base = start + 6 * i;
+      ctx.moveTo(base, -5);
+      ctx.lineTo(base + 5, 0);
+      ctx.lineTo(base, 5);
+    }
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#321713';
+    ctx.stroke();
+    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = arrow;
+    ctx.stroke();
+    // Keep the centre clear so the city's own colour and capital icon are still legible.
+    ctx.beginPath();
+    ctx.arc(0, 0, 9 + 1.5 * pulse, 0, 2 * Math.PI);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#342600';
+    ctx.shadowBlur = (5 + 6 * pulse) * dpr;
+    ctx.shadowColor = '#ffeb00';
+    ctx.stroke();
+    ctx.strokeStyle = '#fff339';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
 
 const pool: ObjectiveMark[] = [];
 const paths = new Map<ObjectiveGlyph, Path2D>();

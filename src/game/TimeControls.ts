@@ -11,6 +11,7 @@ const svg = (body: string): string =>
 
 // Painted icons (hud/*.png) where the files exist, else the inline SVGs.
 const MENU_ICON = iconOr('hud', 'menu', svg('<path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="#d6dbe1" stroke-width="1.5" stroke-linecap="round" fill="none"/>'));
+const LOCK_ICON = svg('<path d="M1 6V1h5m4 0h5v5m0 4v5h-5m-4 0H1v-5" fill="none" stroke="#f0c75e" stroke-width="1.5"/><path d="m5 4 7 5-3 .5 1.7 3-1.6.8-1.7-3L5 12Z" fill="#fff1cb"/>');
 const PAUSE_ICON = iconOr('hud', 'pause', svg('<rect x="4" y="3.5" width="2.6" height="9" rx="0.6" fill="#d6dbe1"/><rect x="9.4" y="3.5" width="2.6" height="9" rx="0.6" fill="#d6dbe1"/>'));
 const PLAY_ICON = iconOr('hud', 'play', svg('<path d="M5 3.4v9.2l7.4-4.6z" fill="#f0c75e"/>'));
 const SLOWER_ICON = iconOr('hud', 'slower', svg('<path d="M3.5 8h9" stroke="#d6dbe1" stroke-width="1.6" stroke-linecap="round"/>'));
@@ -25,18 +26,19 @@ export interface TimeControlsDeps {
   openMenu(): void;
 }
 
-function iconButton(icon: string, title: string, onClick: () => void): HTMLButtonElement {
+function iconButton(icon: string, title: string, onClick?: () => void): HTMLButtonElement {
   const b = el('button', 'rw-time-btn');
   b.type = 'button';
   b.tabIndex = -1;
   b.title = title;
   b.innerHTML = icon;
-  b.addEventListener('click', onClick);
+  if (onClick) b.addEventListener('click', onClick);
   return b;
 }
 
 export class TimeControls {
   readonly root: HTMLDivElement;
+  readonly mouseLock = iconButton(LOCK_ICON, 'Keep mouse inside game (F8)\nPress Escape or F8 to release.');
   private readonly pauseBtn: HTMLButtonElement;
   private readonly slower: HTMLButtonElement;
   private readonly faster: HTMLButtonElement;
@@ -56,7 +58,9 @@ export class TimeControls {
     this.faster = iconButton(FASTER_ICON, 'Faster (+)', () => deps.stepSpeed(1));
     this.speed = el('span', 'rw-time-speed', '1x');
     this.speed.title = 'Game speed';
-    this.root.append(menu, el('span', 'rw-time-sep'), this.pauseBtn, this.slower, this.speed, this.faster);
+    this.mouseLock.setAttribute('aria-label', 'Keep mouse inside game');
+    this.mouseLock.setAttribute('aria-pressed', 'false');
+    this.root.append(menu, this.mouseLock, el('span', 'rw-time-sep'), this.pauseBtn, this.slower, this.speed, this.faster);
     isolatePointer(this.root);
 
     this.banner = el('div', 'rw-paused', 'Paused');
