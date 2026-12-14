@@ -348,9 +348,8 @@ function laggards(c: Ctx, o: MarchOpts): void {
  */
 function rearGuard(c: Ctx, o: MarchOpts, lx: number, lz: number): void {
   if (!armySense() || senseSkips(4) || o.force || !WAR_MARCH.has(c.army.order.kind)) return;
-  // Form the whole screen together on the final leg. Removing the guard
-  // here and then adding it back at the stage would shift every file.
-  if (committed(c) && c.b.phase === 'approach' && c.b.routeLen - c.b.legS <= LEG) return;
+  // The main column reaching its final leg does not mean its slow engines have caught up.
+  // Keep their escort until the distance check below releases it.
   let foot = 0;
   let bx = 0;
   let bz = 0;

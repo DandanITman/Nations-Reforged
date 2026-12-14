@@ -252,7 +252,7 @@ describe('city arrow fire', () => {
     for (const seed of [1, 2]) {
       const world = flatWorld(seed, 400);
       const { c, th } = hallCity(world, 0, 200, 200);
-      for (const [x, z] of [[170, 175], [230, 175], [200, 165]] as const) tower(world, 0, c.id, x, z);
+      const towers = ([[170, 175], [230, 175], [200, 165]] as const).map(([x, z]) => tower(world, 0, c.id, x, z));
       for (let i = 0; i < TOWN_BELL.capacity; i++) world.spawnSquad(0, 'jp_citizen', { x: 185 + (i % 6) * 2.5, z: 225 + Math.floor(i / 6) * 2.5 }, 0);
       world.issue({ kind: 'ringBell', player: 0, city: c.id, on: true });
       run(world, 60, () => shelteredIn(world, th.id) === TOWN_BELL.capacity);
@@ -261,11 +261,14 @@ describe('city arrow fire', () => {
       const army = types.map((t, k) => world.spawnSquad(1, t, { x: 140 + k * 24, z: 60 }, 0));
       const start = army.reduce((n, q) => n + alive(q), 0);
       world.issue({ kind: 'attackBuilding', squadIds: army.map((s) => s.id), target: th.id });
-      run(world, 150, () => world.getCity(c.id)?.owner === 1 || army.every((q) => q.destroyed));
+      const log = run(world, 150, () => world.getCity(c.id)?.owner === 1 || army.every((q) => q.destroyed));
       expect(world.getCity(c.id)?.owner).toBe(1);
+      const shooters = new Set(ofKind(log, 'structureShot').map((e) => e.building));
+      for (const b of [th, ...towers]) expect(shooters.has(b.id)).toBe(true);
       const left = army.reduce((n, q) => n + alive(q), 0);
-      // Real losses, but the army stands: about 3 in 8 men fall (round 3 fire took about 5 in 8).
-      expect(left).toBeLessThan(start * 0.85);
+      // Pooled HP and shorter, outward tower fire supersede round 4's casualty percentage.
+      // All defenses fire; the attack takes real losses, but most of its soldiers survive.
+      expect(left).toBeLessThan(start);
       expect(left).toBeGreaterThan(start * 0.5);
     }
   });
