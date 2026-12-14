@@ -1,6 +1,77 @@
 # Nations Reforged
 
-A real-time strategy game for the browser. Build a city, trade between markets and lead armies through five ages. Play as Japan, Egypt, England or Rome.
+**Build your cities. Command your armies. Reforge a nation.**
+
+A 3D historical real-time strategy game for the desktop browser. Build thriving cities, establish trade routes and lead armies from the Ancient Age to the Enlightenment. Play as **Japan, Egypt, England or Rome**.
+
+![A fortified Japanese capital with a castle, farms and armies gathering outside its walls](docs/media/japanese-capital.jpg)
+
+## Watch the trailer
+
+A minute of city building, marching armies and battles for the gates.
+
+https://github.com/user-attachments/assets/9e4aaef7-9312-49be-b334-94a1c2f7d4fc
+
+[Open the trailer](https://github.com/user-attachments/assets/9e4aaef7-9312-49be-b334-94a1c2f7d4fc) · 67 seconds · 720p · 8.9 MB
+
+## Build a city worth defending
+
+Start with a settlement, grow your economy and connect your markets with caravan routes. Research new technologies, advance through five ages and fortify the cities that keep your armies supplied.
+
+![Winchester fully developed in the Enlightenment Age, with farms, markets and a complete stone wall ring](docs/media/winchester-city.jpg)
+
+*Winchester at the end of the trailer's city-building time lapse, grown during a single skirmish.*
+
+![A Roman capital with red-roofed buildings, fortified walls and the Colosseum](docs/media/roman-city.jpg)
+
+*Build across four nations with distinct architecture, units and abilities.*
+
+## Lead the charge
+
+Bring infantry, cavalry, ranged troops and siege weapons together. Arrange your formations, choose your approach and commit your army when the moment is right.
+
+| Cavalry on the move | Infantry in close combat |
+| --- | --- |
+| ![Opposing cavalry formations charging across the battlefield](docs/media/cavalry-charge.jpg) | ![Japanese and Roman troops fighting beneath their banners](docs/media/close-combat.jpg) |
+
+![An army selected in the battle sandbox, showing squad cards, formations and the game interface](docs/media/army-command.jpg)
+
+*The battle sandbox lets you try army commands and formations with the full game interface.*
+
+## Hold the walls. Break the siege.
+
+Defend your gates, bring siege engines to the front and fight for enemy capitals.
+
+![Defenders meeting an attacking army outside the gates of a Japanese capital](docs/media/city-defense.jpg)
+
+![An Egyptian city's walls burning and collapsing as troops enter through the breach](docs/media/egyptian-siege.jpg)
+
+## In the game
+
+- **Four nations:** Japan, Egypt, England and Rome.
+- **Five ages:** Ancient, Classical, Medieval, Gunpowder and Enlightenment.
+- **Single-player skirmishes:** one to three AI opponents, four difficulty levels and configurable teams.
+- **Eight map types:** rivers, lakes, mountains, plains and deserts, with three map sizes and custom seeds.
+- **More ways to win:** conquer capitals or enable relic and wonder objectives.
+- **Learn and experiment:** four guided tutorials and a battle sandbox.
+- **Play at your pace:** save and load, autosaves, pause and adjustable game speed.
+
+Designed for a desktop browser with a keyboard and mouse.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Left click / drag | Select units |
+| Right click | Move, attack or assign work |
+| WASD / arrow keys | Move the camera |
+| Q / E or middle mouse drag | Rotate the camera |
+| Mouse wheel | Zoom |
+| R | Attack move |
+| B with citizens selected | Open the build menu |
+| Shift + 1–9 / 1–9 | Save / recall a control group |
+
+The on-screen controls let you pause and change game speed. Start with **Tutorial** for a guided introduction.
 
 ## Run locally
 
@@ -23,6 +94,7 @@ Open [the local game](http://localhost:5173/). Choose **Tutorial** to learn the 
 
 - [Game design](docs/GDD.md) and [technical guide](docs/TECH.md)
 - [Sound credits](public/sfx/CREDITS.txt) and [sources](docs/SOUND_PICKS.md)
+- [Screenshot details and trailer credits](docs/media/README.md)
 - [Original icons](art/icons-png/) and [runtime assets](src/assets/)
 
 **Credits: DandanITman**
