@@ -8,7 +8,7 @@ import type { Command, Squad } from '../../src/sim/types';
 import type { World } from '../../src/sim/World';
 import { ORDER_ENTRIES } from '../../src/ui/armyText';
 import { healthTone, tileTip } from '../../src/ui/squadStatus';
-import { army, world } from './armyFixtures';
+import { army, city, world } from './armyFixtures';
 import { asHtml, FakeEl, installFakeDom } from './fakeDom';
 
 installFakeDom();
@@ -18,6 +18,45 @@ const { ArmyPanel } = await import('../../src/ui/ArmyPanel');
 const { BuildMenu, BUILD_ORDER, BUILD_KEYS } = await import('../../src/ui/BuildMenu');
 
 describe('villager build palette', () => {
+  it('removes age locks when buildings and wonders unlock, even while resources are missing', () => {
+    const parent = new FakeEl('div');
+    const selection = new Selection();
+    const w = world();
+    city(w, 0, 'Edo', 60, 60, true);
+    const ps = w.player(0);
+    for (const r of Object.keys(ps.resources) as (keyof typeof ps.resources)[]) ps.resources[r] = 0;
+    const menu = new BuildMenu(asHtml(parent), { world: w, selection, player: 0 });
+    menu.setShown(true);
+    const stable = parent.find('rw-bbtn').find(t => t.dataset.building === 'stable')!;
+    const barracks = parent.find('rw-bbtn').find(t => t.dataset.building === 'barracks')!;
+    const great = parent.find('rw-great')[0]!;
+    expect(stable.classList.contains('rw-age-locked')).toBe(true);
+    expect(great.classList.contains('rw-age-locked')).toBe(true);
+    expect(barracks.classList.contains('off')).toBe(true);
+    expect(barracks.classList.contains('rw-age-locked')).toBe(false);
+
+    ps.age = 2;
+    menu.refresh();
+    expect(stable.classList.contains('rw-age-locked')).toBe(false);
+    expect(stable.classList.contains('off')).toBe(true);
+    expect(stable.title).toMatch(/Need \d+ more /);
+    stable.dispatch('click');
+    expect(selection.ui.placing).toBeNull();
+
+    ps.age = 3;
+    menu.refresh();
+    expect(great.classList.contains('rw-age-locked')).toBe(false);
+    expect(great.classList.contains('off')).toBe(true);
+
+    ps.resources.timber = 1000;
+    ps.resources.wealth = 1000;
+    menu.refresh();
+    expect(stable.classList.contains('off')).toBe(false);
+    expect(stable.classList.contains('rw-age-locked')).toBe(false);
+    stable.dispatch('click');
+    expect(selection.ui.placing).toBe('stable');
+  });
+
   it('keeps all buildings one click away, shows costs on hover and retains the original keys', () => {
     const parent = new FakeEl('div');
     const selection = new Selection();

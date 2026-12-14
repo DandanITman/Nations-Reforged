@@ -63,6 +63,8 @@ export class Mesher {
   readonly bodies: number[] = [];
   /** Smoke vents in model space (x, y, z triples): chimney tops and roof vents, where hearth smoke rises. */
   readonly vents: number[] = [];
+  /** Arrow openings: model-space x, y, z and outward x/z normal, five numbers per opening. */
+  readonly arrowPorts: number[] = [];
 
   constructor(seed = 1) {
     this.seed = seed;
@@ -122,6 +124,14 @@ export class Mesher {
   vent(x: number, y: number, z: number): this {
     const t = this.xf;
     this.vents.push(t.x + t.c * x + t.s * z, t.y + y, t.z - t.s * x + t.c * z);
+    return this;
+  }
+
+  /** Record an actual firing opening through the same transform stack as its mesh. */
+  arrowPort(x: number, y: number, z: number, nx = 0, nz = 1): this {
+    const t = this.xf;
+    this.arrowPorts.push(t.x + t.c * x + t.s * z, t.y + y, t.z - t.s * x + t.c * z,
+      t.c * nx + t.s * nz, -t.s * nx + t.c * nz);
     return this;
   }
 
@@ -441,6 +451,15 @@ export class Mesher {
     for (let i = 0; i < v.length; i += 3) {
       v[i] = v[i]! * kx;
       v[i + 2] = v[i + 2]! * kz;
+    }
+    const a = this.arrowPorts;
+    for (let i = 0; i < a.length; i += 5) {
+      a[i] = a[i]! * kx;
+      a[i + 2] = a[i + 2]! * kz;
+      const nx = a[i + 3]! / kx, nz = a[i + 4]! / kz;
+      const len = Math.hypot(nx, nz);
+      a[i + 3] = nx / len;
+      a[i + 4] = nz / len;
     }
   }
 

@@ -48,7 +48,7 @@ export const MAX_AIS = MAX_PLAYERS - 1;
 /** Team choices: 0 (none) and 1 to MAX_TEAMS. */
 export const MAX_TEAMS = 4;
 export const NAME_MAX = 20;
-/** Seeds are whole numbers from 1 to SEED_MAX. */
+/** Seeds are whole numbers from 0 to SEED_MAX. */
 export const SEED_MAX = 999_999_999;
 export const DEFAULT_SEED = 1337;
 export const HUMAN_NAME = 'Player';
@@ -84,7 +84,7 @@ export function freeColor(state: LobbyState, except = -1): number {
 }
 
 /** The lobby the setup screen opens with: you (Japan, blue) against one Normal AI (Egypt, red). */
-export function defaultLobby(seed = DEFAULT_SEED): LobbyState {
+export function defaultLobby(seed = randomSeed()): LobbyState {
   const state: LobbyState = {
     map: 'nileValley',
     size: 'normal',
@@ -146,11 +146,10 @@ export function setLastAge(state: LobbyState, age: number): void {
   if (state.startAge > state.lastAge) state.startAge = state.lastAge;
 }
 
-/** A whole seed from 1 to SEED_MAX (anything else becomes the default). */
+/** A whole seed from 0 to SEED_MAX (non-finite values become the fallback). */
 export function clampSeed(seed: number): number {
   if (!Number.isFinite(seed)) return DEFAULT_SEED;
-  const s = Math.abs(Math.trunc(seed)) % (SEED_MAX + 1);
-  return s === 0 ? DEFAULT_SEED : s;
+  return Math.abs(Math.trunc(seed)) % (SEED_MAX + 1);
 }
 
 /** A seed from the seed field's text (digits only), or null when it is not one. */
@@ -158,12 +157,32 @@ export function parseSeed(text: string): number | null {
   const t = text.trim();
   if (!/^\d{1,9}$/.test(t)) return null;
   const n = Number(t);
-  return n >= 1 && n <= SEED_MAX ? n : null;
+  return n >= 0 && n <= SEED_MAX ? n : null;
 }
 
-/** A new random seed for the dice button (menu only; the sim never calls this). */
-export function randomSeed(random: () => number = Math.random): number {
-  return 1 + Math.floor(random() * SEED_MAX);
+/** Uniform integer in [0, count). Rejection avoids favouring seeds when reducing 32-bit entropy. */
+function randomIndex(count: number, random?: () => number): number {
+  if (random !== undefined) return Math.floor(random() * count);
+  if (globalThis.crypto?.getRandomValues !== undefined) {
+    const value = new Uint32Array(1);
+    const limit = Math.floor(0x1_0000_0000 / count) * count;
+    do globalThis.crypto.getRandomValues(value);
+    while (value[0]! >= limit);
+    return value[0]! % count;
+  }
+  return Math.floor(Math.random() * count);
+}
+
+/** Fresh browser entropy for a new lobby (menu only; the sim never calls this). */
+export function randomSeed(random?: () => number): number {
+  return randomIndex(SEED_MAX + 1, random);
+}
+
+/** A fresh seed excluding the current one, without retries or a bias toward its neighbour. */
+export function rerollSeed(current: number, random?: () => number): number {
+  if (parseSeed(String(current)) === null) return randomSeed(random);
+  const next = randomIndex(SEED_MAX, random);
+  return next >= current ? next + 1 : next;
 }
 
 /** Map kind for a choice: Random picks one from the seed (so a rematch gets the same map). */
@@ -201,7 +220,7 @@ export function lobbyProblems(state: LobbyState): string[] {
   if (sidesOf(state.players) < 2) out.push('Put the players on at least 2 different sides.');
   if (state.lastAge < 1 || state.lastAge > LAST_AGE) out.push(`The last age must be 1 to ${LAST_AGE}.`);
   if (state.startAge < 1 || state.startAge > state.lastAge) out.push('The starting age must not be after the last age.');
-  if (parseSeed(String(state.seed)) === null) out.push(`The seed must be a whole number from 1 to ${SEED_MAX}.`);
+  if (parseSeed(String(state.seed)) === null) out.push(`The seed must be a whole number from 0 to ${SEED_MAX}.`);
   return out;
 }
 
@@ -230,7 +249,7 @@ export function lobbyPlayers(state: LobbyState): PlayerInfo[] {
 
 /** GameOptions for a skirmish from the lobby. Call only when lobbyProblems is empty. */
 export function buildOptions(state: LobbyState, debug = false): GameOptions {
-  return { seed: clampSeed(state.seed), debug, mode: 'skirmish', rules: lobbyRules(state), players: lobbyPlayers(state) };
+  return { seed: clampSeed(state.seed), mapGeneration: 2, debug, mode: 'skirmish', rules: lobbyRules(state), players: lobbyPlayers(state) };
 }
 
 /** A deep copy (the setup screen edits its own copy; a rematch keeps the options it started with). */

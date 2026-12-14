@@ -25,7 +25,7 @@ import {
 } from './common';
 import { NO_ROCKS, NO_SITES, NO_TREES, reserveCircle, startDist, type Gen, type RiverFeature } from './gen';
 import { addBesideGold, addGoldMine } from './gold';
-import { cornerLayout, ringLayout } from './layout';
+import { variedCorners, ringLayout } from './layout';
 import type { KindDef } from './pipeline';
 
 const DEG = Math.PI / 180;
@@ -55,15 +55,15 @@ function plan(g: Gen): string {
   let arms: number[];
   let upstream: number;
   if (g.players === 3) {
-    g.frames = ringLayout(g.width, g.depth, 0, side * 0.32);
+    g.frames = ringLayout(g.width, g.depth, 0, side * 0.32 * g.landscape.radius);
     arms = [60 * DEG, Math.PI, 300 * DEG];
     upstream = 1;
   } else if (g.players === 4) {
-    g.frames = cornerLayout(g.width, g.depth, 4, side * 0.2);
+    g.frames = variedCorners(g, 4, side * 0.2);
     arms = [Math.PI, 0];
     upstream = 0;
   } else {
-    g.frames = cornerLayout(g.width, g.depth, 2, side * 0.2);
+    g.frames = variedCorners(g, 2, side * 0.2);
     const a = g.frames[0]!;
     const b = g.frames[1]!;
     // Square to the line between the starts; the upstream arm is the northern one.

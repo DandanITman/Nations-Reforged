@@ -76,6 +76,7 @@ export function applyAttackArea(world: World, cmd: Extract<Command, { kind: 'att
     strength0: soldiers,
   };
   st.groups.push(g);
+  world.events.push({ kind: 'armyOrdered', army: g.id, owner: g.owner, order: 'attackRegion', command: { kind: 'attackRegion', x: cmd.x, z: cmd.z, r } }, world.tick);
   resetBrain(brainOf(st, g.id, THINK_TICKS), world.time);
   for (let i = 0; i < squads.length; i++) {
     const sq = squads[i]!;

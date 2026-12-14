@@ -7,13 +7,13 @@
 import './ui/styles.css';
 import './menu/menu.css';
 import { App } from './game/App';
-import { buildOptions, clampSeed, defaultLobby } from './menu/lobby';
+import { buildOptions, defaultLobby, parseSeed, randomSeed } from './menu/lobby';
 import { loadSettings } from './settings/settings';
 
 loadSettings();
 
 const params = new URLSearchParams(location.search);
-const seed = clampSeed(Number(params.get('seed') ?? 1337) || 1337);
+const seed = parseSeed(params.get('seed') ?? '') ?? randomSeed();
 const debug = params.get('debug') === '1';
 const replayCheck = import.meta.env.DEV && params.get('replaycheck') === '1';
 
@@ -29,7 +29,7 @@ const host = (id: string): HTMLElement => {
   return made;
 };
 
-const app = new App({ app: host('app'), ui: host('ui'), menu: host('menu') }, debug, { replayCheck });
+const app = new App({ app: host('app'), ui: host('ui'), menu: host('menu') }, debug, { replayCheck, initialSeed: seed });
 if (params.get('battle') === '1') app.startGame({ seed, debug, mode: 'battle' });
 else if (params.get('skirmish') === '1') app.startGame(buildOptions(defaultLobby(seed), debug));
 else app.showMenu();

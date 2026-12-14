@@ -33,6 +33,8 @@ const BACKDROP_SEEDS: readonly number[] = [4207, 1337, 90210, 2718, 31415];
 export interface AppDev {
   /** ?replaycheck=1: check that the running match replays true (TECH 17). */
   replayCheck?: boolean;
+  /** Initial lobby seed, including an explicit ?seed=0; omitted callers get a fresh seed. */
+  initialSeed?: number;
 }
 
 export class App {
@@ -52,7 +54,7 @@ export class App {
   constructor(hosts: AppHosts, debug: boolean, dev: AppDev = {}) {
     this.hosts = hosts;
     this.debug = debug;
-    this.mainMenu = new MainMenu(hosts.menu, (options) => this.requestStart(options), (slot) => this.loadSlot(slot));
+    this.mainMenu = new MainMenu(hosts.menu, (options) => this.requestStart(options), (slot) => this.loadSlot(slot), dev.initialSeed);
     this.mainMenu.debug = debug;
     this.devCheck = dev.replayCheck === true ? new DevReplayCheck(() => this.game_) : null;
   }

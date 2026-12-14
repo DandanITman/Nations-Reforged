@@ -9,7 +9,7 @@ import { banner, curvedRoof, facade, gableRoof } from '../../buildings/kit/parts
 import { COMMON, tone } from '../../buildings/kit/style';
 import { lin, type RGB } from '../../world/palette';
 import type { FortLook } from '../look';
-import { courses, cylSlits, damageCyl, damageFace, hangingBanner, merlons, onFace, prism, rubble, sandbagRing, SINK, type Damage, type Face, type MerlonShape, type Rnd, type Span } from './geom';
+import { arrowSlit, courses, cylSlits, damageCyl, damageFace, hangingBanner, merlons, onFace, prism, rubble, sandbagRing, SINK, type Damage, type Face, type MerlonShape, type Rnd, type Span } from './geom';
 import type { PieceInfo } from './walls';
 
 const NO_SPANS: readonly Span[] = [];
@@ -101,6 +101,8 @@ function woodYagura(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, r
     if (dmg === 2 && f === 1) continue;
     m.push().turn((f * Math.PI) / 2);
     m.set(bw).box(-pw, py + 0.18, pw - 0.1, pw, py + 1.2, pw);
+    m.set(l.dark);
+    arrowSlit(m, { zb: pw, zt: pw, yb: py, yt: py + 1.2, s: 1 }, -0.09, py + 0.5, 0.09, py + 1.05);
     m.pop();
   }
   if (dmg > 0) {
@@ -152,7 +154,7 @@ function timberTower(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, 
     m.push().turn((k * Math.PI) / 2);
     for (let i = 1; i < 4; i++) onFace(m, f, -rw + (i * rw) / 2 - 0.03, y1 + 0.25, -rw + (i * rw) / 2 + 0.03, y2 - 0.05, 0.01);
     m.set(l.dark);
-    onFace(m, f, -0.1, y1 + 0.9, 0.1, y1 + 1.6);
+    arrowSlit(m, f, -0.1, y1 + 0.9, 0.1, y1 + 1.6);
     m.set(tone(l.face, 0.75));
     m.pop();
   }
@@ -194,7 +196,7 @@ function roundTower(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, r
   }
   m.set(l.cap).cyl(0, 0, yt - 0.25, yt, r1 + 0.1, r1 + 0.1, 12, false);
   ringMerlons(m, l.cap, 0, 0, r1 - 0.12, yt, shape === 'round' ? 10 : 12, shape === 'round' ? 0.6 : 0.62, mh, shape, dmg, rnd);
-  cylSlits(m, l.dark, 0, 0, rAt(yt * 0.55) + 0.01, yt * 0.55, 0.8, 0.16, 5, 0.6);
+  cylSlits(m, l.dark, 0, 0, rAt(yt * 0.55) + 0.01, yt * 0.55, 0.8, 0.16, 5, 0.6, true);
   hangingBanner(m, 0, rAt(yt - 0.5) + 0.01, yt - 0.45, 0.85, 1.6, l.cap);
   damageCyl(m, l.face, 0, 0, rAt(yt * 0.5), 0.6, yt - 0.4, dmg, rnd);
   if (dmg === 2) rubble(m, [l.face, l.cap], -S * 0.45, S * 0.45, r0 * 0.6, r0 + 1.0, 6, 0.55, rnd);
@@ -221,6 +223,11 @@ function yagura(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, rnd: 
   const y1 = hb + h1;
   m.set(s.wall).box(-w1 / 2, hb, -w1 / 2, w1 / 2, y1, w1 / 2);
   facade(m, s, 0, 0, w1, w1, hb, y1, { door: false, storeys: 1 });
+  for (let side = 0; side < 4; side++) {
+    m.push().turn(side * Math.PI / 2).set(l.dark);
+    arrowSlit(m, { zb: w1 / 2, zt: w1 / 2, yb: hb, yt: y1, s: 1 }, -0.08, hb + 0.65, 0.08, hb + Math.min(1.45, h1 - 0.15));
+    m.pop();
+  }
   damageBox(m, s.wall, w1 / 2, hb + 0.9, y1, dmg, rnd);
   const r1 = curvedRoof(m, s, 0, 0, w1, w1, y1, 0.9, 0.6, false, false, s.wall);
   void r1;
@@ -259,7 +266,11 @@ function keep(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, rnd: Rn
     m.push().turn((k * Math.PI) / 2);
     courses(m, f, l.face, -hs + 0.81, hs - 0.81, 1.65, H * 0.55);
     m.set(l.dark);
-    for (const y of [H * 0.32, H * 0.64]) onFace(m, f, -0.08, y, 0.08, y + 0.95);
+    for (const y of [H * 0.32, H * 0.64]) {
+      // The front banner covers the upper slit; archers use its unobstructed lower opening.
+      if (k === 0 && y > H * 0.5) onFace(m, f, -0.08, y, 0.08, y + 0.95);
+      else arrowSlit(m, f, -0.08, y, 0.08, y + 0.95);
+    }
     if (k === 2) onFace(m, f, -0.55, 1.5, 0.55, 3.4);
     m.pop();
   }
@@ -306,7 +317,7 @@ function romanTower(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, r
       onFace(m, f, u - 0.4, wy + 1.08, u + 0.4, wy + 1.22, 0.04);
     }
     m.set(l.dark);
-    onFace(m, f, -0.06, H * 0.35, 0.06, H * 0.35 + 0.9);
+    arrowSlit(m, f, -0.06, H * 0.35, 0.06, H * 0.35 + 0.9);
     if (k === 2) onFace(m, f, -0.55, 1.1, 0.55, 3.0);
     m.pop();
   }
@@ -340,6 +351,19 @@ function bastion(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, rnd:
   const par = shrink(mid, 0.15 * scale);
   m.set(l.top);
   prism(m, par, rv + 0.25, H, 1.1 * scale, true);
+  // Small arrow openings in the revetment also serve the corner towers borrowed by forts.
+  const slitY = rv * 0.48;
+  const section = shrink(pts, inset * 0.48);
+  for (let side = 0; side < 5; side++) {
+    const next = (side + 1) % 5;
+    const ax = section[side * 2]!, az = section[side * 2 + 1]!;
+    const bx = section[next * 2]!, bz = section[next * 2 + 1]!;
+    let a = Math.atan2(bz - az, ax - bx);
+    if (Math.sin(a) * (ax + bx) + Math.cos(a) * (az + bz) < 0) a += Math.PI;
+    m.push().move((ax + bx) / 2, 0, (az + bz) / 2).turn(a).set(l.dark);
+    arrowSlit(m, { zb: 0, zt: 0, yb: slitY, yt: slitY + 0.5, s: 1 }, -0.09, slitY, 0.09, slitY + 0.5);
+    m.pop();
+  }
   // Faces: patches and cracks per edge, on the plane from the bottom edge to the shrunk top edge.
   if (dmg > 0) {
     const topPts = shrink(pts, inset);
@@ -433,6 +457,7 @@ function pillbox(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, rnd:
     const a = Math.PI / 6 + ((i + 0.5) / 6) * Math.PI * 2;
     m.push().move(Math.sin(a) * (ap + 0.02), 0, Math.cos(a) * (ap + 0.02)).turn(a);
     m.quad([-0.45, yr - 0.75, 0], [0.45, yr - 0.75, 0], [0.45, yr - 0.5, 0], [-0.45, yr - 0.5, 0], [0, 0, 1]);
+    m.arrowPort(0, yr - 0.625, 0.02);
     m.pop();
   }
   if (dmg < 2) m.set(l.cap).cyl(0, 0, yr, yr + 0.3, r + 0.2, r + 0.2, 6, true, true, Math.PI / 6);

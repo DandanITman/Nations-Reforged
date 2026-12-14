@@ -46,6 +46,7 @@ import { SoldierFinder } from './soldiers';
 import { Sparks } from './Sparks';
 import { StreakLayer } from './StreakLayer';
 import { projectileOf } from './weapons';
+import { structureArrowRelease, updateStructureArrows } from './structureArrows';
 
 type Ev<K extends SimEvent['kind']> = Extract<SimEvent, { kind: K }>;
 
@@ -216,6 +217,7 @@ export class Effects {
     this.fog.update(world.projectiles);
     const mask = this.fog.mask;
     this.cache.update(world.projectiles);
+    updateStructureArrows(world);
     this.siege.beginFrame(this.time, this.camX, this.camY, this.camZ);
     this.lastSeq = world.events.forEachSince(this.lastSeq, this.onEvent);
     this.siege.flush();
@@ -470,7 +472,8 @@ export class Effects {
         dz = Math.cos(b.rot);
       }
     }
-    this.siege.onStructureShot(e, dx, dz);
+    const release = projectileOf(e.weapon) === 'arrow' ? structureArrowRelease(this.world, e.projectile) : undefined;
+    this.siege.onStructureShot(release ? { ...e, x: release.x, y: release.y, z: release.z } : e, dx, dz);
   }
 
   private onCanister(e: Ev<'canister'>): void {

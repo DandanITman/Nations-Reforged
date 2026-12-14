@@ -9,11 +9,14 @@ import { burningMen } from '../../sim/combat/burning';
 import { mounted } from '../../sim/combat/tables';
 import { wallLift } from '../../sim/combat/wallMen';
 import type { Projectile } from '../../sim/types';
-import type { World } from '../../sim/World';
+import { SIM_DT, type World } from '../../sim/World';
 import type { BillboardLayer } from './BillboardLayer';
 import { EMBER, FIRE_SMOKE, FLAME, FLAME_CORE } from './Fires';
 import type { FogFilter } from './fog';
 import { Puffs, type PuffKind } from './Puffs';
+import { structureArrowPose, type ArrowPose } from './structureArrows';
+
+const arrowPose: ArrowPose = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
 
 /** Pool sizes. Effects.ts adds them to its layers. */
 export const BURN_GLOW_CAP = 360;
@@ -90,9 +93,13 @@ export class BurningMen {
         continue;
       }
       if (mask !== null && mask[i] === 0) continue;
-      const x = p.px + (p.x - p.px) * alpha;
-      const y = p.py + (p.y - p.py) * alpha;
-      const z = p.pz + (p.z - p.pz) * alpha;
+      const fromSlit = structureArrowPose(p, alpha, arrowPose);
+      const x = fromSlit ? arrowPose.x : p.px + (p.x - p.px) * alpha;
+      const y = fromSlit ? arrowPose.y : p.py + (p.y - p.py) * alpha;
+      const z = fromSlit ? arrowPose.z : p.pz + (p.z - p.pz) * alpha;
+      const vx = fromSlit ? arrowPose.vx * SIM_DT : p.x - p.px;
+      const vy = fromSlit ? arrowPose.vy * SIM_DT : p.y - p.py;
+      const vz = fromSlit ? arrowPose.vz * SIM_DT : p.z - p.pz;
       // Incendiary Shot (play-test round 10b): a burning stone trails bigger flames.
       const big = p.kind === 'stone' ? 2.4 : 1;
       let acc = this.accTip[i]! + dt * 40;
@@ -100,7 +107,7 @@ export class BurningMen {
         acc -= 1;
         // Spread the puffs back along the last step so a fast arrow leaves a line, not dots.
         const t = rng.next();
-        this.glow.emit(TIP_FLAME, x - (p.x - p.px) * t, y - (p.y - p.py) * t, z - (p.z - p.pz) * t, 0, 0.2, 0, -1e9, (0.8 + rng.next() * 0.4) * big);
+        this.glow.emit(TIP_FLAME, x - vx * t, y - vy * t, z - vz * t, 0, 0.2, 0, -1e9, (0.8 + rng.next() * 0.4) * big);
         if (rng.next() < 0.12) this.glow.emit(EMBER, x, y, z, (rng.next() - 0.5) * 0.8, 0.4 + rng.next() * 0.6, (rng.next() - 0.5) * 0.8, -1e9, 0.8);
       }
       this.accTip[i] = acc;

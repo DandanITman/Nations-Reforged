@@ -85,7 +85,7 @@ export function scatterForests(g: Gen, map: MapData, slope: Float32Array, trunk:
       if (!treeOk(g, map, slope, x, z)) continue;
       cx.push(x);
       cz.push(z);
-      score.push(g.forestN.fbm(x / 110, z / 110, 3) + 0.2 * jitter);
+      score.push(g.forestN.fbm(x / g.landscape.forest, z / g.landscape.forest, 3) + 0.2 * jitter);
     }
   }
   const order = score.map((_, i) => i).sort((a, b) => score[b]! - score[a]! || a - b);

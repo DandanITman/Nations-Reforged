@@ -127,7 +127,7 @@ export interface MapData {
   trees: TreeInstance[];
   rocks: RockInstance[];
   bridges: Bridge[];
-  /** Start areas: index 0 = south-west (player), 1 = north-east. */
+  /** Start areas in player-slot order; version 2's orientation depends on the seed. */
   starts: StartArea[];
   /** Stone, metal and (later) oil deposits. */
   deposits: Deposit[];

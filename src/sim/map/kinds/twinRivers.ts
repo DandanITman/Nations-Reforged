@@ -10,7 +10,7 @@ import type { MapData } from '../types';
 import { centreDist, placeNear, placeRelics } from './common';
 import { NO_ROCKS, NO_SITES, NO_TREES, reserveCircle, insideMap, startDist, type Gen, type Pt, type RiverFeature } from './gen';
 import { addGoldMine, GOLD_RADIUS, startSpread } from './gold';
-import { cornerLayout, triangleLayout } from './layout';
+import { variedCorners, triangleLayout } from './layout';
 import type { KindDef } from './pipeline';
 import { polyline, riverEdgeDist, riverPointAt, type RiverInfo } from '../river';
 import { addSite } from './sites';
@@ -45,14 +45,14 @@ function plan(g: Gen): string {
   let band: Band;
   if (g.players === 3) {
     const inset = Math.max(80, side * 0.155);
-    g.frames = triangleLayout(g.width, g.depth, inset, inset);
+    g.frames = triangleLayout(g.width, g.depth, Math.max(80, inset + g.landscape.insetZ), Math.max(80, inset + g.landscape.insetX));
     const zm = (g.frames[0]!.z + g.frames[1]!.z) / 2;
     band = { ox: g.cx, oz: zm, ux: 1, uz: 0, nx: 0, nz: 1 };
   } else if (g.players === 4) {
-    g.frames = cornerLayout(g.width, g.depth, 4, side * (side < 600 ? 0.15 : 0.18));
+    g.frames = variedCorners(g, 4, side * (side < 600 ? 0.15 : 0.18));
     band = { ox: g.cx, oz: g.cz, ux: 0, uz: 1, nx: 1, nz: 0 };
   } else {
-    g.frames = cornerLayout(g.width, g.depth, 2, side * 0.2);
+    g.frames = variedCorners(g, 2, side * 0.2);
     const a = g.frames[0]!;
     const b = g.frames[1]!;
     const l = Math.hypot(b.x - a.x, b.z - a.z);

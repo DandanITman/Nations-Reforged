@@ -46,6 +46,7 @@ import { openPlains } from './openPlains';
 import { rollingHills } from './rollingHills';
 import { lakelands } from './lakelands';
 import { desert } from './desert';
+import { orientMap } from './variation';
 
 /** One map kind: its plan and the stages it adds to the shared pipeline. */
 export interface KindDef {
@@ -93,6 +94,7 @@ export interface KindOptions {
   depth: number;
   kind: MapKind;
   players: number;
+  generation?: 1 | 2;
 }
 
 export function generateKind(seed: number, o: KindOptions): { map: MapData; info: MapGenInfo } {
@@ -104,13 +106,21 @@ export function generateKind(seed: number, o: KindOptions): { map: MapData; info
     const last = attempt >= MAX_ATTEMPTS - 1;
     const res = buildAttempt(def, seed, subSeed, o, last);
     if (typeof res === 'string') rerolls.push(res);
-    else return finish(res.g, res.map, attempt, rerolls);
+    else {
+      const result = finish(res.g, res.map, attempt, rerolls, o.generation !== 2);
+      if (o.generation === 2) {
+        const turns = hash32(seed ^ KIND_SALT[o.kind] ^ 0x726f7461) % 4;
+        // Rectangular callers retain the dimensions they requested.
+        orientMap(result.map, result.info, o.width === o.depth ? turns : (turns % 2) * 2);
+      }
+      return result;
+    }
   }
 }
 
 /** One attempt: the map, or why a hard rule failed (never a failure on the last attempt). */
 function buildAttempt(def: KindDef, seed: number, subSeed: number, o: KindOptions, last: boolean): { g: Gen; map: MapData } | string {
-  const g = newGen(seed, subSeed, o.width, o.depth, o.kind, o.players);
+  const g = newGen(seed, subSeed, o.width, o.depth, o.kind, o.players, o.generation);
   const planned = def.plan(g);
   if (planned !== '' && !last) return `plan: ${planned}`;
   const kits = planKits(g, last);
@@ -363,13 +373,13 @@ function startDepositsHold(map: MapData): boolean {
 }
 
 /** Deposits are in; add the sites, the flood zone, regions, the rare sites and the nav landmarks; build the info. */
-function finish(g: Gen, map: MapData, attempt: number, rerolls: string[]): { map: MapData; info: MapGenInfo } {
+function finish(g: Gen, map: MapData, attempt: number, rerolls: string[], landmarks = true): { map: MapData; info: MapGenInfo } {
   map.sites = g.sites.map((s) => s.site);
   map.flood = floodZone(g, map);
   map.regions = placeRegions(map, fordSpots(g), g.regionSeeds, true);
   const rares = placeRares(map, rarePlanOf(g, (RARE_SALT ^ KIND_SALT[g.kind] ^ Math.imul(g.players, 0x2545f491)) >>> 0));
   map.rares = rares.sites;
-  map.nav.prepareLandmarks();
+  if (landmarks) map.nav.prepareLandmarks();
   const starts: StartKitInfo[] = g.starts.map((s) => ({
     x: s.frame.x,
     z: s.frame.z,

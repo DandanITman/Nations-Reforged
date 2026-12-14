@@ -13,7 +13,7 @@ import type { MapData } from '../types';
 import { buildArm, centreDist, inMapLength, midBand, PEAK_ANGLES, perPlayerPeaks, placeCount, placeRelics } from './common';
 import { NO_ROCKS, NO_SITES, NO_TREES, reserveCircle, reserveSegment, type Gen, type PassCut } from './gen';
 import { addBesideGold, addGoldMine } from './gold';
-import { angleGap, cornerLayout, ringLayout } from './layout';
+import { angleGap, variedCorners, ringLayout } from './layout';
 import type { KindDef } from './pipeline';
 import { forDisc, meanHeight } from './shape';
 import { addSite } from './sites';
@@ -42,13 +42,13 @@ function plan(g: Gen): string {
 
   let arms: number[];
   if (g.players === 3) {
-    g.frames = ringLayout(g.width, g.depth, 0, side * 0.32);
+    g.frames = ringLayout(g.width, g.depth, 0, side * 0.32 * g.landscape.radius);
     arms = [60 * DEG, Math.PI, 300 * DEG];
   } else if (g.players === 4) {
-    g.frames = cornerLayout(g.width, g.depth, 4, side * 0.2);
+    g.frames = variedCorners(g, 4, side * 0.2);
     arms = [0, Math.PI / 2, Math.PI, Math.PI * 1.5];
   } else {
-    g.frames = cornerLayout(g.width, g.depth, 2, side * 0.2);
+    g.frames = variedCorners(g, 2, side * 0.2);
     const a = g.frames[0]!;
     const b = g.frames[1]!;
     const split = Math.atan2(-(b.z - a.z), b.x - a.x);

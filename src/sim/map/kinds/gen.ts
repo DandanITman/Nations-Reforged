@@ -3,7 +3,7 @@
 // sites). The pipeline (pipeline.ts) runs the stages; the map kinds fill the plan.
 
 import { Noise2D } from '../../../core/noise';
-import { Rng } from '../../../core/rng';
+import { hash32, Rng } from '../../../core/rng';
 import type { MapKind, MapSize } from '../../../data/maps';
 import { HEIGHT_RES } from '../constants';
 import type { BasinInfo, CrossingInfo, HubInfo, IslandInfo, PassInfo, StartProfile } from '../info';
@@ -158,6 +158,8 @@ export interface Gen {
   baseAmp: number;
   /** Scale on the tree count. */
   treeScale: number;
+  /** Version 2 varies broad geography without changing the legacy random stream. */
+  landscape: { insetX: number; insetZ: number; radius: number; hills: number; forest: number; detail: number; startCore: number };
 
   frames: StartFrame[];
   profile: StartProfile;
@@ -204,13 +206,20 @@ export function sizeOf(side: number): MapSize {
   return 'large';
 }
 
-export function newGen(seed: number, subSeed: number, width: number, depth: number, kind: MapKind, players: number): Gen {
+export function newGen(seed: number, subSeed: number, width: number, depth: number, kind: MapKind, players: number, generation = 1): Gen {
   const rng = new Rng(subSeed);
   const nextSeed = (): number => Math.floor(rng.next() * 4294967296);
   const res = HEIGHT_RES;
   const hw = Math.round(width / res) + 1;
   const hd = Math.round(depth / res) + 1;
   const n = hw * hd;
+  const variety = new Rng(hash32(subSeed ^ 0x6c616e64));
+  const side = Math.min(width, depth);
+  const landscape = generation === 2
+    ? { insetX: variety.range(-0.018, 0.018) * side, insetZ: variety.range(-0.018, 0.018) * side,
+        radius: variety.range(0.98, 1.03), hills: variety.range(200, 290), forest: variety.range(85, 155), detail: 0.65,
+        startCore: kind === 'mountainPasses' ? 74 : 66 }
+    : { insetX: 0, insetZ: 0, radius: 1, hills: 200, forest: 110, detail: 1.2, startCore: 66 };
   return {
     seed,
     rng,
@@ -235,6 +244,7 @@ export function newGen(seed: number, subSeed: number, width: number, depth: numb
     baseLevel: 12.5,
     baseAmp: 13,
     treeScale: 1,
+    landscape,
     frames: [],
     profile: 'flat',
     starts: [],

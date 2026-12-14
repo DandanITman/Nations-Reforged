@@ -35,7 +35,7 @@ export function createMatch(options: GameOptions): Match {
   const map =
     options.mode === 'battle'
       ? generateMap(options.seed)
-      : generateMap(options.seed, { width: side, depth: side, kind: rules.map, players: lobby.length });
+      : generateMap(options.seed, { width: side, depth: side, kind: rules.map, players: lobby.length, generation: options.mapGeneration });
   const players = options.mode === 'battle' ? lobby : withNeutral(lobby);
   const world = new World(map, { players, seed: options.seed, rules });
   world.recorder = new CommandRecorder();

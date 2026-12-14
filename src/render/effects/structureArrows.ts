@@ -1,0 +1,90 @@
+// Visual trajectories start at the model's actual firing openings. Combat keeps its original
+// target, hit roll and arrival time, so changing a model cannot change a saved match's outcome.
+import { combatStateOf, type Flight } from '../../sim/combat/state';
+import { GRAVITY } from '../../sim/combat/constants';
+import type { Projectile } from '../../sim/types';
+import { SIM_DT, type World } from '../../sim/World';
+import { shownBuilding } from '../buildings/looks';
+
+interface Release {
+  flight: Flight;
+  x: number;
+  y: number;
+  z: number;
+  dx: number;
+  dy: number;
+  dz: number;
+}
+
+const releases = new WeakMap<Projectile, Release>();
+export interface ArrowPose { x: number; y: number; z: number; vx: number; vy: number; vz: number }
+
+/** Select the nearest opening that faces the shot, using the same instance transform as the mesh. */
+export function updateStructureArrows(world: World): void {
+  for (const f of combatStateOf(world).flights) {
+    const p = f.proj;
+    if (p.kind !== 'arrow' || p.building < 0 || releases.has(p)) continue;
+    const b = world.getBuilding(p.building);
+    if (!b || (b.type !== 'tower' && !b.type.endsWith('_fort') && b.type !== 'royal_keep')) continue;
+    const shown = shownBuilding(world, b.id);
+    if (!shown?.model) continue;
+    const ports = shown.model.arrowPorts;
+    if (!ports?.length) continue;
+    const tx = f.x0 + f.vx0 * f.T, tz = f.z0 + f.vz0 * f.T;
+    const c = Math.cos(b.rot), s = Math.sin(b.rot);
+    let best = Infinity;
+    let release: Release | null = null;
+    for (let i = 0; i < ports.length; i += 5) {
+      const lx = ports[i]!, ly = ports[i + 1]!, lz = ports[i + 2]!;
+      const lnx = ports[i + 3]!, lnz = ports[i + 4]!;
+      let x: number, y: number, z: number, nx: number, nz: number;
+      if ('mat' in shown) {
+        const m = shown.mat;
+        x = m[0]! * lx + m[8]! * lz + m[12]!;
+        y = m[1]! * lx + m[5]! * ly + m[9]! * lz + m[13]!;
+        z = m[2]! * lx + m[10]! * lz + m[14]!;
+        const sx2 = m[0]! ** 2 + m[2]! ** 2, sz2 = m[8]! ** 2 + m[10]! ** 2;
+        nx = m[0]! * lnx / sx2 + m[8]! * lnz / sz2;
+        nz = m[2]! * lnx / sx2 + m[10]! * lnz / sz2;
+      } else {
+        const kx = b.w / shown.model.w, kz = b.d / shown.model.d;
+        x = b.x + c * lx * kx + s * lz * kz;
+        y = shown.y + ly;
+        z = b.z - s * lx * kx + c * lz * kz;
+        nx = c * lnx / kx + s * lnz / kz;
+        nz = -s * lnx / kx + c * lnz / kz;
+      }
+      const dx = tx - x, dz = tz - z;
+      const d = Math.hypot(dx, dz);
+      const facing = (dx * nx + dz * nz) / Math.max(1e-6, d * Math.hypot(nx, nz));
+      if (facing <= 0.05) continue;
+      const score = d * d + 100 * (1 - facing) - y * 0.01;
+      if (score >= best) continue;
+      best = score;
+      release = { flight: f, x, y, z, dx: x - f.x0, dy: y - f.y0, dz: z - f.z0 };
+    }
+    if (release) releases.set(p, release);
+  }
+}
+
+/** The release effect uses exactly the same opening as the arrow. */
+export function structureArrowRelease(world: World, id: number): Readonly<{ x: number; y: number; z: number }> | undefined {
+  const p = world.projectiles.find((shot) => shot.id === id);
+  return p ? releases.get(p) : undefined;
+}
+
+/** Smooth ballistic correction: full offset at release, zero at the unchanged impact time. */
+export function structureArrowPose(p: Projectile, alpha: number, out: ArrowPose): boolean {
+  const release = releases.get(p);
+  if (!release) return false;
+  const f = release.flight;
+  const t = Math.max(0, f.t - (1 - alpha) * SIM_DT);
+  const remaining = Math.max(0, 1 - t / f.T);
+  out.x = f.x0 + f.vx0 * t + release.dx * remaining;
+  out.y = f.y0 + f.vy0 * t - 0.5 * GRAVITY * t * t + release.dy * remaining;
+  out.z = f.z0 + f.vz0 * t + release.dz * remaining;
+  out.vx = f.vx0 - release.dx / f.T;
+  out.vy = f.vy0 - GRAVITY * t - release.dy / f.T;
+  out.vz = f.vz0 - release.dz / f.T;
+  return true;
+}

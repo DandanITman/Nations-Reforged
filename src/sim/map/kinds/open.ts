@@ -9,7 +9,7 @@ import { BANK_RISE, BANK_W, WATER_LEVEL } from '../constants';
 import { centreDist } from './common';
 import { NO_SITES, reserveCircle, startDist, type Gen, type Pt } from './gen';
 import { addGoldMine } from './gold';
-import { angleFromCentre, cornerLayout, polar, ringLayout, toWorld } from './layout';
+import { angleFromCentre, variedCorners, polar, ringLayout, toWorld } from './layout';
 import { forDisc, START_EDGE } from './shape';
 
 const DEG = Math.PI / 180;
@@ -25,8 +25,8 @@ const HEART_START = 110;
  */
 export function openStarts(g: Gen, ring: number): void {
   const side = Math.min(g.width, g.depth);
-  if (g.players === 3) g.frames = ringLayout(g.width, g.depth, 0, side * ring);
-  else g.frames = cornerLayout(g.width, g.depth, g.players === 4 ? 4 : 2, side * 0.2);
+  if (g.players === 3) g.frames = ringLayout(g.width, g.depth, 0, side * ring * g.landscape.radius);
+  else g.frames = variedCorners(g, g.players === 4 ? 4 : 2, side * 0.2);
 }
 
 /**

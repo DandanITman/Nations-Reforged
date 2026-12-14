@@ -22,7 +22,7 @@ export type LoadHandler = (slot: SaveSlot) => Promise<string>;
 
 export class MainMenu {
   /** The lobby the setup screen opens with (kept between visits; a rematch starts the same). */
-  lobby: LobbyState = defaultLobby();
+  lobby: LobbyState;
   /** Passed into the GameOptions the setup builds (?debug=1). */
   debug = false;
 
@@ -41,7 +41,8 @@ export class MainMenu {
   private view: View = 'home';
   private readonly onKey = (e: KeyboardEvent): void => this.key(e);
 
-  constructor(root: HTMLElement, onStart: (options: GameOptions) => void, onLoad: LoadHandler = () => Promise.resolve('Loading is not available.')) {
+  constructor(root: HTMLElement, onStart: (options: GameOptions) => void, onLoad: LoadHandler = () => Promise.resolve('Loading is not available.'), initialSeed?: number) {
+    this.lobby = defaultLobby(initialSeed);
     this.root = root;
     this.onStart = onStart;
     this.onLoad = onLoad;

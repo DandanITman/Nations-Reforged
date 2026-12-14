@@ -740,7 +740,8 @@ export type SimEvent = EventBase &
     // ---- Armies, generals, vision and alerts (milestone 5) ----
     | { kind: 'armyCreated'; army: number; owner: number }
     | { kind: 'armyDisbanded'; army: number; owner: number }
-    | { kind: 'armyOrdered'; army: number; owner: number; order: ArmyOrderKind }
+    /** `command` is an accepted command snapshot; automatic state transitions omit it. */
+    | { kind: 'armyOrdered'; army: number; owner: number; order: ArmyOrderKind; command?: ArmyOrder }
     /** Play-test round 16b: an army under a hands-off order broke off a fight it was losing and falls back to a rally point (armies/caution.ts). */
     | { kind: 'armyFellBack'; army: number; owner: number; why: 'strong' | 'general'; x: number; z: number }
     /** Play-test round 16b (weigh): an attack move by hand stopped out of reach of enemy towers over its goal (combat/towerShy.ts); x, z: the new goal. */
