@@ -128,6 +128,16 @@ export function arrowSlit(m: Mesher, f: Face, x0: number, y0: number, x1: number
   m.arrowPort((x0 + x1) / 2, y, faceZ(f, y) + f.s * 0.05, 0, f.s);
 }
 
+/** One centred opening on each vertical face of a rectangular tower storey. */
+export function towerSlits(m: Mesher, col: RGB, halfX: number, halfZ: number, y0: number, y1: number): void {
+  for (let side = 0; side < 4; side++) {
+    const r = side % 2 === 0 ? halfZ : halfX;
+    m.push().turn(side * Math.PI / 2).set(col);
+    arrowSlit(m, { zb: r, zt: r, yb: y0, yt: y1, s: 1 }, -0.09, y0, 0.09, y1);
+    m.pop();
+  }
+}
+
 /** A band (string course) proud of a face from y to y + h along x0..x1. */
 export function bandOn(m: Mesher, f: Face, x0: number, x1: number, y: number, h: number, out = 0.08): void {
   const za = faceZ(f, y) + f.s * out;

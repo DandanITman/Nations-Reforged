@@ -9,7 +9,7 @@ import { burningMen } from '../../sim/combat/burning';
 import { mounted } from '../../sim/combat/tables';
 import { wallLift } from '../../sim/combat/wallMen';
 import type { Projectile } from '../../sim/types';
-import { SIM_DT, type World } from '../../sim/World';
+import type { World } from '../../sim/World';
 import type { BillboardLayer } from './BillboardLayer';
 import { EMBER, FIRE_SMOKE, FLAME, FLAME_CORE } from './Fires';
 import type { FogFilter } from './fog';
@@ -17,6 +17,7 @@ import { Puffs, type PuffKind } from './Puffs';
 import { structureArrowPose, type ArrowPose } from './structureArrows';
 
 const arrowPose: ArrowPose = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
+const previousPose: ArrowPose = { ...arrowPose };
 
 /** Pool sizes. Effects.ts adds them to its layers. */
 export const BURN_GLOW_CAP = 360;
@@ -97,9 +98,11 @@ export class BurningMen {
       const x = fromSlit ? arrowPose.x : p.px + (p.x - p.px) * alpha;
       const y = fromSlit ? arrowPose.y : p.py + (p.y - p.py) * alpha;
       const z = fromSlit ? arrowPose.z : p.pz + (p.z - p.pz) * alpha;
-      const vx = fromSlit ? arrowPose.vx * SIM_DT : p.x - p.px;
-      const vy = fromSlit ? arrowPose.vy * SIM_DT : p.y - p.py;
-      const vz = fromSlit ? arrowPose.vz * SIM_DT : p.z - p.pz;
+      // Sample one tick behind the tip, clamped at the slit so sparks never start inside the tower.
+      if (fromSlit) structureArrowPose(p, alpha - 1, previousPose);
+      const vx = fromSlit ? x - previousPose.x : p.x - p.px;
+      const vy = fromSlit ? y - previousPose.y : p.y - p.py;
+      const vz = fromSlit ? z - previousPose.z : p.z - p.pz;
       // Incendiary Shot (play-test round 10b): a burning stone trails bigger flames.
       const big = p.kind === 'stone' ? 2.4 : 1;
       let acc = this.accTip[i]! + dt * 40;

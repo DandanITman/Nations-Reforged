@@ -43,6 +43,8 @@ const SIDE_MIN = 0.25;
 const SIDE_CLOSE = 0.6;
 /** Let a file travel straight between neighbours instead of dodging left and right every tick. */
 const SIDE_HOLD = 0.4;
+/** How quickly ranks on the same siege approach can change their lateral steering (s). */
+const LANE_RESPONSE = 0.35;
 /** Blocks overlapping by more than this (m) are on top of each other. */
 const SPREAD_MIN = 1;
 /** A free spot leaves this much room to the block beside it (m), and at least SPREAD_FREE to any other. */
@@ -588,6 +590,33 @@ export function avoidAhead(
     r.avoid = -1;
     return false;
   }
+  const dodging = steerAround(world, b, k, sq, r, closing, nav, ux, uz, v, step, wp, dt, out);
+  if (sq.army < 0 || closing || world.time - r.dodgeAt > SIDE_HOLD * 2) return dodging;
+  const order = world.getArmy(sq.army)?.order.kind;
+  if (order !== 'siege' && order !== 'conquer' && order !== 'chainConquest') return dodging;
+
+  // Two ranks converging on the same gate see each other's previous step. Taking the entire
+  // correction at once alternates between overtaking and going straight every tick. Ease only
+  // the lateral component, leaving the pace, yield decision and final approach intact.
+  const forward = r.vx * ux + r.vz * uz;
+  if (forward < 0.2 || (wp.x - sq.anchor.x) ** 2 + (wp.z - sq.anchor.z) ** 2 < 4) return dodging;
+  const prev = (r.vx * uz - r.vz * ux) / forward;
+  if (Math.abs(prev) > SIDE_GAIN + 0.1) return dodging;
+  const desired = dodging ? (out.x * uz - out.z * ux) / (out.x * ux + out.z * uz) : 0;
+  const side = prev + (desired - prev) * dt / (LANE_RESPONSE + dt);
+  if (Math.abs(side) < 0.005) {
+    if (dodging) { out.x = ux; out.z = uz; }
+    return dodging;
+  }
+  if (!dodging) out.scale = 1;
+  // Apply the same walkability and waypoint visibility checks as a regular dodge.
+  return sideStep(sq, nav, ux, uz, uz * side, -ux * side, step, wp, out) || dodging;
+}
+
+function steerAround(
+  world: World, b: Board, k: number, sq: Squad, r: Room, closing: boolean, nav: NavGrid,
+  ux: number, uz: number, v: number, step: number, wp: Vec2, dt: number, out: Steer,
+): boolean {
   const path = sq.path;
   const goal = path[path.length - 1]!;
   const jammed = !closing && r.dodges >= 4 && world.time - r.dodgeAt < 1 && (sq.army < 0 || motionOf(sq).paceOrder === sq.order);

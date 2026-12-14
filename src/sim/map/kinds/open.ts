@@ -9,7 +9,7 @@ import { BANK_RISE, BANK_W, WATER_LEVEL } from '../constants';
 import { centreDist } from './common';
 import { NO_SITES, reserveCircle, startDist, type Gen, type Pt } from './gen';
 import { addGoldMine } from './gold';
-import { angleFromCentre, variedCorners, polar, ringLayout, toWorld } from './layout';
+import { angleFromCentre, cornerLayout, variedCorners, polar, ringLayout, toWorld } from './layout';
 import { forDisc, START_EDGE } from './shape';
 
 const DEG = Math.PI / 180;
@@ -25,8 +25,16 @@ const HEART_START = 110;
  */
 export function openStarts(g: Gen, ring: number): void {
   const side = Math.min(g.width, g.depth);
-  if (g.players === 3) g.frames = ringLayout(g.width, g.depth, 0, side * ring * g.landscape.radius);
-  else g.frames = variedCorners(g, g.players === 4 ? 4 : 2, side * 0.2);
+  if (g.players === 3) {
+    const bearing = (g.geography?.range(-30, 30) ?? 0) * DEG;
+    g.frames = ringLayout(g.width, g.depth, bearing, side * ring * g.landscape.radius);
+  } else if (g.players === 2 && g.geography !== null) {
+    // Keep opposite starts, but let the front swing away from the same corner-to-corner diagonal.
+    const x = side * 0.2 + g.landscape.insetX;
+    const z = side * 0.2 + g.landscape.insetZ;
+    const tilt = g.geography.range(-0.17, 0.17) * side;
+    g.frames = cornerLayout(g.width, g.depth, 2, x + Math.max(0, tilt), z + Math.max(0, -tilt));
+  } else g.frames = variedCorners(g, g.players === 4 ? 4 : 2, side * 0.2);
 }
 
 /**
@@ -92,10 +100,16 @@ export function perPlayer(g: Gen, candidates: readonly LocalSpot[], test: (p: Pt
   return null;
 }
 
-/** Every combination of the given local angles (degrees) and distances (m), distances outermost. */
-export function localGrid(degs: readonly number[], dists: readonly number[]): LocalSpot[] {
+/** Shuffle once per feature, so mirrored terrain moves together and still has every fallback. */
+export function localGrid(g: Gen, degs: readonly number[], dists: readonly number[]): LocalSpot[] {
   const out: LocalSpot[] = [];
   for (const dist of dists) for (const deg of degs) out.push({ deg, dist });
+  if (g.geography !== null) {
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = g.geography.int(0, i);
+      [out[i], out[j]] = [out[j]!, out[i]!];
+    }
+  }
   return out;
 }
 

@@ -82,7 +82,7 @@ export function damageBuilding(
   world.events.push({ kind: 'structureHit', building: b.id, owner: b.owner, cause, damage: amount, x, y, z }, world.tick);
   if (b.type === 'town_hall') holdHall(world, b, before, by);
   if (b.integrity > 0) return false;
-  razeBuilding(world, b);
+  razeBuilding(world, b, false, cause);
   return true;
 }
 
@@ -142,7 +142,7 @@ export function repairedSinceHit(world: World, b: Building): boolean {
  * home and drops its routes; sim/forts drops traps hosted on it. `quiet` (play-test round 11, sim/demolish):
  * no `buildingRazed` event, for a building its owner deletes.
  */
-export function razeBuilding(world: World, b: Building, quiet = false): void {
+export function razeBuilding(world: World, b: Building, quiet = false, cause?: StructureHitCause): void {
   if (b.state === 'razed') return;
   b.state = 'razed';
   b.integrity = 0;
@@ -154,7 +154,7 @@ export function razeBuilding(world: World, b: Building, quiet = false): void {
   setFootprint(world, b, false);
   setGate(world, b, false);
   if (quiet) return;
-  world.events.push({ kind: 'buildingRazed', building: b.id, owner: b.owner, x: b.x, z: b.z }, world.tick);
+  world.events.push({ kind: 'buildingRazed', building: b.id, owner: b.owner, x: b.x, z: b.z, ...(cause ? { cause } : {}) }, world.tick);
 }
 
 /** Gate cells each world holds, by gate building id. */

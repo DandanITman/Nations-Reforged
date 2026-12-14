@@ -12,7 +12,7 @@ import { applyArmyCommand } from '../../src/sim/armies/commands';
 import { setOrder } from '../../src/sim/armies/members';
 import type { ArmyOrder, Command, SimEvent } from '../../src/sim/types';
 import { CommandFeedback } from '../../src/ui/CommandFeedback';
-import { army, city, world } from './armyFixtures';
+import { army, city, objective, world } from './armyFixtures';
 import { asHtml, FakeEl, installFakeDom } from './fakeDom';
 
 installFakeDom();
@@ -55,12 +55,14 @@ describe('accepted army command feedback', () => {
     applyArmyCommand(w, commands[0]!);
     w.events.forEachSince(0, e => feedback.handle(e));
     feedback.update(0.1);
-    expect(notices).toEqual(['1st Army: Siege started: York']);
+    expect(notices).toEqual(['1st Army · Siege started · York']);
     const marker = root.find('rw-command-feedback')[0]!;
     expect(marker.textContent).toContain('Siege started');
+    expect(marker.find('rw-command-feedback-target')[0]!.textContent).toBe('York');
+    expect(marker.find('rw-command-feedback-icon')[0]!.innerHTML).toContain('alerts/attack');
     const proj = new ScreenProjector();
     proj.begin(camera, 800, 600);
-    proj.project(click.x, w.surfaceY(click.x, click.z) + 2, click.z);
+    proj.project(click.x, w.surfaceY(click.x, click.z), click.z);
     expect(marker.style.left).toBe(`${Math.round(proj.sx)}px`);
     expect(marker.style.top).toBe(`${Math.round(proj.sy)}px`);
     feedback.update(3);
@@ -103,7 +105,7 @@ describe('accepted army command feedback', () => {
     w.events.forEachSince(0, e => feedback.handle(e));
     feedback.handle({ kind: 'armyOrdered', army: 99, owner: 1, order: 'siege', command: { kind: 'siege', city: target.id }, seq: 99, tick: 0 });
     feedback.update(0);
-    expect(notices).toEqual(['1st Army: Conquest route started: York']);
+    expect(notices).toEqual(['1st Army · Conquest route started · York']);
   });
 
   it('merges Send All confirmation, deduplicates one army, and plays one existing UI sound', () => {
@@ -114,11 +116,86 @@ describe('accepted army command feedback', () => {
     const e = (id: number): Extract<SimEvent, { kind: 'armyOrdered' }> => ({ kind: 'armyOrdered', army: id, owner: 0, order: 'siege', command: { kind: 'siege', city: target.id }, seq: id + 1, tick: 0 });
     for (const event of [e(a.id), e(a.id), e(b.id)]) { feedback.handle(event); audio.handle(event); }
     feedback.update(0);
-    expect(notices).toEqual(['2 armies: Siege started: York']);
+    audio.watch(0, 0, 0, 0, 0);
+    audio.watch(0, 0, 0, 0, 0);
+    expect(notices).toEqual(['2 armies · Siege started · York']);
     expect(sounds).toEqual([SOUND_INDEX.clang]);
     const automatic = { ...e(a.id), command: undefined };
     expect(armyCue(automatic, 0)).toBeNull();
     expect(armyCue({ ...e(a.id), owner: 1 }, 0)).toBeNull();
     feedback.dispose();
+  });
+
+  it('announces just the last order per army on resume, at the last matching click', () => {
+    const { w, a, target, camera, root, notices, feedback } = fixture();
+    const sounds: number[] = [];
+    const audio = new CampaignAudio(w, 0, new FogFilter(w, 0), { at() {}, beat() {}, ui: sound => sounds.push(sound) });
+    w.issue({ kind: 'armyOrder', player: 0, army: a.id, order: { kind: 'holdArea', x: 60, z: 60, r: 30 } });
+    for (const [kind, x] of [['conquer', 245], ['siege', 242], ['siege', 236]] as const) {
+      const order: ArmyOrder = { kind, city: target.id };
+      w.issue({ kind: 'armyOrder', player: 0, army: a.id, order });
+      feedback.expect(a.id, order, { x, z: 240 });
+    }
+    feedback.update(30);
+    expect(notices).toHaveLength(0);
+    w.step();
+    w.events.forEachSince(0, e => { feedback.handle(e); audio.handle(e); });
+    feedback.update(0.05);
+    audio.watch(0, 0.05, 0, 0, 0);
+    expect(sounds).toEqual([SOUND_INDEX.clang]);
+    expect(notices).toEqual(['1st Army · Siege started · York']);
+    const proj = new ScreenProjector();
+    proj.begin(camera, 800, 600);
+    proj.project(236, 0, 240);
+    expect(root.find('rw-command-feedback').map(m => m.style.left)).toEqual([`${Math.round(proj.sx)}px`]);
+  });
+
+  it('never reuses the click of a refused command for a later order', () => {
+    const { w, a, target, camera, root, notices, feedback } = fixture();
+    const order: ArmyOrder = { kind: 'siege', city: target.id };
+    const cmd = { kind: 'armyOrder', player: 0, army: a.id, order } as const;
+    feedback.expect(a.id, order, { x: 260, z: 240 });
+    w.issue(cmd);
+    target.ruined = true;
+    w.step();
+    const seq = w.events.lastSeq;
+    w.events.forEachSince(0, e => feedback.handle(e));
+    feedback.update(0.05);
+    expect(notices).toHaveLength(0);
+    target.ruined = false;
+    w.issue(cmd);
+    w.step();
+    w.events.forEachSince(seq, e => feedback.handle(e));
+    feedback.update(0.05);
+    const proj = new ScreenProjector();
+    proj.begin(camera, 800, 600);
+    proj.project(target.x, 0, target.z);
+    expect(root.find('rw-command-feedback').map(m => m.style.left)).toEqual([`${Math.round(proj.sx)}px`]);
+  });
+
+  it.each([
+    ['chainConquest', 'York'],
+    ['raid', 'Salt Marsh'],
+    ['captureObjective', 'Signal Tower'],
+  ] as const)('marks the selected point for %s even when the sim targets a whole site', (kind, label) => {
+    const { w, a, camera, root, feedback } = fixture();
+    objective(w, 'signalTower', 240, 240);
+    const selection = new Selection();
+    const tool = new ToolMode({ world: w, player: 0, camera: { camera, yaw: 0 } as unknown as RTSCamera,
+      selection, overlay: asHtml(root), issue: c => w.issue(c), squadAt: () => null, buildingAt: () => null, attackMoveAt() {},
+      armyIssued: (id, order, point) => feedback.expect(id, order, point),
+    });
+    selection.ui.setTool({ kind: 'army', army: a.id, order: kind, push: false });
+    tool.pickPoint(232, 240, 0);
+    if (kind === 'chainConquest') tool.finish();
+    w.step();
+    w.events.forEachSince(0, e => feedback.handle(e));
+    feedback.update(0.05);
+    const marker = root.find('rw-command-feedback')[0]!;
+    expect(marker.find('rw-command-feedback-target')[0]!.textContent).toBe(label);
+    const proj = new ScreenProjector();
+    proj.begin(camera, 800, 600);
+    proj.project(232, 0, 240);
+    expect(marker.style.left).toBe(`${Math.round(proj.sx)}px`);
   });
 });

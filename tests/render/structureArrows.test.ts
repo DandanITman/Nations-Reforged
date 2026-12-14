@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { RANGED } from '../../src/data/weapons';
 import { buildModel } from '../../src/render/buildings/models';
 import { publishShownBuildings } from '../../src/render/buildings/looks';
@@ -15,19 +16,51 @@ const nations = ['japan', 'egypt', 'england', 'rome'] as const;
 const pose = (): ArrowPose => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 });
 
 describe('fort firing openings', () => {
-  it('provides model-authored openings for every nation and era of tower and watch fort', () => {
+  it('provides model-authored openings for every nation and era, including sheltered citizens at depots', () => {
     for (const nation of nations) for (const era of [1, 2, 3, 4]) {
-      const tower = buildPieceModel('tower', nation, era, 0, Variant.Whole);
-      const watch = buildModel('watch_fort', nation, era);
-      try {
-        expect(tower.arrowPorts.length, `${nation} tower ${era}`).toBeGreaterThanOrEqual(20);
-        expect(watch.arrowPorts.length, `${nation} watch fort ${era}`).toBeGreaterThanOrEqual(20);
-        for (const ports of [tower.arrowPorts, watch.arrowPorts]) {
+      for (const type of ['tower', 'watch_fort', 'border_fort', 'river_fort', 'siege_fort', 'supply_fort', 'royal_keep'] as const) {
+        const model = type === 'tower' ? buildPieceModel(type, nation, era, 0, Variant.Whole) : buildModel(type, nation, era);
+        try {
+          const ports = model.arrowPorts;
+          expect(ports.length, `${nation} ${type} ${era}`).toBeGreaterThanOrEqual(20);
           expect(ports.every(Number.isFinite)).toBe(true);
           for (let i = 0; i < ports.length; i += 5) expect(Math.hypot(ports[i + 3]!, ports[i + 4]!)).toBeCloseTo(1);
-        }
-      } finally { tower.geometry.dispose(); watch.geometry.dispose(); }
+        } finally { model.geometry.dispose(); }
+      }
     }
+  });
+
+  it('uses clear openings on the near side of a rotated castle, with the release effect following the arrow', () => {
+    const world = flatWorld(33);
+    const b = addBuilding(world, 'border_fort', 0, -1, 100, 100);
+    b.rot = Math.PI / 3;
+    const cs = combatStateOf(world);
+    const material = new MeshBasicMaterial({ side: DoubleSide });
+    for (const nation of nations) {
+      const model = buildModel('border_fort', nation, 2);
+      const mesh = new Mesh(model.geometry, material);
+      mesh.rotation.y = b.rot;
+      mesh.position.set(b.x, 3, b.z);
+      mesh.updateMatrixWorld();
+      publishShownBuildings(world, () => ({ model, era: 2, y: 3, gx: 0, gz: 0, progress: 1 }), true);
+      for (let i = 0; i < 8; i++) {
+        const angle = b.rot + i * Math.PI / 4;
+        const tx = b.x + 30 * Math.sin(angle), tz = b.z + 30 * Math.cos(angle);
+        const f = launchFrom(world, cs, 'arrow', RANGED.tower_bow, 0, -1, null, b.id, b.x, 11, b.z, tx, 4, tz, 0.55, null, null, 'miss');
+        updateStructureArrows(world);
+        const origin = structureArrowRelease(world, f.proj.id)!;
+        const out = pose();
+        expect(structureArrowPose(f.proj, 1, out)).toBe(true);
+        const direction = new Vector3(out.vx, out.vy, out.vz).normalize();
+        const from = new Vector3(origin.x, origin.y, origin.z);
+        expect((origin.x - b.x) * Math.sin(angle) + (origin.z - b.z) * Math.cos(angle)).toBeGreaterThan(3);
+        expect(new Raycaster(from, direction, 0, 1.5).intersectObject(mesh), `${nation} angle ${i}`).toHaveLength(0);
+        expect(origin.dirX).toBeCloseTo(out.vx / Math.hypot(out.vx, out.vz));
+        expect(origin.dirZ).toBeCloseTo(out.vz / Math.hypot(out.vx, out.vz));
+      }
+      model.geometry.dispose();
+    }
+    material.dispose();
   });
 
   it('starts at the facing slit on a rotated, scaled tower and preserves the impact and simulation', () => {

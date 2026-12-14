@@ -459,6 +459,11 @@ export class Effects {
       this.towerCanisterY = e.y;
       return;
     }
+    const release = projectileOf(e.weapon) === 'arrow' ? structureArrowRelease(this.world, e.projectile) : undefined;
+    if (release) {
+      this.siege.onStructureShot({ ...e, x: release.x, y: release.y, z: release.z }, release.dirX, release.dirZ);
+      return;
+    }
     let dx = 0;
     let dz = 1;
     const h = this.cache.get(e.projectile) ? Math.sqrt(this.cache.dirX * this.cache.dirX + this.cache.dirZ * this.cache.dirZ) : 0;
@@ -472,8 +477,7 @@ export class Effects {
         dz = Math.cos(b.rot);
       }
     }
-    const release = projectileOf(e.weapon) === 'arrow' ? structureArrowRelease(this.world, e.projectile) : undefined;
-    this.siege.onStructureShot(release ? { ...e, x: release.x, y: release.y, z: release.z } : e, dx, dz);
+    this.siege.onStructureShot(e, dx, dz);
   }
 
   private onCanister(e: Ev<'canister'>): void {

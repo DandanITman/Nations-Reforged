@@ -698,7 +698,7 @@ export type SimEvent = EventBase &
     /** A structure took damage at (x, y, z). */
     | { kind: 'structureHit'; building: number; owner: number; cause: StructureHitCause; damage: number; x: number; y: number; z: number }
     /** A structure fell to 0 integrity (or was razed by a capture): it stays as a foundation. */
-    | { kind: 'buildingRazed'; building: number; owner: number; x: number; z: number }
+  | { kind: 'buildingRazed'; building: number; owner: number; x: number; z: number; cause?: StructureHitCause }
     /** A tower, Town Hall or fort shot a projectile from (x, y, z). A tower's canister blast has projectile -1 and comes with a 'canister' event (shooter and squad -1). */
     | { kind: 'structureShot'; building: number; projectile: number; weapon: string; x: number; y: number; z: number }
     /**

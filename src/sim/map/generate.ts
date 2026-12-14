@@ -1,15 +1,14 @@
 // Seeded map generation (docs/TECH.md sections 7 and 26.5). The same seed and options always give the
 // same map. With a `kind`, generateMap builds one of the 8 map types for 2 to 4 players (kinds/).
-// Generation 2 varies their layout, terrain scale and orientation; omitted/1 preserves old saves.
-// Without a kind (and at most
-// 2 players) it builds the classic milestone 1 river map (classic.ts), which the battle sandbox and the
+// Generation 2 varies layout, terrain scale and orientation. Generation 3 also varies strategic terrain.
+// Without a kind (and at most 2 players) it builds the classic river map (classic.ts), which the battle sandbox and the
 // milestone 1 to 4 tests use.
 
 import { MAX_PLAYERS, type MapKind } from '../../data/maps';
 import { generateClassic } from './classic';
 import type { MapGenInfo } from './info';
 import { generateKind } from './kinds/pipeline';
-import type { MapData } from './types';
+import type { MapData, MapGeneration } from './types';
 
 export { BRIDGE_WIDTH, SHALLOW_MAX, WATER_LEVEL } from './constants';
 export type {
@@ -32,8 +31,8 @@ export interface MapOptions {
   kind?: MapKind;
   /** Players with a start area (2 to MAX_PLAYERS), not counting the neutral side. */
   players?: number;
-  /** 1 keeps existing saves reproducible; 2 adds varied layouts and broader terrain. */
-  generation?: 1 | 2;
+  /** Missing in the oldest saves, which always replay with generation 1. */
+  generation?: MapGeneration;
 }
 
 export function generateMap(seed: number, options: MapOptions = {}): MapData {

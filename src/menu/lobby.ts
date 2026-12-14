@@ -6,6 +6,7 @@ import { MAP_KINDS, MAX_PLAYERS, type GameRules, type MapKind, type MapSize, typ
 import type { NationId } from '../data/nations';
 import { PLAYER_COLORS, type Difficulty, type PlayerInfo } from '../data/players';
 import type { GameOptions } from '../game/Game';
+import { CURRENT_MAP_GENERATION } from '../sim/map/types';
 
 export type MapChoice = MapKind | 'random';
 
@@ -31,6 +32,8 @@ export interface LobbyState {
   relicVictory: boolean;
   wonderVictory: boolean;
   seed: number;
+  /** Explicit seeds survive a trip through a match. Random ones only survive editing. */
+  keepSeed: boolean;
 }
 
 export const NATION_ORDER: readonly NationId[] = ['japan', 'egypt', 'england', 'rome'];
@@ -84,7 +87,7 @@ export function freeColor(state: LobbyState, except = -1): number {
 }
 
 /** The lobby the setup screen opens with: you (Japan, blue) against one Normal AI (Egypt, red). */
-export function defaultLobby(seed = randomSeed()): LobbyState {
+export function defaultLobby(seed?: number): LobbyState {
   const state: LobbyState = {
     map: 'nileValley',
     size: 'normal',
@@ -94,7 +97,8 @@ export function defaultLobby(seed = randomSeed()): LobbyState {
     resources: 'normal',
     relicVictory: false,
     wonderVictory: false,
-    seed: clampSeed(seed),
+    seed: seed === undefined ? randomSeed() : clampSeed(seed),
+    keepSeed: seed !== undefined,
   };
   setAiCount(state, 1);
   return state;
@@ -185,6 +189,13 @@ export function rerollSeed(current: number, random?: () => number): number {
   return next >= current ? next + 1 : next;
 }
 
+/** Prepare another skirmish without touching the options used by the current match or Rematch. */
+export function nextLobby(state: LobbyState): LobbyState {
+  const next = cloneLobby(state);
+  if (!next.keepSeed) next.seed = rerollSeed(state.seed);
+  return next;
+}
+
 /** Map kind for a choice: Random picks one from the seed (so a rematch gets the same map). */
 export function resolveMap(choice: MapChoice, seed: number): MapKind {
   if (choice !== 'random') return choice;
@@ -249,7 +260,7 @@ export function lobbyPlayers(state: LobbyState): PlayerInfo[] {
 
 /** GameOptions for a skirmish from the lobby. Call only when lobbyProblems is empty. */
 export function buildOptions(state: LobbyState, debug = false): GameOptions {
-  return { seed: clampSeed(state.seed), mapGeneration: 2, debug, mode: 'skirmish', rules: lobbyRules(state), players: lobbyPlayers(state) };
+  return { seed: clampSeed(state.seed), mapGeneration: CURRENT_MAP_GENERATION, debug, mode: 'skirmish', rules: lobbyRules(state), players: lobbyPlayers(state) };
 }
 
 /** A deep copy (the setup screen edits its own copy; a rematch keeps the options it started with). */

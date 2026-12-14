@@ -81,6 +81,7 @@ import { armiesOf, clearMarch, recOf, setPhase, type Brain } from '../state';
 import { addClose, addThreats, CLOSE, fightBack, holdFight, keepTargets, SELF_LEASH, stanceFor, stances } from './common';
 import type { Contact } from '../state';
 import { marchOpts, meetInLine, meetThreat } from './field';
+import { razeAfterEntry, torchGate } from './assaultParty';
 
 import { aliveMen, isHurt, poolHp } from '../../combat/health';
 /** Broken Town Hall state of the city being taken (scratch). */
@@ -1360,6 +1361,11 @@ export function conquerCity(c: Ctx, city: City | undefined, step: string): boole
     else c.squads[i - held] = sq;
   }
   c.squads.length -= held;
+  const b = c.b;
+  if (city && city.id === b.city && !city.ruined && !allied(c.world, c.owner, city.owner) && c.army.order.kind === 'siege' && committed(c) &&
+      (b.phase === 'assault' || b.phase === 'capture') && gapOf(c, cityInfo(c.world, c.owner, city))?.state === 'razed') {
+    razeAfterEntry(c, city, detached);
+  }
   const done = conquerThink(c, city, step);
   if (held > 0 || detached.length > 0) {
     c.squads.length = 0;
@@ -1405,6 +1411,14 @@ function conquerThink(c: Ctx, city: City | undefined, step: string): boolean {
   if (b.phase === 'stage' || b.phase === 'breach' || b.phase === 'assault') {
     rememberWallMen(c, o);
     rememberGarrison(c, o);
+    // A real breach starts the charge on the next decision, even if the archers are still
+    // deploying. Do not turn that charge back into a field battle at the gate.
+    if (c.army.order.kind === 'siege' && committed(c) && !b.storm && gapOf(c, o)?.state === 'razed') {
+      setPhase(b, 'assault', c.time);
+      b.storm = true;
+      b.stormAt = c.time;
+      b.towersAt = Number.NaN;
+    }
   }
   // Round 16b (guard): a town with no walls seen and a field force by it is a field battle first (openField).
   // Only a town known to be open: its Town Hall seen and no wall (an unseen town may be walled, and squads
@@ -1565,7 +1579,7 @@ function conquerThink(c: Ctx, city: City | undefined, step: string): boolean {
       // as part of the storm so a guard crossing the ring cannot reset it.
       if (!b.storm && !pressOnFoot(c) && clearField(c, o, name)) return false;
       // The way in is open: the general's rally before the storm (rally.ts), for the storm group.
-      if (!laddersUp(c) && stormRally(c, o)) return false;
+      if (!(b.storm && c.army.order.kind === 'siege' && committed(c)) && !laddersUp(c) && stormRally(c, o)) return false;
       beginFight();
       const reach = o.wallR + DEFENCE_MARGIN + 20;
       const enemy = addDefenders(c, o, reach, false);
@@ -2647,7 +2661,7 @@ function holdPursuit(c: Ctx, city: City): void {
   let back = false;
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
-    if (sq.retreating || siegeOf(sq).ladder !== null || (committed(c) && b.wallCommitted && detached.includes(sq))) continue;
+    if (sq.retreating || siegeOf(sq).ladder !== null || (committed(c) && (b.wallCommitted || c.army.order.kind === 'siege') && detached.includes(sq))) continue;
     if (isEngine(sq)) {
       // An engine's walk through the town goes round it too.
       if (sq.order.kind === 'move' && pathInside(o, sq)) engineTo(c, o, sq, sq.order.target.x, sq.order.target.z, sq.order.facing, false, true);
@@ -3242,6 +3256,8 @@ function breach(c: Ctx, o: CityInfo): void {
   // no engines first makes ladders (MAKE_LADDERS) and raises one at its piece (improvise).
   const gap = gapOf(c, o);
   workList.length = 0;
+  const siegeOrder = press && c.army.order.kind === 'siege';
+  const gateParty = siegeOrder && gap === null && gate !== null && filling === null ? torchGate(c, gate, detached) : 0;
   const engined = hasWallShooters(c);
   const engineless = !anyEngine(c);
   // Round 16b (siege3): ladder or sapping. An army with no engines at a wall that saps slowly (stone, brick,
@@ -3260,8 +3276,8 @@ function breach(c: Ctx, o: CityInfo): void {
     // outside (none once a way in is open: see the assault's wait).
     if (ladderPiece !== null) workList.push(ladderPiece);
     if (!press && !engined) overTowers(c, o, workList, true);
-    if (piece !== null && !workList.includes(piece)) workList.push(piece);
-    if (gate !== null && !workList.includes(gate)) workList.push(gate);
+    if (piece !== null && (!siegeOrder || piece !== gate) && !workList.includes(piece)) workList.push(piece);
+    if (!siegeOrder && gate !== null && !workList.includes(gate)) workList.push(gate);
     if (engined || press) overTowers(c, o, workList, false);
   } else if (!engined) {
     // Round 16b (siege3): a way in is open (a ladder, a sapped piece) but the towers would still cut the storm
@@ -3272,7 +3288,8 @@ function breach(c: Ctx, o: CityInfo): void {
   }
   guard = null;
   workOutside = gap !== null;
-  let hackers = work && !clearing && !settingUp && filling === null ? footWork(c, o, workList) : 0;
+  let hackers = gateParty;
+  if (work && !clearing && !settingUp && filling === null) hackers += footWork(c, o, workList);
   // If all the foot are gone, the remaining torch-capable archers or riders
   // can still finish the breach. Keep them out of the cover and patrol lines.
   const lastResort = press && engineless && !settingUp && gap === null && focus !== null && hackers === 0 && fillers === 0;
@@ -3321,6 +3338,7 @@ function breach(c: Ctx, o: CityInfo): void {
   } else withSquads(c, rest, () => waitAtStage(c, o, engined));
   if (o.pieces.length === 0) c.army.label = 'Finding a way in';
   else if (settingUp && bombTower === null) c.army.label = 'Deploying archers';
+  else if (gateParty > 0) c.army.label = 'Torching the gate';
   else if (press && siege === 0 && hackers === 0 && fillers === 0 && !c.members.some(isInfantry)) c.army.label = 'Needs infantry to capture';
   else if (siege === 0 && hackers === 0) c.army.label = fillers > 0 ? 'Filling the ditch' : engined ? 'Positioning artillery' : 'Needs siege engines';
   else if (siege === 0) c.army.label = making ? 'Making ladders' : laddersUp(c) ? 'Ladders up' : gap !== null ? towersLabel() : 'Sapping the wall';
@@ -4441,6 +4459,13 @@ function waitAtStage(c: Ctx, o: CityInfo, beat = false): void {
     // Nor one the brain did not send there this think (work called off: losses, an enemy by the piece).
     if (pushingRam(c, sq) || siegeOf(sq).ladder !== null || (wasTold(sq) && atStructure(c, sq)) || (fighting && rec.kind === 'attack') || busy.includes(sq)) continue;
     stanceFor(sq, 'hold');
+    // The archer setup line is farther back than the march. Hold advanced infantry in place
+    // during that brief wait instead of recalling them to camp.
+    if (committed(c) && c.b.phase === 'breach' && (roleOf(sq) === 'spear' || roleOf(sq) === 'melee') &&
+        dist(sq.anchor.x, sq.anchor.z, o.cx, o.cz) + COLUMN_GAP < dist(slotX[i]!, slotZ[i]!, o.cx, o.cz)) {
+      halt(c.world, c.st, sq);
+      continue;
+    }
     moveTo(c.world, c.st, sq, slotX[i]!, slotZ[i]!, f);
   }
 }

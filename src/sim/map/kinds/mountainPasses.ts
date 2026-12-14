@@ -13,7 +13,7 @@ import type { MapData } from '../types';
 import { buildArm, centreDist, inMapLength, midBand, PEAK_ANGLES, perPlayerPeaks, placeCount, placeRelics } from './common';
 import { NO_ROCKS, NO_SITES, NO_TREES, reserveCircle, reserveSegment, type Gen, type PassCut } from './gen';
 import { addBesideGold, addGoldMine } from './gold';
-import { angleGap, variedCorners, ringLayout } from './layout';
+import { angleGap, cornerLayout, variedCorners, ringLayout } from './layout';
 import type { KindDef } from './pipeline';
 import { forDisc, meanHeight } from './shape';
 import { addSite } from './sites';
@@ -40,12 +40,17 @@ function plan(g: Gen): string {
   g.treeScale = 1.1;
   g.profile = 'wall';
 
+  const crowded = g.geography !== null && g.players === 4 && g.size === 'small';
   let arms: number[];
   if (g.players === 3) {
     g.frames = ringLayout(g.width, g.depth, 0, side * 0.32 * g.landscape.radius);
     arms = [60 * DEG, Math.PI, 300 * DEG];
   } else if (g.players === 4) {
-    g.frames = variedCorners(g, 4, side * 0.2);
+    // The cross splits a small board into four tight valleys. Leave each player a strip
+    // between their home and the ridges for a second city.
+    g.frames = crowded
+      ? cornerLayout(g.width, g.depth, 4, side * 0.16 + g.landscape.insetX / 3, side * 0.16 + g.landscape.insetZ / 3)
+      : variedCorners(g, 4, side * 0.2);
     arms = [0, Math.PI / 2, Math.PI, Math.PI * 1.5];
   } else {
     g.frames = variedCorners(g, 2, side * 0.2);
@@ -57,7 +62,7 @@ function plan(g: Gen): string {
 
   // The high valley at the centre, with a ramp toward every player's side (midway between arms); room
   // for the gold mine and the landmark on its floor.
-  const radius = Math.max(39, Math.min(44, side * 0.065));
+  const radius = g.geography?.range(39, side < 600 ? 42 : 51) ?? Math.max(39, Math.min(44, side * 0.065));
   const sorted = arms.slice().sort((p, q) => p - q);
   const rampAngles: number[] = [];
   for (let k = 0; k < sorted.length; k++) {
@@ -78,11 +83,12 @@ function plan(g: Gen): string {
   };
 
   // Range arms: massif bands out from the valley ring, wobbling a little.
-  const halfW = g.rng.range(29, 34);
+  const halfW = crowded ? g.rng.range(24, 29) : g.rng.range(29, 34);
+  const bend = side * (g.geography?.range(0.012, crowded ? 0.022 : 0.036) ?? 0.02);
   g.arms = arms.map((a, k) => ({
     info: buildArm(g, a, {
       r0: radius,
-      amp: side * 0.02,
+      amp: bend,
       taper: 70,
       half: (u) => halfW + 2.5 * g.shapeN.noise(u * 7, k * 4.3),
       row: k * 3.9 + 1.1,
@@ -92,10 +98,15 @@ function plan(g: Gen): string {
   }));
 
   // Passes: every arm (on a cross too, so neighbours never walk round through the valley).
+  // A shared fraction keeps each pass at a similar distance from the high valley.
+  const fraction = g.geography?.range(0.43, 0.74) ?? 0.55;
+  // Arc length starts at the valley rim. Counting the radius again crowds passes against
+  // the map edge and can leave the short arms on small boards without a crossing.
+  const minArc = g.geography === null ? radius + HUB_RING + 70 : HUB_RING + 70;
   for (let k = 0; k < g.arms.length; k++) {
     const arm = g.arms[k]!;
     const len = inMapLength(g, arm.info, 40);
-    const at = Math.max(radius + HUB_RING + 70, Math.min(len - 70, len * 0.55));
+    const at = Math.max(minArc, Math.min(len - 70, len * fraction));
     if (at > len - 50) return 'arm too short for a pass';
     const p = riverPointAt(arm.info, at);
     const ax = -p.tz;

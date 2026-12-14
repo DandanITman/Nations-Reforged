@@ -1,4 +1,58 @@
-# Five new faction concepts
+# Five factions for the next skirmish
+
+These five gameplay pitches fit the current land maps and five playable ages. The units, ability names and age progressions are design ideas. Each would need historical and balance review before joining the playable roster.
+
+## Inca
+
+**A road can win you a second battle.** A storehouse along a connected road accepts food and timber from its nearest city. Send a runner to open the stores for an army marching past. The army can replenish once without stopping at a city. The stock is then gone until the next delivery.
+
+On Mountain Passes, the same stores can supply a push through the pass or a long trip around it. The opponent can see full shelves on the model and contest the road before the runner reaches them.
+
+- **Signature unit** · The chasqui carries one dispatch at a time. Losing the runner delays the order and leaves the stores intact.
+- **Age progression** · Start with a single roadside store. Later, hand a dispatch from one runner to another and choose the supply destination while the army is already moving.
+
+## Khmer
+
+**Give up a harvest to open a crossing.** The baray stores water over time. Its owner chooses whether to irrigate nearby farms or draw down a marked shallow crossing long enough for a formation to cross at full pace. A visible water gauge tells both players when the crossing will slow again. Units already in the shallows remain safe.
+
+On Twin Rivers, a second army could arrive from a direction the opponent discounted. Both sides can use the faster crossing. On dry maps the same reservoir supports farms or fills supply carts.
+
+- **Signature unit** · An elephant work crew moves slowly but can complete a reservoir or restore a damaged irrigation link without tying up an entire village.
+- **Age progression** · First manage one farm district. Later, link two reservoirs so a distant city can spend the water stored at home.
+
+## Aksum
+
+**Make a neutral town worth more standing.** Establish a trading quarter in a friendly city-state. Each successful visit from a caravan earns a choice of income now or credit toward a permanent market stall there. Only one foreign quarter fits in a town, and a rival can compete for the lease when it expires.
+
+On Lakelands, two rivals could spend half the match competing for the same lakeside town. If it falls, the quarter closes. On maps without a city-state, a second owned city can host a smaller market.
+
+- **Signature unit** · A merchant envoy travels with a caravan and can negotiate a renewal. Sending the envoy abroad closes its home stall until it returns.
+- **Age progression** · Begin with one leased stall. Later commission local escorts or fund road repairs from a mature quarter.
+
+## Haudenosaunee
+
+**Move the council to change which city leads.** A council meeting lets one town share its specialty across the confederacy. A farming town can send seed stock to help new farms start producing. A woodland town can open marked forest trails for allied foot squads. Only one agreement runs at a time.
+
+On Rolling Hills, a trail can connect two distant cities through the trees. Cutting down that forest for timber closes the shortcut, so the economy competes with the movement advantage. People on the trail remain visible to scouts.
+
+- **Signature unit** · A trail guide marks a route through connected, walkable woodland. The route cannot cross water, cliffs or walls.
+- **Age progression** · Start with a local route. Later councils can extend one agreement to an allied player, making the host city a consequential choice in a team game.
+
+## Venice
+
+**Hire the army you need for one campaign.** At the Arsenal, sign a company for a fixed term with a deposit and recurring wages. Hiring it reserves population immediately. A contract banner shows the remaining term to both players. Renew early, or let the company march home when its term ends.
+
+On Golden Basin, a cheap early contract could secure the centre. If the mine changes hands right before payday, the owner must choose between renewing the company and advancing an age. The opponent can gain time by refusing a battle.
+
+- **Signature unit** · A company captain brings a small, fixed mix of squads suited to escorting caravans, holding a district or joining a siege. Each contract occupies the same single slot.
+- **Age progression** · Begin with local guards. Later companies can include specialists already unlocked by the player's age. No contract grants early technology.
+
+**First prototype** · Try the Inca on Mountain Passes. Watch whether players change their route for a stocked storehouse and whether an opponent has enough warning to contest it. The road, supply and city systems already give both sides a reason to care about that decision.
+
+---
+
+<details>
+<summary>Earlier faction ideas for China, Persia, the Mongols, Greece and Mali</summary>
 
 These are gameplay proposals, not implemented factions or final balance specifications. They build on the current city, supply, caravan, squad, formation, and signature-building systems. The playable age range remains Ancient through Enlightenment, with no naval dependency.
 
@@ -71,3 +125,5 @@ Each faction needs a complete five-age roster. Age progressions below are themat
 5. **Mongols:** The largest engineering change. Packed buildings must preserve queues, ownership, damage, save/replay state, placement rules, and sensible AI decisions.
 
 Every prototype should receive a distinct silhouette and architecture set, readable ability indicators, and an AI plan before becoming selectable in skirmish. Numeric bonuses should follow playtests rather than define the faction's identity.
+
+</details>

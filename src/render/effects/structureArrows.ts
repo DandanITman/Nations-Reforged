@@ -14,6 +14,8 @@ interface Release {
   dx: number;
   dy: number;
   dz: number;
+  dirX: number;
+  dirZ: number;
 }
 
 const releases = new WeakMap<Projectile, Release>();
@@ -33,6 +35,7 @@ export function updateStructureArrows(world: World): void {
     const tx = f.x0 + f.vx0 * f.T, tz = f.z0 + f.vz0 * f.T;
     const c = Math.cos(b.rot), s = Math.sin(b.rot);
     let best = Infinity;
+    let hasFacing = false;
     let release: Release | null = null;
     for (let i = 0; i < ports.length; i += 5) {
       const lx = ports[i]!, ly = ports[i + 1]!, lz = ports[i + 2]!;
@@ -57,18 +60,24 @@ export function updateStructureArrows(world: World): void {
       const dx = tx - x, dz = tz - z;
       const d = Math.hypot(dx, dz);
       const facing = (dx * nx + dz * nz) / Math.max(1e-6, d * Math.hypot(nx, nz));
-      if (facing <= 0.05) continue;
+      // A very close miss can end inside the building. Still use a real opening in that case.
+      const faces = facing > 0.05;
+      if (hasFacing && !faces) continue;
       const score = d * d + 100 * (1 - facing) - y * 0.01;
-      if (score >= best) continue;
+      if (hasFacing === faces && score >= best) continue;
       best = score;
-      release = { flight: f, x, y, z, dx: x - f.x0, dy: y - f.y0, dz: z - f.z0 };
+      hasFacing = faces;
+      release = {
+        flight: f, x, y, z, dx: x - f.x0, dy: y - f.y0, dz: z - f.z0,
+        dirX: d > 1e-6 ? dx / d : 0, dirZ: d > 1e-6 ? dz / d : 0,
+      };
     }
     if (release) releases.set(p, release);
   }
 }
 
 /** The release effect uses exactly the same opening as the arrow. */
-export function structureArrowRelease(world: World, id: number): Readonly<{ x: number; y: number; z: number }> | undefined {
+export function structureArrowRelease(world: World, id: number): Readonly<Pick<Release, 'x' | 'y' | 'z' | 'dirX' | 'dirZ'>> | undefined {
   const p = world.projectiles.find((shot) => shot.id === id);
   return p ? releases.get(p) : undefined;
 }

@@ -5,6 +5,10 @@ import type { ObjectiveKind } from '../../data/objectives';
 import type { RareKind } from '../../data/rares';
 import type { NavGrid } from '../nav/NavGrid';
 
+/** The lobby, preview and new skirmishes must agree. An omitted version always means 1. */
+export const CURRENT_MAP_GENERATION = 3;
+export type MapGeneration = 1 | 2 | typeof CURRENT_MAP_GENERATION;
+
 export const TerrainKind = {
   Grass: 0,
   Dirt: 1,

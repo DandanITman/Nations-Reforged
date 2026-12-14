@@ -47,7 +47,7 @@ export const SIEGE_STROKE_SOUND: Readonly<Record<SiegeStroke, number>> = { stone
 const SIEGE_WORK_MAX = 10;
 
 export class CampaignAudio {
-  private orderSoundTick = -Infinity;
+  private orderCue: SoundCue | null = null;
   private readonly countdown = new CountdownWatch();
   private readonly sites: FieldworkScan;
   /** Ambient level factor for this frame's field work strokes. */
@@ -77,11 +77,8 @@ export class CampaignAudio {
     switch (e.kind) {
       case 'armyOrdered': {
         const c = armyCue(e, this.human);
-        // Send All produces one accepted event per army: one confirmation sound per tick.
-        if (c !== null && e.tick !== this.orderSoundTick) {
-          this.orderSoundTick = e.tick;
-          this.sink.ui(S[c.sound], c.weight);
-        }
+        // Send All fires once per army. On resume, a later order may also replace an earlier one.
+        if (c !== null) this.orderCue = c;
         return true;
       }
       case 'skillUsed':
@@ -155,6 +152,10 @@ export class CampaignAudio {
    * the countdown clock, coins over a running gold rush, and work at field defense sites nearby.
    */
   watch(t0: number, t1: number, lx: number, lz: number, height: number): void {
+    if (this.orderCue) {
+      this.sink.ui(S[this.orderCue.sound], this.orderCue.weight);
+      this.orderCue = null;
+    }
     const world = this.world;
     const tick = this.countdown.update(world.countdowns, t1);
     if (tick === 'tick') this.sink.ui(S.countTick, 1);

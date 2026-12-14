@@ -226,7 +226,8 @@ function keep(m: Mesher, s: Style, stone: RGB): void {
           m.box(u - 0.1, PAD_Y + 6.4, -0.02, u + 0.1, PAD_Y + 7.3, 0.04);
           m.box(u - 0.1, PAD_Y + 10.0, -0.02, u + 0.1, PAD_Y + 10.9, 0.04);
         }
-        m.arrowPort(u + (e >= 3 ? 0.18 : e === 2 ? 0.2 : 0), PAD_Y + (e >= 3 ? 10.6 : e === 2 ? 10.4 : 10.45), e >= 3 ? 0.11 : 0.06);
+        // Only the centre opening has a clear view past the projecting turrets and royal standards.
+        if (u === 0) m.arrowPort(e >= 3 ? 0.18 : e === 2 ? 0.2 : 0, PAD_Y + (e >= 3 ? 10.6 : e === 2 ? 10.4 : 10.45), e >= 3 ? 0.11 : 0.06);
       }
     });
   }

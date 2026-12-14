@@ -6,6 +6,7 @@
 
 import './ui/styles.css';
 import './menu/menu.css';
+import './menu/skirmish.css';
 import { App } from './game/App';
 import { buildOptions, defaultLobby, parseSeed, randomSeed } from './menu/lobby';
 import { loadSettings } from './settings/settings';
@@ -13,7 +14,7 @@ import { loadSettings } from './settings/settings';
 loadSettings();
 
 const params = new URLSearchParams(location.search);
-const seed = parseSeed(params.get('seed') ?? '') ?? randomSeed();
+const seed = parseSeed(params.get('seed') ?? '') ?? undefined;
 const debug = params.get('debug') === '1';
 const replayCheck = import.meta.env.DEV && params.get('replaycheck') === '1';
 
@@ -30,7 +31,7 @@ const host = (id: string): HTMLElement => {
 };
 
 const app = new App({ app: host('app'), ui: host('ui'), menu: host('menu') }, debug, { replayCheck, initialSeed: seed });
-if (params.get('battle') === '1') app.startGame({ seed, debug, mode: 'battle' });
+if (params.get('battle') === '1') app.startGame({ seed: seed ?? randomSeed(), debug, mode: 'battle' });
 else if (params.get('skirmish') === '1') app.startGame(buildOptions(defaultLobby(seed), debug));
 else app.showMenu();
 

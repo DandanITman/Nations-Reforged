@@ -64,7 +64,7 @@ function plan(g: Gen): string {
   g.regionSeeds.push(grove);
 
   // Small ponds at the same places beside every start, out on the plain.
-  const spots = localGrid([50, 70, 35, 90, 110, 20], [0.55, 0.7, 0.45, 0.82].map((k) => Math.max(130, d * k)));
+  const spots = localGrid(g, [50, 70, 35, 90, 110, 20], [0.55, 0.7, 0.45, 0.82].map((k) => Math.max(130, d * k)));
   for (let set = 0; set < POND_SETS; set++) {
     const r = g.rng.range(POND_MIN, POND_MAX);
     const pondFits = (p: Pt): boolean =>

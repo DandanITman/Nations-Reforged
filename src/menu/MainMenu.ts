@@ -9,7 +9,7 @@ import type { SaveSlot } from '../save';
 import { settings, updateSettings } from '../settings/settings';
 import { el, withIcon } from '../ui/dom';
 import LOGO_URL from '../assets/branding/nations-reforged-logo-web.webp?url';
-import { defaultLobby, type LobbyState } from './lobby';
+import { defaultLobby, nextLobby, type LobbyState } from './lobby';
 import { LoadList } from './LoadList';
 import { SettingsScreen } from './SettingsScreen';
 import { SkirmishSetup } from './SkirmishSetup';
@@ -117,6 +117,7 @@ export class MainMenu {
       return;
     }
     if (e.code !== 'Escape') return;
+    if (this.setup?.dismissOverlay()) return;
     // Escape steps back to the home page (the setup keeps its choices).
     if (this.setup !== null) this.lobby = this.setup.snapshot();
     if (this.view !== 'home') this.open('home');
@@ -136,7 +137,7 @@ export class MainMenu {
           this.open('home');
         },
         onStart: (options, state) => {
-          this.lobby = state;
+          this.lobby = nextLobby(state);
           this.onStart(options);
         },
       });

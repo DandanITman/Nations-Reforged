@@ -1,6 +1,7 @@
 // Which sounds army, general, field work and alarm events make (docs/TECH.md section 24.7). Pure
 // TypeScript; cues are built once, so looking one up never allocates.
 
+import { isAttackOrder } from '../data/armies';
 import type { FieldworkKind } from '../data/fieldworks';
 import { worksMaterialOf } from '../render/effects/fieldSites';
 import type { DeathCause, MeleeResult, RangedResult, SimEvent, StructureHitCause } from '../sim/types';
@@ -45,8 +46,7 @@ export function armyCue(e: SimEvent, human: number): SoundCue | null {
   switch (e.kind) {
     case 'armyOrdered':
       if (e.owner !== human || e.command === undefined) return null;
-      return ['conquer', 'chainConquest', 'siege', 'attackRegion', 'raid'].includes(e.order) || (e.command.kind === 'frontLine' && e.command.push)
-        ? ATTACK_ORDER : OTHER_ORDER;
+      return isAttackOrder(e.command) ? ATTACK_ORDER : OTHER_ORDER;
     case 'bell':
       if (e.owner !== human) return e.on ? SEEN_BELL : null;
       return e.on ? OWN_BELL : OWN_RELEASE;

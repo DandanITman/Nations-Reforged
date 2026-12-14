@@ -44,8 +44,10 @@ function plan(g: Gen): string {
 
   let band: Band;
   if (g.players === 3) {
+    // The two corner players lose building room on two edges instead of one.
+    const margin = g.geography === null ? 80 : 89;
     const inset = Math.max(80, side * 0.155);
-    g.frames = triangleLayout(g.width, g.depth, Math.max(80, inset + g.landscape.insetZ), Math.max(80, inset + g.landscape.insetX));
+    g.frames = triangleLayout(g.width, g.depth, Math.max(80, inset + g.landscape.insetZ), Math.max(margin, inset + g.landscape.insetX));
     const zm = (g.frames[0]!.z + g.frames[1]!.z) / 2;
     band = { ox: g.cx, oz: zm, ux: 1, uz: 0, nx: 0, nz: 1 };
   } else if (g.players === 4) {
@@ -72,8 +74,14 @@ function plan(g: Gen): string {
   let across = Infinity;
   for (const f of g.frames) across = Math.min(across, Math.abs((f.x - band.ox) * band.nx + (f.z - band.oz) * band.nz));
   const cityR = side < 600 ? 27 : 32;
-  const minOff = cityR + 12 + 6 + HALF_MID + 2 + AMP;
-  const off = Math.min(side * 0.19, across - START_TO_RIVER - AMP);
+  // Spend the spare width on more pronounced bends or a broader, open central band.
+  // The mirrored channels must always leave land for both cities and the starting kits.
+  const cityClear = cityR + 12 + 6 + HALF_MID + 2;
+  const room = across - START_TO_RIVER;
+  const amp = g.geography === null ? AMP : Math.max(4, Math.min((room - cityClear) / 2, g.geography.range(6, 24)));
+  const minOff = cityClear + amp;
+  const target = g.geography === null ? side * 0.19 : Math.max(minOff, side * g.geography.range(0.135, 0.21));
+  const off = Math.min(target, room - amp);
   if (off < minOff) return `rivers too close (${off.toFixed(0)} < ${minOff.toFixed(0)})`;
 
   // River A on the minus side; river B its mirror image across the centre line.
@@ -89,7 +97,7 @@ function plan(g: Gen): string {
   for (let i = 0; i < count; i++) {
     const u = i / (count - 1);
     const along = -reach + u * reach * 2;
-    const lat = -off + AMP * Math.sin(Math.PI * 2 * (f1 * u + ph1)) + 3 * g.riverN.noise(u * 6, 2.5);
+    const lat = -off + amp * Math.sin(Math.PI * 2 * (f1 * u + ph1)) + 3 * g.riverN.noise(u * 6, 2.5);
     const px = band.ox + band.ux * along;
     const pz = band.oz + band.uz * along;
     ax[i] = px + band.nx * lat;
@@ -102,7 +110,8 @@ function plan(g: Gen): string {
   g.rivers = rivers.map((info): RiverFeature => ({ info, field: null, valley: 40, depth: 2.2, fords: [] }));
 
   // 3 fords per river at the same places along both; away from the starts' fronts on 4 player maps.
-  const fracs = g.players === 4 ? [0.32, 0.5, 0.68] : [0.2, 0.5, 0.8];
+  const flank = g.players === 4 ? g.geography?.range(0.24, 0.32) : g.geography?.range(0.13, 0.28);
+  const fracs = flank === undefined ? (g.players === 4 ? [0.32, 0.5, 0.68] : [0.2, 0.5, 0.8]) : [flank, 0.5, 1 - flank];
   const jit = fracs.map(() => g.rng.range(-0.03, 0.03));
   g.rivers.forEach((r, k) => {
     const { lo, hi } = inMapSpan(g, r.info, 60);

@@ -15,6 +15,7 @@ import {
   lobbyProblems,
   lobbyRules,
   MAX_AIS,
+  nextLobby,
   parseSeed,
   randomSeed,
   rerollSeed,
@@ -34,6 +35,19 @@ afterEach(() => {
 });
 
 describe('lobby defaults', () => {
+  it('rerolls between skirmishes without changing the last match, and honours pinned seeds including zero', () => {
+    const lobby = defaultLobby();
+    const match = buildOptions(lobby);
+    const next = nextLobby(lobby);
+    expect(next.seed).not.toBe(match.seed);
+    expect(buildOptions(lobby)).toEqual(match);
+    expect(next.players).toEqual(lobby.players);
+    expect(next.players[0]).not.toBe(lobby.players[0]);
+    expect(nextLobby(defaultLobby(0)).seed).toBe(0);
+    lobby.keepSeed = true;
+    expect(nextLobby(lobby).seed).toBe(match.seed);
+  });
+
   it('starts valid: you against one Normal AI, default rules', () => {
     const s = defaultLobby();
     expect(lobbyProblems(s)).toEqual([]);
@@ -245,7 +259,7 @@ describe('lobby options', () => {
     const o = buildOptions(s, true);
     expect(o.mode).toBe('skirmish');
     expect(o.seed).toBe(4242);
-    expect(o.mapGeneration).toBe(2);
+    expect(o.mapGeneration).toBe(3);
     expect(o.debug).toBe(true);
     expect(o.players).toHaveLength(4);
     o.players!.forEach((p, i) => expect(p.id).toBe(i));

@@ -6,10 +6,10 @@ import type { GameOptions } from '../../src/game/Game';
 import { checkReplay, checkSnapshot } from '../../src/save/check';
 import { generateMapWithInfo } from '../../src/sim/map/generate';
 import { terrainAt } from '../../src/sim/map/heightfield';
-import { TerrainKind } from '../../src/sim/map/types';
+import { CURRENT_MAP_GENERATION, TerrainKind } from '../../src/sim/map/types';
 import type { MapData } from '../../src/sim/map/types';
 import { floodFill } from '../../src/sim/nav/connectivity';
-import { roomGrid, roomShare } from './mapRoom';
+import { crossingWidths, expansions, goodSites, roomGrid, roomShare } from './mapRoom';
 
 function fingerprint(map: MapData): string {
   const { nav, heights, kinds, ...data } = map;
@@ -27,12 +27,25 @@ const LEGACY = {
   desert: '0ceb65095ecd28850761f2405d0c321d636283d0ff71d981542da0df5e8f5941',
 };
 
-it('keeps unversioned legacy maps unchanged for existing saves', () => {
-  for (const kind of MAP_KINDS) {
-    const { map } = generateMapWithInfo(1337, { kind, width: 520, depth: 520, players: 2 });
-    expect(fingerprint(map), kind).toBe(LEGACY[kind]);
-  }
-}, 60000);
+const VERSION_2 = {
+  nileValley: '5b5c0346b4baae9052fed9b6f48763442d5ec1d51ff5fac3c5fb0d7a5d461814',
+  mountainPasses: 'cdafa2fb20147887390028d4120918c81021f61f91049f9af0f24a14eef7dcd7',
+  goldenBasin: '0dd964f94e74e25510cc1aaa1043d95a08d3d4e736136223024cb188829ecb0c',
+  twinRivers: '4a2cf5235d929b952fdfc0c467bdcce00d64d33290cebaf430f5dfb2684ffb57',
+  openPlains: 'b525a4a7bfe214b43b2c8c0d9690152bf759f629fb3b6c0b483f9274b5a2adf1',
+  rollingHills: '4805d43f7acfa02f8cb1b0e51077fc36b913410103875ff14c0c4220fd217052',
+  lakelands: '21f6aa2693ce23865ff348d57bbe845ae438f326a09cc511c5854a7d12d1d450',
+  desert: '879cdcf50c3613860d6ed617a6c426453ef3dff7659d419f22aed11660ee1e90',
+};
+
+for (const [generation, expected] of [[undefined, LEGACY], [2, VERSION_2]] as const) {
+  it(`keeps generation ${generation ?? 1} maps unchanged for existing saves`, () => {
+    for (const kind of MAP_KINDS) {
+      const { map } = generateMapWithInfo(1337, { kind, width: 520, depth: 520, players: 2, generation });
+      expect(fingerprint(map), kind).toBe(expected[kind]);
+    }
+  }, 60000);
+}
 
 describe('varied battlefields', () => {
   for (const kind of MAP_KINDS) {
@@ -40,7 +53,7 @@ describe('varied battlefields', () => {
       for (const [size, side] of Object.entries(MAP_SIDE)) {
         for (const players of [2, 3, 4]) {
           const seed = [0, 424242, 4294967295][players - 2]!;
-          const { map, info } = generateMapWithInfo(seed, { kind, width: side, depth: side, players, generation: 2 });
+          const { map, info } = generateMapWithInfo(seed, { kind, width: side, depth: side, players, generation: CURRENT_MAP_GENERATION });
           const label = `${kind} ${size} ${players}p seed ${seed}`;
           expect(info.attempt, `${label}: ${info.rerolls.join(', ')}`).toBeLessThan(4);
           const mark = new Uint8Array(map.nav.speed.length);
@@ -49,6 +62,7 @@ describe('varied battlefields', () => {
           expect(reached, label).toBe(map.nav.speed.reduce((n, v) => n + (v > 0 ? 1 : 0), 0));
           const reachable = (x: number, z: number): boolean => mark[map.nav.index(map.nav.cellX(x), map.nav.cellZ(z))] === 1;
           const room = roomGrid(map);
+          const sites = goodSites(map, room);
           const shares: number[] = [];
           for (const [p, start] of map.starts.entries()) {
             expect(reachable(start.x, start.z), label).toBe(true);
@@ -57,6 +71,7 @@ describe('varied battlefields', () => {
             const share = roomShare(room, start.x, start.z, 90);
             shares.push(share);
             expect(share, label).toBeGreaterThan(0.6);
+            expect(expansions(map, sites, p).length, label).toBeGreaterThanOrEqual(size === 'small' ? 1 : 2);
             const kit = info.starts[p]!;
             expect([kit.x, kit.z], label).toEqual([start.x, start.z]);
             expect(reachable(kit.woodcutter.x, kit.woodcutter.z), label).toBe(true);
@@ -66,6 +81,10 @@ describe('varied battlefields', () => {
             }
           }
           expect(Math.max(...shares) / Math.min(...shares), label).toBeLessThan(1.15);
+          for (const c of crossingWidths(map, info)) {
+            const min = c.kind === 'islandFord' ? 24 : c.kind === 'ford' ? 28 : 30;
+            expect(c.width, `${label} ${c.kind}`).toBeGreaterThanOrEqual(min);
+          }
           for (const d of map.deposits) expect(reachable(d.x, d.z), `${label} ${d.kind}`).toBe(true);
           for (const s of map.sites) if (s.kind !== 'dam') expect(reachable(s.x, s.z), `${label} ${s.kind}`).toBe(true);
           for (const c of info.crossings) {
@@ -83,8 +102,13 @@ describe('varied battlefields', () => {
   }
 
   it('varies actual starting geometry and terrain, and repeats a given seed exactly', () => {
-    const options = { kind: 'nileValley' as const, width: 640, depth: 640, players: 2, generation: 2 as const };
-    const maps = [1, 2, 3, 4].map((seed) => generateMapWithInfo(seed, options).map);
+    const options = { kind: 'nileValley', width: 640, depth: 640, players: 2, generation: CURRENT_MAP_GENERATION } as const;
+    const results = [1, 2, 3, 4].map((seed) => generateMapWithInfo(seed, options));
+    const maps = results.map(({ map }) => map);
+    const radii = results.map(({ info }) => Math.round(info.island!.radius));
+    const fords = results.map(({ info }) => Math.round(info.crossings[0]!.s));
+    expect(new Set(radii).size).toBeGreaterThan(2);
+    expect(Math.max(...fords) - Math.min(...fords)).toBeGreaterThan(20);
     const starts = maps.map((m) => JSON.stringify(m.starts));
     const spacing = maps.map((m) => Math.round(Math.hypot(m.starts[1]!.x - m.starts[0]!.x, m.starts[1]!.z - m.starts[0]!.z)));
     expect(new Set(starts).size).toBe(4);
@@ -92,8 +116,18 @@ describe('varied battlefields', () => {
     expect(fingerprint(generateMapWithInfo(1, options).map)).toBe(fingerprint(maps[0]!));
   }, 60000);
 
+  it('leaves the corner players room to build on a tight three-way river map', () => {
+    const { map, info } = generateMapWithInfo(2, {
+      kind: 'twinRivers', width: 520, depth: 520, players: 3, generation: CURRENT_MAP_GENERATION,
+    });
+    expect(info.crossings).toHaveLength(6);
+    const room = roomGrid(map);
+    const shares = map.starts.map((s) => roomShare(room, s.x, s.z, 90));
+    expect(Math.max(...shares) / Math.min(...shares)).toBeLessThan(1.15);
+  });
+
   it('preserves generation selection through a save replay, including old options without it', () => {
-    for (const generation of [undefined, 2] as const) {
+    for (const generation of [undefined, 2, CURRENT_MAP_GENERATION] as const) {
       const options: GameOptions = { seed: 73, mode: 'skirmish', debug: false, rules: { ...DEFAULT_RULES, size: 'small' }, mapGeneration: generation };
       const { world } = createMatch(options);
       for (let tick = 0; tick < 80; tick++) world.step();
@@ -105,7 +139,7 @@ describe('varied battlefields', () => {
 
   it('retains requested dimensions when a rectangular map changes orientation', () => {
     for (const seed of [1, 2, 3, 4]) {
-      const { map } = generateMapWithInfo(seed, { kind: 'openPlains', width: 640, depth: 520, players: 2, generation: 2 });
+      const { map } = generateMapWithInfo(seed, { kind: 'openPlains', width: 640, depth: 520, players: 2, generation: CURRENT_MAP_GENERATION });
       expect([map.width, map.depth]).toEqual([640, 520]);
       expect([map.hw, map.hd]).toEqual([161, 131]);
       expect([map.nav.cols, map.nav.rows]).toEqual([320, 260]);
