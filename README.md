@@ -14,9 +14,9 @@ Nations Reforged is a free, open-source 3D historical real-time strategy game. B
 
 A minute of city building, marching armies and battles for the gates.
 
-https://github.com/user-attachments/assets/3e72410c-fc99-4e17-8433-fdf1888c3e08
+**[▶ Watch the trailer](https://dandanitman.github.io/Nations-Reforged/trailer.html)** · 67 seconds · 720p · 8.9 MB
 
-[Open the trailer](https://github.com/user-attachments/assets/3e72410c-fc99-4e17-8433-fdf1888c3e08) · 67 seconds · 720p · 8.9 MB
+The trailer opens in a browser video player. No sign-in required.
 
 ## Build a city worth defending
 
