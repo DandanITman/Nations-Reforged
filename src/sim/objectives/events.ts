@@ -35,7 +35,7 @@ function raidTargets(world: World, st: ObjState): number[] {
 }
 
 /** Where a raid on `player` goes: the outlying city farthest from their capital, else the capital's farms. */
-function raidPoint(world: World, player: number): { x: number; z: number } | null {
+function raidPoint(world: World, player: number): { x: number; z: number; city: number } | null {
   const ps = world.player(player);
   const capital = world.getCity(ps.capital);
   let best: City | undefined;
@@ -48,7 +48,7 @@ function raidPoint(world: World, player: number): { x: number; z: number } | nul
       best = c;
     }
   }
-  if (best !== undefined) return { x: best.x, z: best.z };
+  if (best !== undefined) return { x: best.x, z: best.z, city: best.id };
   const home = capital ?? world.cities.find((c) => c.owner === player && !c.ruined);
   if (home === undefined) return null;
   // The capital's fields: their middle, or the city itself when it has none yet.
@@ -61,7 +61,7 @@ function raidPoint(world: World, player: number): { x: number; z: number } | nul
     sz += b.z;
     n++;
   }
-  return n > 0 ? { x: sx / n, z: sz / n } : { x: home.x, z: home.z };
+  return { x: n > 0 ? sx / n : home.x, z: n > 0 ? sz / n : home.z, city: home.id };
 }
 
 /** Pick a player (the leader weighted up) and announce a wave on them. */
@@ -91,7 +91,7 @@ function scheduleRaid(world: World, st: ObjState): void {
   const at = raidPoint(world, player);
   if (at === null) return;
   const age = Math.max(1, Math.min(world.player(player).age, world.rules.lastAge, LAST_AGE));
-  announceRaid(world, st, player, -1, at.x, at.z, age, RAIDERS.squads[age] ?? 2);
+  announceRaid(world, st, player, -1, at, age, RAIDERS.squads[age] ?? 2);
 }
 
 /** The main gold mine objective, or undefined. */

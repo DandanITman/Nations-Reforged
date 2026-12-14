@@ -263,6 +263,10 @@ export function questRaid(world: World, o: Objective): MapEvent | null {
   for (let i = 0; i < events.length; i++) {
     const e = events[i]!;
     if (e.kind !== 'raiders' || e.state === 'over' || !isNeutralSide(world, e.target)) continue;
+    if (e.raid) {
+      if (e.raid.city === o.city) return e;
+      continue;
+    }
     const dx = e.x - o.x;
     const dz = e.z - o.z;
     if (dx * dx + dz * dz <= QUEST_RAID_REACH * QUEST_RAID_REACH) return e;
@@ -278,9 +282,10 @@ export function questText(world: World, o: Objective, viewer: number): string {
   }
   const raid = questRaid(world, o);
   if (raid !== null) {
+    const who = raidWarning(world, raid, viewer)?.title ?? 'Raiders';
     return raid.state === 'announced'
-      ? `Raiders march on it in ${clockText(raid.startAt - world.time)}`
-      : 'Raiders attack it now. Hold its square';
+      ? `${who} march on it in ${clockText(raid.startAt - world.time)}`
+      : `${who} attack it now. Hold its square`;
   }
   if (o.timer > 0) return `No raid now. Next quest in ${clockText(o.timer)}`;
   return 'Raiders may march on it at any time';
@@ -464,6 +469,23 @@ export function countdownBanner(world: World, c: VictoryCountdown, viewer: numbe
   };
 }
 
+const BEARINGS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+
+/** Fixed, public warning for the defender or a discovered city-state. Never consult unseen squad positions. */
+export function raidWarning(world: World, e: MapEvent, viewer: number) {
+  if (e.kind !== 'raiders' || e.state === 'over' || !e.raid) return null;
+  const quest = isNeutralSide(world, e.target);
+  if (!quest && e.target !== viewer) return null;
+  const city = world.getCity(e.raid.city);
+  if (!city || city.ruined || city.owner !== e.target) return null;
+  if (quest && viewer >= 0 && !world.vision.explored(viewer, city.x, city.z)) return null;
+  const { fromX, fromZ } = e.raid;
+  // North is up on the minimap. Measure from the defending city towards the entry point.
+  const octant = Math.round(Math.atan2(fromX - city.x, city.z - fromZ) * 4 / Math.PI);
+  const title = fromX === city.x && fromZ === city.z ? 'Raiders nearby' : `Raiders from the ${BEARINGS[(octant + 8) % 8]}`;
+  return { city, fromX, fromZ, quest, title };
+}
+
 /** An announced or running map event (GDD 12.3), or null once it is over. */
 export function eventBanner(world: World, e: MapEvent, viewer: number): BannerView | null {
   if (e.state === 'over') return null;
@@ -472,6 +494,20 @@ export function eventBanner(world: World, e: MapEvent, viewer: number): BannerVi
   const announced = e.state === 'announced';
   const startIn = clockText(e.startAt - world.time);
   if (e.kind === 'raiders') {
+    const warning = raidWarning(world, e, viewer);
+    if (warning) {
+      const { city, quest, title } = warning;
+      const left = clockText(e.startAt + RAIDERS.stay - world.time);
+      const timing = announced ? `Raid in ${startIn}` : quest ? 'Under attack' : `${left} left`;
+      return {
+        tone: quest ? 'warn' : 'bad',
+        title,
+        text: `Defend ${city.name} · ${timing}`,
+        hint: quest ? 'Hold the city-state square to win it over.' : 'The target glows yellow on the minimap. Ring the town bell to shelter citizens.',
+        x: city.x,
+        z: city.z,
+      };
+    }
     if (e.target < 0 || isNeutralSide(world, e.target)) {
       return {
         tone: 'warn',

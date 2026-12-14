@@ -37,19 +37,26 @@ export function snapPlacement(
   rot: number,
   variant?: string,
   reach = SNAP_REACH,
+  // Hand placement keeps the requested rotation and grid even at the edge of a gap.
+  grid = 0,
 ): SnapSpot | null {
   const quarter = rot + Math.PI / 2;
-  if (fits(world, owner, type, x, z, quarter, variant)) return { x, z, rot: quarter };
+  if (!grid && fits(world, owner, type, x, z, quarter, variant)) return { x, z, rot: quarter };
   for (let r = SNAP_STEP; r <= reach + 1e-6; r += SNAP_STEP) {
     const n = Math.max(6, Math.ceil((2 * Math.PI * r) / SNAP_STEP));
     for (let i = 0; i < n; i++) {
       // 0, +1, -1, +2, -2 ... steps round the ring from straight ahead.
       const k = ((i + 1) >> 1) * (i & 1 ? 1 : -1);
       const a = rot + (k * 2 * Math.PI) / n;
-      const px = x + Math.sin(a) * r;
-      const pz = z + Math.cos(a) * r;
+      let px = x + Math.sin(a) * r;
+      let pz = z + Math.cos(a) * r;
+      if (grid) {
+        px = Math.round(px / grid) * grid;
+        pz = Math.round(pz / grid) * grid;
+        if (Math.hypot(px - x, pz - z) > reach) continue;
+      }
       if (fits(world, owner, type, px, pz, rot, variant)) return { x: px, z: pz, rot };
-      if (fits(world, owner, type, px, pz, quarter, variant)) return { x: px, z: pz, rot: quarter };
+      if (!grid && fits(world, owner, type, px, pz, quarter, variant)) return { x: px, z: pz, rot: quarter };
     }
   }
   return null;

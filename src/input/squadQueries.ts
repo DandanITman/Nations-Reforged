@@ -122,8 +122,13 @@ function pickNearest(
     for (const so of sq.soldiers) {
       if (!so.alive || !projectSoldier(world, proj, so, alpha)) continue;
       const dx = proj.sx - px;
+      if (Math.abs(dx) >= radius) continue;
       const dy = proj.sy - py;
-      const d2 = dx * dx + dy * dy;
+      // At close zoom a mounted rider's head can be dozens of pixels above the horse.
+      // Measure to the body, retaining a small centre bias to break overlaps in crowds.
+      const height = dy > 0 && sq.type.mount !== 'none' ? 1.75 : 0.8;
+      const beyond = Math.max(0, Math.abs(dy) - height * proj.verticalScale());
+      const d2 = dx * dx + beyond * beyond + dy * dy * 0.005;
       if (d2 < bestD2) {
         bestD2 = d2;
         best = sq;

@@ -158,6 +158,22 @@ describe('milestone 7 cards', () => {
     expect(noteFor(w, ev({ kind: 'buildingDone', building: own.id, owner: 0 }), 0)).toBeNull();
   });
 
+  it('names the city, bearing and countdown and jumps to the settlement on both raid alerts', () => {
+    const w = world();
+    const home = city(w, 0, 'Edo', 80, 100, true);
+    const common = { eventKind: 'raiders', target: 0, event: 4, x: 55, z: 60 } as const;
+    w.mapEvents.push({
+      id: common.event, kind: 'raiders', target: 0, x: common.x, z: common.z, announceAt: 0, startAt: 45,
+      state: 'announced', raid: { city: home.id, fromX: 290, fromZ: 100 },
+    });
+    const note = createNote(noteFor(w, ev({ kind: 'eventAnnounced', ...common, startAt: 45 }), 0)!);
+    expect(note).toMatchObject({ x: home.x, z: home.z });
+    expect(countdownNoteText(note, 15)).toBe('Raiders from the east march on Edo in 0:30');
+    w.mapEvents[0]!.state = 'active';
+    mergeNote(note, noteFor(w, ev({ kind: 'eventStarted', ...common }), 0)!);
+    expect(note).toMatchObject({ x: home.x, z: home.z, text: 'Raiders from the east attack Edo!' });
+  });
+
   it('count raiders down with the place, then merge the start into the same card', () => {
     const w = world();
     const spec = noteFor(w, ev({ kind: 'eventAnnounced', event: 4, eventKind: 'raiders', target: 0, startAt: 45, x: 55, z: 60 }), 0)!;

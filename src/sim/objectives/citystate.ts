@@ -415,7 +415,8 @@ export function stepQuest(world: World, st: ObjState, rec: ObjRec, dt: number): 
   if (rec.questEvent < 0) {
     o.timer = Math.max(0, o.timer - dt);
     if (o.timer > 0) return;
-    const raid = announceRaid(world, st, -1, o.id, sq0.x, sq0.z, topAge(world, st.neutral), QUEST.raiderSquads);
+    const at = { x: sq0.x, z: sq0.z, city: city.id };
+    const raid = announceRaid(world, st, -1, o.id, at, topAge(world, st.neutral), QUEST.raiderSquads);
     if (raid === null) {
       o.timer = QUEST.cooldown;
       return;

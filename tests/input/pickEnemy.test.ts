@@ -30,6 +30,22 @@ function screenOf(world: World, proj: ScreenProjector, so: Soldier): [number, nu
 }
 
 describe('pickEnemySquad', () => {
+  it('selects a close-up rider by the head and still respects visibility and sideways misses', () => {
+    const { world, proj } = setup();
+    const rider = world.spawnSquad(0, 'jp_mounted_samurai', { x: 100, z: 75 }, 0);
+    const pos = rider.soldiers[0]!.pos;
+    const camera = new THREE.PerspectiveCamera(45, W / H, 0.5, 2000);
+    camera.position.set(pos.x, 9, pos.z - 12);
+    camera.lookAt(pos.x, 0, pos.z);
+    camera.updateMatrixWorld();
+    proj.begin(camera, W, H);
+    proj.project(pos.x, world.surfaceY(pos.x, pos.z) + 2.4, pos.z);
+    const x = proj.sx, y = proj.sy;
+    expect(pickSquad(world, proj, 1, x, y, 23, 0)).toBe(rider);
+    expect(pickSquad(world, proj, 1, x, y, 23, 0, s => s !== rider)).toBeNull();
+    expect(pickSquad(world, proj, 1, x + 500, y, 23, 0)).toBeNull();
+  });
+
   it('picks the enemy under the cursor', () => {
     const { world, enemy, proj } = setup();
     const [x, y] = screenOf(world, proj, enemy.soldiers[3]!);

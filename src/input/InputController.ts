@@ -87,13 +87,14 @@ export interface InputDeps {
 }
 
 /** Left button travel (px) before a press becomes a box drag. */
-const BOX_DRAG_PX = 6;
+const BOX_DRAG_PX = 8;
 /** Right button travel (px) before a press becomes a facing drag. */
 const ORDER_DRAG_PX = 8;
-/** Click pick radius around a projected soldier (px). */
-const PICK_PX = 14;
+/** Keep a direct hit on a building easy, with extra tolerance for a unit on open ground. */
+const DIRECT_PX = 14;
+const PICK_PX = 23;
 /** Pick radius around a squad centre when strategic icons show (px). */
-const ICON_PICK_PX = 22;
+const ICON_PICK_PX = 26;
 /** Right-click attack pick radius around a projected enemy soldier (px): wider than selection, so a near miss attacks. */
 const ATTACK_PICK_PX = 28;
 /** Right-click attack pick radius around an enemy squad badge when strategic icons show (px). */
@@ -146,6 +147,7 @@ export class InputController {
   private viewH = 1;
 
   private leftDown = false;
+  private pressedUnit = -1;
   private leftIgnored = false;
   private leftDrag = false;
   private leftX0 = 0;
@@ -471,6 +473,8 @@ export class InputController {
       if (this.trapPlacement.place() && !shift) this.deps.selection.ui.setPlacingTrap(null);
       return;
     }
+    // A key turn or a quick click can arrive between animation frames.
+    this.updatePlacement(0);
     if (!this.placement.place(shift)) return;
     if (!shift && !this.placement.keepsPlacing()) this.deps.selection.ui.setPlacing(null);
   }
@@ -612,6 +616,8 @@ export class InputController {
     // While placing, the left button places (on release) and never starts a box.
     this.leftPlacing = !this.leftIgnored && this.placing;
     if (this.leftPlacing) this.leftIgnored = true;
+    // Resolve a moving target at press time. A subsequent box drag discards this pick.
+    this.pressedUnit = this.leftIgnored ? -1 : (this.unitUnderPointer()?.id ?? -1);
   }
 
   private leftRelease(shift: boolean): void {
@@ -650,11 +656,20 @@ export class InputController {
     else this.clickSelect(shift);
   }
 
-  private clickSelect(shift: boolean): void {
-    const { world, selection, humanPlayer, camera } = this.deps;
+  private unitUnderPointer(): Squad | null {
+    const { world, camera } = this.deps;
     this.beginProjection();
     const iconR = camera.strategicT > 0.5 ? ICON_PICK_PX : 0;
-    const sq = pickSquad(world, this.proj, this.alpha, this.px, this.py, PICK_PX, iconR, this.selectable);
+    const radius = !iconR && this.buildingAt(this.px, this.py, true) ? DIRECT_PX : PICK_PX;
+    return pickSquad(world, this.proj, this.alpha, this.px, this.py, radius, iconR, this.selectable);
+  }
+
+  private clickSelect(shift: boolean): void {
+    const { world, selection, humanPlayer } = this.deps;
+    this.beginProjection();
+    const pressed = this.pressedUnit >= 0 ? world.getSquad(this.pressedUnit) : null;
+    const sq = pressed && !pressed.destroyed && pressed.soldiers.some(s => s.alive) && this.selectable(pressed)
+      ? pressed : this.unitUnderPointer();
     const t = performance.now();
     if (!sq) {
       this.lastClickSquad = -1;
@@ -1625,7 +1640,7 @@ export class InputController {
     const strategic = camera.strategicT > 0.5;
     const near = pickEnemySquad(world, this.proj, this.alpha, x, y, ATTACK_PICK_PX, strategic ? ATTACK_ICON_PX : 0, humanPlayer, this.attackable);
     if (!near) return -1;
-    const exact = pickEnemySquad(world, this.proj, this.alpha, x, y, PICK_PX, strategic ? ICON_PICK_PX : 0, humanPlayer, this.attackable);
+    const exact = pickEnemySquad(world, this.proj, this.alpha, x, y, DIRECT_PX, strategic ? ICON_PICK_PX : 0, humanPlayer, this.attackable);
     if (exact) return exact.id;
     const b = this.buildingAt(x, y);
     return b && this.buildingCursor(own, b) !== '' ? -1 : near.id;

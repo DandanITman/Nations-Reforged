@@ -16,9 +16,8 @@ import {
 import {
   buildCost,
   cityCount,
-  defaultFacing,
+  GRID_FACING,
   everyCityHas,
-  faceToward,
   freeSlotCount,
   nearestFreeSlot,
   nearHallSite,
@@ -33,6 +32,7 @@ import { World } from '../../src/sim/World';
 import { buildBlockReason } from '../../src/ui/BuildMenu';
 import { lineUpgradeOf, queueKeyOf, unlockAge } from '../../src/ui/BuildingPanel';
 import { fillTerritoryTint, BORDER_ALPHA, TINT_ALPHA } from '../../src/ui/minimapTerritory';
+import { workplaceReadout } from '../../src/ui/WorkerBadge';
 import { jobLabel } from '../../src/ui/squadStatus';
 import { flatMap, PLAYERS } from '../sim/helpers';
 import { cityDefaults, structureDefaults } from '../../src/sim/structures';
@@ -183,26 +183,39 @@ describe('work orders', () => {
   });
 });
 
+describe('workplace readout', () => {
+  it('shows capacity before construction and counts gather jobs separately from builders', () => {
+    const w = world();
+    const mine = building(w, 'mine', 100, 100);
+    const citizen = w.spawnSquad(0, 'jp_citizen', { x: 90, z: 100 }, 0);
+    expect(workplaceReadout(w, 'mine', 100, 100)).toMatchObject({ slots: 6, assigned: 0 });
+    mine.state = 'site';
+    citizen.job = { kind: 'build', building: mine.id };
+    mine.workers.push(citizen.id);
+    expect(workplaceReadout(w, 'mine', 100, 100, mine)).toMatchObject({ slots: 6, assigned: 0 });
+    mine.state = 'done';
+    citizen.job = { kind: 'gather', building: mine.id };
+    expect(workplaceReadout(w, 'mine', 100, 100, mine)).toMatchObject({ slots: 6, assigned: 1 });
+    citizen.job = null;
+    expect(workplaceReadout(w, 'mine', 100, 100, mine).assigned).toBe(0);
+  });
+
+  it('shows the placement threshold separately from capacity and uses the correct staffing roles', () => {
+    const w = world();
+    expect(workplaceReadout(w, 'woodcutter', 100, 100)).toMatchObject({ slots: 6, detail: '0 trees within 25 m · 8 needed' });
+    expect(workplaceReadout(w, 'university', 100, 100).label).toBe('7 scholar slots');
+    expect(workplaceReadout(w, 'farm', 100, 100).slots).toBe(2);
+  });
+});
+
 describe('placement rules', () => {
-  it('faces toward a point and turns in 15 degree steps', () => {
-    expect(faceToward(0, 0, 0, 10)).toBeCloseTo(0);
-    expect(faceToward(0, 0, 10, 0)).toBeCloseTo(Math.PI / 2);
+  it('starts aligned to the world grid and turns in 15 degree steps', () => {
+    expect(GRID_FACING).toBe(0);
+    expect(rotateSteps(GRID_FACING, 6)).toBeCloseTo(Math.PI / 2);
     expect(rotateSteps(0, 2)).toBeCloseTo(2 * ROT_STEP);
     expect(rotateSteps(Math.PI - ROT_STEP / 2, 1)).toBeCloseTo(-Math.PI + ROT_STEP / 2);
     expect(snapToGrid(10.26)).toBeCloseTo(10.5);
     expect(snapToGrid(10.24)).toBeCloseTo(10);
-  });
-
-  it('faces the nearest own Town Hall by default', () => {
-    const w = world();
-    building(w, 'town_hall', 100, 100);
-    building(w, 'town_hall', 300, 300, 1);
-    // East of the own hall: face west toward it.
-    expect(defaultFacing(w, 0, 140, 100, 7)).toBeCloseTo(-Math.PI / 2);
-    // The enemy hall never counts; with no own hall the fallback stays.
-    expect(defaultFacing(w, 1, 260, 300, 7)).toBeCloseTo(Math.PI / 2);
-    const empty = world();
-    expect(defaultFacing(empty, 0, 10, 10, 7)).toBe(7);
   });
 
   it('snaps farms to a free slot under the cursor of the nearest own city', () => {

@@ -76,8 +76,7 @@ export function announceRaid(
   st: ObjState,
   player: number,
   quest: number,
-  tx: number,
-  tz: number,
+  { x: tx, z: tz, city }: { x: number; z: number; city: number },
   age: number,
   count: number,
 ): Raid | null {
@@ -90,6 +89,7 @@ export function announceRaid(
     id: world.newEventId(),
     kind: 'raiders',
     target,
+    raid: { fromX: edge.x, fromZ: edge.z, city },
     x: tx,
     z: tz,
     announceAt: world.time,

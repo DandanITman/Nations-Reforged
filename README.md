@@ -69,11 +69,15 @@ Designed for a desktop browser with a keyboard and mouse.
 | Left click / drag | Select units |
 | Right click | Move, attack or assign work |
 | WASD / arrow keys | Move the camera |
+| F8 or the cursor button next to the menu | Keep the mouse inside the game. Esc or F8 releases it. |
 | Q / E or middle mouse drag | Rotate the camera |
+| Q / E while placing a building | Rotate by 15° from the shared grid. Shift keeps placing at that angle. |
 | Mouse wheel | Zoom |
 | R | Attack move |
 | B with citizens selected | Open the build menu |
 | Shift + 1–9 / 1–9 | Save / recall a control group |
+
+Select a workplace to see assigned workers in gold and free slots in outline. A preview shows how many workers the building can take. Woodcutter Camps need eight trees within 25 m. Closer trees shorten the walk, and a camp always has six slots.
 
 The on-screen controls let you pause and change game speed. Start with **Tutorial** for a guided introduction.
 

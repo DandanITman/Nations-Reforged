@@ -101,6 +101,23 @@ describe('squad movement on the generated map', () => {
 describe('commands', () => {
   const flatWorld = (): World => new World(flatMap(200), { players: PLAYERS, seed: 3 });
 
+  it('keeps the outside files with the squad when their slots fall across a narrow ridge', () => {
+    const world = new World(flatMap(240), { players: PLAYERS, seed: 3 });
+    for (let z = 25; z < 95; z++) world.map.nav.setCell(50, z, 0);
+    const sq = world.spawnSquad(0, 'jp_yari_ashigaru', { x: 85, z: 100 }, 0);
+    const target = { x: 98.5, z: 120 };
+    world.issue({ kind: 'move', squadIds: [sq.id], target, facing: 0, frontage: null });
+    let farthest = 0;
+    const ticks = runUntilSettled(world, [sq], 700, () => {
+      expectAllOnWalkable(world);
+      for (const { pos } of sq.soldiers) farthest = Math.max(farthest, Math.hypot(pos.x - sq.anchor.x, pos.z - sq.anchor.z));
+    });
+    expect(farthest).toBeLessThan(8);
+    expect(ticks).toBeLessThan(350);
+    expect(sq.anchor).toEqual(target);
+    expect(sq.soldiers.every((s) => s.pos.x < 100)).toBe(true);
+  });
+
   it('ignores ids that do not exist', () => {
     const world = flatWorld();
     const sq = world.spawnSquad(0, 'jp_sohei', { x: 100, z: 100 }, 0);

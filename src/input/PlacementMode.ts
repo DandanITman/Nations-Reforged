@@ -1,10 +1,6 @@
-// Building placement mode (docs/TECH.md sections 22.5 and 26.6): the ghost follows the ground under the
-// cursor, green when valid and red with the reason under the cursor when not. It faces the nearest own Town
-// Hall by default; Q and E turn it in 15 degree steps (the camera does not turn meanwhile). Farms snap to
-// a free farm slot under the cursor, and anywhere else go where the cursor is, lined up with the nearest
-// own Town Hall (play-test round 10: placed by hand, they take a free slot of the city over). A ghost the ground
-// refuses moves to a spot that works within a few metres when there is one (play-test round 16, sim/cities
-// snapPlacement), turned a quarter if need be; the order goes out for that spot. A left click issues a build order for the selected citizens. Farms place one at a time
+// Green or red placement ghost with a shared grid facing. Q and E turn by 15 degrees.
+// Footprint searches can adjust the position but never rotate the player's building.
+// Farms snap to open slots when nearby. They place one at a time
 // like every building (GDD 6.2); with Shift held, more fields follow and the selected citizens spread over
 // them: each new field takes the citizens the earlier fields of the run do not need. Wonders (milestone 7) place
 // like a building with their WonderDef's size, cost and rules; the build order names the wonder.
@@ -16,14 +12,15 @@ import type { RTSCamera } from '../render/camera/RTSCamera';
 import { checkPlacement, SNAP_REACH, snapPlacement } from '../sim/cities';
 import type { Command, FarmSlot, Squad } from '../sim/types';
 import type { World } from '../sim/World';
+import { WorkerBadge } from '../ui/WorkerBadge';
 import { CursorNote } from '../ui/CursorNote';
-import { needsAgeText, scaleCost, shortfallText } from '../ui/econText';
+import { needsAgeText, shortfallText } from '../ui/econText';
 import { wonderBlockReason } from './wonders';
 import {
   buildCost,
   cityCount,
-  defaultFacing,
-  farmFacing,
+  GRID_FACING,
+  PLACE_GRID,
   nearHallSite,
   rotateSteps,
   snapFarm,
@@ -98,13 +95,13 @@ export function farmBuilders(ids: readonly number[], nth: number, perFarm = BUIL
 export class PlacementMode {
   private readonly deps: PlacementDeps;
   private readonly note: CursorNote;
+  private readonly workers: WorkerBadge;
   private type: BuildingTypeId | null = null;
   /** The wonder placed with a 'wonder', else null. */
   private wonder: WonderDef | null = null;
   /** Farms placed since placement began (they share out the citizens). */
   private farmRun = 0;
-  /** Rotation set with Q and E, or null to face the nearest own Town Hall. Kept across Shift placements. */
-  private manualRot: number | null = null;
+  private facing = GRID_FACING;
   private x = 0;
   private z = 0;
   private rot = 0;
@@ -143,7 +140,8 @@ export class PlacementMode {
 
   constructor(deps: PlacementDeps) {
     this.deps = deps;
-    this.note = new CursorNote(deps.overlay);
+    this.note = new CursorNote(deps.overlay, 'hint');
+    this.workers = new WorkerBadge(deps.overlay, deps.world, deps.camera);
   }
 
   get active(): boolean {
@@ -163,9 +161,11 @@ export class PlacementMode {
   /** Start placing `type` (`variant`: the wonder id of a 'wonder'). */
   begin(type: BuildingTypeId, variant: string | null = null): void {
     if (this.type === null) {
-      this.manualRot = null;
+      this.facing = GRID_FACING;
       this.farmRun = 0;
     }
+    this.snapped = false;
+    this.snapAt = -Infinity;
     this.type = type;
     this.wonder = type === 'wonder' ? (getWonder(variant ?? '') ?? null) : null;
     this.hasPoint = false;
@@ -178,7 +178,7 @@ export class PlacementMode {
     this.type = null;
     this.wonder = null;
     this.farmRun = 0;
-    this.manualRot = null;
+    this.facing = GRID_FACING;
     this.hasPoint = false;
     // By the next placement the sim has applied every order sent.
     this.pending.length = 0;
@@ -187,10 +187,12 @@ export class PlacementMode {
     this.deps.camera.lockKeyRotate(false);
   }
 
-  /** Q (+1) and E (-1): turn the ghost 15 degrees. A farm on a slot keeps the slot's facing. */
+  /** Q (+1) and E (-1): turn the ghost 15 degrees. */
   rotate(steps: number): void {
     if (this.type === null) return;
-    this.manualRot = rotateSteps(this.manualRot ?? this.rot, steps);
+    this.facing = rotateSteps(this.facing, steps);
+    this.snapped = false;
+    this.snapAt = -Infinity;
     this.checkedX = Number.NaN;
   }
 
@@ -226,8 +228,10 @@ export class PlacementMode {
       this.rot = this.snapRot;
     }
     this.showGhost(this.type);
-    if (this.valid) this.note.hide();
-    else this.note.show(this.reason, clientX, clientY);
+    this.workers.show(this.type, this.x, this.z);
+    const angle = (Math.round(this.rot * 180 / Math.PI) + 360) % 360;
+    this.note.setBad(!this.valid);
+    this.note.show(this.valid ? `${angle}°  ·  Q / E rotate` : this.reason, clientX, clientY);
   }
 
   /**
@@ -269,29 +273,24 @@ export class PlacementMode {
 
   /** Where the ghost goes for a cursor at (hx, hz), and its facing. */
   private locate(type: BuildingTypeId, hx: number, hz: number): void {
-    const { world, player, camera } = this.deps;
+    const { world, player } = this.deps;
+    this.rot = this.facing;
     if (type === 'farm') {
       const slot = snapFarm(world, player, hx, hz, this.skipSlot);
       if (slot) {
         this.x = slot.x;
         this.z = slot.z;
-        this.rot = slot.rot;
         return;
       }
     }
     const map = world.map;
     this.x = Math.min(map.width, Math.max(0, snapToGrid(hx)));
     this.z = Math.min(map.depth, Math.max(0, snapToGrid(hz)));
-    // Without a Town Hall nearby, the front faces the camera. A farm lines up with the hall like its fields.
-    const fallback = camera.yaw + Math.PI;
-    this.rot =
-      this.manualRot ??
-      (type === 'farm' ? farmFacing(world, player, this.x, this.z, fallback) : defaultFacing(world, player, this.x, this.z, fallback));
   }
 
   /**
    * Play-test round 16 (tight cities): the cursor spot is refused by the ground, so look for one that works
-   * within SNAP_REACH m (the same facing or turned a quarter, sim/cities snapPlacement). Between searches
+   * within SNAP_REACH m (the same facing, sim/cities snapPlacement). Between searches
    * (SNAP_EVERY) the last spot found stays while it works and the cursor is near it. True when snapped.
    */
   private snap(type: BuildingTypeId): boolean {
@@ -306,7 +305,7 @@ export class PlacementMode {
       return false;
     }
     this.snapAt = this.clock;
-    const s = snapPlacement(world, player, type, this.x, this.z, this.rot, variant);
+    const s = snapPlacement(world, player, type, this.x, this.z, this.rot, variant, SNAP_REACH, PLACE_GRID);
     if (s === null || this.pendingAt(type, s.x, s.z)) return false;
     this.snapX = s.x;
     this.snapZ = s.z;
@@ -378,6 +377,7 @@ export class PlacementMode {
   }
 
   private hideGhost(): void {
+    this.workers.hide();
     if (!this.ghostShown) return;
     this.ghostShown = false;
     this.ghostVariant = null;

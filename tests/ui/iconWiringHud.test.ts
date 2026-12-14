@@ -50,11 +50,14 @@ const byText = (root: FakeEl, text: string): FakeEl => {
 };
 
 describe('HUD painted icons', () => {
-  it('time controls show hud/menu, pause, slower and faster, and swap to play while paused', () => {
+  it('places mouse lock beside the menu and swaps pause to play while paused', () => {
     const parent = new FakeEl('div');
     const tc = new TimeControls(asHtml(parent), { togglePause() {}, stepSpeed() {}, openMenu() {} });
-    const [menu, pause, slower, faster] = parent.find('rw-time-btn');
+    const [menu, lock, pause, slower, faster] = parent.find('rw-time-btn');
     expect(painted(menu!.innerHTML, 'hud', 'menu')).toBe(true);
+    expect(lock).toBe(tc.mouseLock);
+    expect(lock!.title).toContain('F8');
+    expect(lock!.innerHTML).toContain('<svg');
     expect(painted(pause!.innerHTML, 'hud', 'pause')).toBe(true);
     expect(painted(slower!.innerHTML, 'hud', 'slower')).toBe(true);
     expect(painted(faster!.innerHTML, 'hud', 'faster')).toBe(true);

@@ -480,6 +480,8 @@ export interface MapEvent {
   kind: 'raiders' | 'goldRush';
   /** Player it hits (raiders) or pays (gold rush). */
   target: number;
+  /** Fixed approach announced to the defender. The actual march target (x, z) can be outside the city, in its fields. */
+  raid?: { fromX: number; fromZ: number; city: number };
   x: number;
   z: number;
   announceAt: number;

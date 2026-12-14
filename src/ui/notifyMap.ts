@@ -12,6 +12,7 @@ import type { World } from '../sim/World';
 import { playerName } from './cityText';
 import { costText } from './econText';
 import { ALERT_LIFE, clockText, NOTE_LIFE, QUIET_LIFE, regionName, spec, withIcon, type NoteSpec } from './noteCore';
+import { raidWarning } from './objectives/objectiveText';
 
 /** An objective's name: a city-state's city name, else its kind's name. */
 export function objectiveName(world: World, id: number): string {
@@ -136,27 +137,31 @@ export function mapNoteFor(world: World, e: SimEvent, player: number): NoteSpec 
         spec('relic', `relic:${e.relic}`, 'warn', `Relic dropped: ${relicName(world, e.relic)}`, e.relic, e.x, e.z, NOTE_LIFE),
         relicIcon(world, e.relic),
       );
-    case 'eventAnnounced': {
-      if (e.target !== player) return null;
-      const place = placeOf(world, e.x, e.z);
-      const raid = e.eventKind === 'raiders';
-      const n = raid
-        ? spec('event', `event:${e.event}`, 'bad', `Raiders will strike near ${place}`, e.event, e.x, e.z, ALERT_LIFE)
-        : spec('event', `event:${e.event}`, 'good', 'A gold rush is coming at your gold mine', e.event, e.x, e.z, NOTE_LIFE);
-      n.endsAt = e.startAt;
-      n.before = raid ? `Raiders strike near ${place} in ` : 'Gold rush at your gold mine in ';
-      n.after = '';
-      n.done = raid ? `Raiders strike near ${place}` : 'Gold rush at your gold mine';
-      n.text = `${n.before}${clockText(e.startAt - world.time)}`;
-      return n;
-    }
+    case 'eventAnnounced':
     case 'eventStarted': {
       if (e.target !== player) return null;
-      // The announced card (a war horn) turns into the raiders or the gold rush as it merges.
-      if (e.eventKind === 'raiders') {
-        return withIcon(spec('event', `event:${e.event}`, 'bad', `Raiders attack near ${placeOf(world, e.x, e.z)}!`, e.event, e.x, e.z, ALERT_LIFE), 'notes/raiders');
+      const raid = e.eventKind === 'raiders';
+      const event = raid && world.mapEvents.find((m) => m.id === e.event);
+      const warning = event ? raidWarning(world, event, player) : null;
+      const { x, z } = warning?.city ?? e;
+      const key = `event:${e.event}`;
+      if (e.kind === 'eventStarted') {
+        if (raid) {
+          const text = warning ? `${warning.title} attack ${warning.city.name}!` : `Raiders attack near ${placeOf(world, x, z)}!`;
+          return withIcon(spec('event', key, 'bad', text, e.event, x, z, ALERT_LIFE), 'notes/raiders');
+        }
+        return withIcon(spec('event', key, 'good', 'Gold rush! Wealth pours in from your gold mine', e.event, x, z, NOTE_LIFE), 'notes/goldRush');
       }
-      return withIcon(spec('event', `event:${e.event}`, 'good', 'Gold rush! Wealth pours in from your gold mine', e.event, e.x, e.z, NOTE_LIFE), 'notes/goldRush');
+      const done = warning
+        ? `${warning.title} march on ${warning.city.name}`
+        : raid ? `Raiders strike near ${placeOf(world, x, z)}` : 'Gold rush at your gold mine';
+      const n = spec('event', key, raid ? 'bad' : 'good', done, e.event, x, z, raid ? ALERT_LIFE : NOTE_LIFE);
+      n.endsAt = e.startAt;
+      n.before = `${done} in `;
+      n.after = '';
+      n.done = done;
+      n.text = `${n.before}${clockText(e.startAt - world.time)}`;
+      return n;
     }
     case 'goldRush':
       if (e.owner !== player) return null;

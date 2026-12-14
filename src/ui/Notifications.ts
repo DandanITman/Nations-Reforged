@@ -81,6 +81,11 @@ export class Notifications {
   private readonly alertSettings: AlertSettings;
   private eventSeq: number;
   private readonly onEvent = (e: SimEvent): void => {
+    if (e.kind === 'eventEnded' && e.eventKind === 'raiders') {
+      const i = this.cards.findIndex((c) => c.note.key === `event:${e.event}`);
+      if (i >= 0) this.removeAt(i);
+      return;
+    }
     const spec = noteFor(this.deps.world, e, this.deps.player);
     if (spec) this.add(spec);
   };

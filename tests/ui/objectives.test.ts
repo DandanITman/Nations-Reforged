@@ -54,6 +54,7 @@ import {
   placeName,
   questRaid,
   questText,
+  raidWarning,
   relicAtSite,
   relicState,
   relicStatusText,
@@ -62,6 +63,7 @@ import {
   unitName,
 } from '../../src/ui/objectives/objectiveText';
 import { flatMap } from '../sim/helpers';
+import { city } from './armyFixtures';
 
 // ---- Fixtures ----
 
@@ -418,6 +420,38 @@ describe('banners', () => {
     expect([v.x, v.z]).toEqual([320, 80]);
     const own = countdownBanner(w, { kind: 'wonder', player: 1, endsAt: 900, building: b.id }, 1);
     expect(own.text).toBe('Your Palace of Westminster stands: you win in 15:00');
+  });
+
+  it('marks the city above its outlying fields from the announcement until the raid ends', () => {
+    const w = objWorld();
+    const home = city(w, 0, 'Kyoto', 100, 100, true);
+    const e = mapEvent(w, 'raiders', 0, 75, 130, { raid: { city: home.id, fromX: 5, fromZ: 5 } });
+    vi.mocked(w.vision.explored).mockReturnValue(false);
+    expect(raidWarning(w, e, 0)).toMatchObject({ city: home, fromX: 5, fromZ: 5, title: 'Raiders from the northwest' });
+    expect(eventBanner(w, e, 0)).toMatchObject({ x: 100, z: 100, text: 'Defend Kyoto · Raid in 0:45' });
+    expect(raidWarning(w, e, 1)).toBeNull();
+    expect(eventBanner(w, e, 1)!.text).not.toContain('Kyoto');
+    e.state = 'active';
+    expect(raidWarning(w, e, 0)?.city).toBe(home);
+    home.owner = 1;
+    expect(raidWarning(w, e, 0)).toBeNull();
+    home.owner = 0;
+    e.state = 'over';
+    expect(raidWarning(w, e, 0)).toBeNull();
+  });
+
+  it('only marks the approaches to discovered city-states', () => {
+    const w = objWorld();
+    const town = city(w, NEUTRAL, 'Thebes', 100, 200);
+    const e = mapEvent(w, 'raiders', NEUTRAL, 100, 200, { raid: { city: town.id, fromX: 100, fromZ: 395 } });
+    const site = objective(w, 'cityState', 100, 200, { city: town.id, owner: NEUTRAL });
+    expect(questRaid(w, objective(w, 'cityState', 110, 210, { city: 99, owner: NEUTRAL }))).toBeNull();
+    expect(questText(w, site, 0)).toContain('Raiders from the south');
+    expect(raidWarning(w, e, 0)?.title).toBe('Raiders from the south');
+    expect(eventBanner(w, e, 0)?.text).toContain(town.name);
+    vi.mocked(w.vision.explored).mockReturnValue(false);
+    expect(raidWarning(w, e, 0)).toBeNull();
+    expect(eventBanner(w, e, 0)?.text).not.toContain(town.name);
   });
 
   it('announces raiders with the place and the time to start, then the time to leave', () => {

@@ -26,8 +26,8 @@ export const SHY_SLACK = 10;
 /** Goals of a player's auto scouts stay this far apart (m). */
 export const SPREAD = 90;
 
-/** A goal is kept this long at most (s). */
-export const KEEP = 25;
+/** Give up after this long without making progress along the actual path (s). */
+export const STALL = 8;
 /** A new goal no sooner than this after the last (s): it caps path searches. */
 export const MIN_LEG = 3;
 /** A complete search that ends this far short of the goal means the cell cannot be reached (m). */
