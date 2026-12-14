@@ -84,6 +84,8 @@ npm run dev
 
 Open [the local game](http://localhost:5173/). Choose **Tutorial** to learn the controls or **Skirmish** to set up a match.
 
+To experiment with army formations, open the [battle sandbox](http://localhost:5173/?battle=1) while the local server is running.
+
 ## Test and build
 
 - `npm test` runs the Vitest suite.
