@@ -23,7 +23,7 @@
     "voice/battle-cry-6.ogg"
   ],
   "battleBed": ["ambience/battle-swords-shouting.ogg"],
-  "hooves": ["horse/horse-fast-gallop-dirt.ogg"],
+  "_hooves": "Uses the game's synthesized hoofbeats. The historical Mixkit recording is excluded from source distribution.",
   "_round15": "Work blows (play-test round 15): docs/SOUND_PICKS.md, trims in .claude/sfx-build15.sh. Gains even out the variants.",
   "hammer": [
     { "file": "build/hammer-wood-outdoor-1.ogg", "gain": 0.5 },

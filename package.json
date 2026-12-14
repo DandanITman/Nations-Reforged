@@ -2,6 +2,15 @@
   "name": "nations-reforged",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
+  "homepage": "https://dandanitman.github.io/Nations-Reforged/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DandanITman/Nations-Reforged.git"
+  },
+  "bugs": {
+    "url": "https://github.com/DandanITman/Nations-Reforged/issues"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

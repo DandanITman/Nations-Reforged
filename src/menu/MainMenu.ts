@@ -59,7 +59,11 @@ export class MainMenu {
     );
     this.note = el('div', 'rw-menu-note');
     this.note.hidden = true;
-    this.home.append(this.logo(), list, this.note, el('div', 'rw-menu-foot', 'Credits: DandanITman'));
+    const credits = el('a', 'rw-menu-foot', 'Credits and licenses');
+    credits.href = `${import.meta.env.BASE_URL}credits.html`;
+    credits.target = '_blank';
+    credits.rel = 'noopener';
+    this.home.append(this.logo(), list, this.note, credits);
 
     this.title = el('div', 'rw-menu-title');
     this.title.append(this.logo(), el('div', 'rw-menu-prompt', 'Click or press any key'));

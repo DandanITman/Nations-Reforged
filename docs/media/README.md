@@ -23,7 +23,7 @@ The [README trailer](https://github.com/user-attachments/assets/9e4aaef7-9312-49
 
 ## Trailer audio credits
 
-Music: **The King's Resolve** by **danielson183**, from the game's menu track `public/music/kings-resolve.mp3`. Its embedded comment credits Suno and identifies track `1655b537-4a5f-4030-9702-86e5df067166`. The trailer edit uses the source at its original speed, with a repeated passage, crossfade and reverb tail.
+Music: **The King's Resolve**, an original project track from `public/music/kings-resolve.mp3`, shared with the game under the MIT license. The trailer edit uses the source at its original speed, with a repeated passage, crossfade and reverb tail.
 
 Sound credits and source license labels are preserved from `promo/audio/SFX-CREDITS.md`:
 

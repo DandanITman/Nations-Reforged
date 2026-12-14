@@ -1,8 +1,10 @@
 #!/bin/bash
 # Trim and convert the chosen clips to mono ogg under public/sfx (round 14).
+# The historical Mixkit horse clip is excluded from source distribution.
+# Hoofbeats use the game's synthesizer, so this script must not recreate it.
 set -e
 D="$1"; O="$2"
-mkdir -p "$O"/{sword,armour,shield,flesh,bow,arrow,gun,cannon,voice,ambience,horse}
+mkdir -p "$O"/{sword,armour,shield,flesh,bow,arrow,gun,cannon,voice,ambience}
 LEAD="silenceremove=start_periods=1:start_threshold=-50dB"
 enc(){ ffmpeg -v error -y -i "$1" -af "$2" -ac 1 -ar 44100 -c:a libvorbis -q:a 4 "$O/$3"; }
 # enc <src> <filter> <out>; short clips: lead silence cut, short fade out at the end.
@@ -30,7 +32,6 @@ enc "$D/cannonwall.ogg"   "$LEAD,afade=t=out:st=1.2:d=0.4"               cannon/
 enc "$D/charge.mp3"       "atrim=0.42:3.6,afade=t=in:d=0.15,afade=t=out:st=2.3:d=0.88" voice/crowd-yells-charge.ogg
 enc "$D/cry79.mp3" "$LEAD,afade=t=out:st=1.0:d=0.4" voice/battle-cry-1.ogg
 for i in 2 3 4 5 6; do enc "$D/cry8$((i-2)).mp3" "$LEAD,afade=t=out:st=1.2:d=0.5" "voice/battle-cry-$i.ogg"; done
-enc "$D/gallop.mp3"       "atrim=0.25:3.6,afade=t=in:d=0.08,afade=t=out:st=2.6:d=0.75" horse/horse-fast-gallop-dirt.ogg
 # Five arrows: split into its 5 whooshes (peaks at 0.5, 1.5, 2.6, 3.7, 5.0 s).
 i=1; for seg in 0.1:0.95 1.05:2.0 2.1:3.1 3.2:4.3 4.4:5.5; do a=${seg%:*}; b=${seg#*:}; L=$(awk "BEGIN{print $b-$a}")
   enc "$D/five.mp3" "atrim=$a:$b,asetpts=PTS-STARTPTS,highpass=f=120,afade=t=in:d=0.05,afade=t=out:st=$(awk "BEGIN{print $L-0.15}"):d=0.15" "arrow/volley-whoosh-$i.ogg"; i=$((i+1)); done

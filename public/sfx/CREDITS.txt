@@ -1,5 +1,27 @@
-Sound credits (CC BY 4.0, changed: trimmed or looped)
-- "Battle Cry 1" to "Battle Cry 6" by LiamG_SFX (https://freesound.org/s/323079/ to https://freesound.org/s/323084/), licensed under CC BY 4.0.
-- "Ambient battle noise: swords and shouting" by pfranzen (https://freesound.org/s/192072/), licensed under CC BY 4.0.
-All other files are CC0 or Mixkit licence. Full list: docs/SOUND_PICKS.md (Approved, and Round 15 for the work blows).
+Recorded sound credits
+=====================
+
+The following recordings are licensed under Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+
+- "Battle Cry 1" to "Battle Cry 6" by LiamG_SFX. Changed: trimmed and faded.
+  Files: voice/battle-cry-1.ogg through voice/battle-cry-6.ogg.
+  Sources: https://freesound.org/s/323079/ https://freesound.org/s/323080/
+  https://freesound.org/s/323081/ https://freesound.org/s/323082/
+  https://freesound.org/s/323083/ https://freesound.org/s/323084/
+
+- "Ambient battle noise: swords and shouting" by pfranzen.
+  Source: https://freesound.org/s/192072/
+  File: ambience/battle-swords-shouting.ogg.
+  Changed: excerpted and crossfaded into a 40-second loop; converted to mono Ogg.
+  The source mix credits "SwordBattle1.wav" by freefire66
+  (https://freesound.org/people/freefire66/sounds/175950/) and "Floor_trading"
+  recordings by touchassembly (https://freesound.org/people/touchassembly/),
+  mixed and republished with permission by pfranzen.
+
+All other recorded sound-effect files distributed in public/sfx are CC0.
+Full source list: docs/SOUND_PICKS.md (Approved, and Round 15 for the work blows).
+Hoofbeats use the game's synthesizer. The historical Mixkit horse recording is
+excluded from source distribution; it remains credited separately in the trailer.
+
 Work blows (round 15, CC0, thanks to): krissyeliot, CapsLok, sgrowe, JesterWhoo, tomattka, ernstBWP, TRP, Sadiquecat, lollosound (freesound.org).

@@ -348,7 +348,7 @@ Finding: Medium: real many-horse recordings are rare.
 
 ## Approved
 
-Picked by the user in play-test round 14 (2026-10-30). Files are mono ogg in `public/sfx/`, made by `.claude/sfx-build.sh` from the freesound hq previews, Mixkit and OpenGameArt files above.
+Picked by the user in play-test round 14 (2026-10-30). The current redistributable files are mono ogg in `public/sfx/`, made by `.claude/sfx-build.sh` from the freesound hq previews and OpenGameArt files above. The historical Mixkit horse pick was removed for the public source release on 2026-12-13; hoofbeats now use the game's existing synthesizer.
 
 | Game sound | Picks | Files | Trim |
 |---|---|---|---|
@@ -368,12 +368,14 @@ Picked by the user in play-test round 14 (2026-10-30). Files are mono ogg in `pu
 | warCry | Crowd Yells Charge | voice/crowd-yells-charge.ogg | 3.2 s of 11 s, faded in and out |
 | yell | Battle Cry 1 to 6 (all six CC-BY 4.0, checked 2026-10-30) | voice/battle-cry-1..6.ogg | |
 | battleBed (new loop) | Ambient battle noise: swords and shouting | ambience/battle-swords-shouting.ogg | 40 s from 2:05, end crossfaded into the start so it loops |
-| hooves | Horse fast gallop in the dirt | horse/horse-fast-gallop-dirt.ogg | 3.35 s, faded |
+| hooves | Game synthesizer | No recorded-file override | Historical Mixkit horse sample excluded from source distribution |
 
 Credits the game must show (CC-BY):
 
-- "Battle Cry 1" to "Battle Cry 6" by LiamG_SFX (https://freesound.org/s/323079/ to https://freesound.org/s/323084/), licensed under CC BY 4.0. Trimmed.
-- "Ambient battle noise: swords and shouting" by pfranzen (https://freesound.org/s/192072/), licensed under CC BY 4.0. Cut to a 40 s loop.
+- "Battle Cry 1" to "Battle Cry 6" by LiamG_SFX (https://freesound.org/s/323079/ to https://freesound.org/s/323084/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Trimmed and faded.
+- "Ambient battle noise: swords and shouting" by pfranzen (https://freesound.org/s/192072/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Excerpted, crossfaded into a 40 s loop and converted to mono Ogg. Its source mix credits "SwordBattle1.wav" by freefire66 (https://freesound.org/people/freefire66/sounds/175950/) and "Floor_trading" recordings by touchassembly (https://freesound.org/people/touchassembly/), mixed and republished with permission by pfranzen.
+
+Historical source note: the former `horse/horse-fast-gallop-dirt.ogg` came from Mixkit sound 77. The [Mixkit Sound Effects Free License](https://mixkit.co/license/modal/sfxFree/) permits inclusion in end products such as games and videos but excludes redistribution with source files. The raw recording and its manifest override are therefore absent from the public source tree, and the rebuild script no longer creates it. This does not change its permitted use in the finished promo trailer. The candidate list above remains a historical research record, not a list of files currently shipped.
 
 ## Round 15: work blows (building, woodcutting, farming, mining)
 

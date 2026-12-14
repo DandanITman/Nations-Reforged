@@ -2,7 +2,11 @@
 
 **Build your cities. Command your armies. Reforge a nation.**
 
-A 3D historical real-time strategy game for the desktop browser. Build thriving cities, establish trade routes and lead armies from the Ancient Age to the Enlightenment. Play as **Japan, Egypt, England or Rome**.
+## [▶ Play free in your browser](https://dandanitman.github.io/Nations-Reforged/)
+
+No download, installer or account needed. Use a desktop browser with a keyboard and mouse. Start with **Tutorial** or jump into **Skirmish**.
+
+Nations Reforged is a free, open-source 3D historical real-time strategy game. Build thriving cities, establish trade routes and lead armies from the Ancient Age to the Enlightenment. Play as **Japan, Egypt, England or Rome**.
 
 ![A fortified Japanese capital with a castle, farms and armies gathering outside its walls](docs/media/japanese-capital.jpg)
 
@@ -98,5 +102,15 @@ To experiment with army formations, open the [battle sandbox](http://localhost:5
 - [Sound credits](public/sfx/CREDITS.txt) and [sources](docs/SOUND_PICKS.md)
 - [Screenshot details and trailer credits](docs/media/README.md)
 - [Original icons](art/icons-png/) and [runtime assets](src/assets/)
+
+## Contribute
+
+Bug reports, balance feedback, artwork and code contributions are welcome. [Open an issue](https://github.com/DandanITman/Nations-Reforged/issues) or fork the repository, make your changes on a branch and open a pull request. Maintainers review and merge contributions; pull requests run automated tests and a production build.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and the release workflow. Changes merged into `main` automatically publish to the playable site after the checks pass.
+
+## License
+
+The project's original code, artwork and music are available under the [MIT license](LICENSE). Third-party components and recorded sounds retain their own licenses. See [third-party notices](public/THIRD_PARTY_NOTICES.md) and [sound credits](public/sfx/CREDITS.txt).
 
 **Credits: DandanITman**
