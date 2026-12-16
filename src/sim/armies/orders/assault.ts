@@ -2573,7 +2573,7 @@ function fieldThreat(c: Ctx, o: CityInfo, name: string): boolean {
     const piece = breachTarget(c, o);
     bombard(c, o, piece, gateOf(c, o), ditchBefore(c, o, piece));
   } else if (b.phase === 'assault') engines(c, o, -1, true);
-  else stageGuns(c, o);
+  else stageGuns(c, o, true);
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
     if (!isEngine(sq) || pushingRam(c, sq) || !shouldWithdraw(c, sq, ENGINE_ALERT, o)) continue;
@@ -2878,7 +2878,7 @@ function formStage(c: Ctx, o: CityInfo): number {
  * over the way in while the storm would wait on them (towersReady, towerFor, goStand), else for the
  * breach piece; the stage waits for them (formStage).
  */
-function stageGuns(c: Ctx, o: CityInfo): void {
+function stageGuns(c: Ctx, o: CityInfo, sally = false): void {
   const piece = breachTarget(c, o);
   stormTowers(c, o, piece);
   // As bombard: towers only while the storm would wait on them.
@@ -2886,6 +2886,12 @@ function stageGuns(c: Ctx, o: CityInfo): void {
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
     if (!shootsWalls(sq)) continue;
+    // While the escort fights a sally at the staging area, don't send fresh
+    // engines ahead of it. Crews already setting up or firing keep working.
+    if (sally && committed(c) && !sq.gun?.deployed && sq.order.kind !== 'attackBuilding') {
+      halt(c.world, c.st, sq);
+      continue;
+    }
     const t = (ready ? null : towerFor(c, o, sq, false)) ?? piece;
     if (t === null) continue;
     goStand(c, o, sq, t);

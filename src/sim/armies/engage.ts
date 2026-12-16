@@ -595,9 +595,14 @@ function placeReserves(c: Ctx): void {
   let ux = 0;
   let uz = 0;
   let n = 0;
+  let inContact = 0;
+  for (const sq of c.squads) if (sq.engaged && isFoot(roleOf(sq)) && wasSent(sq) && sq.order.kind === 'attack') inContact++;
   for (let q = 0; q < c.squads.length; q++) {
     const f = c.squads[q]!;
     if (!isFoot(roleOf(f)) || !wasSent(f) || f.order.kind !== 'attack') continue;
+    // Once the line has met, replacements on their way in must not pull the
+    // whole reserve row back or swing its facing away from the fight.
+    if (inContact >= 2 && !f.engaged) continue;
     const t = c.world.getSquad(f.order.target);
     let dx = t !== undefined ? t.anchor.x - f.anchor.x : Math.sin(f.facing);
     let dz = t !== undefined ? t.anchor.z - f.anchor.z : Math.cos(f.facing);

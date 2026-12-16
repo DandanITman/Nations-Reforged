@@ -341,12 +341,14 @@ export function rideWings(c: Ctx): number {
         continue;
       }
       if (r.phase === 1) {
-        // Down the flank to the mark's depth, outside the line's end.
+        // Reach the mark's depth before turning in. The leg ends up to
+        // RIDE_NEAR early, so aim that much farther down the flank.
         r.phase = 2;
         r.at = time;
         const lw = side > 0 ? ax.right + RIDE_WIDE : ax.left - RIDE_WIDE;
-        r.px = toX(along(e.x, e.z), lw);
-        r.pz = toZ(along(e.x, e.z), lw);
+        const depth = along(e.x, e.z) + RIDE_NEAR;
+        r.px = toX(depth, lw);
+        r.pz = toZ(depth, lw);
         moveTo(c.world, c.st, sq, r.px, r.pz, Number.NaN);
         continue;
       }
