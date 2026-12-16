@@ -25,7 +25,7 @@
 // The DOM is rebuilt when the building or its offer changes; numbers are patched in place at about 10 Hz.
 
 import { buildingTrainMul } from '../sim/signature/state';
-import { trainTime } from '../sim/economy/training';
+import { trainTime, unitCost } from '../sim/economy/training';
 import { ageDef } from '../data/ages';
 import { TOWN_BELL } from '../data/alerts';
 import { BUILDINGS, type BuildingDef } from '../data/buildings';
@@ -33,7 +33,6 @@ import { CAPTURE, DITCH, STRUCTURE_FIRE } from '../data/forts';
 import { TRADE_GOODS, type TradeGood } from '../data/market';
 import type { NationId } from '../data/nations';
 import { RESOURCE_NAMES, type Cost } from '../data/resources';
-import { SCHOLAR } from '../data/scholars';
 import { unitForAge } from '../data/roster';
 import { GATHER_LINE_NAMES, GATHER_UPGRADES, getTech, isGatherSite, LIBRARY_UPGRADES, siteTechs, type GatherSite, type TechDef } from '../data/techs';
 import { FORGE_NAMES } from '../data/forge';
@@ -63,7 +62,7 @@ import { campBare, countJobs, lineOfResearch, lineResearchId, lineUpgradeFor, ma
 import { econOf } from '../sim/economy/state';
 import { needsBuilders } from '../sim/economy/work';
 import { campArmy } from '../sim/camps/state';
-import { RESEARCH_QUEUE_MAX } from '../sim/economy/tuning';
+import { RESEARCH_QUEUE_MAX, TRAIN_QUEUE_MAX } from '../sim/economy/tuning';
 import { guardOffer, kennelOf } from '../sim/guards';
 import { isStructure } from '../sim/structures';
 import type { World } from '../sim/World';
@@ -110,12 +109,15 @@ import {
 } from './econText';
 import { AGE_UP_ICON, TECH_ICONS, techIcon, TRACK_ICONS } from './commandIcons';
 import { iconOr } from './iconFiles';
+import { BUILD_ICON } from './commandIcons';
 import { BELL_ICON, CANCEL_ICON, CAPTURE_ICON, chevronsIcon, LOOP_ICON, REBUILD_ICON, resourceIcon, TRAP_ICON, WORKER_ICON } from './icons';
 import { MARKET_SHIFT_LOTS, marketReason, marketTitle } from './marketText';
 import { ActionSet, bar, countBadge, panelButton, smallButton, svgSpan, type Action } from './panelKit';
 import { buildSignatureSection, type SignatureSection } from './signaturePanel';
 import { buildingDeleteButton, DELETE_KEY, type BuildingDelete } from './deleteButton';
-import { rareWealthText } from './rares/rareText';
+import { unitRoleText } from './unitRoleText';
+import { BUILDING_ROLE, buildingRole } from './buildingRoleText';
+import type { PausedProduction } from './pausedProduction';
 import { trainList } from './trainList';
 import {
   ageTileSpec,
@@ -131,7 +133,7 @@ import {
 } from './trainGrid';
 
 /** Most items a building queues (the sim holds the same limit). */
-export const QUEUE_MAX = 10;
+export const QUEUE_MAX = TRAIN_QUEUE_MAX;
 /** Shift + click queues this many. */
 const SHIFT_COUNT = 5;
 
@@ -140,6 +142,7 @@ export interface BuildingPanelDeps {
   selection: Selection;
   humanPlayer: number;
   issue: (cmd: Command) => void;
+  production?: PausedProduction;
   /** Show a short red note (a click on a greyed button). */
   toast: (text: string) => void;
 }
@@ -501,11 +504,14 @@ export class BuildingPanel {
     parent.append(this.root);
   }
 
+  private get queues() {
+    return this.deps.production?.queues ?? this.deps.world;
+  }
+
   /** Show the selected building at once, or hide (call every frame; cheap when nothing changed). */
   sync(): void {
-    const { world, selection } = this.deps;
-    const id = selection.building;
-    const b = id >= 0 ? world.getBuilding(id) : undefined;
+    const id = this.deps.selection.building;
+    const b = id >= 0 ? this.queues.getBuilding(id) : undefined;
     if (!b) {
       if (this.builtId !== -1 || !this.root.hidden) this.hide();
       return;
@@ -517,7 +523,7 @@ export class BuildingPanel {
   refresh(): void {
     this.sync();
     if (this.builtId < 0) return;
-    const b = this.deps.world.getBuilding(this.builtId);
+    const b = this.queues.getBuilding(this.builtId);
     if (!b) return;
     const key = this.structureKey(b);
     if (key !== this.builtKey) {
@@ -541,6 +547,29 @@ export class BuildingPanel {
    * What decides the panel's buttons and header: state, owner, age, techs, line units, research in progress,
    * the city level a Town Hall shows, a wall piece's era, and the traps a gate or tower holds.
    */
+  private bridgeFor(b: Building): Building | undefined {
+    if (b.drawbridge) return b;
+    if (b.type === 'gate' && b.fort?.layout === 'squareFort') {
+      return this.deps.world.buildings.find(deck => deck.drawbridge?.gate === b.id);
+    }
+    return undefined;
+  }
+
+  private buildBridgeControl(bridge: Building): void {
+    const deck = bridge.drawbridge!;
+    const box = el('div', 'rw-bsection');
+    box.append(sectionHead('Drawbridge'));
+    if (bridge.state === 'done') {
+      const label = deck.raised ? 'Lower bridge' : 'Raise bridge';
+      const tile = ptile('rw-rbtn rw-defbtn', BUILDING_ICONS.drawbridge, label, '');
+      tile.root.setAttribute('aria-label', label);
+      this.actions.add(tile.root, label + '. The crossing is blocked until fully lowered.', () => '', () =>
+        this.deps.issue({ kind: 'setDrawbridge', building: bridge.id, player: this.deps.humanPlayer, raised: !deck.raised }));
+      box.append(tile.root);
+    } else box.append(el('div', 'rw-binfo-hint', bridge.state === 'site' ? 'Rebuilding' : 'Destroyed. Use Rebuild at the Town Hall.'));
+    this.body.append(box);
+  }
+
   private structureKey(b: Building): string {
     const { world } = this.deps;
     const ps = world.player(this.deps.humanPlayer);
@@ -551,9 +580,12 @@ export class BuildingPanel {
     if (b.type === 'town_hall') {
       const city = world.getCity(b.city);
       key += `|L${city?.level ?? 0}|${city?.ruined ? 'R' : ''}|B${city?.radius ?? 0}`;
+      if (city?.fortLayout === 'squareFort') key += '|Square';
       // The capture bar moves to and from the city-state's objective card as that card opens and closes.
       if (captureOnObjectiveCard(world, this.deps.selection.objective, b)) key += '|O';
     }
+    const bridge = this.bridgeFor(b);
+    if (bridge) key += '|D' + bridge.id + bridge.state + bridge.drawbridge!.raised;
     if (b.fort !== null) key += `|E${b.fort.era}`;
     if (hasUpgrades(b)) key += `|C${castleKey(world, b)}`;
     if (b.type === 'gate' || b.type === 'tower') key += `|T${trapsOn(world, b.id, this.trapScratch).length}`;
@@ -623,6 +655,8 @@ export class BuildingPanel {
     } else if (own && b.state === 'done') {
       const ps = world.player(humanPlayer);
       const nation = this.nation();
+      const bridge = this.bridgeFor(b);
+      if (bridge) this.buildBridgeControl(bridge);
       if (def.trainsLines.length > 0 || def.trainsRoles.length > 0) this.buildTraining(b, def, ps, nation);
       if (def.research) this.buildResearch(b, ps);
       // Play-test round 10: the next age is researched at the Town Hall (its tile after the citizens).
@@ -689,7 +723,9 @@ export class BuildingPanel {
     }
     title.append(sub);
     head.append(icon, title);
-    if (own && b.state === 'done' && (def.trainsLines.length > 0 || def.trainsRoles.length > 0)) head.title = RALLY_HINT;
+    const role = b.type === 'wonder' ? wonderHint(b.variant) ?? BUILDING_ROLE.wonder : buildingRole(b.type, nation);
+    head.title = structureName(b, nation) + ': ' + role;
+    if (own && b.state === 'done' && (def.trainsLines.length > 0 || def.trainsRoles.length > 0)) head.title += '\n' + RALLY_HINT;
     this.info.append(head);
 
     if (b.state === 'razed') {
@@ -905,11 +941,12 @@ export class BuildingPanel {
       area.grid.append(btn);
       const typeId = type.id;
       const unlock = entry.unlock;
-      const title = trainTip(type, ps, spec.age, roleNote(type), SHIFT_COUNT, trainTime(this.deps.world, b.owner, type) * buildingTrainMul(b, type));
+      const seconds = trainTime(this.deps.world, b.owner, type) * buildingTrainMul(b, type);
+      const title = trainTip(type, ps, spec.age, SHIFT_COUNT, seconds, unitCost(this.deps.world, b.owner, type));
       const action = this.actions.add(
         btn,
         title,
-        () => trainBlockReason(this.deps.world, b, type, unlock, QUEUE_MAX),
+        () => trainBlockReason(this.deps.world, b, type, unlock, QUEUE_MAX, this.queues),
         (shift) => this.train(b, typeId, shift ? SHIFT_COUNT : 1),
         () => popWarning(this.deps.world.player(this.deps.humanPlayer), type.pop),
       );
@@ -917,7 +954,7 @@ export class BuildingPanel {
       btn.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         if (unlock > 0) return;
-        const cur = this.deps.world.getBuilding(b.id);
+        const cur = this.queues.getBuilding(b.id);
         if (!cur) return;
         this.deps.issue({
           kind: 'setRepeat',
@@ -1150,7 +1187,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
       tile.root.append(svgSpan('rw-ptile-up', iconOr('commands', 'lineUpgrade', chevronsIcon(1))));
       const upAction = this.actions.add(
         tile.root,
-        `Upgrade ${curName} to ${type.name}: researched here; when it is done every ${curName} squad becomes ${type.name}.\n${costText(cost)}${time}. ${ageName(spec.age)}.`,
+        `Upgrade to ${type.name}: ${unitRoleText(type)}\nOnce researched here, every ${curName} squad upgrades.\n${costText(cost)}${time}. ${ageName(spec.age)}.`,
         () => this.researchReason(b, lineResearchId(line), cost),
         () => this.deps.issue({ kind: 'upgradeLine', player: this.deps.humanPlayer, line, building: b.id }),
       );
@@ -1165,6 +1202,15 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     const box = el('div', 'rw-bsection');
     box.append(sectionHead('City'));
     const row = el('div', 'rw-prow');
+    const city = this.deps.world.getCity(b.city);
+    if (city?.fortLayout === 'squareFort' && !city.ruined) {
+      const ui = this.deps.selection.ui;
+      const build = ptile('rw-rbtn rw-city-build', BUILD_ICON, 'Build', 'KeyB');
+      build.root.ariaLabel = 'Build';
+      this.actions.add(build.root, 'Build in this city. Citizens place civic buildings inside the fort and homes, farms and military buildings beyond the moat.',
+        () => '', () => ui.setBuildMenu(!ui.buildMenu, b.city));
+      row.append(build.root);
+    }
     const tile = ptile('rw-rbtn rw-farmbtn', iconOr('commands', 'autoFarms', BUILDING_ICONS.farm), 'Auto Farms', '');
     const badge = countBadge();
     tile.root.append(badge);
@@ -1174,14 +1220,13 @@ ${costText(cost)}, ${formatDuration(time)}.`,
       () => {
         const city = this.deps.world.getCity(b.city);
         if (!city) return 'No city';
-        if (freeSlotCount(this.deps.world, city) === 0) return 'Every farm slot is used';
-        return shortfallText(BUILDINGS.farm.cost, this.deps.world.player(this.deps.humanPlayer).resources);
+        if (this.freeFields(city) === 0) return 'Every farm slot is used';
+        return shortfallText(BUILDINGS.farm.cost, this.ps().resources);
       },
       () => this.deps.issue({ kind: 'autoFarms', player: this.deps.humanPlayer, city: b.city }),
     );
     this.farm = { action, badge };
     row.append(tile.root);
-    const city = this.deps.world.getCity(b.city);
     if (city && !city.ruined) row.append(this.buildBell(b, city));
     box.append(row);
     this.body.append(box);
@@ -1341,7 +1386,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
       const check = (): string => {
         const r = this.border.find((x) => x.to === toId);
         const o = r ? r.offer : offer;
-        return o.problem ?? shortfallText(o.cost, this.deps.world.player(this.deps.humanPlayer).resources);
+        return o.problem ?? shortfallText(o.cost, this.ps().resources);
       };
       const action = this.actions.add(tile.root, `${title}\n${costText(offer.cost)}.`, check, () =>
         this.deps.issue({ kind: 'borderWall', player: this.deps.humanPlayer, from: b.id, to: toId }),
@@ -1416,7 +1461,11 @@ ${costText(cost)}, ${formatDuration(time)}.`,
   }
 
   private ps(): PlayerState {
-    return this.deps.world.player(this.deps.humanPlayer);
+    return this.queues.player(this.deps.humanPlayer);
+  }
+
+  private freeFields(city: City): number {
+    return this.deps.production?.freeFields(city) ?? freeSlotCount(this.deps.world, city);
   }
 
   /** Refetch the border wall offers now and then (the planner is costly) and put their prices in the tooltips. */
@@ -1563,7 +1612,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     }
     if (this.farm) {
       const city = world.getCity(b.city);
-      const free = city ? freeSlotCount(world, city) : 0;
+      const free = city ? this.freeFields(city) : 0;
       const open = city ? unlockedSlots(city) : 0;
       const more = city ? city.farmSlots.length - open : 0;
       const staffing = world.player(b.owner).governor === 'off'
@@ -1772,7 +1821,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
         // Play-test round 15: the unit in training is a large card with its name, time left and bar.
         const row = el('div', i === 0 ? 'bp-qitem bp-qnow' : 'bp-qitem');
         const name = type ? type.name : item.typeId;
-        row.title = `${i + 1}. ${name}: click to cancel (refund)`;
+        row.title = `${i + 1}. ${name}: ${type ? unitRoleText(type) + '\n' : ''}Click to cancel (refund).`;
         const img = el('img', 'bp-qicon');
         if (type) img.src = unitTypeIconUrl(color, type);
         img.alt = '';
@@ -1844,11 +1893,11 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     const view = rebuildView(rebuildOffer(this.deps.world, city));
     if (view === null) return 'Nothing to rebuild';
     if (view.problem !== '') return view.problem;
-    return shortfallText(view.cost, this.deps.world.player(this.deps.humanPlayer).resources);
+    return shortfallText(view.cost, this.ps().resources);
   }
 
   private train(b: Building, typeId: string, count: number): void {
-    const free = QUEUE_MAX - b.queue.length;
+    const free = QUEUE_MAX - (this.queues.getBuilding(b.id) ?? b).queue.length;
     const n = Math.max(1, Math.min(count, free));
     this.deps.issue({ kind: 'train', player: this.deps.humanPlayer, building: b.id, typeId, count: n });
   }
@@ -1856,11 +1905,11 @@ ${costText(cost)}, ${formatDuration(time)}.`,
   /** Why `b` cannot queue research `id` now ('' when it can): the sim's rules, then the price. */
   private researchReason(b: Building, id: string, cost: Cost): string {
     const { world } = this.deps;
-    const cur = world.getBuilding(b.id);
+    const cur = this.queues.getBuilding(b.id);
     if (!cur || cur.state !== 'done') return 'Not built yet';
-    const why = researchProblem(world, cur, id);
+    const why = researchProblem(world, cur, id, this.queues.buildings);
     if (why !== '') return why;
-    return shortfallText(cost, world.player(this.deps.humanPlayer).resources);
+    return shortfallText(cost, this.ps().resources);
   }
 
   /** Why the plus button cannot send anyone ('' when it can). */
@@ -1907,15 +1956,6 @@ ${costText(cost)}, ${formatDuration(time)}.`,
       frontage: null,
     });
   }
-}
-
-/** What a civil unit is for, on its train button's tooltip (TECH 31: merchants work rare resources), or ''. */
-export function roleNote(type: UnitTypeDef): string {
-  if (type.gun === 'ladder') return '\nSend the crew to an enemy wall. Once the ladder lands, move infantry across. Keep the crew there.';
-  if (type.gun === 'ram') return '\nSend the crew to batter a gate or wall.';
-  if (type.role === 'merchant') return `\nWorks a rare resource: ${rareWealthText()} alone, less each on a shared site.`;
-  if (type.role === 'scholar') return `\nStudies while he walks round the city, up to ${SCHOLAR.perBuilding} per University. Runs inside when enemies come.`;
-  return '';
 }
 
 /** A wonder card's hint: what it gives. */

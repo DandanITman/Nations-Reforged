@@ -52,6 +52,7 @@ import {
 } from './horseRig';
 import { composeV, copy34, M34, mul, rotX, rotXcs } from './mat34';
 import { HorseState, rand } from './horseState';
+import { ELEPHANT_STRIDE, poseElephant, poseFallenElephant } from './elephantPose';
 
 export { HorseState };
 
@@ -266,9 +267,9 @@ export class HorsePoser {
     st.turn += (rate - st.turn) * sm[2]!;
 
     // The gait blend serves both the phase advance and the pose below.
-    blendGait(st.speed, this.w, this.b);
+    if (!st.elephant) blendGait(st.speed, this.w, this.b);
     if (st.move > PARK) {
-      st.phase += (st.dir * ds) / k / this.b.cycle;
+      st.phase += (st.dir * ds) / k / (st.elephant ? ELEPHANT_STRIDE : this.b.cycle);
       st.phase -= Math.floor(st.phase);
     }
 
@@ -296,7 +297,8 @@ export class HorsePoser {
     st.z = z;
     st.facing = facing;
     this.idle(st, dt);
-    this.pose(st, dt);
+    if (st.elephant) poseElephant(st);
+    else this.pose(st, dt);
   }
 
   /** Idle behaviour timers: breathing, looking around, head dips, tail swishes, a resting hind leg. */
@@ -746,6 +748,7 @@ export class HorsePoser {
    * Runs only while a horse falls, so it favours clarity over the hot path's scratch passing.
    */
   poseCorpse(st: HorseState): boolean {
+    if (st.elephant) return poseFallenElephant(st);
     const t = st.age;
     const T = st.fallT;
     const a = smoothstep(0, 0.42 * T, t);

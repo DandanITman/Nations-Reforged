@@ -2,12 +2,13 @@
 // other own cities, the map centre and the nearest start areas; towers at corners and every
 // towerSpacing m; walls between them; every piece clear of buildings, deposits and farm fields.
 
+import { BUILDINGS } from '../../data/buildings';
 import type { FortStyle } from '../../data/forts';
 import type { MapData } from '../map/types';
 import type { City } from '../types';
 import type { World } from '../World';
 import type { PlannedPiece } from './index';
-import { turnAt } from './geom';
+import { drawbridgeCentre, turnAt } from './geom';
 import {
   arcDist,
   chordDeviation,
@@ -331,6 +332,8 @@ function arcFacing(line: Line, cx: number, cz: number, dx: number, dz: number): 
 /** What a closed ring needs besides its base shape. */
 export interface RingOpts {
   centre: { x: number; z: number };
+  /** A pre-cleared, clockwise polygon with exactly one tower on each vertex. */
+  fixedCorners?: boolean;
   /** Unit directions gates should face, most wanted first (GDD 8.3 counts are applied here). */
   gateDirs: readonly { x: number; z: number }[];
   gateMin: number;
@@ -377,6 +380,19 @@ function* pickGates(
 ): Work<number[]> {
   const gates: number[] = [];
   const taken: { x: number; z: number }[] = [];
+  const suitable = (s: number): boolean => {
+    if (!gateOk(ctx, line, s, corners, gates)) return false;
+    if (op.fixedCorners) {
+      // Leave a clear deck and a way onto the far bank, even when the city sprawls past the square.
+      const r = gateRect(ctx, line, s);
+      const p = drawbridgeCentre(r.x, r.z, r.rot, r.hd);
+      const { w, d } = BUILDINGS.drawbridge;
+      if (rectBlocked(ctx.o, p.x, p.z, w / 2, d / 2, r.rot)) return false;
+      const reach = d / 2 + ctx.map.nav.cell;
+      if (!ctx.map.nav.lineWalkableXZ(r.x, r.z, p.x + Math.sin(r.rot) * reach, p.z + Math.cos(r.rot) * reach)) return false;
+    }
+    return leads === null || leads(s);
+  };
   let tries = 0;
   for (const d of op.gateDirs) {
     if (gates.length >= op.gateMax) break;
@@ -388,7 +404,7 @@ function* pickGates(
         const s = wrapArc(line, s0 + k * sign);
         if (!allowed(s)) continue;
         tries++;
-        if (gateOk(ctx, line, s, corners, gates) && (leads === null || leads(s))) {
+        if (suitable(s)) {
           gates.push(s);
           taken.push(d);
           found = true;
@@ -424,7 +440,7 @@ function* pickGates(
       const s = spots[i]!;
       if (!allowed(s)) continue;
       tries++;
-      if (gateOk(ctx, line, s, corners, gates) && (leads === null || leads(s))) {
+      if (suitable(s)) {
         best = s;
         break;
       }
@@ -442,6 +458,13 @@ function* pickGates(
 /** Towers: corners first, then every spacing m between towers and gates. Yields every TOWER_TRIES towers. */
 function* pickTowers(ctx: Ctx, line: Line, op: RingOpts, corners: readonly number[], gates: readonly number[]): Work<Tower[]> {
   const towers: Tower[] = [];
+  if (op.fixedCorners) {
+    for (const s of corners) {
+      if (towerAt(ctx, line, s, gates, towers) !== 0) return [];
+      pushTower(line, towers, s, 0, ROLE_WANTED);
+    }
+    return towers;
+  }
   let tries = 0;
   for (const c of corners) {
     placeTower(ctx, line, c, TOWER_SHIFT, gates, towers);
@@ -743,8 +766,8 @@ export function* buildRingWork(
   op: RingOpts,
   banned: readonly { x: number; z: number }[] = [],
 ): Work<Built | null> {
-  for (const slack of RING_SLACK) {
-    const outline = yield* regionOutlineWork(ctx.o, {
+  for (const slack of op.fixedCorners ? [0] : RING_SLACK) {
+    const outline = op.fixedCorners ? poly : yield* regionOutlineWork(ctx.o, {
       poly,
       hull: op.hull,
       grow: ctx.thick * 0.5 + slack,
@@ -760,7 +783,7 @@ export function* buildRingWork(
     yield 'ring:outline';
     const sharp = outline.length > 0 ? turnFlags(outline, SHARP_TURN) : [];
     const line = densify(samplePolygon(outline, sharp), ctx.map);
-    if (line.length < 4) {
+    if (line.length < 4 || (op.fixedCorners && line.kind.includes(FREE))) {
       ctx.why = WHY_NO_ROOM;
       return null;
     }
@@ -794,6 +817,10 @@ export function* buildRingWork(
     }
     yield 'ring:gates';
     const towers = gap > 0 ? yield* pickTowersTight(ctx, line, op, corners, wanted, gates) : yield* pickTowers(ctx, line, op, corners, gates);
+    if (op.fixedCorners && towers.length !== poly.length / 2) {
+      ctx.why = WHY_CROWDED;
+      return null;
+    }
     yield 'ring:towers';
     const occ = occupied(ctx, line, gates, towers);
     const walls = cutWalls(line, ctx.map, occ);
@@ -847,12 +874,13 @@ function measureWalls(ctx: Ctx, line: Line, gateCount: number, towerCount: numbe
 export function measureRing(ctx: Ctx, outline: readonly number[], poly: readonly number[], op: RingOpts): RingMeasure | null {
   const sharp = outline.length > 0 ? turnFlags(outline, SHARP_TURN) : [];
   const line = densify(samplePolygon(outline, sharp), ctx.map, undefined, ctx.lite === true ? Infinity : undefined);
-  if (line.length < 4) return null;
+  if (line.length < 4 || (op.fixedCorners && line.kind.includes(FREE))) return null;
   const gap = op.towerGap ?? 0;
   const { arcs: corners, wanted } = ringCorners(line, op.cornerPoly ?? poly, op.corners ?? [], gap);
   const gates = runAll(pickGates(ctx, line, op, corners, () => true));
   if (gates.length === 0) return null;
   const towers = runAll(gap > 0 ? pickTowersTight(ctx, line, op, corners, wanted, gates) : pickTowers(ctx, line, op, corners, gates));
+  if (op.fixedCorners && towers.length !== poly.length / 2) return null;
   return { line, gates, towers: towers.length, wall: measureWalls(ctx, line, gates.length, towers.length, gates, towers) };
 }
 

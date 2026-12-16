@@ -2,6 +2,7 @@
 // pentatonic, Egyptian modes with a raised second, English modes), the shared chord progression, the
 // tempo by art era, and which layer plays for a situation. Pure data and functions.
 
+import { fromKits } from '../../data/nations';
 import { eraOfAge } from '../../data/ages';
 import type { NationId } from '../../data/nations';
 
@@ -20,7 +21,7 @@ export const musicEra = (age: number): number => Math.max(1, Math.min(MUSIC_ERAS
  * pentatonics. Egypt: Hijaz and Hijaz Kar (a minor second, then the raised second). England: Dorian,
  * Aeolian and Mixolydian.
  */
-const SCALES: Record<NationId, readonly (readonly number[])[]> = {
+const SCALES: Record<NationId, readonly (readonly number[])[]> = fromKits<readonly (readonly number[])[]>({
   japan: [
     [0, 2, 5, 7, 9],
     [0, 1, 5, 7, 8],
@@ -42,24 +43,24 @@ const SCALES: Record<NationId, readonly (readonly number[])[]> = {
     [0, 1, 3, 5, 7, 8, 10],
     [0, 2, 4, 6, 7, 9, 11],
   ],
-};
+});
 
 export const scaleFor = (nation: NationId, era: number): readonly number[] =>
   SCALES[nation][Math.max(1, Math.min(MUSIC_ERAS, era)) - 1]!;
 
 /** Root note (MIDI) per nation: D for Japan, E for Egypt, G for England, A for Rome. */
-export const ROOT_MIDI: Record<NationId, number> = { japan: 62, egypt: 64, england: 67, rome: 57 };
+export const ROOT_MIDI: Record<NationId, number> = fromKits<number>({ japan: 62, egypt: 64, england: 67, rome: 57 });
 
 /**
  * Bar roots of the 8-bar loop as scale steps (shared by every layer of a nation, so layers can cross
  * fade while they play in step). Steps wrap into higher octaves past the scale length.
  */
-export const PROGRESSION: Record<NationId, readonly number[]> = {
+export const PROGRESSION: Record<NationId, readonly number[]> = fromKits<readonly number[]>({
   japan: [0, 0, 2, 0, 3, 2, 1, 0],
   egypt: [0, 0, 1, 0, 3, 1, 4, 0],
   england: [0, 0, 6, 0, 3, 3, 4, 0],
   rome: [0, 0, 4, 0, 3, 5, 4, 0],
-};
+});
 
 export const BEATS_PER_BAR = 4;
 export const LOOP_BARS = 8;

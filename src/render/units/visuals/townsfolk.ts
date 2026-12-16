@@ -5,6 +5,7 @@
 // to the soldiers first. They are not unit types: render/units/Townsfolk.ts draws them in batches of
 // its own, keyed by nation and kind (FOLK_MAN, FOLK_WOMAN, FOLK_BOY, FOLK_GIRL).
 
+import { fromKits } from '../../../data/nations';
 import type { NationId } from '../../../data/nations';
 import { Bone } from '../rig';
 import { addBody, band, hull, PELVIS, type Hull } from './body';
@@ -27,7 +28,7 @@ interface Look {
   bareLegs: boolean;
 }
 
-const LOOKS: Record<NationId, Look> = {
+const LOOKS: Record<NationId, Look> = fromKits<Look>({
   // Indigo and undyed cotton, a plum kimono, straw sandals.
   japan: { skin: 0xdcb089, hair: 0x17130f, tunic: 0x34466a, legs: 0xd9cfb6, dress: 0x7a4a5e, scarf: 0xd9cfb6, boy: 0x4a5e7a, girl: 0xa0605a, shoe: 0x9a8456, bareLegs: false },
   // White linen, a blue sheath dress border, reed sandals; bare legs under kilts.
@@ -36,7 +37,7 @@ const LOOKS: Record<NationId, Look> = {
   england: { skin: 0xe7bd9d, hair: 0x6b4628, tunic: 0x7a5a3a, legs: 0x4a5a3a, dress: 0x5a6a82, scarf: 0xece6d6, boy: 0x6a6a3a, girl: 0x8a5a4a, shoe: 0x4f3420, bareLegs: false },
   // Undyed tunics, a terracotta stola with a pale palla.
   rome: { skin: 0xd6a47e, hair: 0x2e2118, tunic: 0xd8ccb0, legs: 0xd8ccb0, dress: 0x9a5a46, scarf: 0xe9dcb8, boy: 0xc8b898, girl: 0xb8826a, shoe: 0x5a3a22, bareLegs: true },
-};
+});
 
 /** Knee-length tunic over the hips. */
 const TUNIC: Hull = { w0: 0.4, d0: 0.29, w1: 0.34, d1: 0.24, y0: 0.62, y1: 1.05 };

@@ -108,6 +108,7 @@ export type ToolPicker = (x: number, z: number, button: number) => boolean;
 
 export class UiState {
   private buildMenuOpen = false;
+  private buildCityId = -1;
   private governorOpen = false;
   private placingType: BuildingTypeId | null = null;
   private placingVariantId: string | null = null;
@@ -127,7 +128,12 @@ export class UiState {
   /** Small popovers Escape closes (alert mutes, Send All); each returns true when it closed. */
   private readonly closers: (() => boolean)[] = [];
 
-  /** True while the build menu shows (citizens selected and B pressed or the Build button clicked). */
+  /** The Square Fort city placing orders automatically, or -1 for citizen placement. */
+  get buildCity(): number {
+    return this.buildCityId;
+  }
+
+  /** True while a citizen or Town Hall build menu is open. */
   get buildMenu(): boolean {
     return this.buildMenuOpen;
   }
@@ -185,9 +191,12 @@ export class UiState {
     return Number.isNaN(this.alertX) ? null : { x: this.alertX, z: this.alertZ };
   }
 
-  setBuildMenu(open: boolean): void {
-    if (open === this.buildMenuOpen) return;
+  setBuildMenu(open: boolean, city = -1): void {
+    if (!open) city = -1;
+    if (open === this.buildMenuOpen && city === this.buildCityId) return;
+    if (city >= 0) this.closeDefense();
     this.buildMenuOpen = open;
+    this.buildCityId = city;
     this.emit();
   }
 
@@ -208,6 +217,7 @@ export class UiState {
     this.placingVariantId = type === null ? null : v;
     if (type !== null) {
       this.buildMenuOpen = false;
+      this.buildCityId = -1;
       this.placingTrapId = null;
       this.activeTool = null;
     }
@@ -232,6 +242,10 @@ export class UiState {
     if (menu === this.defenseOpen && (menu === null || city === this.defenseCityId)) return;
     if (menu === null) this.closeDefense();
     else {
+      if (this.buildCityId >= 0) {
+        this.buildMenuOpen = false;
+        this.buildCityId = -1;
+      }
       this.defenseOpen = menu;
       this.defenseCityId = city;
       this.setFortGhost(null, false);

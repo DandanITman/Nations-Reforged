@@ -7,6 +7,7 @@
 // One instanced draw per cart model (nation and kind, the animal merged in), bones posed on the CPU
 // and read by the shader from a float texture, like horses and guns.
 
+import { fromKits } from '../../../data/nations';
 import * as THREE from 'three';
 import { clamp } from '../../../core/math';
 import { hash01 } from '../../../core/rng';
@@ -31,7 +32,7 @@ export interface CartRenderStats {
 }
 
 const NATIONS: readonly NationId[] = ['japan', 'egypt', 'england', 'rome'];
-const NATION_INDEX: Record<NationId, number> = { japan: 0, egypt: 1, england: 2, rome: 3 };
+const NATION_INDEX: Record<NationId, number> = fromKits<number>({ japan: 0, egypt: 1, england: 2, rome: 3 });
 const modelIndex = (nation: NationId, kind: CartKind): number => NATION_INDEX[nation] * 2 + (kind === 'caravan' ? 1 : 0);
 
 /** Coats of the draft animals (body colour, points), sRGB: mules for Japan and Egypt, oxen for England. */

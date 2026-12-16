@@ -3,7 +3,7 @@
 // (render/forts/look.ts picks the form, render/forts/kit/walls.ts builds it); tests/render/wallWalk.test.ts
 // checks that these numbers match the built models, so change both together.
 
-import type { NationId } from './nations';
+import { nationKit, type NationId } from './nations';
 
 /** Wall forms, as render/forts/look.ts WallKind. */
 export type WallForm =
@@ -21,6 +21,7 @@ export type WallForm =
 
 /** The wall form a nation builds in an art era (1 to 4, clamped), as render/forts/look.ts. */
 export function wallFormOf(nation: NationId, era: number): WallForm {
+  nation = nationKit(nation);
   const e = Math.max(1, Math.min(4, Math.round(era)));
   if (e === 1) return nation === 'japan' ? 'palisade' : nation === 'england' || nation === 'rome' ? 'ringwork' : 'mudbrick';
   if (e === 2) return nation === 'japan' ? 'ishigaki' : nation === 'egypt' ? 'curtainEg' : 'curtainEn';

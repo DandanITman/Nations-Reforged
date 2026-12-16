@@ -9,6 +9,7 @@ import {
   GATE_WIDTH,
   LAYOUTS,
   NATION_SPECIALS,
+  SQUARE_FORT,
   STEP_INTEGRITY,
   TOWER_SIZE,
   UPGRADE_SHARE,
@@ -23,6 +24,7 @@ import { structureDefaults } from '../structures';
 import type { Building, City, Command } from '../types';
 import type { World } from '../World';
 import { addCost, assignTowerWeapon, lacking, nationOf, notEnough, payCost, refuse, roundCost, styleOf } from './common';
+import { squareMoat } from './ditch';
 import { estimateEntry, estimateOf } from './estimate';
 import type { FortifyOffer, FortPlan } from './index';
 import { samplePolyline } from './line';
@@ -41,6 +43,7 @@ const NEEDS: Record<FortLayout, string> = {
   renkaku: 'Needs a ridge',
   cataract: 'Needs a hill near a river',
   castleTown: 'No room for walls here',
+  squareFort: 'No room for a square around the Town Hall',
 };
 
 /** Problem text while a plan is still being made in slices (TECH 31). */
@@ -167,7 +170,12 @@ function placePiece(
   era: number,
   style: FortStyle,
   mul: number,
+  ringWork = 0,
 ): Building {
+  const square = layout === 'squareFort';
+  const work = (square ? SQUARE_FORT : style).buildPerMeter * (d.type === 'wall' ? d.w : PIECE_METERS);
+  // Split the flat price by work, so cancelling sites cannot refund a full-price ring.
+  const paid = square ? addCost({}, SQUARE_FORT.cost, work / ringWork) : pieceCost(style, d.type, d.w);
   const maxIntegrity = Math.round(pieceIntegrity(style, d.type, d.w) * mul);
   const b: Building = {
     id: world.newBuildingId(),
@@ -196,8 +204,8 @@ function placePiece(
       layout,
       era,
       material: style.material,
-      buildTime: style.buildPerMeter * (d.type === 'wall' ? d.w : PIECE_METERS),
-      paid: pieceCost(style, d.type, d.w),
+      buildTime: work,
+      paid,
       weapon: d.type === 'tower' ? d.weapon ?? style.towerWeapon : null,
       height: d.height,
     },
@@ -234,9 +242,10 @@ export function fortify(world: World, cmd: Extract<Command, { kind: 'fortify' }>
   const mul = stepMul(world, p, era, step);
   // One eviction and path repair for the whole plan, not one per piece.
   blockBatch(world, () => {
-    for (const d of drafts) placePiece(world, p, city.id, d, ring, cmd.layout, era, style, mul);
+    for (const d of drafts) placePiece(world, p, city.id, d, ring, cmd.layout, era, style, mul, plan.buildTime);
   });
   city.fortLayout = cmd.layout;
+  if (cmd.layout === 'squareFort') squareMoat(world, city, ring);
   city.fortEra = era;
   city.fortStep = step;
   refitSlots(world, city, drafts);
@@ -291,12 +300,17 @@ function upgradeFor(world: World, city: City): Upgrade | null {
     let wall = 0;
     let towers = 0;
     let gates = 0;
+    let square: Cost = {};
     for (const b of list) {
+      if (b.fort!.layout === 'squareFort') {
+        square = addCost(square, b.fort!.paid);
+        continue;
+      }
       if (b.type === 'wall') wall += b.w;
       else if (b.type === 'tower') towers++;
       else gates++;
     }
-    return roundCost(addCost({}, piecesPrice(style, wall, towers, gates).cost, UPGRADE_SHARE));
+    return roundCost(addCost({}, addCost(square, piecesPrice(style, wall, towers, gates).cost), UPGRADE_SHARE));
   };
   let up: Upgrade;
   if (old.length > 0) {
@@ -352,8 +366,10 @@ export function upgradeWalls(world: World, cmd: Extract<Command, { kind: 'upgrad
     f.material = style.material;
     f.height = type === 'tower' ? style.towerHeight : type === 'gate' ? gateHeight(style) : style.wallHeight;
     f.weapon = type === 'tower' ? assignTowerWeapon(style, b, batteries) : null;
-    f.paid = pieceCost(style, type, b.w);
-    f.buildTime = style.buildPerMeter * (type === 'wall' ? b.w : PIECE_METERS);
+    if (f.layout !== 'squareFort') {
+      f.paid = pieceCost(style, type, b.w);
+      f.buildTime = style.buildPerMeter * (type === 'wall' ? b.w : PIECE_METERS);
+    }
   }
   city.fortEra = era;
   city.fortStep = step;

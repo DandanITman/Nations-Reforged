@@ -20,6 +20,8 @@ import { SIGNATURES } from '../../../data/signatures';
 import { getWonder, WONDERS } from '../../../data/wonders';
 import { rebuildOffer } from '../../capture';
 import { checkPlacement, hostile, houseLimit, mineDepositAt, nationBuildingProblem, wonderProblem } from '../../cities';
+import { squareManaged } from '../../cities/placement';
+import { squareSite } from '../../cities/squareBuild';
 import { basePriceOf, builderCapFor, countJobs, hallCost } from '../../economy';
 import type { Building, Squad } from '../../types';
 import type { EconCtx } from './ctx';
@@ -317,6 +319,7 @@ export class BuildPlanner {
     const id = cv.city.id;
     if (ctx.time < (this.fieldsAt.get(id) ?? -Infinity)) return false;
     const c = cv.city;
+    if (c.fortLayout === 'squareFort') return typeof squareSite(ctx.world, ctx.player, c.id, 'farm') !== 'string';
     const open = Math.min(c.farmSlots.length, FARMS_PER_LEVEL[Math.max(1, Math.min(5, c.level))] ?? 0);
     for (let k = 0; k < open; k++) {
       const s = c.farmSlots[k]!;
@@ -422,6 +425,10 @@ export class BuildPlanner {
     if (w.kind === 'hall') return b.hall(ctx);
     if (w.type === 'border_fort') return w.site === STEP_SITE ? b.stepFort(ctx) : b.rareFort(ctx, this.rares);
     const cv = w.cv!;
+    if (cv.city.fortLayout === 'squareFort' && squareManaged(w.type)) {
+      const spot = squareSite(ctx.world, ctx.player, cv.city.id, w.type);
+      return typeof spot === 'string' ? null : spot;
+    }
     if (w.type === 'woodcutter') return b.forest(ctx, cv);
     if (w.type === 'mine') return b.mine(ctx, cv, ctx.world.map.deposits[w.dep]!, w.dep);
     // A Market for merchants goes next to the site they will work, when there is room there.
@@ -432,7 +439,11 @@ export class BuildPlanner {
   private place(ctx: EconCtx, w: Want, spot: Spot | null): boolean {
     const p = ctx.player;
     if (w.kind === 'farm') return ctx.issue({ kind: 'autoFarms', player: p, city: w.cv!.city.id });
-    if (spot === null || !this.builder.confirm(ctx, w.type, spot, w.variant)) return false;
+    if (spot === null) return false;
+    if (w.cv?.city.fortLayout === 'squareFort' && squareManaged(w.type)) {
+      return ctx.issue({ kind: 'build', player: p, squadIds: [], building: w.type, autoCity: w.cv.city.id, x: spot.x, z: spot.z, rot: spot.rot });
+    }
+    if (!this.builder.confirm(ctx, w.type, spot, w.variant)) return false;
     const crew = w.kind === 'hall' ? BUILDERS_HALL : BUILDINGS[w.type].buildTime >= 70 || w.type === 'wonder' ? BUILDERS_BIG : BUILDERS_SMALL;
     const squadIds = pickCitizens(ctx, spot.x, spot.z, crew, null);
     const cmd =

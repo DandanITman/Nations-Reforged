@@ -730,11 +730,13 @@ describe('milestone 4 units', () => {
     expect(hurt.length).toBeGreaterThan(0);
   });
 
-  it('every Ancient to Gunpowder military unit fights with the combat and siege systems', () => {
-    // Generals never attack alone (play-test round 2, TECH 33): they are left out here.
-    const units = UNIT_TYPES.filter((u) => u.role === 'military' && u.age <= 4 && u.special !== 'general');
+  // Split by nation so each roster has its own time budget. Preserve each unit's original seed.
+  // Generals never attack alone (play-test round 2, TECH 33): they are left out here.
+  const units = UNIT_TYPES.filter((u) => u.role === 'military' && u.age <= 4 && u.special !== 'general');
+  it.each([...new Set(units.map(u => u.nation))])('%s: every Ancient to Gunpowder military unit fights with the combat and siege systems', nation => {
     expect(units.length).toBeGreaterThan(60);
     units.forEach((u, idx) => {
+      if (u.nation !== nation) return;
       const world = flatWorld(100 + idx);
       const sq = world.spawnSquad(0, u.id, { x: 120, z: 80 }, 0);
       const probe = { swings: 0, shots: 0, hits: 0 };

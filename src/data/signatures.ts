@@ -4,6 +4,7 @@
 // castle nation, Rome the infantry nation, Japan the fast nation and Egypt the nation of plenty and
 // chariots. The building types themselves are in data/buildings.ts (BuildingDef.nation names the owner).
 
+import { fromKits, type ExpansionId } from './nations';
 import type { BuildingTypeId } from './buildings';
 import type { NationId } from './nations';
 import type { Cost } from './resources';
@@ -32,7 +33,20 @@ export interface SignatureDef {
   power: SignaturePowerDef;
 }
 
-export const SIGNATURES: Record<NationId, SignatureDef> = {
+// Expansion signatures reuse the four tested building and power mechanics.
+const horizonSignatures: Record<ExpansionId, [string, string]> = {
+  inca: ['Highland Garrison', 'Mountain Levy'],
+  mexica: ['Jaguar Hall', 'Warrior Procession'],
+  mongols: ['Yam Station', 'Fresh Remounts'],
+  haudenosaunee: ['Grand Council', 'Gather the Clans'],
+  khmer: ['Royal Elephant Stables', 'Open the Sluices'],
+  byzantines: ['Imperial Citadel', 'Golden Beacons'],
+  kievan_rus: ['Detinets', 'River Beacons'],
+  chinese: ['Imperial Courier Post', 'Dispatch Riders'],
+  persians: ['Royal Caravanserai', 'Spring Festival'],
+};
+
+export const SIGNATURES: Record<NationId, SignatureDef> = fromKits<SignatureDef>({
   england: {
     id: 'royal_keep',
     nation: 'england',
@@ -89,7 +103,21 @@ export const SIGNATURES: Record<NationId, SignatureDef> = {
       cost: {},
     },
   },
-};
+}, (base, nation) => {
+  const [name, power] = horizonSignatures[nation];
+  const help: Record<SignaturePowerId, string> = {
+    beaconFires: 'All towers and forts shoot 50% faster with fire arrows for 30 seconds.',
+    legionMuster: 'Two veteran squads of your current shock infantry march out at rank 2.',
+    swiftRelay: 'All armies march faster for 25 seconds without fatigue. Scouts reveal the area around each army.',
+    nileInundation: 'Receive goods for each city level. Farms near water double their output for 60 seconds.',
+  };
+  const passive = base.id === 'castra'
+    ? 'Foot soldiers train here 30% faster. Your infantry gain 0.03 melee skill and resist 5% of hits in your territory.'
+    : base.id === 'relay_station'
+      ? 'Soldiers move 10% faster on home soil and trade roads. Citizens and scouts get this bonus everywhere.'
+      : base.passive;
+  return { ...base, nation, name, passive, power: { ...base.power, name: power, help: help[base.power.id] } };
+});
 
 /** Building type ids of the signature buildings. */
 export const SIGNATURE_TYPES: readonly SignatureId[] = ['royal_keep', 'castra', 'relay_station', 'royal_stables'];

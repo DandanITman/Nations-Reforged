@@ -9,21 +9,19 @@ import { RESOURCES } from '../../data/resources';
 import { getWonder } from '../../data/wonders';
 import { hallRepairLock, repairLockReason } from '../capture/hall';
 import { checkPlacement, claimFarmSlot, farmSiteAt, wonderProblem, type FarmSite } from '../cities';
+import { squareSite } from '../cities/squareBuild';
 import type { Building, Command, Squad } from '../types';
 import type { World } from '../World';
 import { cancelSite, placeBuilding } from './construction';
 import { cityAt, firstHallFree, hallCost } from './growth';
 import { isTradeGood, tradeLots } from './market';
-import { lineResearchId } from './lines';
-import { isNeutral, missing, notEnough, pay, refund } from './players';
+import { applyProduction, isProductionOrder } from './production';
+import { isNeutral, missing, notEnough, pay } from './players';
 import { orderRare } from './rares';
-import { cancelResearch, lineUpgradeSite, queueResearch, researchOffer, researchProblem } from './research';
 import { econOf, type EconState } from './state';
 import { assignRoute, openRoutesOf } from './trade';
-import { enqueue, trainProblem, unitCost, unitType } from './training';
-import { TRAIN_QUEUE_MAX } from './tuning';
 import { QUEUE_MAX } from '../units/queue';
-import { assignJob, canGather, countJobs, needsBuilders, workOf } from './work';
+import { assignJob, builderCap, canGather, countJobs, needsBuilders, workOf } from './work';
 
 type EconCommand = Extract<
   Command,
@@ -77,6 +75,11 @@ export function applyEconomyCommand(world: World, cmd: Command): void {
   if (!Number.isInteger(p) || p < 0 || p >= world.playerStates.length) return;
   // The neutral side has no economy to order (sim/objectives drives it directly).
   if (isNeutral(world, p)) return;
+  if (isProductionOrder(c)) {
+    const why = applyProduction(world, c);
+    if (why) refuse(world, p, why);
+    return;
+  }
   const st = econOf(world);
   switch (c.kind) {
     case 'build':
@@ -85,42 +88,6 @@ export function applyEconomyCommand(world: World, cmd: Command): void {
     case 'work':
       work(world, st, c);
       break;
-    case 'train':
-      train(world, st, c);
-      break;
-    case 'cancelTrain': {
-      const b = ownBuilding(world, p, c.building);
-      const item = b?.queue[c.index];
-      if (b === undefined || item === undefined) return;
-      b.queue.splice(c.index, 1);
-      refund(world.player(p), item.paid);
-      if (c.index === 0) workOf(st, b).popWait = false;
-      break;
-    }
-    case 'setRepeat': {
-      const b = ownBuilding(world, p, c.building);
-      if (b === undefined) return;
-      if (c.typeId === null) {
-        b.repeat = null;
-        return;
-      }
-      const why = trainProblem(world, b, c.typeId);
-      if (why !== '') {
-        refuse(world, p, why);
-        return;
-      }
-      b.repeat = c.typeId;
-      break;
-    }
-    case 'research':
-      research(world, st, c);
-      break;
-    case 'cancelResearch': {
-      const b = ownBuilding(world, p, c.building);
-      if (b === undefined || b.research === null) return;
-      cancelResearch(world, b, c.index ?? 0);
-      break;
-    }
     case 'autoFarms':
       autoFarms(world, st, c);
       break;
@@ -138,9 +105,6 @@ export function applyEconomyCommand(world: World, cmd: Command): void {
       };
       break;
     }
-    case 'upgradeLine':
-      upgradeLine(world, c);
-      break;
     case 'setGovernor': {
       const ps = world.player(p);
       if (!['boom', 'military', 'balanced', 'custom', 'off'].includes(c.focus)) return;
@@ -194,6 +158,10 @@ function build(world: World, st: EconState, c: Extract<Command, { kind: 'build' 
     refuse(world, p, 'Walls are placed with Fortify');
     return;
   }
+  if (def.kind === 'bridge') {
+    refuse(world, p, 'Drawbridges are part of the Square Fort');
+    return;
+  }
   if (def.kind === 'earthwork') {
     refuse(world, p, 'Ditches are dug with Dig ditch');
     return;
@@ -229,14 +197,21 @@ function build(world: World, st: EconState, c: Extract<Command, { kind: 'build' 
       return;
     }
   }
-  const check = checkPlacement(world, p, def.id, c.x, c.z, c.rot, wonder?.id);
-  if (!check.ok) {
-    refuse(world, p, check.reason || 'Cannot build there');
-    return;
+  let { x, z, rot } = c;
+  if (c.autoCity !== undefined) {
+    const site = squareSite(world, p, c.autoCity, def.id);
+    if (typeof site === 'string') {
+      refuse(world, p, site);
+      return;
+    }
+    ({ x, z, rot } = site);
+  } else {
+    const check = checkPlacement(world, p, def.id, x, z, rot, wonder?.id);
+    if (!check.ok) {
+      refuse(world, p, check.reason || 'Cannot build there');
+      return;
+    }
   }
-  let x = c.x;
-  let z = c.z;
-  let rot = c.rot;
   let farm: FarmSite | undefined;
   if (def.id === 'farm') {
     // A farm snaps onto the free farm slot the order points at, or stands where it was ordered and takes
@@ -284,13 +259,26 @@ function build(world: World, st: EconState, c: Extract<Command, { kind: 'build' 
   if (free) st.sitePaid.set(b.id, { ...cost });
   if (farm !== undefined) claimFarmSlot(world, farm, b);
   world.events.push({ kind: 'buildingPlaced', building: b.id, owner: p }, world.tick);
-  for (const sq of ownSquads(world, p, c.squadIds)) {
+  const auto = c.autoCity !== undefined && c.squadIds.length === 0;
+  const crew = auto ? cityBuilders(world, b) : ownSquads(world, p, c.squadIds);
+  for (const sq of crew) {
     if (sq.type.role !== 'citizen' || sq.retreating) continue;
-    // Shift (TECH 32): a citizen busy building comes here when its work ahead is done.
-    if (c.queue === true && queueJob(sq, b.id)) continue;
+    // Shift and Town Hall orders keep existing construction jobs ahead of this site.
+    if ((auto || c.queue === true) && queueJob(sq, b.id)) continue;
     sq.jobQueue.length = 0;
     assignJob(world, st, sq, b, 'build');
   }
+}
+
+/** Staff a Town Hall order locally, using idle workers before gatherers and busy builders. */
+function cityBuilders(world: World, b: Building): Squad[] {
+  const crew = world.squads.filter(sq => sq.owner === b.owner && sq.type.role === 'citizen' &&
+    !sq.destroyed && !sq.retreating && sq.garrison < 0 && sq.jobQueue.length < QUEUE_MAX &&
+    world.territory.cityAt(sq.anchor.x, sq.anchor.z) === b.city);
+  const priority = (sq: Squad) => sq.job === null ? 0 : sq.job.kind === 'build' ? 2 + sq.jobQueue.length : 1;
+  const distance = (sq: Squad) => (sq.anchor.x - b.x) ** 2 + (sq.anchor.z - b.z) ** 2;
+  crew.sort((a, b) => priority(a) - priority(b) || distance(a) - distance(b) || a.id - b.id);
+  return crew.slice(0, builderCap(BUILDINGS[b.type]));
 }
 
 /**
@@ -363,64 +351,6 @@ function work(world: World, st: EconState, c: Extract<Command, { kind: 'work' }>
   else if (useless) refuse(world, p, 'No work for them there');
 }
 
-function train(world: World, st: EconState, c: Extract<Command, { kind: 'train' }>): void {
-  const p = c.player;
-  const b = ownBuilding(world, p, c.building);
-  if (b === undefined) return;
-  const why = trainProblem(world, b, c.typeId);
-  if (why !== '') {
-    refuse(world, p, why);
-    return;
-  }
-  const type = unitType(c.typeId)!;
-  const ps = world.player(p);
-  // At the population cap the queue still takes the order; the unit waits when it is ready.
-  const count = Number.isFinite(c.count) ? Math.max(1, Math.min(TRAIN_QUEUE_MAX, Math.floor(c.count))) : 1;
-  for (let i = 0; i < count; i++) {
-    if (b.queue.length >= TRAIN_QUEUE_MAX) {
-      refuse(world, p, 'Queue is full');
-      return;
-    }
-    // Limited extras (one Warwolf at a time) count each item already queued.
-    const again = i > 0 ? trainProblem(world, b, c.typeId) : '';
-    if (again !== '') {
-      refuse(world, p, again);
-      return;
-    }
-    const short = missing(ps, unitCost(world, p, type));
-    if (short !== null) {
-      refuse(world, p, notEnough(short));
-      return;
-    }
-    enqueue(world, st, b, type);
-  }
-}
-
-function research(world: World, st: EconState, c: Extract<Command, { kind: 'research' }>): void {
-  const b = ownBuilding(world, c.player, c.building);
-  if (b === undefined) return;
-  researchAt(world, b, c.tech);
-}
-
-/** Queue research `tech` at own building `b` when it may and the price is there, else say why. */
-function researchAt(world: World, b: Building, tech: string): void {
-  const p = b.owner;
-  const why = researchProblem(world, b, tech);
-  if (why !== '') {
-    refuse(world, p, why);
-    return;
-  }
-  const offer = researchOffer(world, p, tech);
-  if (offer === null) return;
-  const ps = world.player(p);
-  const short = missing(ps, offer.cost);
-  if (short !== null) {
-    refuse(world, p, notEnough(short));
-    return;
-  }
-  queueResearch(world, b, tech, offer);
-}
-
 /** Auto Farms (GDD 6.2): place one farm on the city's next best free open slot (slots are sorted best first). */
 function autoFarms(world: World, st: EconState, c: Extract<Command, { kind: 'autoFarms' }>): void {
   const p = c.player;
@@ -428,6 +358,10 @@ function autoFarms(world: World, st: EconState, c: Extract<Command, { kind: 'aut
   if (city === undefined || city.owner !== p) return;
   if (city.ruined) {
     refuse(world, p, 'The city is in ruins');
+    return;
+  }
+  if (city.fortLayout === 'squareFort') {
+    build(world, st, { kind: 'build', player: p, squadIds: [], building: 'farm', autoCity: city.id, x: city.x, z: city.z, rot: 0 });
     return;
   }
   const ps = world.player(p);
@@ -460,22 +394,4 @@ function autoFarms(world: World, st: EconState, c: Extract<Command, { kind: 'aut
   else if (placed === 0) refuse(world, p, blocked || 'No room for farms');
   // Idle citizens go build them at the next governor run.
   st.players[p]!.govT = Math.min(st.players[p]!.govT, 0);
-}
-
-/**
- * A line upgrade (play-test round 12): researched like a tech at the building the order names (it trains
- * the line), or, when it names none (the AI, records before round 12), at the least busy one that can.
- */
-function upgradeLine(world: World, c: Extract<Command, { kind: 'upgradeLine' }>): void {
-  const p = c.player;
-  if (typeof c.line !== 'string') return;
-  let b: Building | string | undefined;
-  if (c.building === undefined) b = lineUpgradeSite(world, p, c.line);
-  else b = ownBuilding(world, p, c.building);
-  if (b === undefined) return;
-  if (typeof b === 'string') {
-    refuse(world, p, b);
-    return;
-  }
-  researchAt(world, b, lineResearchId(c.line));
 }

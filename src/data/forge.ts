@@ -6,16 +6,17 @@
 // Nation-unique Forge techs: a TechDef with `at: 'forge'` and a `nation` shows in the Forge panel's
 // second row, under the nation's crest, and only that nation can research it (sim/economy/research.ts).
 
+import { fromKits } from './nations';
 import type { NationId } from './nations';
 import type { UnitTypeDef } from './units';
 
 /** The Forge's name per nation. */
-export const FORGE_NAMES: Readonly<Record<NationId, string>> = {
+export const FORGE_NAMES: Readonly<Record<NationId, string>> = fromKits<string>({
   japan: 'Kaji-ba',
   egypt: 'Armoury',
   england: 'Smithy',
   rome: 'Fabrica',
-};
+}, () => 'Smithy');
 
 /** Shared tier tracks of the Forge, and the tech ids on each in tier order. */
 export const FORGE_TRACKS: Readonly<Record<string, readonly string[]>> = {

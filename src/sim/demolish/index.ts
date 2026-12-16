@@ -94,7 +94,7 @@ export function deleteProblem(world: World, player: number, b: Building): string
   if (collapseOf(world, b.id) !== undefined) return 'Already coming down';
   if (b.state === 'razed') return 'Already in ruins';
   const kind = BUILDINGS[b.type].kind;
-  if (kind === 'piece' || kind === 'earthwork') return 'Walls and ditches stand and fall with their ring';
+  if (kind === 'piece' || kind === 'earthwork' || kind === 'bridge') return 'Walls and ditches stand and fall with their ring';
   if (kind === 'site' || kind === 'camp') return 'This cannot be deleted';
   if (b.type === 'town_hall' && b.state === 'done') return 'A city cannot lose its Town Hall';
   return '';
@@ -137,6 +137,8 @@ function demolish(world: World, b: Building): void {
   if (site) {
     refund(world.player(b.owner), sitePriceOf(st, b), b.progress > 0 ? SITE_REFUND_STARTED : 1);
     st.sitePaid.delete(b.id);
+  } else if (b.type === 'house' && world.players[b.owner]?.nation === 'mongols') {
+    refund(world.player(b.owner), BUILDINGS.house.cost);
   }
   // Workers and builders stop where they stand, out by the building (the governor finds them new work).
   for (const id of b.workers.slice()) {

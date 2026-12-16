@@ -206,11 +206,12 @@ function applyIntegrity(world: World, st: EconState): void {
   for (let i = 0; i < list.length; i++) {
     const b = list[i]!;
     const t = b.type;
-    if (t !== 'town_hall' && t !== 'tower' && t !== 'wall' && t !== 'gate' && BUILDINGS[t].kind !== 'fort') continue;
+    const district = BUILDINGS[t].kind === 'normal' && world.players[b.owner]?.nation === 'byzantines';
+    if (!district && !recs.has(b.id) && t !== 'town_hall' && t !== 'tower' && t !== 'wall' && t !== 'gate' && BUILDINGS[t].kind !== 'fort') continue;
     let rec = recs.get(b.id);
     if (rec !== undefined && rec.max !== b.maxIntegrity) rec = undefined;
     const cur = rec?.mul ?? 1;
-    const want = integrityMul(world, st, b);
+    const want = integrityMul(world, st, b) * (district ? 1.15 : 1);
     if (want === cur) continue;
     const k = want / cur;
     b.maxIntegrity *= k;

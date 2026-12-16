@@ -241,6 +241,6 @@ const tilt: Tilt = { y: 0, gx: 0, gz: 0 };
 /** Height a building's model origin stands at: the dam's crest rule, a farm's field centre, or the plinth level. */
 export function standLevel(map: MapData, b: Stand): number {
   if (b.type === 'dam') return damLevel(map, b.x, b.z, b.rot, b.w);
-  if (b.type === 'farm') return fieldTilt(map, b.x, b.z, b.rot, b.w, b.d, tilt).y;
+  if (b.type === 'farm' || b.type === 'drawbridge') return fieldTilt(map, b.x, b.z, b.rot, b.w, b.d, tilt).y;
   return plinthLevel(map, b.x, b.z, b.rot, b.w, b.d);
 }

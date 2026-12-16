@@ -6,6 +6,7 @@
 // chests. England: wool tunics and a coif. Rome: a one-shoulder exomis and Vulcan's felt cap on the
 // smith. The player colour shows only as a belt, as on the townsfolk.
 
+import { fromKits, nationKit } from '../../../data/nations';
 import type { NationId } from '../../../data/nations';
 import { Bone } from '../rig';
 import { addBody, band, hull, PELVIS, TORSO, type Hull } from './body';
@@ -25,12 +26,12 @@ interface Look {
   bareChest: boolean;
 }
 
-const LOOKS: Record<NationId, Look> = {
+const LOOKS: Record<NationId, Look> = fromKits<Look>({
   japan: { skin: 0xdcb089, hair: 0x17130f, smith: 0xece8dc, helper: 0x34466a, legs: 0xd9cfb6, bareLegs: false, bareChest: false },
   egypt: { skin: 0xb3825a, hair: 0x1d1712, smith: 0xf4f1e8, helper: 0xe8e0cc, legs: 0xd9c7a0, bareLegs: true, bareChest: true },
   england: { skin: 0xe7bd9d, hair: 0x6b4628, smith: 0x6a4a30, helper: 0x5b5848, legs: 0x4a4a3a, bareLegs: false, bareChest: false },
   rome: { skin: 0xd6a47e, hair: 0x2e2118, smith: 0xc8b898, helper: 0xd8ccb0, legs: 0xd8ccb0, bareLegs: true, bareChest: false },
-};
+});
 
 const APRON = 0x5a3a24;
 const IRON = 0x3c3d40;
@@ -56,8 +57,9 @@ function hammer(p: Parts): void {
   p.hold(Bone.ForearmR, 'metal', rod(offset(h, f, -0.08), offset(h, f, 0.09), 0.036, 6), { color: IRON, shine: 0.6 });
 }
 
-function smithDef(nation: NationId, helper: boolean): VisualDef {
-  const l = LOOKS[nation];
+function smithDef(faction: NationId, helper: boolean): VisualDef {
+  const l = LOOKS[faction];
+  const nation = nationKit(faction);
   const cloth = helper ? l.helper : l.smith;
   const legs: Slot = l.bareLegs ? 'skin' : 'cloth2';
   const chest: Slot = l.bareChest ? 'skin' : 'cloth1';

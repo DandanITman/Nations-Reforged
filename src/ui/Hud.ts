@@ -30,6 +30,7 @@ import { IdleButton } from './IdleButton';
 import { Notifications } from './Notifications';
 import { refusedNote, toastNote } from './notify';
 import { OutcomeOverlay, type OutcomeActions } from './OutcomeOverlay';
+import type { PausedProduction } from './pausedProduction';
 import { RareCard } from './rares/RareCard';
 import { RareWatch } from './rares/rareNotice';
 import { SelectionPanel } from './SelectionPanel';
@@ -40,6 +41,7 @@ import { TrapPanel } from './TrapPanel';
 
 export interface HudDeps {
   world: World;
+  production: PausedProduction;
   selection: Selection;
   camera: RTSCamera;
   humanPlayer: number;
@@ -60,6 +62,7 @@ export class Hud {
   readonly notifications: Notifications;
   private readonly panel: SelectionPanel;
   private readonly buildingPanel: BuildingPanel;
+  private readonly production: PausedProduction;
   private readonly trapPanel: TrapPanel;
   private readonly buildMenu: BuildMenu;
   private readonly defenseMenu: DefenseMenu;
@@ -113,9 +116,10 @@ export class Hud {
     this.panel.root.append(this.dockRow);
     this.armyPanel = new ArmyPanel(this.dockRow, { world, selection, humanPlayer, issue });
     this.skillBar = new SkillBar(this.dockRow, { world, selection, humanPlayer, issue });
-    this.buildMenu = new BuildMenu(this.panel.root, { world, selection, player: humanPlayer });
-    this.defenseMenu = new DefenseMenu(this.panel.root, { world, selection, humanPlayer, issue, toast });
-    this.buildingPanel = new BuildingPanel(this.panel.root, { world, selection, humanPlayer, issue, toast });
+    this.production = deps.production;
+    this.buildMenu = new BuildMenu(this.panel.root, { world, selection, player: humanPlayer, issue, production: this.production });
+    this.defenseMenu = new DefenseMenu(this.panel.root, { world, selection, humanPlayer, issue, toast, production: this.production });
+    this.buildingPanel = new BuildingPanel(this.panel.root, { world, selection, humanPlayer, issue, toast, production: this.production });
     this.trapPanel = new TrapPanel(this.panel.root, { world, selection, humanPlayer, issue, toast });
     this.rareCard = new RareCard(this.panel.root, { world, selection, camera, humanPlayer, issue });
     this.rareWatch = new RareWatch(world, humanPlayer, (spec) => this.notifications.add(spec));
@@ -143,6 +147,15 @@ export class Hud {
     this.tip.dispose();
   }
 
+  /** Refresh on the next frame even if the usual numeric refresh is not due. */
+  previewOrders(waiting: readonly Command[]): void {
+    if (this.production.update(waiting)) this.acc = REFRESH_INTERVAL;
+  }
+
+  clearPreview(): void {
+    if (this.production.clear()) this.acc = REFRESH_INTERVAL;
+  }
+
   /** dt: render frame seconds. fps and simMs feed the debug readout. */
   update(dt: number, fps: number, simMs: number): void {
     // Selection and menu changes show at once; numbers refresh at about 10 Hz.
@@ -167,7 +180,7 @@ export class Hud {
     this.acc = this.acc >= 2 * REFRESH_INTERVAL ? 0 : this.acc - REFRESH_INTERVAL;
 
     const { world, humanPlayer } = this.deps;
-    const ps = world.player(humanPlayer);
+    const ps = this.production.queues.player(humanPlayer);
     this.topBar.setTime(world.time);
     if (ps) {
       this.topBar.update(ps, ageName(ps.age));
@@ -198,13 +211,19 @@ export class Hud {
     }
   }
 
-  /** Build menu only while citizens are selected; the city menu with its Town Hall; governor panel follows its flag. */
+  /** A build palette belongs to the selected citizens or the selected Square Fort Town Hall. */
   private syncMenus(): void {
     this.uiDirty = false;
     const ui = this.deps.selection.ui;
-    const citizens = this.panel.hasCitizens;
-    if (ui.buildMenu && !citizens) ui.setBuildMenu(false);
-    this.buildMenu.setShown(ui.buildMenu && citizens);
+    if (ui.buildMenu) {
+      const { world, selection, humanPlayer } = this.deps;
+      const city = ui.buildCity < 0 ? undefined : world.getCity(ui.buildCity);
+      const valid = ui.buildCity < 0 ? this.panel.hasCitizens :
+        city?.fortLayout === 'squareFort' && city.owner === humanPlayer && city.townHall === selection.building &&
+        !city.ruined && world.getBuilding(city.townHall)?.state === 'done';
+      if (!valid) ui.setBuildMenu(false);
+    }
+    this.buildMenu.setShown(ui.buildMenu);
     this.defenseMenu.sync();
     this.governor.setOpen(ui.governor);
     this.topBar.setGovernorOpen(ui.governor);

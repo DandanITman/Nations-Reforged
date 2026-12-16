@@ -4,6 +4,7 @@
 // Castle-and-Town builds a keep into the corner of a Roomy ring nearest the Town Hall. Layouts are work
 // in chunks (TECH 31); the shapes of the specials are shared with the Fortify estimate.
 
+import { localToWorld } from '../../core/math';
 import { RING_MARGIN, type FortLayout } from '../../data/forts';
 import { heightAt } from '../map/heightfield';
 import type { World } from '../World';
@@ -11,8 +12,9 @@ import { NAV_BORDER } from '../nav/buildNav';
 import { ringOpts, spotIn, unit, type CityGeo, type Layout, type P2 } from './citygeo';
 import { cornerFlags, offsetConvex, rayToConvex, reversePoly, signedArea } from './geom';
 import { arcDist, pointAt, samplePolygon, samplePolyline, wrapArc, type Samples } from './line';
+import { rectBlocked } from './obstacles';
 import { buildOpenWork, buildRingWork, nearestPoint, type Built, type Ctx, type RingOpts } from './ring';
-import { barrierAlong, findRidge, FREE, nearestWater, onHill, openRadius, pointKind } from './terrain';
+import { barrierAlong, findRidge, FREE, GROUND, nearestWater, onHill, openRadius, pointKind } from './terrain';
 import { BROW_REACH, EDGE_EXTEND, EDGE_MIN_SPAN, EDGE_REACH, HILL_RADIUS, KEEP_MIN, KEEP_SIDE, RIDGE_STEP, SPUR_GAP, SPUR_MAX } from './tuning';
 import { fortsOf } from './state';
 import { runAll, type Work } from './work';
@@ -46,7 +48,66 @@ export const PULL_IN: Record<FortLayout, readonly number[]> = {
   renkaku: [1],
   cataract: [1],
   castleTown: [1, 0.7],
+  squareFort: [1],
 };
+
+/** A square encloses the Town Hall, even if the rest of the city sprawls. Try the hall's own
+ * axes first, then turn or move the whole fort before enlarging it. Never bend a side around a
+ * building or shift a tower away from its corner. Empty field slots can be replanned as for Tight. */
+export function* squareFits(ctx: Ctx, geo: CityGeo): Generator<{ poly: number[]; op: RingOpts } | null> {
+  const facing = Math.atan2(geo.door.x - geo.th.x, geo.door.z - geo.th.z);
+  let tries = 0;
+  let fits = 0;
+  for (const half of [20, 22, 24, 26, 28, 30, 32, 34]) {
+    for (const shift of [0, 4, 8]) {
+      for (const turn of [0, 1, -1, 2, -2, 3]) {
+        const rot = facing + turn * Math.PI / 12;
+        for (let k = 0; k < (shift === 0 ? 1 : 8); k++) {
+          if (++tries % 16 === 0) yield null; // Let the time-sliced planner pause between batches.
+          const centre = localToWorld(geo.th, rot + k * Math.PI / 4, 0, shift);
+          const poly = clearSquare(ctx, centre, rot, half);
+          if (poly === null) continue;
+          const front = { x: Math.sin(rot), z: Math.cos(rot) };
+          const op: RingOpts = {
+            fixedCorners: true, centre, gateDirs: [front, { x: -front.x, z: -front.z }],
+            gateMin: 1, gateMax: 2, seed: geo.door, mode: 'carve', hull: null,
+            spacing: Infinity, enemy: null,
+          };
+          yield { poly, op };
+          if (++fits >= 12) return; // Bound the full gate and reachability checks on blocked terrain.
+        }
+      }
+    }
+  }
+}
+
+/** Negative winding, as for a traced outline. Corner pieces face out on the diagonal. */
+function clearSquare(ctx: Ctx, centre: P2, rot: number, half: number): number[] | null {
+  const poly: number[] = [];
+  const t = ctx.tower / 2;
+  for (let i = 0; i < 4; i++) {
+    const a = rot + i * Math.PI / 2;
+    const mid = localToWorld(centre, a, 0, half);
+    if (rectBlocked(ctx.o, mid.x, mid.z, half - t, ctx.thick / 2, a)) return null;
+    const p = localToWorld(centre, a, -half, half);
+    if (pointKind(ctx.map, p.x, p.z) !== GROUND || rectBlocked(ctx.o, p.x, p.z, t, t, a - Math.PI / 4)) return null;
+    poly.push(p.x, p.z);
+  }
+  return poly;
+}
+
+function* squareFort(ctx: Ctx, geo: CityGeo, banned: P2[]): Work<Layout | null> {
+  for (const fit of squareFits(ctx, geo)) {
+    if (!fit) {
+      yield 'layout:square';
+      continue;
+    }
+    const ring = yield* buildRingWork(ctx, fit.poly, fit.op, banned);
+    if (ring) return { ring, extra: [], probes: [] };
+  }
+  ctx.why ??= 'No room for a square around the Town Hall';
+  return null;
+}
 
 /** A ring's base shape bent to the ground, and the hull grown by `margin` (the shape its corner towers follow). */
 export function plainShape(world: World, geo: CityGeo, margin: number): { shape: Shape; poly: number[] } {
@@ -646,6 +707,8 @@ export function buildLayoutWork(world: World, ctx: Ctx, geo: CityGeo, layout: Fo
       return cataract(world, ctx, geo, banned);
     case 'castleTown':
       return castleTown(world, ctx, geo, banned, scale);
+    case 'squareFort':
+      return squareFort(ctx, geo, banned);
   }
   return nothing();
 }

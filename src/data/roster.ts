@@ -5,13 +5,14 @@
 
 import { GENERAL_LIMIT } from './armies';
 import type { BuildingTypeId } from './buildings';
-import type { NationId } from './nations';
+import { horizonId } from './horizonUnits';
+import { EXPANSION_IDS, HORIZON, fromKits, type NationId } from './nations';
 import { UNIT_TYPES, type UnitLine } from './units';
 
 /** Index 0 is the Ancient age, 7 the Information age. */
 export type AgeRow = readonly (string | null)[];
 
-export const ROSTER: Record<NationId, Partial<Record<UnitLine, AgeRow>>> = {
+export const ROSTER: Record<NationId, Partial<Record<UnitLine, AgeRow>>> = fromKits<Partial<Record<UnitLine, AgeRow>>>({
   japan: {
     spear: ['jp_hoko_spear', 'jp_sakimori_guard', 'jp_yari_ashigaru', 'jp_nagae_pike', null, null, null, null],
     shock: ['jp_bronze_sword', 'jp_tachi_warrior', 'jp_sohei', 'jp_samurai', 'jp_hatamoto_guard', 'jp_shinsengumi', null, null],
@@ -55,7 +56,8 @@ export const ROSTER: Record<NationId, Partial<Record<UnitLine, AgeRow>>> = {
     siege: [null, 'ro_scorpio', 'ro_onager', 'ro_bombard', null, null, null, null],
     artillery: [null, null, null, 'ro_culverin', null, null, null, null],
   },
-};
+}, (rows, n) => Object.fromEntries(Object.entries(rows).map(([line, row]) =>
+  [line, row.map(id => id ? horizonId(n, id) : null)])));
 
 const defined = new Set(UNIT_TYPES.map((u) => u.id));
 
@@ -87,7 +89,7 @@ export interface ExtraUnit {
   limitByAge?: readonly number[];
 }
 
-export const EXTRA_UNITS: readonly ExtraUnit[] = [
+const coreExtras: readonly ExtraUnit[] = [
   { id: 'jp_ladder_crew', building: 'siege_camp', minAge: 2, maxAge: 8, limit: 0 },
   { id: 'en_ladder_crew', building: 'siege_camp', minAge: 2, maxAge: 8, limit: 0 },
   { id: 'ro_ladder_crew', building: 'siege_camp', minAge: 2, maxAge: 8, limit: 0 },
@@ -119,26 +121,41 @@ export const EXTRA_UNITS: readonly ExtraUnit[] = [
   { id: 'eg_naffatun', building: 'barracks', minAge: 4, maxAge: 5, limit: 0 },
 ];
 
+export const EXTRA_UNITS: readonly ExtraUnit[] = [
+  ...coreExtras,
+  ...EXPANSION_IDS.flatMap(n => {
+    const id = HORIZON[n].code + '_elite';
+    const elite = UNIT_TYPES.find(u => u.id === id)!;
+    const extras = coreExtras.filter(e => defined.has(horizonId(n, e.id)) &&
+      UNIT_TYPES.find(u => u.id === e.id)?.nation === HORIZON[n].kit);
+    return [...extras.map(e => ({ ...e, id: horizonId(n, e.id) })),
+      { id, building: elite.mount === 'horse' ? 'stable' as const : 'barracks' as const, minAge: 3, maxAge: 5, limit: 0 }];
+  }),
+];
+
 /**
  * Round 10b (B5): line units that stay trainable after their line upgrades past them, up to `maxAge`.
  * The upgrade leaves their squads as they are (economy/lines.ts), so a player who upgrades keeps his
  * horse archers. They train at the building that trains their line.
  */
-export const KEPT_UNITS: readonly { id: string; maxAge: number }[] = [
+const keptCore: readonly { id: string; maxAge: number }[] = [
   // A siege line upgrade must never turn the ladder holding an opening into a stone thrower.
   { id: 'eg_ladder_crew', maxAge: 8 },
   { id: 'eg_mamluk_horse_archer', maxAge: 5 },
   { id: 'jp_bushi_horse_archer', maxAge: 5 },
 ];
 
+export const KEPT_UNITS = [...keptCore, ...EXPANSION_IDS.flatMap(n =>
+  keptCore.filter(k => defined.has(horizonId(n, k.id))).map(k => ({ ...k, id: horizonId(n, k.id) })))];
+
 /** The field workshop trains a ladder crew, a ram and the player's researched siege engine.
  * Egypt starts its siege line with the ladder itself. Keep one button for it in every age. */
-const CAMP_KIT: Record<NationId, readonly string[]> = {
+const CAMP_KIT = fromKits<readonly string[]>({
   japan: ['jp_ladder_crew', 'jp_ram'],
   egypt: ['eg_ladder_crew', 'eg_ram'],
   england: ['en_ladder_crew', 'en_ram'],
   rome: ['ro_ladder_crew', 'ro_ram'],
-};
+}, (kit, n) => kit.map(id => horizonId(n, id)));
 
 export function campRoster(nation: NationId, siege: string | undefined): readonly string[] {
   const kit = CAMP_KIT[nation];

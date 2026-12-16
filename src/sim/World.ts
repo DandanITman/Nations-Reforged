@@ -588,6 +588,7 @@ export class World {
       case 'borderWall':
       case 'placeTrap':
       case 'rearmTrap':
+      case 'setDrawbridge':
       case 'digDitch':
       case 'floodMoat':
       case 'upgradePiece':

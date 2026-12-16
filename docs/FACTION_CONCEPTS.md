@@ -1,4 +1,4 @@
-# Five factions for the next skirmish
+# Faction concepts
 
 These five gameplay pitches fit the current land maps and five playable ages. The units, ability names and age progressions are design ideas. Each would need historical and balance review before joining the playable roster.
 
@@ -130,9 +130,21 @@ Every prototype should receive a distinct silhouette and architecture set, reada
 
 ## Empires Beyond the Horizon
 
-The proposed first expansion would add **Inca, Mexica, Mongols, Haudenosaunee, Khmer and Byzantines** to Japan, Egypt, England and Rome, growing the roster from four to ten. It would also introduce independent settlements that any faction could work with.
+All nine nations below are selectable for players and AI in Skirmish. Each has a named roster, four wonders, a hero, an elite squad and a national bonus. The first playable version shares base models, audio, AI plans and signature mechanics with the original four nations. See the [balance checks](HORIZON_BALANCE.md) for the tested matchups.
 
-These are design sketches for later. Building counts are rough targets for the core build menu. Difficulty describes how much the player manages. Names, cultural details and balance still need review.
+| Nation | Current bonuses | Medieval elite | Signature building |
+|---|---|---|---|
+| Inca | Farms produce 12% more food. Spear infantry cost 10% less. | Sun Guard | Highland Garrison |
+| Mexica | Shock infantry training time falls by 15%. Each squad promotion pays 10 wealth. | Jaguar Warriors | Jaguar Hall |
+| Mongols | Light cavalry ride 10% faster. Dismantling a finished house returns its timber. | Keshig | Yam Station |
+| Haudenosaunee | Woodcutters gather 15% faster. Archer training time falls by 10%. | Forest Wardens | Grand Council |
+| Khmer | Farms near water produce 15% more food. Heavy cavalry cost 10% less. | Elephant Guard | Royal Elephant Stables |
+| Byzantines | City buildings gain 15% integrity. Heavy cavalry training time falls by 10%. | Cataphracts | Imperial Citadel |
+| Kievan Rus | Caravans travel 15% faster. Light cavalry cost 10% less. | Druzhina | Detinets |
+| Chinese | Scholars cost 20% less. Siege crew training time falls by 15%. | Repeating Crossbowmen | Imperial Courier Post |
+| Persians | Caravans cost 20% less. Heavy cavalry ride 8% faster. | Immortals | Royal Caravanserai |
+
+The following sections describe the longer-term concepts. Mechanics such as terrace cities, mobile settlements, council votes and tribute circuits are still proposals.
 
 ### Inca first
 
@@ -161,6 +173,46 @@ The Inca would skip the Stable. Fast runners and road links give infantry a way 
 | Haudenosaunee | 9 · Medium | Longhouses support several families. Move the Council Fire to share a town's specialty or connect Woodland Outposts by forest trails. |
 | Khmer | 12 · Medium | Direct Baray water to irrigation or a crossing. Build around a Temple Complex and Elephant Yard, then link districts through Angkor Wat. |
 | Byzantines | 17 · Hard | Replace the Supply Fort with an Aqueduct. Place Cisterns to boost nearby districts, appoint governors at the Imperial Palace and combine Temple and University in the Great Basilica. |
+
+### Three more nations to consider
+
+These proposals leave the six launch candidates above in place. The quoted lines are sample in-game tooltips. All three nations would play on the existing land maps, from Ancient through Enlightenment, with themed rosters across the five ages.
+
+#### Kievan Rus · The Prince's Circuit
+
+**Medium difficulty. How far will you let the tribute travel?** Build a **Detinets**, a timber stronghold that also serves as a caravan stop. Send one tribute caravan on a circuit of your towns. Each distinct stop adds a chest. At any stop you can bank the load as Wealth, spend it locally to call up defenders, or risk one more leg for a larger payout. The caravan only starts a new circuit when it returns home.
+
+On Twin Rivers, a stop beside a ford adds an extra chest. On dry maps a stop where two trade roads meet offers the same reward. Scouts can see the chests piling up. A rival who intercepts the caravan takes a share of the unbanked tribute. The rest is lost.
+
+- **Druzhina** · “Mounted retainers who ride out to intercept raiders. Assign them to a caravan to guard it along the route.”
+- **Town Militia** · “Spearmen raised with local tribute. Hold a crossing or defend the town until the levy ends.”
+- **Age progression** · Start with a short circuit between two towns. Later, add waypoints and let an escort hand the caravan over to a fresh squad at a stronghold.
+
+**A match moment** · The next ford would double your haul, but the scout watching it just disappeared. Cash out here, send the escort ahead to investigate, or turn the tribute into a local garrison.
+
+#### Chinese · Imperial Commissions
+
+**Hard difficulty. Which city gets the next big project?** The **Imperial Bureau** gives one city outside the capital a commission. A share of its regular production goes into a local reserve. Choose an **Arsenal** to equip troops, an **Academy** to fund research or a **Granary** to supply a new settlement. The city banner shows its assignment. Changing the commission costs Wealth and takes time.
+
+Spend the reserve on one eligible order. A busy city can prepare a large reserve quickly, but an opponent who drives its workers inside can stall the project. Stock stays in the city that produced it.
+
+- **Repeating Crossbowmen** · “Fire a quick burst into lightly armoured infantry. Keep spearmen in front during the long reload.”
+- **Rocket Battery** · “Scatter tightly packed formations from a distance. Spread-out troops and stone walls take little damage.”
+- **Age progression** · Start with the Granary. Unlock the Arsenal alongside crossbows and the Academy as the empire grows. Later, use the Arsenal to prepare a siege force.
+
+**A match moment** · Your Academy is close to funding the next age when an enemy army appears. Keep the scholars working and risk the town, or switch to the Arsenal and pay for reinforcements.
+
+#### Persians · The Hammer and the Shield
+
+**Medium difficulty. Can you keep the enemy in place long enough for your cavalry to arrive?** When Persian infantry holds a squad in melee and archers fire on that same squad, a brief **Coordinated Assault** marker appears. A heavy cavalry charge from the flank consumes the marker and disrupts the formation. A braced spear front still stops the charge.
+
+The **Royal Court** lets a nearby army regroup and buy replacements between battles. Pulling the guard back to recover leaves the archers exposed. An opponent can break contact before the riders arrive or keep spears on the flank.
+
+- **Immortal Guard** · “Shielded infantry that pin enemies in place. Pull them out of combat to bring surviving rear ranks forward.”
+- **Savaran** · “Armoured cavalry that break up engaged squads. Charge a marked flank and pull back before spears turn to face you.”
+- **Age progression** · Early infantry and archers learn to hold a target together. Armoured riders unlock the flank attack. Later, gunpowder infantry can provide the supporting fire.
+
+**A match moment** · The enemy rotates spears to cover your marked target. Hold the riders back. The turn has just opened a path to the archers behind them.
 
 ### Ideas for later expansions
 

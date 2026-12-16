@@ -3,6 +3,7 @@
 // doum, tek and riq; England a lute, recorder, hurdy-gurdy drone, tabor, snare and bell. Notes render
 // sample by sample into a mono buffer, in slices, with all their state in a small scratch array.
 
+import { fromKits } from '../../data/nations';
 import type { NationId } from '../../data/nations';
 import { midiHz } from './theory';
 
@@ -77,7 +78,7 @@ export interface VoiceSet {
   drum: DrumVoice;
 }
 
-export const VOICES: Record<NationId, VoiceSet> = {
+export const VOICES: Record<NationId, VoiceSet> = fromKits<VoiceSet>({
   japan: {
     pluck: { partials: [1, 0.55, 0.42, 0.3], decay: 1.1, bend: -0.35 },
     bass: { partials: [1, 0.35, 0.12, 0.05], decay: 1.4, bend: 0 },
@@ -166,7 +167,7 @@ export const VOICES: Record<NationId, VoiceSet> = {
       metalDecay: 0.9,
     },
   },
-};
+});
 
 /** Base level per instrument (the mix). */
 const LEVEL: Record<Instrument, number> = {

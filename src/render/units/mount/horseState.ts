@@ -21,6 +21,8 @@ export class HorseState {
   nation = -1;
   /** A scout's horse in light tack (its own batch) rather than the nation's war tack. */
   light = false;
+  /** Uses the Elephant Guard rig in the same 19-bone palette. */
+  elephant = false;
 
   // Per-horse variation: size and colour variation tone.
   readonly scale: number;

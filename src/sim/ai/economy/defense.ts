@@ -54,7 +54,7 @@ import {
 } from './tuning';
 import { TI, type CityView } from './view';
 
-const LAYOUT_KEYS: readonly FortLayout[] = ['tight', 'roomy', 'teikaku', 'renkaku', 'cataract', 'castleTown'];
+const LAYOUT_KEYS: readonly FortLayout[] = ['tight', 'roomy', 'teikaku', 'renkaku', 'cataract', 'castleTown', 'squareFort'];
 
 /**
  * A Fortify estimate (sim/forts fortifyEstimate) for a city and layout: its price and wall length, or
@@ -507,6 +507,8 @@ export class Defense {
    * it falls short, the rough price is wished for (gatherers move to it).
    */
   private roughlyAffordable(ctx: EconCtx, cv: CityView, layout: FortLayout, era: number): boolean {
+    // The English square has a fixed price, independent of the spread of the city.
+    if (layout === 'squareFort') return true;
     const c = cv.city;
     let r = 12;
     const list = ctx.world.buildings;

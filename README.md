@@ -6,7 +6,7 @@
 
 No download, installer or account needed. Use a desktop browser with a keyboard and mouse. Start with **Tutorial** or jump into **Skirmish**.
 
-Nations Reforged is a free, open-source 3D historical real-time strategy game. Build thriving cities, establish trade routes and lead armies from the Ancient Age to the Enlightenment. Play as **Japan, Egypt, England or Rome**.
+Nations Reforged is a free, open-source 3D historical real-time strategy game. Build thriving cities, establish trade routes and lead armies from the Ancient Age to the Enlightenment. Choose from **13 nations**.
 
 ![A fortified Japanese capital with a castle, farms and armies gathering outside its walls](docs/media/japanese-capital.jpg)
 
@@ -28,7 +28,7 @@ Start with a settlement, grow your economy and connect your markets with caravan
 
 ![A Roman capital with red-roofed buildings, fortified walls and the Colosseum](docs/media/roman-city.jpg)
 
-*Build across four nations with distinct architecture, units and abilities.*
+*Build a city, train your nation’s elite squads and call on its hero.*
 
 ## Lead the charge
 
@@ -52,7 +52,7 @@ Defend your gates, bring siege engines to the front and fight for enemy capitals
 
 ## In the game
 
-- **Four nations:** Japan, Egypt, England and Rome.
+- **Thirteen skirmish nations** include the original four plus [nine expansion nations](docs/FACTION_CONCEPTS.md#empires-beyond-the-horizon).
 - **Five ages:** Ancient, Classical, Medieval, Gunpowder and Enlightenment.
 - **Single-player skirmishes:** one to three AI opponents, four difficulty levels and configurable teams.
 - **Eight map types:** rivers, lakes, mountains, plains and deserts, with three map sizes and custom seeds.

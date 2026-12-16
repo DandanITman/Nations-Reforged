@@ -8,6 +8,7 @@
 // merged) and one for their horses in chariot harness, bones posed on the CPU and read by the shader
 // from a float texture, like horses and carts.
 
+import { fromKits } from '../../../data/nations';
 import * as THREE from 'three';
 import { clamp } from '../../../core/math';
 import { hash01 } from '../../../core/rng';
@@ -34,10 +35,10 @@ export interface ChariotRenderStats {
 }
 
 const NATIONS: readonly NationId[] = ['japan', 'egypt', 'england', 'rome'];
-const NATION_INDEX: Record<NationId, number> = { japan: 0, egypt: 1, england: 2, rome: 3 };
+const NATION_INDEX: Record<NationId, number> = fromKits<number>({ japan: 0, egypt: 1, england: 2, rome: 3 });
 
 /** Team coats per nation (body colour, points), sRGB: a chariot's pair is matched. */
-const COATS: Record<NationId, readonly (readonly [number, number])[]> = {
+const COATS: Record<NationId, readonly (readonly [number, number])[]> = fromKits<readonly (readonly [number, number])[]>({
   japan: [
     [0x7a4a2a, 0x1d1612],
     [0x4e3020, 0x151110],
@@ -60,7 +61,7 @@ const COATS: Record<NationId, readonly (readonly [number, number])[]> = {
     [0x221e1c, 0x141111],
     [0x9c9994, 0x4a4643],
   ],
-};
+});
 
 /** Seconds a wreck stays, then sinks over SINK_TIME until its top is SINK_MARGIN (m) under. */
 const WRECK_KEEP = 60;

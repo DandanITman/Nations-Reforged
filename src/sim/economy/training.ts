@@ -37,14 +37,13 @@ export const unitType = (id: string): UnitTypeDef | undefined => byId.get(id);
 export const extraOf = (id: string): ExtraUnit | undefined => extraById.get(id);
 
 /** How many of `typeId` a player has alive plus queued at any of their buildings (extra unit limits). */
-export function unitsAliveOrQueued(world: World, player: number, typeId: string): number {
+export function unitsAliveOrQueued(world: World, player: number, typeId: string, buildings = world.buildings): number {
   let n = 0;
   const squads = world.squads;
   for (let i = 0; i < squads.length; i++) {
     const sq = squads[i]!;
     if (sq.owner === player && !sq.destroyed && sq.type.id === typeId) n++;
   }
-  const buildings = world.buildings;
   for (let i = 0; i < buildings.length; i++) {
     const b = buildings[i]!;
     if (b.owner !== player) continue;
@@ -55,7 +54,7 @@ export function unitsAliveOrQueued(world: World, player: number, typeId: string)
 }
 
 /** Why an extra unit cannot be trained at `b` now, or ''. */
-function extraProblem(world: World, b: Building, type: UnitTypeDef, extra: ExtraUnit): string {
+function extraProblem(world: World, b: Building, type: UnitTypeDef, extra: ExtraUnit, buildings: Building[]): string {
   const def = BUILDINGS[b.type];
   if (b.type !== extra.building) return `${def.name} cannot train that`;
   const ps = world.player(b.owner);
@@ -65,7 +64,7 @@ function extraProblem(world: World, b: Building, type: UnitTypeDef, extra: Extra
   const wait = type.special === 'hero' ? heroWait(world, b.owner, type.id) : 0;
   if (wait > 0) return `Ready again in ${Math.ceil(wait)} s`;
   const limit = extra.limitByAge !== undefined ? (extra.limitByAge[ps.age] ?? 0) : extra.limit;
-  if ((limit > 0 || extra.limitByAge !== undefined) && unitsAliveOrQueued(world, b.owner, type.id) >= limit) {
+  if ((limit > 0 || extra.limitByAge !== undefined) && unitsAliveOrQueued(world, b.owner, type.id, buildings) >= limit) {
     return limit === 1 ? `Only one ${type.name} at a time` : `Only ${limit} ${type.name} at a time`;
   }
   return '';
@@ -86,7 +85,7 @@ export function uniqueUnitAt(world: World, b: Building): string | null {
 }
 
 /** Why `b` cannot train `typeId` for its owner now, or '' when it can (cost and population aside). */
-export function trainProblem(world: World, b: Building, typeId: string): string {
+export function trainProblem(world: World, b: Building, typeId: string, buildings = world.buildings): string {
   const type = unitType(typeId);
   if (type === undefined) return 'Unknown unit';
   const def = BUILDINGS[b.type];
@@ -103,7 +102,7 @@ export function trainProblem(world: World, b: Building, typeId: string): string 
     return type.age > ps.age ? `Needs the ${ageDef(type.age).name}` : '';
   }
   const extra = extraOf(typeId);
-  if (extra !== undefined) return extraProblem(world, b, type, extra);
+  if (extra !== undefined) return extraProblem(world, b, type, extra, buildings);
   if (type.role === 'military') {
     if (!def.trainsLines.includes(type.line)) return `${def.name} cannot train that`;
     if (ps.lineUnit[type.line] !== type.id && !keptTrainable(type.nation, type.id, ps.lineUnit[type.line], ps.age)) return 'Not available in this age';
@@ -139,12 +138,12 @@ export function unitCost(world: World, player: number, type: UnitTypeDef): Cost 
 }
 
 /** Queue one item and pay for it. The caller checked trainProblem and the cost. */
-export function enqueue(world: World, st: EconState, b: Building, type: UnitTypeDef): void {
+export function enqueue(world: World, st: EconState | null, b: Building, type: UnitTypeDef, ps = world.player(b.owner)): void {
   const cost = unitCost(world, b.owner, type);
-  pay(world.player(b.owner), cost);
+  pay(ps, cost);
   // Play-test round 10b: Rome's Castra Praetoria trains foot faster (sim/signature).
   b.queue.push({ typeId: type.id, progress: 0, time: trainTime(world, b.owner, type) * buildingTrainMul(b, type), paid: { ...cost } });
-  const pe = st.players[b.owner];
+  const pe = st?.players[b.owner];
   if (pe !== undefined) pe.queuedPop += type.pop;
 }
 

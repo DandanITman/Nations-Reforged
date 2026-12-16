@@ -3,7 +3,7 @@
 
 import { LAST_AGE } from '../data/ages';
 import { MAP_KINDS, MAX_PLAYERS, type GameRules, type MapKind, type MapSize, type StartResources } from '../data/maps';
-import type { NationId } from '../data/nations';
+import { EXPANSION_IDS, HORIZON, fromKits, type NationId } from '../data/nations';
 import { PLAYER_COLORS, type Difficulty, type PlayerInfo } from '../data/players';
 import type { GameOptions } from '../game/Game';
 import { CURRENT_MAP_GENERATION } from '../sim/map/types';
@@ -36,7 +36,7 @@ export interface LobbyState {
   keepSeed: boolean;
 }
 
-export const NATION_ORDER: readonly NationId[] = ['japan', 'egypt', 'england', 'rome'];
+export const NATION_ORDER: readonly NationId[] = ['japan', 'egypt', 'england', 'rome', ...EXPANSION_IDS];
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard', 'expert'];
 export const DIFFICULTY_NAMES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard', expert: 'Expert' };
 /** GDD 14: Expert gets small bonuses (Easy and Normal small handicaps since round 11), and the lobby says so. */
@@ -57,12 +57,12 @@ export const DEFAULT_SEED = 1337;
 export const HUMAN_NAME = 'Player';
 
 /** Default AI names per nation (GDD 14 personalities: Japan raids, Egypt builds, England trades). */
-const AI_NAMES: Record<NationId, readonly string[]> = {
+const AI_NAMES = fromKits<readonly string[]>({
   japan: ['Lord Takeda', 'Lord Uesugi', 'Lord Mori', 'Lord Shimazu'],
   egypt: ['Pharaoh Thutmose', 'Queen Hatshepsut', 'Pharaoh Ramesses', 'Queen Nefertari'],
   england: ['King Edward', 'Queen Eleanor', 'King Henry', 'Queen Matilda'],
   rome: ['Emperor Augustus', 'Empress Livia', 'Emperor Trajan', 'Empress Theodora'],
-};
+}, (_, id) => [HORIZON[id].hero, ...HORIZON[id].cities.map(c => c.length + 8 <= NAME_MAX ? c + ' Council' : c)]);
 
 const ALL_AI_NAMES = new Set(Object.values(AI_NAMES).flat());
 

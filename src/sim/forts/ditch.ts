@@ -14,11 +14,13 @@
 // Flood moat (Medieval age and up) turns a finished ditch within DITCH.waterReach of river or lake
 // water into a moat over DITCH.floodTime: its pieces block everyone (nav obstacles, men in it step out)
 // and take DITCH.moatMult times the filling. Pieces finished or dug again later in a flooded city are
-// moats too. State lives in a WeakMap per world and is rebuilt from the buildings (saves replay commands).
+// moats too. England's Square Fort includes the water as soon as its first tower is finished.
+// State lives in a WeakMap per world and is rebuilt by replaying the saved commands.
 
 import { AGES } from '../../data/ages';
 import { DITCH } from '../../data/forts';
 import { RESOURCES, type Cost } from '../../data/resources';
+import { blockBatch } from '../cities/footprint';
 import { footMask } from '../cities/geometry';
 import { econOf } from '../economy/state';
 import { heightAt } from '../map/heightfield';
@@ -27,6 +29,7 @@ import { structureDefaults } from '../structures';
 import type { Building, BuildingState, City, Command } from '../types';
 import type { World } from '../World';
 import { lacking, notEnough, payCost, refuse, roundCost, styleOf } from './common';
+import { placeDrawbridges } from './drawbridge';
 import { cityInside, insideAt } from './inside';
 import { blockCells } from './pieces';
 import { SITE_SHARE } from './tuning';
@@ -76,6 +79,8 @@ interface DitchState {
   /** world.buildings.length at the last scan for ditch pieces nobody tracks. */
   scanned: number;
   floods: Flood[];
+  /** Towers of new English Square Forts, by city. The first tower completed earns the moat. */
+  squareTowers: Map<number, Building[]>;
   /** UI offers: the last band planned per city and what it was planned on. */
   offers: Map<number, { sig: number; band: DitchPlan }>;
 }
@@ -85,7 +90,7 @@ const states = new WeakMap<World, DitchState>();
 function stateOf(world: World): DitchState {
   let s = states.get(world);
   if (s === undefined) {
-    s = { recs: [], byId: new Map(), scanned: -1, floods: [], offers: new Map() };
+    s = { recs: [], byId: new Map(), scanned: -1, floods: [], squareTowers: new Map(), offers: new Map() };
     states.set(world, s);
   }
   return s;
@@ -162,6 +167,7 @@ const none = (problem: string): DitchPlan => ({ pieces: [], length: 0, cost: {},
 function bandOf(world: World, city: City): DitchPlan {
   if (city.ruined) return none('The city is in ruins');
   if (hasDitch(world, city.id)) return none('The city has a ditch');
+  if (states.get(world)?.squareTowers.has(city.id)) return none('Finish a Square Fort tower for a free moat');
   if (world.player(city.owner).age < DITCH.minAge) return none(`Needs the ${AGES[DITCH.minAge - 1]!.name}`);
   const pieces: Building[] = [];
   for (const b of world.buildings) if (b.city === city.id && isRingPiece(b)) pieces.push(b);
@@ -375,6 +381,7 @@ export function ditchOffer(world: World, cityId: number): { cost: Cost; length: 
   if (city === undefined || world.playerStates[city.owner] === undefined || city.ruined) return null;
   if (city.fortLayout === null || hasDitch(world, city.id)) return null;
   const s = stateOf(world);
+  if (s.squareTowers.has(city.id)) return null;
   const sig = bandSignature(world, city);
   let hit = s.offers.get(city.id);
   if (hit === undefined || hit.sig !== sig) {
@@ -476,6 +483,12 @@ export function digDitch(world: World, cmd: Extract<Command, { kind: 'digDitch' 
 export function freeDitch(world: World, city: City): number {
   const plan = bandOf(world, city);
   if (plan.problem !== null) return 0;
+  placeFreeDitch(world, city, plan);
+  world.events.push({ kind: 'ditchPlaced', city: city.id, owner: city.owner, pieces: plan.pieces.length }, world.tick);
+  return plan.pieces.length;
+}
+
+function placeFreeDitch(world: World, city: City, plan: DitchPlan): void {
   const p = city.owner;
   const ring = nextRing(world);
   const { era } = styleOf(world, p);
@@ -489,8 +502,33 @@ export function freeDitch(world: World, city: City): number {
     if (rec !== undefined) apply(world, s, rec, b);
   }
   s.offers.delete(city.id);
-  world.events.push({ kind: 'ditchPlaced', city: city.id, owner: p, pieces: plan.pieces.length }, world.tick);
-  return plan.pieces.length;
+}
+
+/** Watch just this new ring. A cancelled plan must not leave a free moat behind. */
+export function squareMoat(world: World, city: City, ring: number): void {
+  const s = stateOf(world);
+  if (city.fortLayout !== 'squareFort' || hasDitch(world, city.id) || floodOf(s, city.id)) return;
+  const towers = world.buildings.filter((b) => b.city === city.id && b.type === 'tower' && b.fort?.ring === ring);
+  if (towers.length) s.squareTowers.set(city.id, towers);
+}
+
+/** The Square Fort supplies its own water and a movable deck across each gate's opening. */
+function stepSquareMoats(world: World, s: DitchState): void {
+  for (const [id, towers] of s.squareTowers) {
+    const city = world.getCity(id);
+    if (city?.fortLayout !== 'squareFort' || !towers.some((b) => world.getBuilding(b.id) === b)) {
+      s.squareTowers.delete(id);
+      continue;
+    }
+    if (!towers.some((b) => b.state === 'done' && world.getBuilding(b.id) === b)) continue;
+    s.squareTowers.delete(id);
+    const plan = bandOf(world, city);
+    if (plan.problem !== null) continue;
+    s.floods.push({ city: id, start: world.time, done: true });
+    blockBatch(world, () => placeFreeDitch(world, city, plan));
+    placeDrawbridges(world, city, towers[0]!.fort!.ring);
+    world.events.push({ kind: 'moatFlooded', city: id, owner: city.owner, done: true, x: city.x, z: city.z }, world.tick);
+  }
 }
 
 // ---- Flood moat ----
@@ -528,11 +566,12 @@ function ditchNearWater(world: World, cityId: number, done: boolean): boolean {
 
 /**
  * The Flood moat button of a city: its price and what blocks it (null when it can be flooded now). Null
- * when it is not offered: no ditch, or no water within DITCH.waterReach of it.
+ * when it is not offered: no ditch, no water within reach, or a Square Fort with its own moat.
  */
 export function moatOffer(world: World, cityId: number): { cost: Cost; problem: string | null } | null {
   const city = world.getCity(cityId);
   if (city === undefined || world.playerStates[city.owner] === undefined || city.ruined) return null;
+  if (city.fortLayout === 'squareFort' && moatLevel(world, city.id) === 1) return null;
   if (!hasDitch(world, city.id) || !ditchNearWater(world, city.id, false)) return null;
   return { cost: DITCH.floodCost, problem: moatProblem(world, city) };
 }
@@ -639,6 +678,7 @@ function release(world: World, rec: DitchRec): void {
  */
 export function stepDitches(world: World): void {
   const st = stateOf(world);
+  if (st.squareTowers.size) stepSquareMoats(world, st);
   const list = world.buildings;
   if (st.scanned !== list.length) {
     st.scanned = list.length;

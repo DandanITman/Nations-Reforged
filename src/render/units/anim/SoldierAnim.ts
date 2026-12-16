@@ -213,6 +213,8 @@ export class SoldierAnim implements LocoWeights {
   carValid = false;
   /** Rides a horse in light tack (scouts and light cavalry). */
   light = false;
+  /** Elephant Guard riders use a taller seat, including offscreen falls. */
+  elephant = false;
 
   // ---- Work (civil units, docs/TECH.md section 22.4) ----
   /** Seated on a cart (supply and caravan drivers) rather than a horse; `mounted` is set too. */

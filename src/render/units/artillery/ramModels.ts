@@ -5,6 +5,7 @@
 // The Egyptian siege ladder lies on a wheeled cart and rises about its foot until it leans on the
 // wall. Both are authored at rest, facing +z.
 
+import { fromKits, nationKit } from '../../../data/nations';
 import type { NationId } from '../../../data/nations';
 import { NATIONS } from '../../../data/nations';
 import { RigidParts } from '../mount/rigidBuild';
@@ -48,12 +49,12 @@ interface RamStyle {
   hides: boolean;
 }
 
-const RAM_STYLES: Record<NationId, RamStyle> = {
+const RAM_STYLES: Record<NationId, RamStyle> = fromKits<RamStyle>({
   japan: { frame: 0x1b1718, boards: 0xa58552, hide: 0x8c6a44, trim: NATIONS.japan.primary, head: 0x2c2a2a, headShine: 0.45, reeds: false, hides: false },
   egypt: { frame: 0x7a5634, boards: REED, hide: HIDE, trim: NATIONS.egypt.secondary, head: BRONZE, headShine: 0.85, reeds: true, hides: false },
   england: { frame: OAK, boards: PALE_WOOD, hide: 0x4f3a26, trim: NATIONS.england.secondary, head: IRON, headShine: 0.45, reeds: false, hides: false },
   rome: { frame: 0x5e4128, boards: 0x7a5636, hide: 0x6a4a2e, trim: NATIONS.rome.primary, head: 0xa8743a, headShine: 0.85, reeds: false, hides: true },
-};
+});
 
 /** Ram geometry (m). Posts stand outside the crew's slots; the log hangs between them. */
 const XP = 1.95;
@@ -80,8 +81,9 @@ export const RAM_REACH = 2.6;
 /** Farthest forward swing (rad): a structure further off than this reaches is not touched. */
 const RAM_MAX_SWING = 0.8;
 
-export function ram(p: RigidParts, nation: NationId): EngineMeta {
-  const st = RAM_STYLES[nation];
+export function ram(p: RigidParts, faction: NationId): EngineMeta {
+  const st = RAM_STYLES[faction];
+  const nation = nationKit(faction);
   const gold = NATIONS.egypt.primary;
   // Sills, posts, plates, tie beams, king posts, ridge and rafters.
   for (const s of [1, -1]) {

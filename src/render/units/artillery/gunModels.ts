@@ -8,7 +8,7 @@
 // wreck can be darkened per instance; player colour shows on stripes, pennants and banners.
 
 import type { NationId } from '../../../data/nations';
-import { NATIONS } from '../../../data/nations';
+import { nationKit, NATIONS } from '../../../data/nations';
 import type { GunId } from '../../../data/units';
 import { buildRigid, RigidParts, type BuiltRigid } from '../mount/rigidBuild';
 import { box, cyl, disc, ring, rod, type V3 } from '../visuals/shapes';
@@ -66,7 +66,8 @@ const ROMAN: Partial<Record<GunId, PieceKey>> = {
 };
 
 /** Model of a piece served by a crew of `nation` (rams follow the crew's nation; Rome has its own looks). */
-export function pieceKey(id: GunId, nation: NationId): PieceKey {
+export function pieceKey(id: GunId, faction: NationId): PieceKey {
+  const nation = nationKit(faction);
   if (nation === 'rome') return ROMAN[id] ?? id;
   if (id !== 'ram') return id;
   return nation === 'japan' ? 'ram_japan' : nation === 'egypt' ? 'ram_egypt' : 'ram';

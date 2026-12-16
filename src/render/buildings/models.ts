@@ -17,6 +17,7 @@
 // the era (plain, or ornate in the later age of an era), keyed after the landmarks; its variant packs the
 // level and the ornate flag (hallVariant). Without a variant it shows level HALL_DEFAULT_LEVEL, plain.
 
+import { nationKit } from '../../data/nations';
 import * as THREE from 'three';
 import { eraOfAge } from '../../data/ages';
 import { BUILDINGS, type BuildingTypeId } from '../../data/buildings';
@@ -26,6 +27,7 @@ import { campSite, siegeCamp } from './kit/camp';
 import { market, library, university, temple } from './kit/civic';
 import { townHall } from './kit/townHall';
 import { buildCrops } from './kit/crops';
+import { bridgeFrame, brokenBridge } from './kit/drawbridge';
 import { landmark } from './kit/landmarks';
 import { barracks, siegeWorks, stable } from './kit/military';
 import { Layer, Mesher } from './kit/Mesher';
@@ -69,7 +71,7 @@ const NATION_INDEX = new Map<NationId, number>(NATION_IDS.map((n, i) => [n, i]))
 const WONDER_INDEX = new Map<string, number>(WONDERS.map((w, i) => [w.id, i]));
 
 export const typeIndex = (t: BuildingTypeId): number => TYPE_INDEX.get(t) ?? 0;
-export const nationIndex = (n: NationId): number => NATION_INDEX.get(n) ?? 0;
+export const nationIndex = (n: NationId): number => NATION_INDEX.get(nationKit(n)) ?? 0;
 export const clampEra = (era: number): number => (era >= 4 ? 4 : era <= 1 ? 1 : Math.round(era));
 const clampAge = (age: number): number => (age >= LANDMARK_AGES ? LANDMARK_AGES : age <= 1 ? 1 : Math.round(age));
 
@@ -240,6 +242,8 @@ const GENERATORS: Record<BuildingTypeId, Gen> = {
   signal_tower: signalTower,
   landmark: (m, s, w, d) => landmark(m, s.nation, landmarkAge(s.era, -1), w, d),
   dam,
+  // The lifting deck and winch chains move independently (Drawbridge.ts).
+  drawbridge: bridgeFrame,
   // A ditch piece's two spoil banks (render/forts/ditches.ts draws placed pieces, trench and water).
   ditch: (m, _s, w, d) => {
     const hw = w / 2;
@@ -388,6 +392,12 @@ export function buildSiteModel(type: BuildingTypeId, nation: NationId, era: numb
     m.box(-hw + 0.3, PAD_Y + 0.55, hd - 0.32, hw - 0.3, PAD_Y + 0.58, hd - 0.28);
     m.box(-hw + 0.28, PAD_Y + 0.55, -hd + 0.3, -hw + 0.32, PAD_Y + 0.58, hd - 0.3);
     m.box(hw - 0.32, PAD_Y + 0.55, -hd + 0.3, hw - 0.28, PAD_Y + 0.58, hd - 0.3);
+  } else if (type === 'drawbridge') {
+    // Keep the water below visible throughout the rebuild.
+    for (let i = 0; i < m.bodies.length; i += 5) {
+      scaffold(m, s, m.bodies[i]!, m.bodies[i + 1]!, m.bodies[i + 2]!, m.bodies[i + 3]!, m.bodies[i + 4]!, hw, hd, 7);
+    }
+    for (let i = 0; i < 4; i++) m.set(s.fresh).block(0, 0.54 + i * 0.18, 3.05, 5.4 - i * 0.14, 0.16, 0.48);
   } else if (type === 'siege_camp') {
     // The tents go up by themselves: canvas, poles and stakes, no scaffolding.
     campSite(m, s, hw, hd);
@@ -492,6 +502,10 @@ export function buildRubbleModel(type: BuildingTypeId, nation: NationId, era: nu
   const size = modelSize(type, nation, era, variant);
   const key = variantKey(type, nation, era, variant);
   const m = new Mesher(key * 104729 + 7);
+  if (type === 'drawbridge') {
+    brokenBridge(m);
+    return finish(m, type, nation, era, variant, 1);
+  }
   if (type === 'dam') {
     // A breached dam: both ends stand with broken faces, the middle lies in the riverbed.
     damRuin(m, s, size.w, size.d);

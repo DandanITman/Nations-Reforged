@@ -25,7 +25,13 @@ const clampLevel = (v: number): number => Math.min(MARKET.max, Math.max(MARKET.m
  * if the order stopped short.
  */
 export function tradeLots(world: World, player: number, building: number, good: TradeGood, sell: boolean, lots: number): void {
-  const ps = world.player(player);
+  const { done, wealth } = exchangeLots(world.player(player), good, sell, lots);
+  if (done > 0) world.events.push({ kind: 'marketTraded', owner: player, building, resource: good, sell, lots: done, wealth }, world.tick);
+  if (done < lots) world.events.push({ kind: 'refused', owner: player, reason: notEnough(sell ? good : 'wealth') }, world.tick);
+}
+
+/** Settle on the supplied balance, including price changes between lots, without emitting events. */
+export function exchangeLots(ps: PlayerState, good: TradeGood, sell: boolean, lots: number): { done: number; wealth: number } {
   const res = ps.resources;
   let done = 0;
   let wealth = 0;
@@ -44,8 +50,7 @@ export function tradeLots(world: World, player: number, building: number, good: 
     done++;
     wealth += price;
   }
-  if (done > 0) world.events.push({ kind: 'marketTraded', owner: player, building, resource: good, sell, lots: done, wealth }, world.tick);
-  if (done < lots) world.events.push({ kind: 'refused', owner: player, reason: notEnough(sell ? good : 'wealth') }, world.tick);
+  return { done, wealth };
 }
 
 /** Every price level drifts back toward 1 by MARKET.drift per second, never past it (only sells move it now). */

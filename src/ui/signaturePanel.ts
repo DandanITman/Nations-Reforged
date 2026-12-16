@@ -71,8 +71,10 @@ export function buildSignatureSection(
   actions: ActionSet,
   issue: (cmd: Command) => void,
 ): SignatureSection | null {
-  const def = signatureOfType(b.type);
-  if (def === undefined) return null;
+  const base = signatureOfType(b.type);
+  if (!base) return null;
+  const owner = world.players[player];
+  const def = owner && SIGNATURES[owner.nation].id === b.type ? SIGNATURES[owner.nation] : base;
   const box = el('div', 'rw-bsection rw-sigsec');
   box.append(el('div', 'rw-bsection-head', 'Signature power'));
   const row = el('div', 'rw-sigrow');

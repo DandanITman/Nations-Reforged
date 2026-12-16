@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS } from '../../src/data/buildings';
-import type { NationId } from '../../src/data/nations';
+import { horizonId } from '../../src/data/horizonUnits';
+import { fromKits, type NationId } from '../../src/data/nations';
 import { unitForAge } from '../../src/data/roster';
 import { createArmy } from '../../src/sim/armies';
 import { pitchCamp, strikeCamp } from '../../src/sim/camps';
@@ -11,9 +12,9 @@ import { trainList } from '../../src/ui/trainList';
 import { ofKind, run } from './combatHelpers';
 import { flatMap, PLAYERS } from './helpers';
 
-const GENERAL: Record<NationId, string> = {
+const GENERAL = fromKits<string>({
   japan: 'jp_taisho', egypt: 'eg_commander', england: 'en_general', rome: 'ro_legate',
-};
+}, (id, nation) => horizonId(nation, id));
 
 function camp(nation: NationId) {
   const world = new World(flatMap(240), { players: [{ ...PLAYERS[0]!, nation }, PLAYERS[1]!], seed: 822 });

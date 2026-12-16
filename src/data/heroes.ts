@@ -6,7 +6,8 @@
 // general's aura: a squad's shrug-off chance is the best one that applies, never a sum.
 // Times are real seconds, distances map meters.
 
-import type { NationId } from './nations';
+import { horizonId } from './horizonUnits';
+import { EXPANSION_IDS, HORIZON, fromKits, type NationId } from './nations';
 
 export const HERO = {
   /** Own squads (anchor) within this distance of the hero stand in his aura. */
@@ -22,8 +23,8 @@ export const HERO = {
 };
 
 /** Each nation's hero and elite squad (unit type ids). */
-export const HERO_OF: Readonly<Record<NationId, string>> = { japan: 'jp_yoshitsune', egypt: 'eg_saladin', england: 'en_lionheart', rome: 'ro_caesar' };
-export const ELITE_OF: Readonly<Record<NationId, string>> = { japan: 'jp_iga_shinobi', egypt: 'eg_kushite_archer', england: 'en_templar', rome: 'ro_praetorian' };
+export const HERO_OF = fromKits<string>({ japan: 'jp_yoshitsune', egypt: 'eg_saladin', england: 'en_lionheart', rome: 'ro_caesar' }, (id, n) => horizonId(n, id));
+export const ELITE_OF = fromKits<string>({ japan: 'jp_iga_shinobi', egypt: 'eg_kushite_archer', england: 'en_templar', rome: 'ro_praetorian' }, (_, n) => HORIZON[n].code + '_elite');
 
 /** A hero's war cry: one per nation, the same mechanics with its own numbers. */
 export interface HeroAbilityDef {
@@ -45,7 +46,7 @@ export interface HeroAbilityDef {
   foeFatigue: number;
 }
 
-export const HERO_ABILITIES: readonly HeroAbilityDef[] = [
+const coreAbilities: readonly HeroAbilityDef[] = [
   {
     hero: 'jp_yoshitsune',
     nation: 'japan',
@@ -96,6 +97,14 @@ export const HERO_ABILITIES: readonly HeroAbilityDef[] = [
   },
 ];
 
+export const HERO_ABILITIES = [...coreAbilities, ...EXPANSION_IDS.map(n => ({
+  ...coreAbilities.find(a => a.nation === HORIZON[n].kit)!,
+  nation: n, hero: HERO_OF[n], name: HORIZON[n].cry,
+  help: HORIZON[n].kit === 'egypt'
+    ? 'Nearby squads move faster and resist hits. Enemies nearby tire immediately.'
+    : 'Nearby squads move faster and resist hits for 15 seconds.',
+}))];
+
 const byHero = new Map(HERO_ABILITIES.map((a) => [a.hero, a]));
 
 /** The war cry of a hero unit type id, or undefined. */
@@ -113,7 +122,7 @@ export const ELITE_SPARE: Readonly<Record<string, number>> = { en_templar: 0.15 
  * of enemy auto targeting. Rechecked every `every` s.
  */
 export const STEALTH = {
-  units: new Set<string>(['jp_iga_shinobi']) as ReadonlySet<string>,
+  units: new Set<string>(['jp_iga_shinobi', 'ha_elite']) as ReadonlySet<string>,
   spot: 18,
   hold: 6,
   every: 0.25,

@@ -105,9 +105,9 @@ export class HudTip {
 
   /** The nearest element with a title at or above `from`, inside the scope. */
   private tipTarget(from: EventTarget | null): HTMLElement | null {
-    for (let n = from instanceof HTMLElement ? from : null; n !== null && n !== this.scope; n = n.parentElement) {
+    for (let n = from instanceof Element ? from : null; n !== null && n !== this.scope; n = n.parentElement) {
       if (n === this.root) return null;
-      if (n.title !== '' || n === this.cur) return n;
+      if (n instanceof HTMLElement && (n.title !== '' || n === this.cur)) return n;
     }
     return null;
   }
@@ -120,7 +120,8 @@ export class HudTip {
       this.root.hidden = true;
       return;
     }
-    const kbd = c.querySelector('kbd');
+    // A panel heading can contain a separate action, such as Delete, with its own key.
+    const kbd = c.querySelector<HTMLElement>(':scope > kbd');
     const key = kbd !== null && !kbd.hidden ? (kbd.textContent ?? '').trim() : '';
     const off = c.classList.contains('off');
     const warn = c.classList.contains('warn');

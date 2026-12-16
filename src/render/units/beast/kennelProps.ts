@@ -5,6 +5,7 @@
 // plaque, a stone trough and a low stone-walled run. A pennant in the owner's colour flies over each.
 // A handful exist at most, so each is a small group of meshes.
 
+import { fromKits, nationKit } from '../../../data/nations';
 import * as THREE from 'three';
 import type { NationId } from '../../../data/nations';
 import { kennels } from '../../../sim/guards';
@@ -155,7 +156,7 @@ function rome(): Part[] {
   return p;
 }
 
-const BUILDERS: Record<NationId, () => Part[]> = { england, egypt, japan, rome };
+const BUILDERS: Record<NationId, () => Part[]> = fromKits<() => Part[]>({ england, egypt, japan, rome });
 
 interface Prop {
   group: THREE.Group;
@@ -192,7 +193,7 @@ export class KennelProps {
     const list = kennels(world);
     const stamp = ++this.stamp;
     for (const k of list) {
-      const nation = world.players[k.owner]?.nation ?? 'england';
+      const nation = nationKit(world.players[k.owner]?.nation ?? 'england');
       let prop = this.props.get(k.city);
       if (prop !== undefined && (prop.nation !== nation || prop.owner !== k.owner)) {
         this.drop(k.city);

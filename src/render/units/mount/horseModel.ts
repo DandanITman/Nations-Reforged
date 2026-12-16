@@ -3,7 +3,7 @@
 // model space. Coat, points (mane, tail, lower legs) and player colour are painted per instance.
 // Nation tack (and the light tack of scouts) lives in horseTack.ts.
 
-import type { NationId } from '../../../data/nations';
+import { nationKit, type NationId } from '../../../data/nations';
 import { box, cone, unit, type V3 } from '../visuals/shapes';
 import { CONTACT_F, CONTACT_H, FETLOCK_H, FETLOCK_Y, FRONT_X, FRONT_Z, HB, HIND_X, HORSE_JOINTS } from './horseRig';
 import { addChariotTack, addLightTack, addTack } from './horseTack';
@@ -140,7 +140,8 @@ export type HorseVariant = NationId;
  * Bare horse plus the tack of `nation`, merged into one geometry. `light`: the plain tack of a
  * scout's horse instead of the nation's war tack.
  */
-export function buildHorse(nation: HorseVariant, light = false): BuiltRigid {
+export function buildHorse(faction: HorseVariant, light = false): BuiltRigid {
+  const nation = nationKit(faction);
   const p = new RigidParts();
   addHorse(p, light || nation !== 'england');
   if (light) addLightTack(p, nation);
@@ -152,7 +153,7 @@ export function buildHorse(nation: HorseVariant, light = false): BuiltRigid {
 export function buildChariotHorse(nation: HorseVariant): BuiltRigid {
   const p = new RigidParts();
   addHorse(p, true);
-  addChariotTack(p, nation);
+  addChariotTack(p, nationKit(nation));
   return buildRigid(p.list, HORSE_JOINTS);
 }
 

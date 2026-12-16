@@ -2,6 +2,7 @@
 // Era 1 primitive wood and mud, 2 medieval, 3 early modern stone and brick, 4 modern concrete and steel.
 // Colours are authored as sRGB hex and stored linear, like the world palette.
 
+import { fromKits } from '../../../data/nations';
 import type { NationId } from '../../../data/nations';
 import { lin, type RGB } from '../../world/palette';
 
@@ -124,7 +125,7 @@ const S = (
   frame,
 });
 
-const STYLES: Record<NationId, Style[]> = {
+const STYLES: Record<NationId, Style[]> = fromKits<Style[]>({
   japan: [
     S('japan', 1, { wall: 0x8b6b4a, wall2: 0x9c7a55, stone: 0x857d70, timber: 0x5a4130, wood: 0x6e5038, fresh: 0xb48d5c, roof: 0xb39858, roofEdge: 0x8c7542, door: 0x3d2c20, glass: 0x2b2420, trim: 0x6e5038, accent: 0xc8432b, accent2: 0x1d1d1f, ground: 0x8e7d5f, metal: 0x5b5752, cloth: 0xd9ccb0 }, 'thatch', false),
     S('japan', 2, { wall: 0xe9e3d3, wall2: 0xddd5c2, stone: 0x8f897e, timber: 0x3e2c22, wood: 0x6a4c35, fresh: 0xb48d5c, roof: 0x4d535c, roofEdge: 0x30353c, door: 0x3a2a20, glass: 0x2f2a28, trim: 0x3e2c22, accent: 0xb3261e, accent2: 0x1d1d1f, ground: 0xb3aa98, metal: 0x55524e, cloth: 0xe0d6bd }, 'curved', true),
@@ -151,7 +152,7 @@ const STYLES: Record<NationId, Style[]> = {
     S('rome', 3, { wall: 0xd8a564, wall2: 0xe6cfa2, stone: 0xd9d0bb, timber: 0x3e2e24, wood: 0x6b5038, fresh: 0xb08a5a, roof: 0xae5536, roofEdge: 0x83402a, door: 0x3d2a1e, glass: 0x2c3036, trim: 0xf0eadc, accent: 0x7d1a1a, accent2: 0xc9a227, ground: 0xb5ab98, metal: 0x4a4a4c, cloth: 0xe6dcc4 }, 'tile', false),
     S('rome', 4, { wall: 0xe4ddca, wall2: 0xd2a86c, stone: 0xd3ccba, timber: 0x55595f, wood: 0x6b5442, fresh: 0xb08a5a, roof: 0xa9573a, roofEdge: 0x7f4330, door: 0x3a3d40, glass: 0x3d5566, trim: 0xf2eee4, accent: 0x7d1a1a, accent2: 0xc9a227, ground: 0x77736d, metal: 0x5d636a, cloth: 0xe6e0d2 }, 'tile', false),
   ],
-};
+});
 
 /** Materials of a nation in an art era (1 to 4). */
 export function styleOf(nation: NationId, era: number): Style {

@@ -6,7 +6,8 @@
 // to Charles V); Ramesses II took a tame lion into battle at Kadesh; in Japan the Matagi hunters of
 // the north kept Akita-type hounds, the dogs nearest to a war dog that Japan bred.
 
-import type { NationId } from './nations';
+import { horizonId } from './horizonUnits';
+import { fromKits, type NationId } from './nations';
 import type { Cost } from './resources';
 
 export interface KennelDef {
@@ -18,12 +19,12 @@ export interface KennelDef {
   blurb: string;
 }
 
-export const KENNELS: Record<NationId, KennelDef> = {
+export const KENNELS = fromKits<KennelDef>({
   england: { unit: 'en_war_mastiff', name: 'Mastiff Kennel', blurb: 'War mastiffs, as Henry VIII sent to war.' },
   egypt: { unit: 'eg_war_lion', name: 'Lion Pen', blurb: 'War lions, like the lion Ramesses II kept at Kadesh.' },
   japan: { unit: 'jp_matagi_hound', name: 'Kennel', blurb: 'Matagi hounds, the Akita-type dogs of the northern hunters.' },
   rome: { unit: 'ro_molossian', name: 'Molossian Kennel', blurb: 'Molossian hounds, the great war dogs of Epirus that Roman armies kept.' },
-};
+}, (base, n) => ({ unit: horizonId(n, base.unit), name: 'City Guard', blurb: 'Trains a pack to protect the Town Hall.' }));
 
 export const GUARDS = {
   /** Earliest age (Classical). */

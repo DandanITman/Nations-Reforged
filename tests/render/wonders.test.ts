@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, type BuildingTypeId } from '../../src/data/buildings';
+import { NATIONS } from '../../src/data/nations';
 import { WONDERS } from '../../src/data/wonders';
 import { BuildingRenderer } from '../../src/render/buildings/BuildingRenderer';
 import { structureDefaults } from '../../src/sim/structures';
@@ -48,7 +49,7 @@ function playerVerts(m: BuildingModel): number {
 
 describe('wonder models', () => {
   it('every wonder of the data has an authored model', () => {
-    expect(WONDERS.length).toBe(16);
+    expect(WONDERS.length).toBe(4 * Object.keys(NATIONS).length);
     for (const def of WONDERS) expect(hasWonderModel(def.id), def.id).toBe(true);
   });
 

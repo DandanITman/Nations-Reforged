@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { BASE_MAX_STEPS, maxStepsFor, SimClock, SPEEDS, speedLabel } from '../src/game/clock';
 import { shadowSizeFor } from '../src/game/graphics';
 import { ListenerScope } from '../src/game/listeners';
+import { pendingOrderText } from '../src/game/TimeControls';
+import type { Command } from '../src/sim/types';
 import { SIM_DT } from '../src/sim/World';
 
 /** Run `frames` frames of `dt` and count the sim ticks. */
@@ -80,6 +82,33 @@ describe('SimClock', () => {
     c.setSpeed(1.2);
     expect(c.speed).toBe(1);
     expect(speedLabel(1.5)).toBe('1.5x');
+  });
+});
+
+describe('Paused order hint', () => {
+  const farm: Command = { kind: 'build', player: 0, squadIds: [1], building: 'farm', x: 5, z: 8, rot: 0 };
+  const move: Command = { kind: 'move', squadIds: [1], target: { x: 1, z: 2 }, facing: null, frontage: null };
+
+  it('leaves the banner alone for empty queues, direct movement and production panel actions', () => {
+    expect(pendingOrderText([])).toBe('');
+    expect(pendingOrderText([
+      move,
+      { kind: 'train', player: 0, building: 1, typeId: 'jp_citizen', count: 5 },
+      { kind: 'research', player: 0, building: 1, tech: 'age' },
+    ])).toBe('');
+  });
+
+  it('shows pending placements and Shift orders with a bounded summary', () => {
+    expect(pendingOrderText([{ kind: 'fortify', player: 0, city: 1, layout: 'squareFort' }])).toBe('Pending · Square Fort');
+    expect(pendingOrderText([farm, { kind: 'autoFarms', player: 0, city: 1 }])).toBe('Pending · Farm ×2');
+    expect(pendingOrderText([farm, { ...farm, queue: true }, { ...move, queue: true }])).toBe('Pending · Move · Farm ×2');
+    expect(pendingOrderText([
+      { kind: 'attack', squadIds: [2], target: 4, queue: true },
+      { ...move, kind: 'attackMove', queue: true },
+      { kind: 'attackBuilding', squadIds: [2], target: 1, queue: true },
+      { kind: 'work', player: 0, squadIds: [1], building: 3, queue: true },
+      { ...farm, building: 'wonder', variant: 'great_shrine' },
+    ])).toBe('Pending · Great Shrine · Work · +3 more');
   });
 });
 

@@ -32,6 +32,7 @@ export type BuildingTypeId =
   | 'landmark'
   | 'dam'
   // Play-test round 3: a castle ditch piece (dug by Dig ditch round a wall ring, sized per piece; data/forts DITCH).
+  | 'drawbridge'
   | 'ditch'
   // Play-test round 5: a general's siege camp (sim/camps, data/camps SIEGE_CAMP); pitched by the general's skill.
   | 'siege_camp'
@@ -56,7 +57,7 @@ export type BuildingTypeId =
  * 'camp': a general's siege camp (play-test round 5): pitched by the Siege Camp skill, never built by
  * citizens or shown in a build menu; burns as wood.
  */
-export type BuildingKind = 'normal' | 'piece' | 'fort' | 'wonder' | 'site' | 'earthwork' | 'camp';
+export type BuildingKind = 'normal' | 'piece' | 'fort' | 'wonder' | 'site' | 'earthwork' | 'camp' | 'bridge';
 
 /** Unit roles a building can train, beyond military lines. */
 export type CivilRole = 'citizen' | 'caravan' | 'merchant' | 'scholar' | 'supply' | 'scout' | 'priest';
@@ -125,6 +126,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
   landmark: b({ id: 'landmark', name: 'Evolving Landmark', cost: {}, buildTime: 1, w: 14, d: 14, solid: true, minAge: 99, gathers: null, workers: 0, need: 'none', trainsLines: [], trainsRoles: [], research: false, perCity: 0, integrity: 6000, kind: 'site' }),
   dam: b({ id: 'dam', name: 'Dam', cost: {}, buildTime: 1, w: 40, d: 8, solid: true, minAge: 99, gathers: null, workers: 0, need: 'none', trainsLines: [], trainsRoles: [], research: false, perCity: 0, integrity: 4000, kind: 'site' }),
   // A ditch piece does not block: its cells slow foot and close to mounts and wheels (sim/forts/ditch.ts).
+  drawbridge: b({ id: 'drawbridge', name: 'Drawbridge', cost: { timber: 20 }, buildTime: 14, w: 8, d: 7, solid: false, minAge: 1, gathers: null, workers: 0, need: 'none', trainsLines: [], trainsRoles: [], research: false, perCity: 0, integrity: 420, kind: 'bridge' }),
   ditch: b({ id: 'ditch', name: 'Ditch', cost: {}, buildTime: 0, w: 10, d: 4, solid: false, minAge: 1, gathers: null, workers: 0, need: 'none', trainsLines: [], trainsRoles: [], research: false, perCity: 0, integrity: 0, kind: 'earthwork' }),
   river_fort: b({ id: 'river_fort', name: 'River Fort', cost: { timber: 150, stone: 200 }, buildTime: 110, w: 10, d: 10, solid: true, minAge: 2, gathers: null, workers: 0, need: 'none', trainsLines: [], trainsRoles: [], research: false, perCity: 0, integrity: 2500, kind: 'fort' }),
   // Play-test round 5: the Siege Camp skill pays for it and pitches it in buildTime seconds (data/camps SIEGE_CAMP).

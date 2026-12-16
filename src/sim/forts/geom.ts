@@ -3,7 +3,14 @@
 // shoelace formula on (x, z); a ring walked in negative order has its outside on the +90 degree side
 // of travel, which is forward(rot) for rot = atan2(-dz, dx) (pieces face out).
 
+import { DITCH } from '../../data/forts';
 import { CORNER_TURN, HULL_FLAT, HULL_MERGE, MITRE_MAX_TURN } from './tuning';
+
+/** The deck straddles the middle of the moat in front of a Square Fort gate. */
+export function drawbridgeCentre(x: number, z: number, rot: number, gateHalfDepth: number): { x: number; z: number } {
+  const reach = gateHalfDepth + DITCH.gap + DITCH.width / 2;
+  return { x: x + Math.sin(rot) * reach, z: z + Math.cos(rot) * reach };
+}
 
 /** Shoelace signed area of a closed polygon. */
 export function signedArea(p: readonly number[]): number {

@@ -2,7 +2,8 @@
 // own nation and art era (the Great Wonders in the era their monument belongs to). Each stays inside
 // its WonderDef footprint, reads at RTS distance and flies the owner's colour.
 
-import type { WonderDef } from '../../../data/wonders';
+import { nationKit } from '../../../data/nations';
+import { getWonder, type WonderDef } from '../../../data/wonders';
 import type { Mesher } from './Mesher';
 import { styleOf, type Style } from './style';
 import { dejima, greatBuddhaHall, greatShrine, whiteHeron } from './wondersJapan';
@@ -33,17 +34,17 @@ const KIT: Record<string, { gen: WonderGen; era: number }> = {
 };
 
 /** True when the wonder id has an authored model. */
-export const hasWonderModel = (id: string): boolean => KIT[id] !== undefined;
+export const hasWonderModel = (id: string): boolean => KIT[getWonder(id)?.artId ?? id] !== undefined;
 
 /** The building style a wonder is drawn in: its nation, in its monument's art era. */
 export function wonderStyle(def: WonderDef): Style {
-  const k = KIT[def.id];
-  return styleOf(def.nation, k ? k.era : def.era >= 1 ? def.era : 2);
+  const k = KIT[def.artId ?? def.id];
+  return styleOf(nationKit(def.nation), k ? k.era : def.era >= 1 ? def.era : 2);
 }
 
 /** Build a wonder's model for its footprint (w by d, the WonderDef size). */
 export function wonder(m: Mesher, def: WonderDef, w: number, d: number): void {
-  const k = KIT[def.id];
+  const k = KIT[def.artId ?? def.id];
   const s = wonderStyle(def);
   if (k) {
     k.gen(m, s, w, d);

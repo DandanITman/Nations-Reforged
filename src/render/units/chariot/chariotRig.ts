@@ -4,6 +4,7 @@
 // over the origin, so a chariot drawn at the fighter's (x, z) turns on the spot about its axle.
 // Local +x is the chariot's left. No three.js here: posing runs per chariot per frame on plain arrays.
 
+import { fromKits } from '../../../data/nations';
 import type { NationId } from '../../../data/nations';
 import type { V3 } from '../visuals/shapes';
 
@@ -50,10 +51,10 @@ export interface ChariotDims {
  * Britons: a wicker-sided car over a central axle, iron tyres, eight spokes. Japan never fields
  * chariots; a lacquered car on the Egyptian frame stands in should one appear.
  */
-export const CHARIOT_DIMS: Record<NationId, ChariotDims> = {
+export const CHARIOT_DIMS: Record<NationId, ChariotDims> = fromKits<ChariotDims>({
   // Rome never fields chariots: the British car stands in should one appear.
   get rome(): ChariotDims {
-    return CHARIOT_DIMS.england;
+    return this.england;
   },
   egypt: {
     wheelR: 0.47,
@@ -103,7 +104,7 @@ export const CHARIOT_DIMS: Record<NationId, ChariotDims> = {
     yokeY: 1.5,
     yokeZ: 2.52,
   },
-};
+});
 
 /** The driver's pelvis, neck and shoulder joints over his floor point (m). */
 export const DRIVER_HIP = 0.92;

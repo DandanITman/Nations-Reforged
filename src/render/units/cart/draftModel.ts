@@ -3,7 +3,7 @@
 // stands square on the cart rig (cartRig.ts), in the cart frame, in its harness. Coat and points
 // (mane, tail switch, lower legs) are painted per instance like horses.
 
-import type { NationId } from '../../../data/nations';
+import { nationKit, type NationId } from '../../../data/nations';
 import { loft, ribbon, type Ring } from '../mount/loft';
 import type { RigidParts } from '../mount/rigidBuild';
 import { RigidPaint } from '../mount/rigidMaterial';
@@ -118,4 +118,7 @@ export function addOx(p: RigidParts): void {
 }
 
 /** The draft animal of a nation's carts. */
-export const draftFor = (nation: NationId): Draft => (nation === 'england' || nation === 'rome' ? OX : MULE);
+export function draftFor(nation: NationId): Draft {
+  const kit = nationKit(nation);
+  return kit === 'england' || kit === 'rome' ? OX : MULE;
+}

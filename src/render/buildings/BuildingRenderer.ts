@@ -37,11 +37,13 @@ import { getWonder } from '../../data/wonders';
 import { collapseOf, COLLAPSE_TIME, type Collapse } from '../../sim/demolish';
 import type { Building, BuildingState, SimEvent } from '../../sim/types';
 import type { FortPlan } from '../../sim/forts';
+import { TRAVEL_TIME } from '../../sim/forts/drawbridge';
 import { SIM_DT, type World } from '../../sim/World';
 import { lin } from '../world/palette';
 import { AgeWaves } from './AgeWave';
 import { ModelBatch, NO_CLIP } from './Batch';
 import { StrategicBlocks } from './Blocks';
+import { DrawbridgeMotion } from './Drawbridge';
 import { Dust } from './Dust';
 import { footprintVisible, HostileTable } from './fog';
 import { Ghost } from './Ghost';
@@ -122,7 +124,7 @@ interface BState {
   state: BuildingState;
   x: number;
   y: number;
-  /** Tilt of a farm field (rise per meter along local x and z); 0 for everything else. */
+  /** Terrain tilt of a field or bridge, as rise per meter along local x and z. */
   gx: number;
   gz: number;
   z: number;
@@ -141,6 +143,8 @@ interface BState {
   scaffold: number;
   /** Crop cycle phase 0..1 (farms). */
   crop: number;
+  /** Last visible drawbridge angle as a fraction of its travel. */
+  lift: number;
   seen: number;
   /** Fog: what the viewer sees of it, and the vision version that answer is for. */
   fog: Fog;
@@ -177,6 +181,7 @@ export class BuildingRenderer {
   private readonly forts: FortRenderer;
   /** Castle ditches and moats (play-test round 3), drawn on the ground as one mesh. */
   private readonly ditches: DitchView;
+  private bridges?: DrawbridgeMotion;
   /** Siege camp rings (play-test round 5): rest radius and the progress ring of a camp going up. */
   private readonly camps: CampView;
   private readonly hostile: HostileTable;
@@ -406,6 +411,7 @@ export class BuildingRenderer {
   get drawnModels(): number {
     let n = this.forts.drawnPieces;
     for (const b of this.batches) n += b.count;
+    if (this.bridges) n -= this.bridges.deck.count + this.bridges.links.count;
     return n;
   }
 
@@ -465,6 +471,7 @@ export class BuildingRenderer {
     this.outline.dispose();
     this.forts.dispose();
     this.ditches.dispose();
+    this.bridges?.disposeGeometry();
     this.camps.dispose();
     this.materials.main.dispose();
     this.materials.site.dispose();
@@ -535,6 +542,7 @@ export class BuildingRenderer {
       popAmp: 0,
       scaffold: 0,
       crop: this.frames === 0 ? ((b.id * 0.618034) % 1) : 0,
+      lift: b.drawbridge?.lift ?? 0,
       seen: 0,
       fog: Fog.Live,
       fogV: -1,
@@ -559,7 +567,7 @@ export class BuildingRenderer {
    */
   private place(s: BState): void {
     const map = this.world.map;
-    if (s.type === 'farm') {
+    if (s.type === 'farm' || s.type === 'drawbridge') {
       const t = fieldTilt(map, s.x, s.z, s.rot, s.w, s.d, this.tilt);
       s.y = t.y;
       s.gx = t.gx;
@@ -690,6 +698,12 @@ export class BuildingRenderer {
       s.crop += (dt / CROP_CYCLE) * (b.workers.length > 0 ? 1 : CROP_IDLE_RATE);
       if (s.crop >= 1) s.crop -= 1;
     }
+    if (b.drawbridge) {
+      // Interpolate on the sim clock. Memory in fog keeps the last visible position.
+      const { lift, raised } = b.drawbridge;
+      const lag = lift > 0 && lift < 1 ? (this.world.time - this.now) / TRAVEL_TIME : 0;
+      s.lift = clamp(lift + (raised ? -lag : lag), 0, 1);
+    }
     this.tick(s, dt);
     if (s.collapse >= 0) {
       // Sim time drives it, so at any game speed it ends as the sim takes the building away.
@@ -765,6 +779,16 @@ export class BuildingRenderer {
       return;
     }
     const batch = s.scaffold > 0 ? this.siteBatch(s) : this.mainBatch(s);
+    if (s.type === 'drawbridge') {
+      if (!this.bridges) {
+        this.bridges = new DrawbridgeMotion(this.group, this.materials);
+        this.track(this.bridges.deck);
+        this.track(this.bridges.links);
+      }
+      batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, s.kx, 1, s.kz, s.gx, s.gz, col.r, col.g, col.b, fire);
+      this.bridges.add(s, col, fire);
+      return;
+    }
     // Farm fields lean with their slope (gx, gz); everything else stands level.
     // Touching farm plots share a boundary. Pop upwards only so the fields never overlap.
     const width = s.type === 'farm' ? 1 : k;
@@ -824,6 +848,13 @@ export class BuildingRenderer {
 
   private drawBlock(s: BState): void {
     const col = this.colorOf(s.owner);
+    if (s.type === 'drawbridge') {
+      // A closed or broken crossing leaves the moat open at strategic zoom.
+      if (s.state === 'done' && s.lift < 0.5) {
+        this.blocks.add(s.x, s.y + PAD_Y, s.z, s.cos, s.sin, s.w * 0.7, s.d, 0.55, col.r, col.g, col.b, s.gx * s.w * 0.7, s.gz * s.d);
+      }
+      return;
+    }
     let r = col.r;
     let g = col.g;
     let b = col.b;

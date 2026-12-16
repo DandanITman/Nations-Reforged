@@ -5,7 +5,7 @@
 // (planStep, and the forts tick for plans a menu or an AI asked for), with the same result either way.
 
 import { BUILDINGS } from '../../data/buildings';
-import type { FortLayout } from '../../data/forts';
+import { SQUARE_FORT, type FortLayout } from '../../data/forts';
 import type { Cost } from '../../data/resources';
 import type { City } from '../types';
 import type { World } from '../World';
@@ -61,11 +61,13 @@ export function planDrafts(plan: FortPlan): Draft[] | null {
 }
 
 /** Price and worker-seconds of a set of pieces in a style (TECH 23.3: towers and gates count as 12 m). */
-export function piecesPrice(style: Ctx['style'], wall: number, towers: number, gates: number): { cost: Cost; buildTime: number } {
+export function piecesPrice(style: Ctx['style'], wall: number, towers: number, gates: number, layout?: FortLayout): { cost: Cost; buildTime: number } {
+  const meters = wall + PIECE_METERS * (towers + gates);
+  if (layout === 'squareFort') return { cost: { ...SQUARE_FORT.cost }, buildTime: SQUARE_FORT.buildPerMeter * meters };
   let cost = addCost({}, style.costPerMeter, wall);
   cost = addCost(cost, style.towerCost, towers);
   cost = addCost(cost, style.gateCost, gates);
-  return { cost: roundCost(cost), buildTime: style.buildPerMeter * (wall + PIECE_METERS * (towers + gates)) };
+  return { cost: roundCost(cost), buildTime: style.buildPerMeter * meters };
 }
 
 /**
@@ -96,6 +98,7 @@ function* planWork(world: World, cityId: number, layout: FortLayout, out: { why:
 function* planTries(world: World, city: City, ctx: Ctx, geo: CityGeo, layout: FortLayout, scale: number): Work<FortPlan | null> {
   yield 'plan:city';
   const banned: P2[] = [];
+  const center = layout === 'squareFort' ? geo.th : geo.c;
   for (let attempt = 0; attempt < 4; attempt++) {
     const lay = yield* buildLayoutWork(world, ctx, geo, layout, banned, scale);
     if (lay === null) return null;
@@ -110,7 +113,7 @@ function* planTries(world: World, city: City, ctx: Ctx, geo: CityGeo, layout: Fo
       const d = drafts[k]!;
       if (d.type !== 'gate') continue;
       if (f.gates[gi++]) continue;
-      if (k < ringDrafts.length) failed.push(unit(d.x - geo.c.x, d.z - geo.c.z));
+      if (k < ringDrafts.length) failed.push(unit(d.x - center.x, d.z - center.z));
       else innerFail = true;
     }
     if (innerFail || f.probes.some((p) => !p)) {
@@ -150,7 +153,7 @@ function assemble(ctx: Ctx, city: City, layout: FortLayout, drafts: Draft[]): Fo
       towers++;
     } else gates++;
   }
-  const price = piecesPrice(ctx.style, wall, towers, gates);
+  const price = piecesPrice(ctx.style, wall, towers, gates, layout);
   const plan: FortPlan = {
     city: city.id,
     owner: city.owner,

@@ -279,6 +279,16 @@
   margin: var(--gap) 0 7px;
 }
 .rw-setup-rows { display: grid; gap: var(--gap); }
+.rw-setup-perk {
+  padding: 9px 13px;
+  border-left: 2px solid var(--gold);
+  background: linear-gradient(90deg, rgb(193 144 65 / 12%), transparent);
+  font-size: .9em;
+  line-height: 1.5;
+}
+.rw-setup-perk-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 16px; }
+.rw-setup-perk-title strong { font: 600 1.2em var(--serif); color: var(--gold); }
+.rw-setup-perk-title span { color: var(--muted); }
 .rw-setup-ai-note { margin-top: var(--gap); line-height: 1.5; }
 .rw-setup-nation-pick, .rw-setup-age { position: relative; min-width: 0; }
 .rw-setup-crest, .rw-setup-age-icon {

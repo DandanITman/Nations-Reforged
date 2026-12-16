@@ -42,6 +42,7 @@ export const BUILDING_PICK_HEIGHT: Record<BuildingTypeId, number> = {
   landmark: 13,
   dam: 8.5,
   // Play-test round 3: a ditch piece is a trench; its spoil banks stand a little proud of the ground.
+  drawbridge: 7,
   ditch: 1.2,
   // Play-test round 5: a siege camp (banner poles about 6 m, pavilion pennants about 4 m).
   siege_camp: 7,

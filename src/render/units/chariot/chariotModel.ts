@@ -7,6 +7,7 @@
 //   driver in a checked tunic and trousers, long hair and a torc.
 // The player colour shows on the siding (Egypt), the wicker hoops (Britons) and the driver's sash.
 
+import { fromKits, nationKit } from '../../../data/nations';
 import type { NationId } from '../../../data/nations';
 import { cordPath } from '../mount/loft';
 import { buildRigid, RigidParts, type BuiltRigid } from '../mount/rigidBuild';
@@ -45,12 +46,12 @@ interface Style {
   cloth2: number;
 }
 
-const STYLES: Record<NationId, Style> = {
+const STYLES: Record<NationId, Style> = fromKits<Style>({
   egypt: { wood: 0xb08850, trim: 0xd8a92c, metal: 0xc89a3a, leather: 0x8a3a24, skin: 0xa8704a, hair: 0x141210, cloth: 0xf0ead8, cloth2: 0x1f4e9c },
   england: { wood: 0x6a4a2c, trim: 0x3a3c40, metal: 0x3a3c40, leather: 0x5a3a22, skin: 0xe2b896, hair: 0x7a3a1c, cloth: 0x4e6a3a, cloth2: 0x8a6a3a },
   rome: { wood: 0x6a4a2c, trim: 0x7d1a1a, metal: 0xa8743a, leather: 0x5a3a22, skin: 0xd8a882, hair: 0x2a1c14, cloth: 0xe8dcc0, cloth2: 0x7d1a1a },
   japan: { wood: 0x1d1a1a, trim: 0xb02a20, metal: 0x34363a, leather: 0x6a2018, skin: 0xdcb089, hair: 0x17130f, cloth: 0x2a3654, cloth2: 0xb02a20 },
-};
+});
 
 const WHITE = 0xffffff;
 const WICKER = 0xa58450;
@@ -235,14 +236,15 @@ function driver(p: RigidParts, nation: NationId, d: ChariotDims, s: Style): void
 
 /** The merged car, wheels and driver of a nation's chariot. */
 export function buildChariot(nation: NationId): ChariotModel {
+  const kit = nationKit(nation);
   const d = CHARIOT_DIMS[nation];
   const s = STYLES[nation];
   const p = new RigidParts();
-  if (nation === 'england') britonCar(p, d, s);
+  if (kit === 'england') britonCar(p, d, s);
   else egyptCar(p, d, s);
-  wheel(p, CHB.WheelL, d.track, d, s, nation !== 'egypt');
-  wheel(p, CHB.WheelR, -d.track, d, s, nation !== 'egypt');
-  driver(p, nation, d, s);
+  wheel(p, CHB.WheelL, d.track, d, s, kit !== 'egypt');
+  wheel(p, CHB.WheelR, -d.track, d, s, kit !== 'egypt');
+  driver(p, kit, d, s);
   const built = buildRigid(p.list, chariotJoints(d));
   // Horses reach from the car's back to their noses, about 1.4 m past their seat point.
   const z0 = built.min[2];

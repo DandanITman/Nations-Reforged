@@ -9,7 +9,7 @@ import { GATE_WIDTH, RING_MARGIN, TOWER_SIZE, type FortLayout } from '../../data
 import type { Cost } from '../../data/resources';
 import type { City } from '../types';
 import type { World } from '../World';
-import { cityGeo, ringOpts, type CityGeo, type P2 } from './citygeo';
+import { cityGeo, makeCtx, ringOpts, type CityGeo, type P2 } from './citygeo';
 import { styleOf } from './common';
 import type { FortPlan } from './index';
 import {
@@ -25,6 +25,7 @@ import {
   spurLine,
   spurRoots,
   spursAt,
+  squareFits,
   teikakuShape,
 } from './layouts';
 import { samplePolyline, wrapArc } from './line';
@@ -129,7 +130,7 @@ export function estimateNow(world: World, city: City, layout: FortLayout): FortE
   };
   const t = tally(world, ctx, geo, layout);
   if (t === null || t === TERRAIN) return t;
-  const price = piecesPrice(style, t.wall, t.towers, t.gates);
+  const price = piecesPrice(style, t.wall, t.towers, t.gates, layout);
   return { era, cost: price.cost, buildTime: price.buildTime, wallLength: Math.round(t.wall * 10) / 10, towers: t.towers, gates: t.gates };
 }
 
@@ -198,6 +199,16 @@ function gateSpans(ctx: Ctx, m: RingMeasure): { a: number; b: number }[] {
 function tally(world: World, ctx: Ctx, geo: CityGeo, layout: FortLayout): Tally | null | typeof TERRAIN {
   const end = ctx.tower * 0.5 + 2;
   switch (layout) {
+    case 'squareFort': {
+      // The square is already the exact outline. Keep its ground samples identical to the plan.
+      const square = makeCtx(world, geo);
+      for (const fit of squareFits(square, geo)) {
+        if (!fit) continue;
+        const m = measureRing(square, fit.poly, fit.poly, fit.op);
+        if (m) return ofRing(m);
+      }
+      return null;
+    }
     case 'tight':
     case 'roomy': {
       // The base shape bent to the ground, as the planner's (round 16).

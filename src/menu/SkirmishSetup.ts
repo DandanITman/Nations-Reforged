@@ -5,7 +5,7 @@
 
 import { ageDef, LAST_AGE } from '../data/ages';
 import { MAP_KINDS, MAP_SIDE, MAPS, START_RESOURCE_SCALE } from '../data/maps';
-import { NATIONS, type NationId } from '../data/nations';
+import { HORIZON, isExpansion, NATIONS, type NationId } from '../data/nations';
 import { PLAYER_COLORS, type Difficulty } from '../data/players';
 import { cssColor, el, labelIcon, withIcon } from '../ui/dom';
 import { iconOr } from '../ui/iconFiles';
@@ -270,6 +270,10 @@ export class SkirmishSetup {
         },
       );
       pick.setAttribute('aria-label', `Player ${i + 1} nation`);
+      if (isExpansion(p.nation)) {
+        const info = HORIZON[p.nation];
+        pick.title = [info.perk, info.help, info.hero + ' · ' + info.elite].join('\n');
+      }
       // The nation's crest (nations/<id>.png) before its pick, when the file exists.
       const crest = labelIcon('nations', p.nation, 'rw-setup-crest');
       let nation: HTMLElement = pick;
@@ -314,6 +318,16 @@ export class SkirmishSetup {
       row.append(swatch, name, nation, team, ai, remove);
       this.rows.append(row);
     });
+    const nation = s.players[0]!.nation;
+    if (isExpansion(nation)) {
+      const info = HORIZON[nation];
+      const card = el('div', 'rw-setup-perk');
+      card.setAttribute('aria-live', 'polite');
+      const headline = el('div', 'rw-setup-perk-title');
+      headline.append(el('strong', '', info.perk), el('span', '', info.hero + ' · ' + info.elite));
+      card.append(headline, el('div', '', info.help));
+      this.rows.append(card);
+    }
     this.addBtn.disabled = aiCount(s) >= MAX_AIS;
     this.check();
   }
