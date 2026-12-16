@@ -3,7 +3,7 @@
 
 import { attackAreaRadius } from '../data/armies';
 import { orderProblem, takesAttackArea } from '../sim/armies';
-import { wallRefusal, wallShooter } from '../sim/combat/wallMen';
+import { wallRefusal, wallTroop } from '../sim/combat/wallMen';
 import type { Army, Building, Command, Squad, Stance } from '../sim/types';
 import type { World } from '../sim/World';
 import type { UiState } from './UiState';
@@ -18,8 +18,7 @@ export function nextStance(current: Stance): Stance {
 }
 
 /**
- * The stance the buttons show for a squad: the one the player chose, else the one it has. An army's
- * brain changes `stance` for its tasks and gives the chosen one back (play-test round 16b).
+ * The player’s chosen or inherited stance, or the squad's current role default.
  */
 export const shownStance = (sq: Squad): Stance => sq.stanceWish ?? sq.stance;
 
@@ -146,7 +145,7 @@ export function toggleAttackArea(ui: UiState, world: World, player: number, own:
 
 /** What a right click on a wall piece of the own side does with the selection (play-test round 3). */
 export interface ManWallOrder {
-  /** The 'manWall' command for the selected ranged foot squads, or null when none may man the piece. */
+  /** The 'manWall' command for eligible foot squads, or null when none may man the piece. */
   cmd: Extract<Command, { kind: 'manWall' }> | null;
   /** A short reason to show, or null. */
   refusal: string | null;
@@ -155,8 +154,8 @@ export interface ManWallOrder {
 }
 
 /**
- * Right click on an own (or allied) wall piece or tower: the selected archers, crossbows and gunners man
- * a wall piece. A refusal says why when the piece cannot be manned (a tower, unfinished) or when only
+ * Right click on an own (or allied) wall piece or tower. Ranged foot can man all walls and regular
+ * melee foot can man the Great Wall. A refusal explains when the piece is unsuitable or when only
  * other military squads are selected. Gates are left to moves (squads walk through them).
  */
 export function manWallOrder(world: World, squads: readonly Squad[], b: Building): ManWallOrder {
@@ -170,7 +169,7 @@ export function manWallOrder(world: World, squads: readonly Squad[], b: Building
   let civil = false;
   for (let i = 0; i < squads.length; i++) {
     const sq = squads[i]!;
-    if (wallShooter(sq)) ids.push(sq.id);
+    if (wallTroop(sq, b)) ids.push(sq.id);
     else {
       out.rest.push(sq);
       if (sq.type.role === 'military') military = true;

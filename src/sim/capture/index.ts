@@ -52,7 +52,7 @@ export function stepCapture(world: World, dt: number): void {
   const cities = world.cities;
   for (let k = 0; k < cities.length; k++) {
     const city = cities[k]!;
-    if (city.ruined) continue;
+    if (city.ruined || city.migration) continue;
     const cap = capOf(world, st, city);
     const th = world.getBuilding(city.townHall);
     cap.sx = th !== undefined ? th.x : city.x;

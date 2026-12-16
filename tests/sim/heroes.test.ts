@@ -11,7 +11,7 @@ import { ELITE_OF, ELITE_SPARE, HERO, HERO_ABILITIES, HERO_OF, heroAbilityOf, ST
 import { DEFAULT_RULES, MAP_SIDE } from '../../src/data/maps';
 import type { NationId } from '../../src/data/nations';
 import type { PlayerInfo } from '../../src/data/players';
-import { EXTRA_UNITS, extrasFor } from '../../src/data/roster';
+import { EXTRA_UNITS, extrasFor, unitForAge } from '../../src/data/roster';
 import { getUnitType, UNIT_TYPES } from '../../src/data/units';
 import { newBlackboard } from '../../src/sim/ai/blackboard';
 import { AiMilitary } from '../../src/sim/ai/military';
@@ -52,7 +52,7 @@ function econWorld(p: number, type: 'stable' | 'barracks', seed = 1): { world: W
 }
 
 describe('hero and elite data', () => {
-  it('one hero per nation: a single unique rider with special hero, a war cry, trained at the Stable one at a time', () => {
+  it('one hero per nation: a single unique rider with special hero, a war cry, trained one at a time', () => {
     for (const nation of Object.keys(HERO_OF) as NationId[]) {
       const heroes = UNIT_TYPES.filter((u) => u.nation === nation && u.special === 'hero');
       expect(heroes.map((u) => u.id)).toEqual([HERO_OF[nation]]);
@@ -68,14 +68,15 @@ describe('hero and elite data', () => {
       expect(def.cooldown).toBe(90);
       expect(def.duration).toBe(15);
       const extra = EXTRA_UNITS.find((e) => e.id === h.id)!;
-      expect(extra).toMatchObject({ building: 'stable', minAge: HERO.age, limit: 1 });
-      expect(extrasFor(nation, 'stable', 3).map((e) => e.id)).toContain(h.id);
-      expect(extrasFor(nation, 'stable', 2).map((e) => e.id)).not.toContain(h.id);
+      const building = nation === 'inca' || nation === 'haudenosaunee' ? 'town_hall' : 'stable';
+      expect(extra).toMatchObject({ building, minAge: HERO.age, limit: 1 });
+      expect(extrasFor(nation, building, 3).map((e) => e.id)).toContain(h.id);
+      expect(extrasFor(nation, building, 2).map((e) => e.id)).not.toContain(h.id);
     }
     expect(HERO_ABILITIES).toHaveLength(Object.keys(HERO_OF).length);
   });
 
-  it('one elite squad per nation: unique, a full squad, an extra unit beside the lines', () => {
+  it('one elite squad per nation: unique, a full squad available through its line or as a separate recruit', () => {
     for (const nation of Object.keys(HERO_OF) as NationId[]) {
       const t = getUnitType(ELITE_OF[nation]);
       expect(t.nation).toBe(nation);
@@ -83,7 +84,11 @@ describe('hero and elite data', () => {
       expect(t.special).toBeNull();
       expect(t.role).toBe('military');
       expect(t.squadSize).toBeGreaterThan(1);
-      expect(EXTRA_UNITS.find((e) => e.id === t.id)).toBeDefined();
+      const extra = EXTRA_UNITS.find(e => e.id === t.id);
+      if (nation === 'inca' || nation === 'haudenosaunee') {
+        expect(extra).toBeUndefined();
+        expect(unitForAge(nation, t.line, 3)).toBe(t.id);
+      } else expect(extra).toBeDefined();
     }
     expect(STEALTH.units.has('jp_iga_shinobi')).toBe(true);
     expect(ELITE_SPARE.en_templar).toBeGreaterThan(0);

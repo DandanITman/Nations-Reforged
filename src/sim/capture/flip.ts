@@ -51,6 +51,11 @@ export function flipCity(world: World, city: City, to: number, peaceful = false)
   removeCityTraps(world, city, from, cityRadiusOf(city));
   setWaterCut(world, city, false);
   // The city is the new owner's first, so the old workers walk home to another one.
+  delete city.charter;
+  delete city.prefect;
+  delete city.survey;
+  delete city.noCurtain;
+  delete city.curtain;
   city.owner = to;
   city.capital = false;
   const list = world.buildings;

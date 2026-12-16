@@ -108,8 +108,9 @@ export class Ghost {
     this.x = x;
     this.z = z;
     this.rot = rot;
-    const w = this.w;
-    const d = this.d;
+    const scale = type==='farm' && nation==='haudenosaunee' ? Math.sqrt(3) : 1;
+    const w = this.w*scale;
+    const d = this.d*scale;
     let y: number;
     let gx = 0;
     let gz = 0;
@@ -124,7 +125,7 @@ export class Ghost {
     const c = Math.cos(rot);
     const s = Math.sin(rot);
     // Columns as ModelBatch.addTilted: local x (c, gx, -s), y up, local z (s, gz, c).
-    this.group.matrix.set(c, 0, s, x, gx, 1, gz, y, -s, 0, c, z, 0, 0, 0, 1);
+    this.group.matrix.set(c*scale, 0, s*scale, x, gx*scale, 1, gz*scale, y, -s*scale, 0, c*scale, z, 0, 0, 0, 1);
     this.group.position.set(x, y, z);
     this.group.rotation.set(0, rot, 0);
     this.group.updateMatrixWorld(true);

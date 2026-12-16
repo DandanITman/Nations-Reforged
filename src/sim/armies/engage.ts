@@ -1,6 +1,6 @@
 // Fighting (docs/TECH.md section 24.2, GDD 10.3 target rules): each commandable squad of the army
 // picks one of the enemy squads it may fight by its role (spears seek horses, cavalry hunts archers
-// and siege, guns and engines fire at structures first, ranged squads skirmish) and is given the
+// and siege, guns and engines fire at structures first, ranged squads hold firing positions) and is given the
 // player's attack order. Play-test round 13: focus fire. A target one or two own squads already attack
 // draws more (up to FOCUS_CAP), and weak ones (low health share) and dangerous ones (shooters, siege,
 // generals) draw them first; gun squads avoid targets their own friends stand in front of.
@@ -9,16 +9,18 @@ import { RANGED } from '../../data/weapons';
 import { hostile } from '../cities/sides';
 import { screened } from '../combat/screen';
 import { attacksSquads, stonesOnly } from '../combat/siege';
+import { liveTarget } from '../combat/siegeState';
+import { footprintDistance } from '../combat/structureHits';
 import { squadHealth } from '../combat/health';
 import { segDist2 } from '../combat/scan';
 import { squadCombatOf } from '../combat/state';
-import { rangedGap, shotRange } from '../combat/targeting';
+import { shotGap, shotRange } from '../combat/targeting';
 import { isStructure } from '../structures';
 import type { Building, Squad } from '../types';
 import { setSprint } from '../units/group';
 import { buildingSeenSafe } from './cityinfo';
 import { roleOf, type Ctx } from './ctx';
-import { attackSquad, attackStructure, halt, moveTo, setStance } from './drive';
+import { attackSquad, attackStructure, halt, moveTo, setStance, usesOwnTargets } from './drive';
 import { memoryOf, type Contact } from './state';
 
 /** Score bonus (m) for a preferred kind of target. */
@@ -50,8 +52,6 @@ const EXPOSED_GENERAL = 45;
 const KEEP = 12;
 /** Run the last stretch to exposed shooters before they reload (m). */
 const CLOSE_RANKS = 40;
-/** Guns and engines look for enemy structures within this share of their range. */
-const STRUCTURE_REACH = 1.15;
 /** With stations, a squad farther than their reach plus this from its own is not sent to fight (m). */
 const HOME_SLACK = 10;
 /** The general and carts keep this far behind the fighting squads (m)... */
@@ -144,11 +144,9 @@ const KEEP_SHOT = 1.25;
 /**
  * Scenario field check: gun squads switched targets nearly every think (the line and melee penalties flip
  * on and off as blocks move), and each new order made them walk again. A gun squad whose target is in
- * range keeps it unless another scores this much better (m)...
+ * range keeps it unless another scores this much better (m).
  */
 const KEEP_GUN = 30;
-/** ...and a target out of its range costs it this (m): the walk in is where gunmen got caught in melee. */
-const OUT_OF_RANGE = 20;
 
 /** Start a fight: the contacts the army may attack now (visible ones only, GDD 10.5). */
 export function beginFight(): void {
@@ -289,8 +287,6 @@ function score(c: Ctx, sq: Squad, e: Contact, k: number): number {
   if (volleys(sq)) {
     if (e.sq.engaged) s += IN_MELEE;
     if (lineBlocked(c, sq, e)) s += LINE_BLOCKED;
-    const sc = squadCombatOf(sq);
-    if (rangedGap(e.sq, sc.cx, sc.cz) > shotRange(sq, sc)) s += OUT_OF_RANGE;
   }
   return s;
 }
@@ -337,14 +333,26 @@ function lineBlocked(c: Ctx, sq: Squad, e: Contact): boolean {
  * cancel: its target is alive, seen by the owner now, and within KEEP_SHOT times its range (the one
  * range measure, man to man). The march, holding, catching up and fighting back leave such a squad be.
  */
-export function keepsShot(c: Ctx, sq: Squad): boolean {
-  if (sq.type.ranged === null || sq.order.kind !== 'attack' || sq.retreating) return false;
-  const t = c.world.getSquad(sq.order.target);
+export function keepsShot(c: Ctx, sq: Squad, reach = KEEP_SHOT): boolean {
+  if (sq.type.ranged === null || sq.retreating || sq.stance === 'holdFire') return false;
+  // Defensive and Stand Ground acquire their own targets while holding a position.
+  const auto = sq.order.kind === 'hold' && usesOwnTargets(sq) && sq.target >= 0;
+  if (!auto && sq.order.kind !== 'attack') return false;
+  const t = c.world.getSquad(sq.order.kind === 'attack' ? sq.order.target : sq.target);
   if (t === undefined || t.destroyed || t.garrison >= 0) return false;
   const e = memoryOf(c.st, c.owner).seen.get(t.id);
   if (e === undefined || !e.visible) return false;
   const sc = squadCombatOf(sq);
-  return rangedGap(t, sc.cx, sc.cz) <= shotRange(sq, sc) * KEEP_SHOT;
+  return shotGap(sq, sc, t) <= shotRange(sq, sc) * (auto ? 1 : reach);
+}
+
+/** A line can form around shooters already fighting from a usable position. */
+export function firingInPlace(c: Ctx, sq: Squad): boolean {
+  if (sq.type.ranged === null || sq.retreating || sq.stance === 'holdFire') return false;
+  if (sq.order.kind !== 'attackBuilding') return keepsShot(c, sq, 1);
+  if (sq.gun === null) return false;
+  const b = liveTarget(c.world, sq);
+  return b !== null && footprintDistance(b, sq.gun.pos.x, sq.gun.pos.z) <= RANGED[sq.type.ranged].range;
 }
 
 /**
@@ -390,24 +398,31 @@ export function fight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR =
     // need is a reserve: it only takes an enemy block nobody strong is on.
     if (lineFight && role === 'cavalry') continue;
     const foot = isFoot(role);
-    // Round 16b (relief): a worn squad a fresh one has come to relieve steps back out of the melee.
-    const worn = lineFight && foot && isWorn(sq);
+    // Computer commanders rotate tired squads. A player's engaged troops stay in the fight.
+    const worn = lineFight && foot && !world.players[c.owner]?.isHuman && isWorn(sq);
     if (worn && sq.engaged && relieved(c, sq)) {
       rest(c, sq, true);
       continue;
     }
     const spare = lineFight && foot && !sq.engaged && (worn || (frontSent >= quota && sq.stanceWish !== 'aggressive'));
-    // Guns and engines fire at structures first (GDD 10.3); stone engines never shoot squads.
+    // Guns and engines fire at structures first. Do not drop a live shot for
+    // another building or send a field gun walking out of an active fight.
     if (role === 'siege' || role === 'gun') {
       if (skipSiege) continue;
-      if (!structsDone) {
-        nearStructures(c, structs);
-        structsDone = true;
-      }
-      const b = structureFor(sq, structs);
-      if (b !== null) {
-        if (attackStructure(world, c.st, sq, b.id)) n++;
-        continue;
+      const hasShot = isTarget(sq.order.kind === 'attack' ? sq.order.target : sq.target) && keepsShot(c, sq, 1);
+      if (!hasShot) {
+        if (!structsDone) {
+          nearStructures(c, structs);
+          structsDone = true;
+        }
+        const b = structureFor(sq, structs);
+        if (b !== null) {
+          if (attackStructure(world, c.st, sq, b.id)) {
+            sentSquads.push(sq);
+            n++;
+          }
+          continue;
+        }
       }
       if (stonesOnly(sq) || !attacksSquads(sq)) continue;
     }
@@ -418,16 +433,26 @@ export function fight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR =
     // A shooter answers what its men can reach (play-test round 13: its range with Forge gear, man to man;
     // was 95 percent of the plain weapon's range anchor to anchor, so gunmen did not answer archers that
     // outranged them by a few meters).
-    const shooter = sq.type.ranged !== null && role === 'ranged';
+    const shooter = sq.type.ranged !== null && (role === 'ranged' || role === 'gun' || role === 'siege');
     const sc = squadCombatOf(sq);
     const range = shooter ? shotRange(sq, sc) : 0;
+    let canFire = false;
     for (let k = 0; k < cands.length; k++) {
       const e = cands[k]!;
       // A general his guard screens may not be picked (round 10b, combat/screen.ts).
       if (screened(e.sq)) continue;
       if (homeX !== null && homeZ !== null && Math.hypot(e.x - homeX[q]!, e.z - homeZ[q]!) > homeR) continue;
       if (spare && (sentStrong[k]! > 0 || !handBlock(e))) continue;
-      if (reachR !== Infinity && Math.hypot(e.x - sq.anchor.x, e.z - sq.anchor.z) > reachR && !(shooter && rangedGap(e.sq, sc.cx, sc.cz) <= range) && !shotBy(c, sq, e)) continue;
+      const inRange = shooter && shotGap(sq, sc, e.sq) <= range;
+      if (reachR !== Infinity && Math.hypot(e.x - sq.anchor.x, e.z - sq.anchor.z) > reachR && !inRange && !shotBy(c, sq, e)) continue;
+      // Rank targets we can already fire on before any that require a march.
+      // Repacking a cannon resets its setup time, even for a short move.
+      if (canFire && !inRange) continue;
+      if (inRange && !canFire) {
+        canFire = true;
+        bestS = curS = Infinity;
+        cur = -1;
+      }
       const s = score(c, sq, e, k);
       if (s < bestS) {
         bestS = s;
@@ -438,7 +463,7 @@ export function fight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR =
         curS = s;
       }
     }
-    const keep = volleys(sq) && cur >= 0 && rangedGap(cands[cur]!.sq, sc.cx, sc.cz) <= range ? KEEP_GUN : KEEP;
+    const keep = canFire && (volleys(sq) || sq.gun !== null) ? KEEP_GUN : KEEP;
     if (cur >= 0 && curS - keep <= bestS) best = cur;
     // Round 16 (battleline): a block in melee contact fights on where it stands.
     if (cur >= 0 && sq.engaged && hand(role)) best = cur;
@@ -447,8 +472,8 @@ export function fight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR =
       else if (spare) reserves.push(q);
       continue;
     }
-    if (role === 'ranged') setStance(sq, 'skirmish');
-    else setStance(sq, 'aggressive');
+    // Withdraw from closing enemies only if the player explicitly picked Skirmish.
+    setStance(sq, 'aggressive');
     const mark = cands[best]!;
     if (attackSquad(world, c.st, sq, mark.id)) {
       if (lineFight && foot) {
@@ -544,7 +569,7 @@ function rest(c: Ctx, sq: Squad, out: boolean): void {
     rests.set(sq, r);
   }
   r.seen = c.time;
-  setStance(sq, 'defensive', true);
+  setStance(sq, 'defensive');
   if (sq.order.kind === 'hold' && Math.hypot(sq.anchor.x - r.x, sq.anchor.z - r.z) < RESERVE_SLACK) halt(c.world, c.st, sq);
   else moveTo(c.world, c.st, sq, r.x, r.z, Number.NaN, true);
 }
@@ -570,9 +595,14 @@ function placeReserves(c: Ctx): void {
   let ux = 0;
   let uz = 0;
   let n = 0;
+  let inContact = 0;
+  for (const sq of c.squads) if (sq.engaged && isFoot(roleOf(sq)) && wasSent(sq) && sq.order.kind === 'attack') inContact++;
   for (let q = 0; q < c.squads.length; q++) {
     const f = c.squads[q]!;
     if (!isFoot(roleOf(f)) || !wasSent(f) || f.order.kind !== 'attack') continue;
+    // Once the line has met, replacements on their way in must not pull the
+    // whole reserve row back or swing its facing away from the fight.
+    if (inContact >= 2 && !f.engaged) continue;
     const t = c.world.getSquad(f.order.target);
     let dx = t !== undefined ? t.anchor.x - f.anchor.x : Math.sin(f.facing);
     let dz = t !== undefined ? t.anchor.z - f.anchor.z : Math.cos(f.facing);
@@ -664,7 +694,7 @@ function placeReserves(c: Ctx): void {
     const sq = c.squads[reserves[r]!]!;
     const x = fx + ux * al + uz * resLat[r]!;
     const z = fz + uz * al - ux * resLat[r]!;
-    setStance(sq, 'standGround', true);
+    setStance(sq, 'standGround');
     if (sq.order.kind === 'hold' && Math.hypot(sq.anchor.x - x, sq.anchor.z - z) < RESERVE_SLACK) halt(c.world, c.st, sq);
     else moveTo(c.world, c.st, sq, x, z, f);
   }
@@ -775,12 +805,14 @@ function nearStructures(c: Ctx, out: Building[]): void {
 /** The nearest structure within reach of a gun or engine, or null. */
 function structureFor(sq: Squad, list: readonly Building[]): Building | null {
   if (sq.type.ranged === null) return null;
-  const reach = RANGED[sq.type.ranged].range * STRUCTURE_REACH;
+  const reach = RANGED[sq.type.ranged].range;
+  const pos = sq.gun?.pos ?? sq.anchor;
   let best: Building | null = null;
   let bestD = reach;
   for (let i = 0; i < list.length; i++) {
     const b = list[i]!;
-    const d = Math.hypot(b.x - sq.anchor.x, b.z - sq.anchor.z) - Math.max(b.w, b.d) * 0.5;
+    const d = footprintDistance(b, pos.x, pos.z);
+    if (d <= reach && sq.order.kind === 'attackBuilding' && sq.order.target === b.id) return b;
     if (d < bestD) {
       bestD = d;
       best = b;

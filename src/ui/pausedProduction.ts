@@ -4,6 +4,7 @@ import { farmSiteAt } from '../sim/cities';
 import { squareManaged } from '../sim/cities/placement';
 import { squareSite, type SquareSite } from '../sim/cities/squareBuild';
 import { planFortify } from '../sim/forts';
+import { applyGovernor } from '../sim/economy/governorShares';
 import { exchangeLots } from '../sim/economy/market';
 import { missing, pay } from '../sim/economy/players';
 import { applyProduction, isProductionOrder, type ProductionQueues } from '../sim/economy/production';
@@ -13,7 +14,7 @@ import type { World } from '../sim/World';
 /** Copy only data that production orders write. Cancelling research may retime the next item. */
 function copyQueues(world: World, player: number): ProductionQueues {
   const ps = world.player(player);
-  const balance = { ...ps, resources: { ...ps.resources }, market: { ...ps.market } };
+  const balance = { ...ps, weights: { ...ps.weights }, resources: { ...ps.resources }, market: { ...ps.market } };
   const byId = new Map<number, Building>();
   const buildings = world.buildings.map(b => {
     if (b.owner !== player) return b;
@@ -94,6 +95,8 @@ export class PausedProduction {
       if (!('player' in c) || c.player !== this.player) continue;
       if (isProductionOrder(c)) {
         applyProduction(this.world, c, this.draft());
+      } else if (c.kind === 'setGovernor') {
+        applyGovernor(this.draft().player(this.player), c);
       } else if (c.kind === 'marketTrade') {
         exchangeLots(this.draft().player(this.player), c.resource, c.sell, c.lots);
       } else if (c.kind === 'fortify') {

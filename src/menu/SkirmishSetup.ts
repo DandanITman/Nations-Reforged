@@ -5,7 +5,8 @@
 
 import { ageDef, LAST_AGE } from '../data/ages';
 import { MAP_KINDS, MAP_SIDE, MAPS, START_RESOURCE_SCALE } from '../data/maps';
-import { HORIZON, isExpansion, NATIONS, type NationId } from '../data/nations';
+import { factionPicker } from './factionPicker';
+import { HORIZON, isExpansion } from '../data/nations';
 import { PLAYER_COLORS, type Difficulty } from '../data/players';
 import { cssColor, el, labelIcon, withIcon } from '../ui/dom';
 import { iconOr } from '../ui/iconFiles';
@@ -21,7 +22,6 @@ import {
   MAX_TEAMS,
   MIN_AIS,
   NAME_MAX,
-  NATION_ORDER,
   parseSeed,
   rerollSeed,
   RESOURCE_CHOICES,
@@ -190,6 +190,8 @@ export class SkirmishSetup {
 
   /** Let Escape dismiss the topmost control before leaving the setup screen. */
   dismissOverlay(): boolean {
+    const picker = this.root.querySelector<HTMLDialogElement>('dialog.rw-faction-dialog[open]');
+    if (picker) { picker.close(); return true; }
     if (this.preview.dismiss()) return true;
     if (!this.palette) return false;
     this.paletteAnchor?.focus();
@@ -261,26 +263,11 @@ export class SkirmishSetup {
         this.check();
       });
 
-      const pick = select(
-        'rw-setup-nation',
-        NATION_ORDER.map((n) => option(n, NATIONS[n].name, n === p.nation)),
-        (v) => {
-          setNation(s, i, v as NationId);
-          this.renderPlayers();
-        },
-      );
-      pick.setAttribute('aria-label', `Player ${i + 1} nation`);
-      if (isExpansion(p.nation)) {
-        const info = HORIZON[p.nation];
-        pick.title = [info.perk, info.help, info.hero + ' · ' + info.elite].join('\n');
-      }
-      // The nation's crest (nations/<id>.png) before its pick, when the file exists.
-      const crest = labelIcon('nations', p.nation, 'rw-setup-crest');
-      let nation: HTMLElement = pick;
-      if (crest !== null) {
-        nation = el('div', 'rw-setup-nation-pick');
-        nation.append(crest, pick);
-      }
+      const nation = factionPicker(p.nation, i + 1, next => {
+        setNation(s, i, next);
+        this.renderPlayers();
+        this.rows.querySelectorAll<HTMLButtonElement>('.rw-setup-nation')[i]?.focus();
+      });
       const teams: HTMLOptionElement[] = [];
       for (let t = 0; t <= MAX_TEAMS; t++) teams.push(option(String(t), t === 0 ? 'Solo' : teamName(t), t === p.team));
       const team = select('rw-setup-team', teams, (v) => {

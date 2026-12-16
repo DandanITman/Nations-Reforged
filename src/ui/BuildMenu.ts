@@ -1,3 +1,4 @@
+import { districtName } from '../data/districts';
 // Build menu for selected citizens (docs/TECH.md sections 22.5, 23.4 and 26.6): one button per building type
 // with its icon, cost and hotkey, greyed with the reason when it cannot be built (age, resources, city limit,
 // one per city), then the standalone forts (GDD 8.7) under their nation's names, then the nation's wonders
@@ -10,6 +11,8 @@
 import { ageDef } from '../data/ages';
 import { BUILDINGS, type BuildingTypeId } from '../data/buildings';
 import { FORGE_NAMES } from '../data/forge';
+import { BARRACKS_HINT, supportsSite } from '../data/militarySites';
+import { isSimpleRoster } from '../data/roster';
 import type { NationId } from '../data/nations';
 import { SIGNATURES } from '../data/signatures';
 import { WONDER_CREW, type WonderDef } from '../data/wonders';
@@ -23,6 +26,7 @@ import type { PausedProduction } from './pausedProduction';
 import { firstHallFree, TREE } from '../sim/economy';
 import type { World } from '../sim/World';
 import { SQUARE_CIVIC, SQUARE_OUTSIDE, squareManaged, SQUARE_BUILD_HINT } from '../sim/cities/placement';
+import { CITYFORT_HINT, CITYFORT_TYPES, cityBuildMenu, cityfortOrder, isRus } from '../sim/cities/urban';
 import { squareSite } from '../sim/cities/squareBuild';
 import type { Command, PlayerState } from '../sim/types';
 import { borderHint } from './borderText';
@@ -57,6 +61,10 @@ export const BUILD_ORDER: readonly BuildingTypeId[] = [
   'river_fort',
 ];
 
+export function buildOrderFor(nation: NationId, types: readonly BuildingTypeId[] = BUILD_ORDER): readonly BuildingTypeId[] {
+  return types.filter(type => supportsSite(nation, type));
+}
+
 /** Buttons with no panel key (play-test round 10b): the keys after the House's belong to other panels. */
 const UNKEYED: ReadonlySet<BuildingTypeId> = new Set<BuildingTypeId>(['forge']);
 
@@ -70,6 +78,10 @@ export const BUILD_KEYS: ReadonlyMap<BuildingTypeId, string> = new Map(
 
 /** Button label: forts and the Forge take their nation's name ("Beacon Tower", "Kaji-ba"), other types their own. */
 export function buildLabel(type: BuildingTypeId, nation: NationId): string {
+  if (type === 'town_hall' && nation === 'byzantines') return 'City Plaza';
+  if (type === 'town_hall' && nation === 'kievan_rus') return 'Cityfort';
+  const district = districtName(nation, type);
+  if (district) return district;
   if (type === 'forge') return FORGE_NAMES[nation];
   if (type === SIGNATURES[nation].id) return SIGNATURES[nation].name;
   return BUILDINGS[type].kind === 'fort' ? FORT_NAMES[type as FortType][nation] : BUILDINGS[type].name;
@@ -90,6 +102,7 @@ interface Button {
 
 /** Era tag of a wonder button: "Great Wonder" or its art era. */
 export function wonderTag(w: WonderDef): string {
+  if (w.bonus === 'greatWall') return 'Frontier wonder';
   return w.era === 0 ? 'Great Wonder' : `${ERA_NAMES[w.era] ?? ''} wonder`.trim();
 }
 
@@ -104,7 +117,10 @@ export interface BuildMenuDeps {
 /** Why `type` cannot be built now ('' when it can). */
 export function buildBlockReason(world: World, player: number, ps: PlayerState, type: BuildingTypeId, production?: PausedProduction): string {
   const def = BUILDINGS[type];
+  if (!supportsSite(nationOf(world, player), type)) return BARRACKS_HINT;
+  if (def.kind === 'camp') return 'Generals pitch siege camps';
   if (ps.age < def.minAge) return needsAgeText(def.minAge);
+  if (cityfortOrder(world, player, type)) return CITYFORT_HINT;
   if (squareManaged(type) && world.cities.some(c => c.owner === player && !c.ruined && c.fortLayout === 'squareFort') &&
       !world.cities.some(c => c.owner === player && !c.ruined && c.fortLayout !== 'squareFort')) return SQUARE_BUILD_HINT;
   // Play-test round 10b: a signature building is one per player, for its own nation only.
@@ -230,10 +246,20 @@ export class BuildMenu {
       if (code) this.hotkeys.set(code, () => this.choose(button));
     };
     if (this.cityId >= 0) {
+      if (isRus(deps.world, deps.player)) {
+        const inside = group('Cityfort');
+        for (const type of CITYFORT_TYPES) add(inside, type);
+        this.summary.append(
+          el('strong', 'rw-build-title', deps.world.getCity(this.cityId)?.name ?? 'Cityfort'),
+          el('span', '', 'No builder needed. Includes 15 timber for walls. Assign citizens to speed construction.'),
+        );
+        return;
+      }
       const inside = group('Inside the fort');
       const outside = group('Beyond the moat');
       for (const type of SQUARE_CIVIC) add(inside, type);
-      for (const type of SQUARE_OUTSIDE) add(outside, type);
+      // A captured square fort can belong to a nation with a different roster.
+      for (const type of buildOrderFor(nation, SQUARE_OUTSIDE)) add(outside, type);
       this.summary.append(
         el('strong', 'rw-build-title', deps.world.getCity(this.cityId)?.name ?? 'Square Fort'),
         el('span', '', 'Choose a building. Local citizens handle placement and construction.'),
@@ -245,12 +271,15 @@ export class BuildMenu {
       el('kbd', '', 'Shift'), el('span', '', 'Queue'),
       el('kbd', '', 'Q / E'), el('span', '', 'Rotate 15°'),
     );
+    if (nation === 'kievan_rus') this.summary.append(el('span', '', 'Select the Cityfort to build in town.'));
+    if (nation === 'byzantines') this.summary.append(el('span', '', 'Link new plazas inside the green band.'));
+    if (isSimpleRoster(nation)) this.summary.append(el('span', '', BARRACKS_HINT));
     // Two rows keep every choice one click away. Grouping is independent of the original key assignments.
     const village = group('Village');
     const civic = group('Civic');
     const army = group('Military');
     const forts = group('Forts');
-    for (const type of BUILD_ORDER) {
+    for (const type of buildOrderFor(nation)) {
       if (BUILDINGS[type].kind === 'fort') add(forts, type);
       else if (['library', 'university', 'temple'].includes(type)) add(civic, type);
       else if (['barracks', 'stable', 'siege_works', 'forge'].includes(type)) add(army, type);
@@ -291,7 +320,7 @@ export class BuildMenu {
         problem = typeof spot === 'string' ? spot : '';
         this.siteProblems.set(b.type, problem);
       }
-      return problem || shortfallText(def.cost, ps.resources);
+      return problem || shortfallText(buildCost(world, player, b.type), ps.resources);
     }
     return b.wonder !== null ? wonderBlockReason(world, player, b.wonder, ps.resources) : buildBlockReason(world, player, ps, b.type, production);
   }
@@ -304,7 +333,7 @@ export class BuildMenu {
     const ui = this.deps.selection.ui;
     if (this.cityId >= 0) {
       const city = world.getCity(this.cityId);
-      if (city?.owner !== player || city.ruined || city.fortLayout !== 'squareFort' || world.getBuilding(city.townHall)?.state !== 'done') {
+      if (city?.owner !== player || city.ruined || !cityBuildMenu(world, city) || world.getBuilding(city.townHall)?.state !== 'done') {
         ui.setBuildMenu(false);
         return;
       }
@@ -338,6 +367,10 @@ export class BuildMenu {
       if (this.preview === b) this.showDetail(b);
       if (w !== null) {
         const age = ageDef(w.minAge).name;
+        if (w.bonus === 'greatWall') {
+          b.root.title = `${w.name} (Frontier wonder) · ${age}\n${w.help}\n${costText(w.cost)} starts the project. Further sections charge as they start. Select a section to pause funding.${reason ? '\n' + reason : ''}`;
+          continue;
+        }
         b.root.title =
           `${w.name} (${wonderTag(w)}): ${w.help}${borderHint(BUILDINGS.wonder.borderBonus)}\n${costText(w.cost)}. From the ${age}. ` +
           `Build time ${formatDuration(w.buildTime / WONDER_CREW)} with a full crew of ${WONDER_CREW} citizens.` +
@@ -346,9 +379,12 @@ export class BuildMenu {
       }
       const def = BUILDINGS[b.type];
       const nation = nationOf(world, player);
+      const timing = cityfortOrder(world, player, b.type)
+        ? 'Includes 15 timber for city walls. Automatic construction in ' + formatDuration(def.buildTime * 1.5) + '.'
+        : 'Build time ' + formatDuration(def.buildTime) + ' for one citizen.';
       const head = def.nation || b.label === def.name ? b.label : `${b.label} (${def.name})`;
       b.root.title =
-        `${head}: ${buildingRole(b.type, nation)}${borderHint(def.borderBonus)}\n${costText(buildCost(world, player, b.type))}. Build time ${formatDuration(def.buildTime)} for one citizen.` +
+        `${head}: ${buildingRole(b.type, nation)}${borderHint(def.borderBonus)}\n${costText(buildCost(world, player, b.type))}. ${timing}` +
         (b.type === 'woodcutter' ? `\nWorkers look within ${TREE.reach} m first, then up to ${TREE.far} m. Tree density does not change capacity.` : '') +
         (b.type === 'town_hall' && firstHallFree(world, player) ? '\nYour first new city costs no Wealth.' : '') +
         (reason !== '' ? `\n${reason}` : '');

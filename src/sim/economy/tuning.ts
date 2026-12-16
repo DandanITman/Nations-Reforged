@@ -19,16 +19,12 @@ export const GOVERNOR_INTERVAL = 2;
 export const MANUAL_HOLD = 20;
 /** Most units one governor run assigns for a player; the rest wait for the next run. */
 export const GOVERNOR_MAX_ASSIGN = 12;
-/** A capped resource counts this much in the governor's choice. */
-export const CAPPED_WEIGHT = 0.3;
-/** Distance scale of the governor score: weight / (1 + distance / GOVERNOR_DIST). */
-export const GOVERNOR_DIST = 100;
-
-/** Resource weights of each preset (custom uses the player's sliders, off assigns nothing). */
+/** Citizen shares for the five gathering jobs. Knowledge enables idle scholars to study.
+ * Oil has no citizen job. Keep both keys for the setGovernor command and saved games. */
 export const GOVERNOR_WEIGHTS: Record<Exclude<GovernorFocus, 'custom' | 'off'>, Record<Resource, number>> = {
-  boom: { food: 1, timber: 1, stone: 0.45, metal: 0.4, wealth: 0.5, knowledge: 0.6, oil: 0.5 },
-  military: { food: 1, timber: 0.5, stone: 0.4, metal: 1, wealth: 1, knowledge: 0.5, oil: 0.6 },
-  balanced: { food: 1, timber: 1, stone: 1, metal: 1, wealth: 1, knowledge: 1, oil: 1 },
+  boom: { food: 0.40, timber: 0.35, stone: 0.10, metal: 0.10, wealth: 0.05, knowledge: 1, oil: 0 },
+  military: { food: 0.30, timber: 0.15, stone: 0.05, metal: 0.30, wealth: 0.20, knowledge: 1, oil: 0 },
+  balanced: { food: 0.20, timber: 0.20, stone: 0.20, metal: 0.20, wealth: 0.20, knowledge: 1, oil: 0 },
 };
 
 // ---- Construction and repair (22.2) ----

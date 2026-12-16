@@ -5,17 +5,20 @@
 // building that trains the line; the swap happens when that research finishes (research.ts).
 
 import { copy } from '../../core/math';
+import { hpPerMan } from '../../data/counters';
 import type { Cost } from '../../data/resources';
 import type { NationId } from '../../data/nations';
-import { EXTRA_UNITS, keptOf, ROSTER, unitForAge } from '../../data/roster';
-import { getUnitType, type UnitLine } from '../../data/units';
+import { EXTRA_UNITS, isSimpleRoster, keptOf, ROSTER, unitForAge } from '../../data/roster';
+import { getUnitType, type UnitLine, type UnitTypeDef } from '../../data/units';
 import { RANGED } from '../../data/weapons';
+import { aliveMen, squadHealth } from '../combat/health';
+import { combatStateOf, squadCombatOf } from '../combat/state';
 import { motionOf, syncLayout } from '../units/motion';
 import { assignSlots } from '../units/slots';
 import type { Squad } from '../types';
 import type { World } from '../World';
-import { effectiveType, nationOf, scaleCost } from './players';
-import { econOf } from './state';
+import { effectiveType, nationOf, scaleCost, unlockLines } from './players';
+import { econOf, ensureHeal } from './state';
 import { LINE_UPGRADE_FACTOR, LINE_UPGRADE_TIME } from './tuning';
 
 /** Extras (rams, the Warwolf) share the siege line but are never line-upgraded (TECH 23.1). */
@@ -43,9 +46,11 @@ export interface LineUpgrade {
 /** The upgrade on offer for a player's line, or null when the line is up to date or has no unit yet. */
 export function lineUpgradeFor(world: World, player: number, line: UnitLine): LineUpgrade | null {
   const ps = world.player(player);
+  const nation = nationOf(world, player);
+  if (isSimpleRoster(nation)) return null;
   const cur = ps.lineUnit[line];
   if (cur === undefined) return null;
-  const next = unitForAge(nationOf(world, player), line, ps.age);
+  const next = unitForAge(nation, line, ps.age);
   if (next === null || next === cur) return null;
   const type = getUnitType(next);
   return { typeId: next, cost: scaleCost(type.cost, LINE_UPGRADE_FACTOR), time: lineUpgradeTime(world, player, type.age) };
@@ -55,6 +60,50 @@ export function lineUpgradeFor(world: World, player: number, line: UnitLine): Li
 function lineUpgradeTime(world: World, player: number, age: number): number {
   const i = Math.min(LINE_UPGRADE_TIME.length, Math.max(1, age)) - 1;
   return LINE_UPGRADE_TIME[i]! * (econOf(world).players[player]?.fx.researchMul ?? 1);
+}
+
+/** New lines unlock everywhere. Inca and Haudenosaunee also advance every existing
+ * regular line for free. A late start has no troops to refit or upgrades to announce. */
+export function advanceAgeLines(world: World, player: number, starting = false): void {
+  const ps = world.player(player);
+  const nation = nationOf(world, player);
+  if (!isSimpleRoster(nation)) {
+    unlockLines(ps, nation);
+    return;
+  }
+  for (const line of Object.keys(ROSTER[nation]) as UnitLine[]) {
+    const next = unitForAge(nation, line, ps.age);
+    if (next === null || next === ps.lineUnit[line]) continue;
+    if (starting || ps.lineUnit[line] === undefined) ps.lineUnit[line] = next;
+    else applyLineUpgrade(world, player, line, next);
+  }
+}
+
+/** Changing the size of a formation must neither heal it nor count as combat losses.
+ * The last man's partial wound holds the fraction left after taking whole HP chunks. */
+function resizeForAge(world: World, sq: Squad, next: UnitTypeDef): void {
+  const chunk = hpPerMan(next);
+  if (next.squadSize === sq.type.squadSize && chunk === hpPerMan(sq.type)) return;
+  const strength = squadHealth(sq).share * next.squadSize;
+  const target = Math.max(1, Math.ceil(strength - 1e-9));
+  let alive = aliveMen(sq);
+  if (alive === 0) return;
+  if (alive < target) {
+    for (; alive < target; alive++) world.addSoldier(sq, sq.anchor.x, sq.anchor.z, sq.facing);
+    combatStateOf(world);
+    ensureHeal(econOf(world), world.soldierIdLimit);
+  } else {
+    for (let i = sq.soldiers.length - 1; i >= 0 && alive > target; i--) {
+      const soldier = sq.soldiers[i]!;
+      if (!soldier.alive) continue;
+      soldier.alive = false;
+      soldier.foe = -1;
+      sq.soldiers.splice(i, 1);
+      alive--;
+    }
+  }
+  squadCombatOf(sq).alive = target;
+  sq.hurt = Math.max(0, (target - strength) * chunk);
 }
 
 /** Swap a squad to another unit type in place: living soldiers stay, the layout, gun and name follow. */
@@ -93,7 +142,10 @@ export function applyLineUpgrade(world: World, player: number, line: UnitLine, t
   for (const sq of world.squads) {
     if (sq.owner !== player || sq.destroyed || sq.type.role !== 'military' || sq.type.line !== line) continue;
     if (EXTRAS.has(sq.type.id) || keptOf(sq.type.id) !== undefined || !inRow(nation, line, sq.type.id)) continue;
-    if (sq.type.id !== typeId) retype(world, sq, typeId);
+    if (sq.type.id !== typeId) {
+      if (isSimpleRoster(nation)) resizeForAge(world, sq, getUnitType(typeId));
+      retype(world, sq, typeId);
+    }
   }
   ps.lineUnit[line] = typeId;
   // Queued and repeating training of the line comes out as the new unit.

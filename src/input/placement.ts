@@ -1,9 +1,10 @@
 // All hand-placed buildings start on the same world axes. Q and E adjust the facing in 15 degree steps.
 
 import { wrapAngle } from '../core/math';
-import { BUILDINGS, CITY_MIN_SPACING, FARMS_PER_LEVEL, type BuildingTypeId } from '../data/buildings';
+import { BUILDINGS, FARMS_PER_LEVEL, type BuildingTypeId } from '../data/buildings';
 import type { Cost } from '../data/resources';
 import { hallCost } from '../sim/economy';
+import { townSpacing, urbanCost } from '../sim/cities/urban';
 import type { City, FarmSlot } from '../sim/types';
 import type { World } from '../sim/World';
 
@@ -19,7 +20,7 @@ export const PLACE_GRID = 0.5;
 
 /** What `type` costs `player` now: the first new Town Hall skips its wealth (sim hallCost). */
 export function buildCost(world: World, player: number, type: BuildingTypeId): Cost {
-  return type === 'town_hall' ? hallCost(world, player) : BUILDINGS[type].cost;
+  return type === 'town_hall' ? hallCost(world, player) : urbanCost(world, player, type);
 }
 
 /** World grid facing, independent of player, settlement and camera rotation. */
@@ -110,12 +111,12 @@ export function cityCount(world: World, player: number): number {
  * True when a Town Hall site of any player stands within CITY_MIN_SPACING of (x, z). checkPlacement only
  * spaces new halls from founded cities; the build order also refuses a spot this close to a rising hall.
  */
-export function nearHallSite(world: World, x: number, z: number): boolean {
-  const r2 = CITY_MIN_SPACING * CITY_MIN_SPACING;
+export function nearHallSite(world: World, x: number, z: number, player = -1): boolean {
   const list = world.buildings;
   for (let i = 0; i < list.length; i++) {
     const b = list[i]!;
     if (b.type !== 'town_hall' || b.state !== 'site') continue;
+    const r2 = townSpacing(world, player, b.owner) ** 2;
     const dx = b.x - x;
     const dz = b.z - z;
     if (dx * dx + dz * dz < r2) return true;

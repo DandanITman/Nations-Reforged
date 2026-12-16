@@ -13,6 +13,7 @@ import { unitForAge } from '../../data/roster';
 import { regionAt } from '../cities';
 import { refreshBonuses } from '../economy/bonuses';
 import { placeBuilding } from '../economy/construction';
+import { freeCitySites, makeFreeCity } from './freeCities';
 import { nationOf, rebuildTerritory, refreshPlayer, unlockLines } from '../economy/players';
 import type { MapSite } from '../map/types';
 import type { Objective } from '../types';
@@ -208,6 +209,14 @@ export function setup(world: World): void {
       case 'sacredGrove':
         addObjective(world, site.kind, site.x, site.z);
         break;
+    }
+  }
+  if (neutral >= 0 && world.players.some(p => p.nation === 'persians' && !p.neutral)) {
+    // One shared set, independent of the number or start order of Persian players.
+    for (const site of freeCitySites(world, st)) {
+      const o = addObjective(world, 'cityState', site.x, site.z);
+      placeCityState(world, st, o, site, site, uniques[cityStates % uniques.length]!, true);
+      makeFreeCity(world, o, cityStates++);
     }
   }
   if (neutral >= 0) refreshPlayer(world, neutral);

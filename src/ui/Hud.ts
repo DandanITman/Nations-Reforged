@@ -184,7 +184,7 @@ export class Hud {
     this.topBar.setTime(world.time);
     if (ps) {
       this.topBar.update(ps, ageName(ps.age));
-      this.governor.update(ps);
+      this.governor.update(ps, world);
     }
     this.panel.refresh();
     this.armiesBar.refresh();
@@ -219,7 +219,7 @@ export class Hud {
       const { world, selection, humanPlayer } = this.deps;
       const city = ui.buildCity < 0 ? undefined : world.getCity(ui.buildCity);
       const valid = ui.buildCity < 0 ? this.panel.hasCitizens :
-        city?.fortLayout === 'squareFort' && city.owner === humanPlayer && city.townHall === selection.building &&
+        city !== undefined && (city.fortLayout === 'squareFort' || world.players[humanPlayer]?.nation === 'kievan_rus') && city.owner === humanPlayer && city.townHall === selection.building &&
         !city.ruined && world.getBuilding(city.townHall)?.state === 'done';
       if (!valid) ui.setBuildMenu(false);
     }

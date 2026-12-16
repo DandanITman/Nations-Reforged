@@ -5,6 +5,7 @@
 // packs up by itself when the general moves on. Looked at every AI_CAMP.every seconds per wave.
 
 import { AI_CAMP } from '../../../data/camps';
+import { isSimpleRoster } from '../../../data/roster';
 import { campOf } from '../../camps';
 import { skillProblem } from '../../generals';
 import type { ArmyManager } from './armies';
@@ -16,6 +17,7 @@ const lookedAt = new WeakMap<ArmyManager, number>();
 /** One think of the wave's camp: pitch one when the general stands where it helps. True when ordered. */
 export function stepCamp(mgr: ArmyManager): boolean {
   const m = mgr.m;
+  if (isSimpleRoster(m.nation)) return false;
   const world = m.world;
   const time = world.time;
   if (time - (lookedAt.get(mgr) ?? -Infinity) < AI_CAMP.every) return false;

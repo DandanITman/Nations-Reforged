@@ -87,6 +87,7 @@ export function groundProblem(
   solid: boolean,
   open: boolean,
   tight = false,
+  highland = false,
 ): string {
   const map = world.map;
   if (!insideMap(map, x, z, hw, hd, rot)) return 'Outside the map';
@@ -102,7 +103,7 @@ export function groundProblem(
     rowCur = new Float32Array(nx + 1);
   }
   const dry = map.waterLevel + WATER_MARGIN;
-  const local = terrace ? TERRACE_LOCAL_SLOPE : MAX_LOCAL_SLOPE;
+  const local = highland ? TERRACE_LOCAL_SLOPE * 1.28 : terrace ? TERRACE_LOCAL_SLOPE : MAX_LOCAL_SLOPE;
   let lo = Infinity;
   let hi = -Infinity;
   for (let j = 0; j <= nz; j++) {
@@ -122,7 +123,7 @@ export function groundProblem(
     rowCur = t;
   }
   const diag = 2 * Math.hypot(hw, hd);
-  if (hi - lo > (terrace ? Math.min(TERRACE_SLOPE * diag, TERRACE_MAX) : MAX_SLOPE * diag)) return 'Ground is too steep';
+  if (hi - lo > (highland ? TERRACE_SLOPE * diag * 1.28 : terrace ? Math.min(TERRACE_SLOPE * diag, TERRACE_MAX) : MAX_SLOPE * diag)) return 'Ground is too steep';
 
   // Full grown trees a tight building (or field) cuts: their cells count as open ground below.
   const trees = map.trees;
@@ -508,6 +509,15 @@ export function buildingProblem(
 ): string {
   const list = world.buildings;
   const solid = tight && BUILDINGS[type].solid;
+  // Hold both the landing plots and the emergency return plots while the caravan travels.
+  for (const city of world.cities) {
+    if (!city.migration) continue;
+    for (const lot of city.migration.lots) {
+      const b = lot.building;
+      if (rectsOverlap(x,z,hw,hd,rot,b.x,b.z,b.w/2,b.d/2,b.rot,1) ||
+          rectsOverlap(x,z,hw,hd,rot,lot.x,lot.z,b.w/2,b.d/2,b.rot,1)) return 'Reserved by a moving camp';
+    }
+  }
   for (let k = 0; k < list.length; k++) {
     const b = list[k]!;
     if (b.id === ignore) continue;

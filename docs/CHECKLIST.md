@@ -491,3 +491,7 @@ Tick items as they finish. Add new ones as they turn up.
 - [x] Gun squads weighed at their worth; hand attack-move respects towers (builder weigh, round 16b)
 - [x] Engines not lost to sallies; Defend City sally loop answered (builder engines, round 16b)
 - [x] Type-check, full suite, browser check, GDD, TECH, SAVE_VERSION, backup (.backups/feedback16)
+
+## Empires Beyond the Horizon follow-up
+
+- [x] Classify the Supply Wagon as a military support unit in unit lists and filters. Keep its healing and resupply functions.

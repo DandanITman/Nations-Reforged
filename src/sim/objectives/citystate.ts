@@ -66,7 +66,7 @@ function raidOf(st: ObjState, event: number): Raid | undefined {
 }
 
 /** Place one city building with the placement rules (farms on the city's unlocked farm slots). */
-function placeTownBuilding(world: World, st: ObjState, city: City, th: Building, type: BuildingTypeId): Building | null {
+export function placeTownBuilding(world: World, st: ObjState, city: City, th: Building, type: BuildingTypeId): Building | null {
   const owner = city.owner;
   if (type === 'farm') {
     const open = Math.min(city.farmSlots.length, FARMS_PER_LEVEL[city.level] ?? 0);
@@ -187,7 +187,7 @@ function garrisonTypes(nation: NationId, age: number, count: number, unique: str
 }
 
 /** Build a city-state from its map site into objective `o`, its Town Hall at `spot` (where it fits). */
-export function placeCityState(world: World, st: ObjState, o: Objective, site: MapSite, spot: { x: number; z: number }, unique: string): void {
+export function placeCityState(world: World, st: ObjState, o: Objective, site: MapSite, spot: { x: number; z: number }, unique: string, free = false): void {
   const neutral = st.neutral;
   const nation = flavourOf(site.nation, st);
   const econ = econOf(world);
@@ -210,7 +210,9 @@ export function placeCityState(world: World, st: ObjState, o: Objective, site: M
     pool[i] = pool[j]!;
     pool[j] = t;
   }
-  let placed = placeTownBuilding(world, st, city, th, 'temple') !== null ? 1 : 0;
+  // Give independent trading towns a caravanserai before the walls close.
+  let placed = free && placeTownBuilding(world, st, city, th, 'market') ? 1 : 0;
+  if (placeTownBuilding(world, st, city, th, 'temple')) placed++;
   for (let i = 0; i < pool.length && placed < count; i++) if (placeTownBuilding(world, st, city, th, pool[i]!) !== null) placed++;
   updateCityLevel(world, city, true);
   wallUp(world, city);
@@ -477,6 +479,10 @@ export function syncCityState(world: World, st: ObjState, rec: ObjRec): void {
   o.capture = city.capture;
   o.capturer = city.capturer;
   if (city.owner === o.owner) return;
+  if (city.freeCity && city.owner !== st.neutral) {
+    city.freeCity.embassies = [];
+    city.freeCity.protector = -1;
+  }
   const from = o.owner;
   if (rec.questEvent >= 0) abortQuest(world, st, rec);
   rec.guards.length = 0;

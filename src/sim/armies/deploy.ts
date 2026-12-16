@@ -30,7 +30,7 @@
 import { rideWings } from './cavalry';
 import { dist, roleOf, type Ctx } from './ctx';
 import { moveTo, setStance } from './drive';
-import { addTarget, fight, FRONT_EXTRA, handBlock, setLineFight } from './engage';
+import { addTarget, fight, firingInPlace, FRONT_EXTRA, handBlock, setLineFight } from './engage';
 import { lineSlots, slotX, slotZ } from './layout';
 import type { Brain } from './state';
 import type { Contact } from './state';
@@ -203,10 +203,13 @@ function lineStances(c: Ctx): void {
   }
 }
 
-/** Every squad to its slot of a line centred on (x, z) facing f. */
+/** Form around shooters that can keep firing from where they are. */
 function lineUp(c: Ctx, x: number, z: number, f: number, need: number): void {
   deploySlots(c, x, z, f, need);
-  for (let i = 0; i < c.squads.length; i++) moveTo(c.world, c.st, c.squads[i]!, slotX[i]!, slotZ[i]!, f);
+  for (let i = 0; i < c.squads.length; i++) {
+    const sq = c.squads[i]!;
+    if (!firingInPlace(c, sq)) moveTo(c.world, c.st, sq, slotX[i]!, slotZ[i]!, f);
+  }
 }
 
 /** True when DEPLOY_SHARE of the fighting squads stand within DEPLOY_NEAR of their slots of the line (x, z, f). */
@@ -219,7 +222,7 @@ function inLine(c: Ctx, x: number, z: number, f: number, need: number): boolean 
     const role = roleOf(sq);
     if (role === 'general' || role === 'support') continue;
     count++;
-    if (dist(sq.anchor.x, sq.anchor.z, slotX[i]!, slotZ[i]!) < DEPLOY_NEAR) placed++;
+    if (dist(sq.anchor.x, sq.anchor.z, slotX[i]!, slotZ[i]!) < DEPLOY_NEAR || firingInPlace(c, sq)) placed++;
   }
   return placed >= count * DEPLOY_SHARE;
 }

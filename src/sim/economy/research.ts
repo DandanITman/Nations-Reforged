@@ -12,11 +12,12 @@ import { AGES, LAST_AGE, eraOfAge } from '../../data/ages';
 import { BUILDINGS } from '../../data/buildings';
 import type { Cost } from '../../data/resources';
 import { getTech } from '../../data/techs';
+import { supportsResearch } from '../../data/militarySites';
 import type { UnitLine } from '../../data/units';
 import type { Building, ResearchItem } from '../types';
 import type { World } from '../World';
-import { applyLineUpgrade, lineOfResearch, lineResearchId, lineUpgradeFor } from './lines';
-import { boostAll, nationOf, pay, rebuildTerritory, refreshPlayer, refund, scaleCost, unlockLines } from './players';
+import { advanceAgeLines, applyLineUpgrade, lineOfResearch, lineResearchId, lineUpgradeFor } from './lines';
+import { boostAll, nationOf, pay, rebuildTerritory, refreshPlayer, refund, scaleCost } from './players';
 import { econOf, type EconState } from './state';
 import { RESEARCH_QUEUE_MAX } from './tuning';
 import { TYPE_TECHS } from '../nations/japan';
@@ -49,7 +50,7 @@ export function researchOffer(world: World, player: number, tech: string): Resea
     return up === null ? null : { cost: { ...up.cost }, time: up.time };
   }
   const def = getTech(tech);
-  if (def === undefined) return null;
+  if (def === undefined || !supportsResearch(nationOf(world, player), def)) return null;
   return { cost: { ...def.cost }, time: def.time * fx.researchMul };
 }
 
@@ -93,6 +94,7 @@ export function researchProblem(world: World, b: Building, tech: string, buildin
   const ps = world.player(b.owner);
   const def = getTech(tech);
   if (def === undefined) return 'Unknown research';
+  if (!supportsResearch(nationOf(world, b.owner), def)) return 'This nation has no troops that use this upgrade';
   if (def.at !== b.type) return `Researched at a ${BUILDINGS[def.at].name}`;
   // A nation-unique tech (play-test round 10b): only its nation sees and buys it.
   if (def.nation !== undefined && def.nation !== nationOf(world, b.owner)) return 'Not for this nation';
@@ -262,7 +264,7 @@ export function ageUp(world: World, player: number, at: Building | null): void {
   const era = eraOfAge(ps.age);
   // Wall pieces keep their style's era until their walls are upgraded (GDD 8.1).
   for (const b of world.buildings) if (b.owner === player && b.fort === null) b.era = era;
-  unlockLines(ps, nationOf(world, player));
+  advanceAgeLines(world, player);
   // Play-test round 13: each age past the first pushes every city's border out (AgeDef.borderBonus).
   if (refreshPlayer(world, player)) rebuildTerritory(world);
   const capital = world.getCity(ps.capital);

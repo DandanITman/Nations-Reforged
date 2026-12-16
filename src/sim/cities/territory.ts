@@ -243,7 +243,7 @@ const CORE_BOOST = 1e6;
 
 /** A city's territory radius: its `radius`, or the level's base radius when unset; 0 when ruined. */
 export function cityRadiusOf(c: City): number {
-  if (c.ruined) return 0;
+  if (c.ruined || c.migration) return 0;
   if (c.radius > 0) return c.radius;
   return TERRITORY_RADIUS[Math.max(1, Math.min(5, c.level))] ?? 0;
 }

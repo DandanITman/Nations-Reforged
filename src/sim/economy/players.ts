@@ -8,6 +8,7 @@ import { ROSTER, unitForAge } from '../../data/roster';
 import { BASE_CITY_LIMIT } from '../../data/techs';
 import { getUnitType, type UnitLine, type UnitTypeDef } from '../../data/units';
 import { borderSignature, cityBorderRadius } from '../cities/borders';
+import { isImperial } from '../cities/urban';
 import { housePop } from '../cities/houses';
 import { squadCombatOf } from '../combat/state';
 import { hayagakeRun } from '../nations/japan';
@@ -16,6 +17,7 @@ import { warwolfRun } from '../nations/warwolf';
 import { castraSkill, signatureCapMul, signatureFoodCapMul } from '../signature/state';
 import type { PlayerState, Squad } from '../types';
 import type { World } from '../World';
+import { GOVERNOR_WEIGHTS } from './tuning';
 import { computeFx } from './fx';
 import { econOf, type PlayerEcon } from './state';
 
@@ -40,7 +42,7 @@ export function createPlayerState(info: PlayerInfo): PlayerState {
     popCap: 0,
     cityLimit: BASE_CITY_LIMIT,
     governor: neutral ? 'off' : 'balanced',
-    weights: Object.fromEntries(RESOURCES.map((r) => [r, 0.5])) as Record<Resource, number>,
+    weights: { ...GOVERNOR_WEIGHTS.balanced },
     lineUnit: {},
     capital: -1,
     citiesFounded: 0,
@@ -143,6 +145,24 @@ export function refreshPlayer(world: World, player: number): boolean {
     if (c.radius !== radius) {
       c.radius = radius;
       changed = true;
+    }
+  }
+  if (isImperial(world, player)) {
+    let administration = false;
+    for (const c of world.cities) {
+      if (c.owner !== player || c.ruined || !c.charter) continue;
+      if (c.charter === 'housing') cap += 12;
+      if (c.charter === 'administration') administration = true;
+    }
+    if (administration) ps.cityLimit++;
+    for (const b of world.buildings) {
+      if (b.owner === player && b.type === 'house' && b.floor && b.state === 'done' && !world.getCity(b.city)?.ruined) cap += 5 * b.floor;
+    }
+  }
+  if (world.players[player]?.nation === 'haudenosaunee' || world.players[player]?.nation === 'persians') {
+    for (const b of world.buildings) if (b.owner === player && b.state === 'done' && !world.getCity(b.city)?.ruined) {
+      if (b.practice === 'extension') cap += 6;
+      if (b.practice === 'garden') cap += 8;
     }
   }
   ps.popCap = Math.min(POP_MAX, cap);

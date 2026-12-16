@@ -475,6 +475,7 @@ export class Defense {
   private layoutFor(ctx: EconCtx, cv: CityView, era: number): FortLayout | null {
     const c = cv.city;
     const nation = ctx.world.players[ctx.player]!.nation;
+    if (nation === 'kievan_rus' || (nation === 'byzantines' && (!c.capital || c.fortLayout))) return null;
     if (c.fortLayout === null) {
       if (cv.pieces > 0) return null;
       const specials = NATION_SPECIALS[nation];

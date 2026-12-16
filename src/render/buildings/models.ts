@@ -17,7 +17,10 @@
 // the era (plain, or ornate in the later age of an era), keyed after the landmarks; its variant packs the
 // level and the ornate flag (hallVariant). Without a variant it shows level HALL_DEFAULT_LEVEL, plain.
 
-import { nationKit } from '../../data/nations';
+import { EXPANSION_IDS, nationKit } from '../../data/nations';
+import { nativeModel, hasNative } from './kit/nativeModels';
+import { arcades, cityfortHall, hasUrban, imperialHall, sich } from './kit/urban';
+import { steppe, hasSteppe } from './kit/steppe';
 import * as THREE from 'three';
 import { eraOfAge } from '../../data/ages';
 import { BUILDINGS, type BuildingTypeId } from '../../data/buildings';
@@ -63,8 +66,27 @@ export const HALL_DEFAULT_LEVEL = 3;
 const WONDER_BASE = MODEL_KEYS;
 const LANDMARK_BASE = WONDER_BASE + WONDERS.length;
 const HALL_BASE = LANDMARK_BASE + LANDMARK_AGES * NATION_IDS.length;
+/** Expansion districts share the regular kit's keys except for their custom meshes. */
+const districtKeys = new Map<NationId, Map<BuildingTypeId, number>>();
+function variations(nation: NationId, type: BuildingTypeId): number {
+  if (nation === 'byzantines') return type === 'town_hall' ? HALL_LEVELS * 4 : 3;
+  if (nation === 'kievan_rus' && type === 'stable') return 2;
+  if (type === 'town_hall') return 2 * HALL_LEVELS;
+  return nation === 'mongols' && type === 'farm' ? 3 : 1;
+}
+const grassVariant = (v: number) => v >= 2 ? 2 : v >= 1 ? 1 : 0;
+let nextKey = HALL_BASE + NATION_IDS.length * ERAS * 2 * HALL_LEVELS;
+for (const n of EXPANSION_IDS) {
+  const keys = new Map<BuildingTypeId, number>();
+  districtKeys.set(n, keys);
+  for (const t of TYPE_IDS) if (hasSteppe(n, t) || hasNative(n, t) || hasUrban(n, t)) {
+    keys.set(t, nextKey);
+    nextKey += ERAS * variations(n, t);
+  }
+}
+export const hasDistrictModel = (n: NationId, t: BuildingTypeId): boolean => districtKeys.get(n)?.has(t) ?? false;
 /** Every model key (plain and variant). */
-export const KEY_COUNT = HALL_BASE + NATION_IDS.length * ERAS * 2 * HALL_LEVELS;
+export const KEY_COUNT = nextKey;
 
 const TYPE_INDEX = new Map<BuildingTypeId, number>(TYPE_IDS.map((t, i) => [t, i]));
 const NATION_INDEX = new Map<NationId, number>(NATION_IDS.map((n, i) => [n, i]));
@@ -130,6 +152,13 @@ function landmarkAge(era: number, variant: number): number {
  * owner's nation or era).
  */
 export function variantKey(type: BuildingTypeId, nation: NationId, era: number, variant = -1): number {
+  const district = districtKeys.get(nation)?.get(type);
+  if (district !== undefined) {
+    const count = variations(nation, type);
+    const form = type === 'town_hall' ? (variant >= 0 && variant < count ? Math.floor(variant) : hallOf(variant)) :
+      Math.min(count - 1, grassVariant(variant));
+    return district + (clampEra(era) - 1) * count + form;
+  }
   if (type === 'wonder') return WONDER_BASE + wonderIndex(wonderOf(nation, era, variant).id);
   if (type === 'landmark') return LANDMARK_BASE + (landmarkAge(era, variant) - 1) * NATION_IDS.length + nationIndex(nation);
   if (type === 'town_hall') return HALL_BASE + (nationIndex(nation) * ERAS + clampEra(era) - 1) * 2 * HALL_LEVELS + hallOf(variant);
@@ -271,6 +300,28 @@ const EDGE = 0.02;
 export function generateRaw(type: BuildingTypeId, nation: NationId, era: number, variant = -1): Mesher {
   const { w, d } = modelSize(type, nation, era, variant);
   const m = new Mesher(variantKey(type, nation, era, variant) * 7919 + 13);
+  if (hasUrban(nation, type)) {
+    const s = styleOf(nation, clampEra(era));
+    if (type === 'town_hall') {
+      const palace = nation === 'byzantines' && variant >= 2 * HALL_LEVELS;
+      const v = palace ? variant - 2 * HALL_LEVELS : variant;
+      if (nation === 'byzantines') imperialHall(m, s.era, w, d, hallLevel(v), hallOrnate(v), palace);
+      else cityfortHall(m, s, w, d, hallLevel(v), hallOrnate(v));
+    } else if (nation === 'kievan_rus') {
+      stable(m, s, w, d);
+      if (variant >= 1) sich(m, s, w, d);
+    } else {
+      const lift = variant >= 1 ? arcades(m, w, d, grassVariant(variant)) : 0;
+      m.push().move(0, lift, 0);
+      GENERATORS[type](m, styleOf('rome', s.era), w, d);
+      m.pop();
+    }
+    return m;
+  }
+  if (hasDistrictModel(nation, type)) {
+    const s = styleOf(nation, clampEra(era));
+    if (steppe(m, s, nation, type, w, d, variant) || nativeModel(m, s, nation, type, w, d, variant)) return m;
+  }
   if (type === 'wonder') wonder(m, wonderOf(nation, era, variant), w, d);
   else if (type === 'landmark') landmark(m, nation, landmarkAge(era, variant), w, d);
   else if (type === 'signal_tower' || type === 'dam') GENERATORS[type](m, styleOf(nation, SITE_ERA), w, d);
@@ -294,6 +345,7 @@ function generate(type: BuildingTypeId, nation: NationId, era: number, variant: 
 
 /** The (nation, era) a model's materials come from: a wonder's own, else the asked ones. */
 function lookNation(type: BuildingTypeId, nation: NationId, era: number, variant: number): [NationId, number, number] {
+  if (hasUrban(nation, type) && variant >= 0) return [nation, clampEra(era), variant];
   if (type === 'wonder') {
     const def = wonderOf(nation, era, variant);
     return [def.nation, wonderStyle(def).era, wonderIndex(def.id)];
@@ -301,6 +353,7 @@ function lookNation(type: BuildingTypeId, nation: NationId, era: number, variant
   if (type === 'landmark') return [nation, clampEra(era), landmarkAge(era, variant)];
   if (type === 'signal_tower' || type === 'dam') return [nation, SITE_ERA, -1];
   if (type === 'town_hall') return [nation, clampEra(era), hallOf(variant)];
+  if (type === 'farm' && nation === 'mongols') return [nation, clampEra(era), grassVariant(variant)];
   return [nation, clampEra(era), -1];
 }
 
@@ -360,8 +413,8 @@ export function buildSiteModel(type: BuildingTypeId, nation: NationId, era: numb
   if (type === 'farm') {
     // Frame the shed from the moment the plot is ordered. Leave the field open for the crew.
     const [x0, z0, x1, z1, top] = m.bodies;
-    scaffold(m, s, x0, z0, x1, z1, top, hw, hd, 2.55);
-    farmWorkRails(m, s);
+    if (m.bodies.length) scaffold(m, s, x0, z0, x1, z1, top, hw, hd, 2.55);
+    if (!hasDistrictModel(nation, type)) farmWorkRails(m, s);
     // Stacked boards on two bearers beside the frame, clear of the row lanes.
     m.set(s.timber);
     for (const x of [-1.58, -0.18]) m.block(x, PAD_Y, hd - 0.75, 0.18, 0.2, 0.96);

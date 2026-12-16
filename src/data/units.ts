@@ -4,7 +4,7 @@
 // Gunpowder infantry and Gunpowder artillery so every combat system has a unit that uses it.
 
 import { horizonUnits } from './horizonUnits';
-import type { NationId } from './nations';
+import type { NationId, ExpansionId, HORIZON } from './nations';
 import type { Cost } from './resources';
 import type { ArmorClass, MeleeWeaponId, RangedWeaponId, ShieldSize } from './weapons';
 
@@ -22,7 +22,8 @@ export type UnitLine =
   | 'support';
 
 /** Visual archetype key. render/units/visuals maps each one to a part list. */
-export type VisualId =
+export type VisualId = KitVisualId | `${typeof HORIZON[ExpansionId]['code']}_${string}`;
+export type KitVisualId =
   | 'jp_yari_ashigaru'
   | 'jp_sohei'
   | 'jp_bushi_archer'
@@ -285,6 +286,8 @@ export interface UnitTypeDef {
   weapon: WeaponKind;
   hasShield: boolean;
   visual: VisualId;
+  /** Original animation and equipment rig for a faction-specific uniform. */
+  kitVisual?: KitVisualId;
 
   // ---- Combat (milestone 2) ----
   melee: MeleeWeaponId;

@@ -200,6 +200,13 @@ function hashWorld(world: World): string {
   f.num(world.tick);
   f.num(world.time);
   f.num(world.rng.state);
+  // Per-squad overrides can mask the default that a future reinforcement will inherit.
+  for (const a of world.armies) {
+    if (a.stance !== undefined) {
+      f.num(a.id);
+      f.str(a.stance);
+    }
+  }
   for (const c of world.cities) {
     f.num(c.id);
     f.num(c.owner);

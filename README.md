@@ -10,6 +10,15 @@ Nations Reforged is a free, open-source 3D historical real-time strategy game. B
 
 ![A fortified Japanese capital with a castle, farms and armies gathering outside its walls](docs/media/japanese-capital.jpg)
 
+## December 16, 2026 update
+
+- **Set an army stance once.** Reinforcements inherit it. Select an individual squad to give it a different stance. Cannons stay deployed when they can fire, and archers hold their line unless you choose Skirmish.
+- **Rebalance your workforce.** The [Economy Governor](docs/media/governor-custom.png) shows how many workers are gathering each resource alongside your target percentages. Adjust the split even while paused.
+- **Try a new nation.** Plan the Chinese Great Wall, expand a fortified city as the Kievan Rus or trade with independent cities as the Persians. The Inca and Haudenosaunee each have four core military lines that upgrade automatically.
+- **Recognize units and buildings at a glance.** Explore the illustrated faction picker, new portraits, building badges and [19 new character models](docs/media/horizon-models.png).
+
+[Play on itch.io](https://kajamaz.itch.io/nationsreforged) · [See the balance tests](docs/HORIZON_BALANCE.md)
+
 ## Watch the trailer
 
 A minute of city building, marching armies and battles for the gates.

@@ -11,6 +11,9 @@ import { BUILDINGS } from '../../../data/buildings';
 import { SCHOLAR } from '../../../data/scholars';
 import type { Cost } from '../../../data/resources';
 import type { UnitLine } from '../../../data/units';
+import { trainingLines } from '../../../data/roster';
+import { CHARTER_COST, CITY_TIERS, isImperial, isRus, tierCost } from '../../cities/urban';
+import { improveProblem, SICH_COST, sichProblem } from '../../economy/urban';
 import { lineUpgradeFor, lineUpgradeSite, scholarsOfBuilding, trainProblem, unitsAliveOrQueued } from '../../economy';
 import type { Building } from '../../types';
 import { costValue } from './budget';
@@ -79,6 +82,37 @@ export class People {
     const want = have < target && fed && ps.pop < ps.popCap;
     if (want && !on) this.setRepeat(ctx, hall, type);
     else if (!want && on) this.setRepeat(ctx, hall, null);
+  }
+
+  /** Spend only unreserved surplus and at most one municipal order per think. */
+  districts(ctx: EconCtx): void {
+    const { world, player, bank } = ctx;
+    if (!ctx.canIssue || ctx.board.phase === 'defend' || ctx.ps.age < 2) return;
+    if (isRus(world, player)) {
+      if (ctx.ps.age < 4 || !bank.fits(SICH_COST)) return;
+      for (const b of ctx.view.trainers) {
+        if (b.type !== 'stable' || sichProblem(world, player, b)) continue;
+        if (ctx.issue({ kind: 'improveDistrict', player, building: b.id, sich: true })) bank.take(SICH_COST);
+        return;
+      }
+      return;
+    }
+    if (!isImperial(world, player)) return;
+    const charters = ['commercial', 'military', 'academic', 'housing', 'production'] as const;
+    for (let i = 0; i < ctx.view.count; i++) {
+      const hall = ctx.view.cities[i]!.hall;
+      const charter = charters[i % charters.length]!;
+      if (!hall || !bank.fits(CHARTER_COST) || improveProblem(world, player, hall, charter)) continue;
+      if (ctx.issue({ kind: 'improveDistrict', player, building: hall.id, charter })) bank.take(CHARTER_COST);
+      return;
+    }
+    for (const b of world.buildings) {
+      if (b.owner !== player || !CITY_TIERS[b.type] || b.floor === 2) continue;
+      const price = tierCost(b);
+      if (!bank.fits(price) || improveProblem(world, player, b)) continue;
+      if (ctx.issue({ kind: 'improveDistrict', player, building: b.id })) bank.take(price);
+      return;
+    }
   }
 
   /** The military's wanted lines on repeat at each training building, within its share of spending. */
@@ -162,7 +196,7 @@ export class People {
    * the bank is comfortable (training it then makes the new unit).
    */
   upgrades(ctx: EconCtx): void {
-    if (!ctx.canIssue) return;
+    if (!ctx.canIssue || ctx.view.simpleRoster) return;
     const board = ctx.board;
     const rich = ctx.bank.total > UPGRADE_RICH;
     const under = ctx.spend.share < board.militaryShare + 0.1;
@@ -223,9 +257,15 @@ export class People {
   private lineFor(ctx: EconCtx, b: Building, urgent: boolean): string | null {
     const lines = ctx.board.wantLines;
     const ps = ctx.ps;
+    const available = ctx.view.simpleRoster ? trainingLines(ctx.view.nation, b.type) : null;
     for (let i = 0; i < lines.length; i++) {
+      if (b.sich && lines[i] === 'lightCav' && ctx.bank.has(unitType('kr_cossack')!.cost) &&
+          trainProblem(ctx.world, b, 'kr_cossack') === '') return 'kr_cossack';
       const id = ps.lineUnit[lines[i] as UnitLine];
       if (id === undefined) continue;
+      // All four lines can share a single queue. An unaffordable engine must not
+      // idle the Barracks when the next most needed infantry is affordable.
+      if (available && (!available.includes(lines[i] as UnitLine) || !ctx.bank.has(unitType(id)!.cost))) continue;
       if (!urgent && ageWealthShort(ctx, unitType(id)!.cost)) continue;
       if (trainProblem(ctx.world, b, id) === '') return id;
     }

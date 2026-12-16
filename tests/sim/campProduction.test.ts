@@ -38,6 +38,19 @@ function camp(nation: NationId) {
 
 describe('siege camp production', () => {
   for (const nation of Object.keys(GENERAL) as NationId[]) {
+    if (nation === 'inca' || nation === 'haudenosaunee') {
+      it(nation + ' trains its single siege line at the Barracks and has no camp roster', () => {
+        const world = new World(flatMap(240), { players: [{ ...PLAYERS[0]!, nation }, PLAYERS[1]!], seed: 822 });
+        setupSkirmishPlayer(world, 0);
+        const p = world.player(0);
+        p.age = 2;
+        p.lineUnit.siege = unitForAge(nation, 'siege', 2)!;
+        expect(trainList(p, nation, BUILDINGS.siege_camp)).toEqual([]);
+        expect(trainList(p, nation, BUILDINGS.barracks).filter(e => e.type.line === 'siege').map(e=>e.type.id))
+          .toEqual([p.lineUnit.siege]);
+      });
+      continue;
+    }
     it(`${nation} offers its own ladder, ram and current siege crew and reinforces the general`, () => {
       const { world, b, army, player, list, ladder } = camp(nation);
       expect(list().map((t) => t.gun).slice(0, 2)).toEqual(['ladder', 'ram']);

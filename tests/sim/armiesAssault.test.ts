@@ -4,7 +4,7 @@
 // melee wait, the general's rally once the way is open, the storm (archers follow, riders on the flanks),
 // and a sally met in the open. Play-test round 13 (conquer): the spears brace in front of the archers, the
 // storm goes in as soon as the wall is open (the rally only when no enemy is near), and the engines keep
-// at their piece through a sally unless enemy melee reach them.
+// at their piece through a sally, even when defenders reach them.
 
 import { describe, expect, it } from 'vitest';
 import { RANGED } from '../../src/data/weapons';
@@ -380,7 +380,7 @@ describe('Conquer City: the storm', () => {
 });
 
 describe('Conquer City: a sally', () => {
-  it('turns on defenders who come out onto the field, the engine bombards on behind the spears, then pulls back only from melee at it', () => {
+  it('answers a sally with the escort and keeps the player’s battery working even through a close raid', () => {
     const { w, city, pieces } = scene(5);
     // Round 16 (siege pass 2): stout walls, so the foot hacking at them do not open the ring before the sally.
     for (const p of pieces) if (p.type !== 'tower') p.integrity = p.maxIntegrity = 3000;
@@ -422,11 +422,12 @@ describe('Conquer City: a sally', () => {
     expect(bombardedInFight / Math.max(1, fightTicks)).toBeGreaterThan(0.8);
     expect(sally.every((q) => q.destroyed)).toBe(true);
     expect(brain(w, a).phase).toBe('breach');
-    // Enemy melee right at the engine: it pulls back, and goes back to its piece once they are gone.
+    // A second raid starts right beside the engine. The guards meet it without
+    // recalling the engine to the staging line in the middle of its attack.
     const g = engine.gun!.pos;
     const raid = w.spawnSquad(1, 'en_billman', { x: g.x + 8, z: g.z + 8 }, 0);
     w.issue({ kind: 'attack', squadIds: [raid.id], target: engine.id });
-    expect(run(w, 10, () => !atWork())).toBe(true);
+    expect(run(w, 10, () => !atWork())).toBe(false);
     run(w, 120, () => raid.destroyed);
     expect(raid.destroyed).toBe(true);
     expect(run(w, 30, atWork)).toBe(true);

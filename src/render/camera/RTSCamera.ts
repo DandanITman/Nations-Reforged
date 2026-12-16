@@ -193,6 +193,12 @@ export class RTSCamera {
     return this.dist;
   }
 
+  /** Wide initial view for frontier projects. The wheel immediately takes over again. */
+  surveyView(): void {
+    this.anchorActive = false;
+    this.distGoal = MAX_DIST;
+  }
+
   /** True while the middle mouse button rotates the camera. */
   get isRotating(): boolean {
     return this.rotating;

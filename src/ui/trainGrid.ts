@@ -4,6 +4,7 @@
 // unique units get a gold rim. Cost, time and population live in the tooltip. Plain data first (the tests
 // read it), then the small DOM pieces BuildingPanel adds to a tile.
 
+import { isSimpleRoster, unitForAge } from '../data/roster';
 import type { TechDef } from '../data/techs';
 import type { UnitTypeDef } from '../data/units';
 import { trainProblem, unitCost } from '../sim/economy';
@@ -102,7 +103,7 @@ export function trainBlockReason(world: World, b: Building, type: UnitTypeDef, u
   if (cur.queue.length >= queueMax) return 'Queue is full';
   const problem = trainProblem(world, cur, type.id, queues.buildings);
   if (problem !== '') return problem;
-  return shortfallText(unitCost(world, cur.owner, type), queues.player(cur.owner).resources);
+  return shortfallText(unitCost(world, cur.owner, type, cur), queues.player(cur.owner).resources);
 }
 
 /**
@@ -111,11 +112,14 @@ export function trainBlockReason(world: World, b: Building, type: UnitTypeDef, u
  * `seconds` is the sim's real time at this building when known (round 10b: the Castra trains faster).
  */
 export function trainTip(type: UnitTypeDef, ps: PlayerState, age: number, shiftCount: number, seconds?: number, cost = type.cost): string {
+  const auto = isSimpleRoster(type.nation) && type.role === 'military' && !type.special &&
+    unitForAge(type.nation, type.line, MAX_AGE) !== type.id;
   const unique = type.unique ? ' (unique)' : '';
   const time = formatDuration(seconds ?? trainTimeFor(ps, type.trainTime));
   return (
     `${type.name}${unique}: ${unitRoleText(type)}\n` +
     `${costText(cost)} · ${time}\n${type.pop} population. ${ageName(age)}.\n` +
+    (auto ? 'Upgrades automatically as you advance.\n' : '') +
     `Click to train (Shift: ${shiftCount}). Right click to repeat.`
   );
 }

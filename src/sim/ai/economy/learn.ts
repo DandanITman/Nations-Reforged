@@ -10,6 +10,7 @@
 
 import type { Cost, Resource } from '../../../data/resources';
 import type { NationId } from '../../../data/nations';
+import { isSimpleRoster } from '../../../data/roster';
 import { GATHER_UPGRADES, getTech, siteTechs, TECHS, type TechDef } from '../../../data/techs';
 import { AGE_RESEARCH, researchOffer, researchProblem } from '../../economy';
 import type { Building } from '../../types';
@@ -74,11 +75,13 @@ const FORGE_ORDER: Record<'trader' | 'raider' | 'builder' | 'legion', readonly s
 
 /** Forge order of a style and nation: FORGE_ORDER, then the nation's own Forge techs. Cached. */
 const forgeOrders = new Map<string, readonly string[]>();
+const mountedOrFirearm = new Set(['horseshoes', 'barding', 'couched_lances', 'paper_cartridges', 'flintlocks', 'plug_bayonets']);
 function forgeOrder(style: keyof typeof FORGE_ORDER, nation: NationId): readonly string[] {
   const key = `${style}:${nation}`;
   let order = forgeOrders.get(key);
   if (order === undefined) {
     order = [...FORGE_ORDER[style], ...siteTechs('forge', nation, true).map((t) => t.id)];
+    if (isSimpleRoster(nation)) order = order.filter(id => !mountedOrFirearm.has(id));
     forgeOrders.set(key, order);
   }
   return order;
@@ -113,7 +116,13 @@ export class Learning {
     if (offer === null) return;
     // The opening still places its Library before the first age (the order TECH 25.4 tuned), though the
     // age itself is researched at a Town Hall.
-    if (view.libraries.length === 0 && view.placed[TI.library]! === 0) return;
+    if (view.libraries.length === 0 && view.placed[TI.library]! === 0) {
+      // An early Market can sell surplus for the next age while timber goes to the Library.
+      if (view.markets.length && ctx.ps.age === 1 && offer.cost.wealth) {
+        ctx.bank.wishFor({ wealth: offer.cost.wealth });
+      }
+      return;
+    }
     const ps = ctx.ps;
     const board = ctx.board;
     // Later ages wait while a war needs the army's share of spending (the opening never waits); they
@@ -155,7 +164,7 @@ export class Learning {
     // Play-test round 10b: Forge tiers off what the bank spares (pick keeps TECH_KEEP of each), Husbandry at a Stable.
     const nation = ctx.world.players[ctx.player]!.nation;
     if (view.forges.length > 0 && this.pick(ctx, view.forges, forgeOrder(ctx.personality.style, nation))) return;
-    if (this.stableTech(ctx)) return;
+    if (!view.simpleRoster && this.stableTech(ctx)) return;
     if (this.nationTechs(ctx, nation)) return;
     if (this.gatherLine(ctx)) return;
     if (view.temples.length > 0 && view.priestSquads.length > 0) this.pick(ctx, view.temples, TEMPLE_ORDER);

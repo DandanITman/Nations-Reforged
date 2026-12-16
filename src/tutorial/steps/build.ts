@@ -78,7 +78,7 @@ const STEPS: readonly StepDef[] = [
   },
   {
     title: 'The Economy Governor',
-    text: 'Click the governor button at the right of the top bar. The governor sends idle citizens to the best work for the focus you pick.',
+    text: 'Click the governor button at the right of the top bar. Choose a focus or drag a slider to split your gatherers between resources. Direct orders take priority.',
     ui: true,
     done: (c) => c.selection.ui.governor,
     highlight: (_c, out) => pointUi(out, '.rw-gov-btn'),

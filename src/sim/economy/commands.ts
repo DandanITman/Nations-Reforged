@@ -1,24 +1,28 @@
+import { gatherLimit } from '../../data/buildings';
 // Economy commands (docs/TECH.md section 22.1). Each carries `player`; the sim checks that the
 // player owns the squads, buildings and cities it names. An order that cannot be paid or placed
 // pushes a `refused` event with short UI text.
 
 import { AGES } from '../../data/ages';
-import { BUILDINGS, CITY_MIN_SPACING, FARMS_PER_LEVEL, type BuildingTypeId } from '../../data/buildings';
+import { BUILDINGS, FARMS_PER_LEVEL, type BuildingTypeId } from '../../data/buildings';
 import { MARKET } from '../../data/market';
-import { RESOURCES } from '../../data/resources';
 import { getWonder } from '../../data/wonders';
 import { hallRepairLock, repairLockReason } from '../capture/hall';
-import { checkPlacement, claimFarmSlot, farmSiteAt, wonderProblem, type FarmSite } from '../cities';
+import { checkPlacement, claimFarmSlot, farmSiteAt, nationBuildingProblem, wonderProblem, type FarmSite } from '../cities';
 import { squareSite } from '../cities/squareBuild';
+import { cityfortOrder, townSpacing, urbanCost } from '../cities/urban';
+import { improveDistrict } from './urban';
+import { holdExamination } from './examinations';
 import type { Building, Command, Squad } from '../types';
 import type { World } from '../World';
 import { cancelSite, placeBuilding } from './construction';
+import { applyGovernor } from './governorShares';
 import { cityAt, firstHallFree, hallCost } from './growth';
 import { isTradeGood, tradeLots } from './market';
 import { applyProduction, isProductionOrder } from './production';
 import { isNeutral, missing, notEnough, pay } from './players';
 import { orderRare } from './rares';
-import { econOf, type EconState } from './state';
+import { civOf, econOf, type EconState } from './state';
 import { assignRoute, openRoutesOf } from './trade';
 import { QUEUE_MAX } from '../units/queue';
 import { assignJob, builderCap, canGather, countJobs, needsBuilders, workOf } from './work';
@@ -35,6 +39,8 @@ type EconCommand = Extract<
       | 'research'
       | 'cancelResearch'
       | 'autoFarms'
+      | 'improveDistrict'
+      | 'examination'
       | 'setRally'
       | 'upgradeLine'
       | 'setGovernor'
@@ -82,6 +88,16 @@ export function applyEconomyCommand(world: World, cmd: Command): void {
   }
   const st = econOf(world);
   switch (c.kind) {
+    case 'examination': {
+      const why = holdExamination(world, c);
+      if (why) refuse(world, p, why);
+      break;
+    }
+    case 'improveDistrict': {
+      const why = improveDistrict(world, c);
+      if (why) refuse(world, p, why);
+      break;
+    }
     case 'build':
       build(world, st, c);
       break;
@@ -106,15 +122,7 @@ export function applyEconomyCommand(world: World, cmd: Command): void {
       break;
     }
     case 'setGovernor': {
-      const ps = world.player(p);
-      if (!['boom', 'military', 'balanced', 'custom', 'off'].includes(c.focus)) return;
-      ps.governor = c.focus;
-      if (c.weights !== null) {
-        for (const r of RESOURCES) {
-          const w = c.weights[r];
-          if (typeof w === 'number' && Number.isFinite(w)) ps.weights[r] = Math.min(1, Math.max(0, w));
-        }
-      }
+      if (!applyGovernor(world.player(p), c)) return;
       // Run the new focus at the next tick.
       st.players[p]!.govT = Math.min(st.players[p]!.govT, 0);
       break;
@@ -124,6 +132,10 @@ export function applyEconomyCommand(world: World, cmd: Command): void {
       if (b === undefined) return;
       if (b.state !== 'site') {
         refuse(world, p, 'Only unfinished buildings can be cancelled');
+        return;
+      }
+      if (b.fort?.greatWall !== undefined) {
+        refuse(world, p, 'Pause the Great Wall project to stop new construction');
         return;
       }
       cancelSite(world, st, b);
@@ -154,6 +166,12 @@ function build(world: World, st: EconState, c: Extract<Command, { kind: 'build' 
   if (!Object.prototype.hasOwnProperty.call(BUILDINGS, c.building) || !finite(c.x, c.z, c.rot)) return;
   const def = BUILDINGS[c.building as BuildingTypeId];
   const ps = world.player(p);
+  // Camps are a general skill, never a direct construction order. Their sentinel
+  // minAge is outside AGES, so reject before indexing into the age table.
+  if (def.kind === 'camp') {
+    refuse(world, p, nationBuildingProblem(world, p, def.id) || 'Generals pitch siege camps');
+    return;
+  }
   if (def.kind === 'piece') {
     refuse(world, p, 'Walls are placed with Fortify');
     return;
@@ -178,7 +196,7 @@ function build(world: World, st: EconState, c: Extract<Command, { kind: 'build' 
     for (const b of world.buildings) {
       if (b.type !== 'town_hall' || b.state !== 'site') continue;
       if (b.owner === p) count++;
-      if ((b.x - c.x) ** 2 + (b.z - c.z) ** 2 < CITY_MIN_SPACING * CITY_MIN_SPACING) {
+      if ((b.x - c.x) ** 2 + (b.z - c.z) ** 2 < townSpacing(world, p, b.owner) ** 2) {
         refuse(world, p, 'Too close to another city');
         return;
       }
@@ -247,7 +265,7 @@ function build(world: World, st: EconState, c: Extract<Command, { kind: 'build' 
   }
   // The first Town Hall the player founds skips its wealth (worked out before the site is placed).
   const free = isHall && firstHallFree(world, p);
-  const cost = wonder !== undefined ? wonder.cost : free ? hallCost(world, p) : def.cost;
+  const cost = wonder !== undefined ? wonder.cost : free ? hallCost(world, p) : urbanCost(world, p, def.id);
   const short = missing(ps, cost);
   if (short !== null) {
     refuse(world, p, notEnough(short));
@@ -256,11 +274,13 @@ function build(world: World, st: EconState, c: Extract<Command, { kind: 'build' 
   pay(ps, cost);
   const b = placeBuilding(world, p, def.id, x, z, rot, cityId, false, wonder?.id ?? null);
   // A cancel refunds only what was paid.
-  if (free) st.sitePaid.set(b.id, { ...cost });
+  const rus = c.autoCity !== undefined && cityfortOrder(world, p, def.id);
+  if (free || rus) st.sitePaid.set(b.id, { ...cost });
+  if (rus) b.municipal = 'cityfort';
   if (farm !== undefined) claimFarmSlot(world, farm, b);
   world.events.push({ kind: 'buildingPlaced', building: b.id, owner: p }, world.tick);
   const auto = c.autoCity !== undefined && c.squadIds.length === 0;
-  const crew = auto ? cityBuilders(world, b) : ownSquads(world, p, c.squadIds);
+  const crew = auto && !rus ? cityBuilders(world, b) : ownSquads(world, p, c.squadIds);
   for (const sq of crew) {
     if (sq.type.role !== 'citizen' || sq.retreating) continue;
     // Shift and Town Hall orders keep existing construction jobs ahead of this site.
@@ -336,12 +356,16 @@ function work(world: World, st: EconState, c: Extract<Command, { kind: 'work' }>
       continue;
     }
     if (canGather(sq, b)) {
-      if (sq.job?.kind === 'gather' && sq.job.building === b.id) continue;
-      if (countJobs(world, b, 'gather') >= def.workers) {
+      if (sq.job?.kind === 'gather' && sq.job.building === b.id) {
+        civOf(st, sq).manualGather = true;
+        continue;
+      }
+      if (countJobs(world, b, 'gather') >= gatherLimit(b)) {
         full = true;
         continue;
       }
       assignJob(world, st, sq, b, 'gather');
+      civOf(st, sq).manualGather = true;
       continue;
     }
     if (role !== 'military') useless = true;

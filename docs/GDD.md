@@ -304,7 +304,7 @@ Each nation has one wonder per art era, plus one **Great Wonder** that counts fo
 
 ### 6.2 Citizens and jobs (Locked)
 
-- **Economy Governor:** set a focus (Boom, Military, Balanced, or custom sliders). Idle citizens go to the best open job. You can still place any worker by hand.
+- **Economy Governor:** set a focus (Boom, Military, Balanced, or custom sliders). Gatherers switch jobs to match the target percentages as space allows. Idle citizens build and repair first. Direct work orders take priority.
 - **Auto Farms:** a button in the Town Hall menu. Each click places **one** farm on the next best slot of the city's tidy layout, so the player decides how many farms to build.
 - **Farms anywhere (round 10):** a building may go on a planned farm slot that has no farm yet; only that slot moves to the next free ground in the city. In build mode a farm snaps to a slot when you hold it over one, and otherwise goes where you put it in your territory (it takes over the city's nearest free slot, so the city level still caps the farm count). The AI keeps its tidy rows.
 - **Farm layout (Locked, 2026-10-24):** the tidy layout puts farms side by side in rows as well as at the corners, and it changes from city to city with the ground.

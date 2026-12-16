@@ -1,4 +1,4 @@
-// Play-test round 11: generals are trained at the Barracks from the Classical age (age 2), never in the
+// Play-test round 11: generals unlock at their recruitment site from the Classical age (age 2), never in the
 // Ancient age. The whole path for each nation: the train list and its tile (data/roster EXTRA_UNITS,
 // ui/trainList, ui/trainGrid), the sim's rule (trainProblem) and a train command that puts a general on
 // the field.
@@ -23,9 +23,10 @@ import { flatMap } from './helpers';
 
 const GENERAL = fromKits<string>({ japan: 'jp_taisho', egypt: 'eg_commander', england: 'en_general', rome: 'ro_legate' }, (id, nation) => horizonId(nation, id));
 const NATIONS = Object.keys(GENERAL) as NationId[];
+const generalSite = (nation: NationId) => nation === 'inca' || nation === 'haudenosaunee' ? 'town_hall' : 'barracks';
 
-/** A skirmish world where player 0 of `nation` is at `age` with a finished Barracks and plenty of everything. */
-function barracksAt(nation: NationId, age: number): { world: World; b: Building } {
+/** A skirmish world where player 0 of `nation` is at `age` with a finished recruitment site and plenty of everything. */
+function recruitmentSiteAt(nation: NationId, age: number): { world: World; b: Building } {
   const players: PlayerInfo[] = [
     { id: 0, name: 'A', nation, color: 0x2f6fdb, isHuman: true },
     { id: 1, name: 'B', nation: nation === 'japan' ? 'england' : 'japan', color: 0xd63a2f, isHuman: false },
@@ -36,8 +37,9 @@ function barracksAt(nation: NationId, age: number): { world: World; b: Building 
   const ps = world.player(0);
   ps.age = age;
   const city = world.getCity(ps.capital)!;
-  const b = placeBuilding(world, 0, 'barracks', city.x - 30, city.z + 30, 0, city.id, false);
-  finishBuilding(world, econOf(world), b);
+  const b = generalSite(nation) === 'town_hall' ? world.getBuilding(city.townHall)!
+    : placeBuilding(world, 0, 'barracks', city.x - 30, city.z + 30, 0, city.id, false);
+  if (b.state !== 'done') finishBuilding(world, econOf(world), b);
   for (const k of Object.keys(ps.resources) as (keyof typeof ps.resources)[]) ps.resources[k] = 5000;
   return { world, b };
 }
@@ -45,24 +47,24 @@ function barracksAt(nation: NationId, age: number): { world: World; b: Building 
 const generalsOf = (world: World): number => world.squads.filter((s) => s.owner === 0 && !s.destroyed && s.type.special === 'general').length;
 
 describe('generals from the Classical age', () => {
-  it('data: minAge 2 at the Barracks, a Classical unit, none allowed in the Ancient age', () => {
+  it('data: minAge 2 at the recruitment site, a Classical unit, none allowed in the Ancient age', () => {
     expect(GENERAL_LIMIT[1]).toBe(0);
     expect(GENERAL_LIMIT[2]).toBeGreaterThanOrEqual(1);
     for (const nation of NATIONS) {
       const id = GENERAL[nation];
-      expect(EXTRA_UNITS.find((e) => e.id === id), id).toMatchObject({ building: 'barracks', minAge: 2, maxAge: 8 });
+      expect(EXTRA_UNITS.find((e) => e.id === id), id).toMatchObject({ building: generalSite(nation), minAge: 2, maxAge: 8 });
       expect(getUnitType(id).age, id).toBe(2);
-      expect(extrasFor(nation, 'barracks', 1).map((e) => e.id)).not.toContain(id);
-      expect(extrasFor(nation, 'barracks', 2).map((e) => e.id)).toContain(id);
+      expect(extrasFor(nation, generalSite(nation), 1).map((e) => e.id)).not.toContain(id);
+      expect(extrasFor(nation, generalSite(nation), 2).map((e) => e.id)).toContain(id);
     }
   });
 
   for (const nation of NATIONS) {
     const id = GENERAL[nation];
 
-    it(`${nation}: the Barracks shows ${id} locked in the Ancient age and refuses to train him`, () => {
-      const { world, b } = barracksAt(nation, 1);
-      const entry = trainList(world.player(0), nation, BUILDINGS.barracks).find((e) => e.type.id === id);
+    it(`${nation}: the ${generalSite(nation)} shows ${id} locked in the Ancient age and refuses to train him`, () => {
+      const { world, b } = recruitmentSiteAt(nation, 1);
+      const entry = trainList(world.player(0), nation, BUILDINGS[b.type]).find((e) => e.type.id === id);
       expect(entry).toBeDefined();
       expect(entry!.unlock).toBe(2);
       expect(unitTileSpec(entry!, 'KeyQ')).toMatchObject({ age: 2, locked: true, key: '' });
@@ -75,9 +77,9 @@ describe('generals from the Classical age', () => {
       expect(generalsOf(world)).toBe(0);
     });
 
-    it(`${nation}: the Barracks trains ${id} in the Classical age, one at a time`, () => {
-      const { world, b } = barracksAt(nation, 2);
-      const entry = trainList(world.player(0), nation, BUILDINGS.barracks).find((e) => e.type.id === id);
+    it(`${nation}: the ${generalSite(nation)} trains ${id} in the Classical age, one at a time`, () => {
+      const { world, b } = recruitmentSiteAt(nation, 2);
+      const entry = trainList(world.player(0), nation, BUILDINGS[b.type]).find((e) => e.type.id === id);
       expect(entry).toBeDefined();
       expect(entry!.unlock).toBe(0);
       expect(unitTileSpec(entry!, 'KeyQ')).toMatchObject({ age: 2, locked: false, key: 'KeyQ' });

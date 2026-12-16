@@ -93,6 +93,7 @@ export class AiEconomy {
     this.people.upgrades(ctx);
     this.people.scholars(ctx);
     this.learning.techs(ctx);
+    this.people.districts(ctx);
     this.defense.traps(ctx);
     this.errands.run(ctx);
     // Savings and wishes are all known now: the Market may cover a shortfall, then gatherers move.

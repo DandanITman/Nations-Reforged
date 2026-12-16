@@ -57,17 +57,17 @@ describe('the stance the player picks for an army sticks', () => {
     }
   });
 
-  it('a task that needs its own stance keeps it, the buttons still show the chosen one, and it comes back', () => {
+  it('holding, marching and capture tasks all use the player stance shown on the button', () => {
     const w = world(5);
     const s = army(w);
     w.issue({ kind: 'setStance', squadIds: s.map((q) => q.id), stance: 'aggressive' });
     w.step();
     const melee = s[3]!;
     stanceFor(melee, 'square');
-    expect(melee.stance).toBe('standGround');
+    expect(melee.stance).toBe('aggressive');
     expect(shownStance(melee)).toBe('aggressive');
     stanceFor(melee, 'hold');
-    expect(melee.stance).toBe('defensive');
+    expect(melee.stance).toBe('aggressive');
     stanceFor(melee, 'march');
     expect(melee.stance).toBe('aggressive');
   });
@@ -92,5 +92,76 @@ describe('the stance the player picks for an army sticks', () => {
     expect(melee.stanceWish).toBeNull();
     stanceFor(melee, 'march');
     expect(melee.stance).toBe('defensive');
+  });
+
+  it.each(['aggressive', 'defensive', 'standGround', 'holdFire', 'skirmish'] as const)(
+    'applies %s to all members and future additions while leaving a local exception intact',
+    stance => {
+      const w = world(21);
+      const s = army(w);
+      const a = w.armies[0]!;
+      w.issue({ kind: 'setStance', squadIds: s.map(q => q.id), stance });
+      w.issue({ kind: 'armySettings', army: a.id, player: 0, reinforce: true, doctrine: null, autoSkills: null });
+      w.step();
+      expect(a.stance).toBe(stance);
+      const override = stance === 'holdFire' ? 'standGround' : 'holdFire';
+      w.issue({ kind: 'setStance', squadIds: [s[1]!.id], stance: override });
+      const gun = w.spawnSquad(0, 'jp_kunikuzushi', { x: 75, z: 239 }, 0);
+      const recruit = w.spawnSquad(0, 'jp_bushi_archer', { x: 60, z: 222 }, 0);
+      w.issue({ kind: 'armyAdd', army: a.id, player: 0, squadIds: [gun.id] });
+      w.events.push({ kind: 'unitTrained', squad: recruit.id, building: -1, owner: 0 }, w.tick);
+      w.issue({ kind: 'armyOrder', player: 0, army: a.id, order: { kind: 'holdArea', x: 180, z: 240, r: 50 } });
+      run(w, 5);
+      expect(a.stance).toBe(stance);
+      for (const q of [...s, gun, recruit]) {
+        expect(q.army).toBe(a.id);
+        expect(q.stanceWish).toBe(q === s[1] ? override : stance);
+        expect(q.stance).toBe(q.stanceWish);
+      }
+      w.issue({ kind: 'setStance', squadIds: a.squads.slice(), stance: 'defensive' });
+      run(w, 1);
+      expect(a.stance).toBe('defensive');
+      expect([...s, gun, recruit].every(q => q.stance === 'defensive')).toBe(true);
+    },
+  );
+
+  it('uses the destination army stance on transfer, including when the stance predates Make Army', () => {
+    const w = world(22);
+    const s = army(w);
+    const original = w.armies[0]!;
+    const second = w.spawnSquad(0, 'jp_taisho', { x: 280, z: 212 }, 0);
+    w.issue({ kind: 'setStance', squadIds: s.map(q => q.id), stance: 'holdFire' });
+    w.issue({ kind: 'setStance', squadIds: [second.id], stance: 'standGround' });
+    w.issue({ kind: 'createArmy', player: 0, squadIds: [second.id] });
+    w.step();
+    const dest = w.getArmy(second.army)!;
+    w.issue({ kind: 'armyAdd', army: dest.id, player: 0, squadIds: [s[2]!.id] });
+    w.step();
+    expect(s[2]!.stance).toBe('standGround');
+    expect(s[2]!.stanceWish).toBe('standGround');
+    expect(original.stance).toBe('holdFire');
+    expect(dest.stance).toBe('standGround');
+  });
+
+  it('stops an army chase on Stand Ground while an individual attack still takes priority', () => {
+    const w = world(23);
+    w.vision.revealAll = true;
+    const squad = w.spawnSquad(0, 'jp_samurai', { x: 200, z: 240 }, 0);
+    const enemy = w.spawnSquad(1, 'en_billman', { x: 200, z: 280 }, Math.PI);
+    enemy.stance = 'standGround';
+    w.issue({ kind: 'createArmy', player: 0, squadIds: [squad.id] });
+    w.step();
+    w.issue({ kind: 'armyOrder', player: 0, army: squad.army, order: { kind: 'holdArea', x: 200, z: 240, r: 65 } });
+    run(w, 1.2);
+    expect(squad.order.kind).toBe('attack');
+    w.issue({ kind: 'setStance', squadIds: [squad.id], stance: 'standGround' });
+    run(w, 5);
+    expect(squad.stance).toBe('standGround');
+    expect(squad.order.kind).not.toBe('attack');
+    expect(squad.anchor.z).toBeLessThan(250);
+    w.issue({ kind: 'attack', squadIds: [squad.id], target: enemy.id });
+    w.issue({ kind: 'setStance', squadIds: [squad.id], stance: 'defensive' });
+    run(w, 1);
+    expect(squad.order).toMatchObject({ kind: 'attack', target: enemy.id });
   });
 });

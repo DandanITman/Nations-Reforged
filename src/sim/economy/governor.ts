@@ -1,39 +1,29 @@
-// Economy Governor (docs/TECH.md sections 22.2 and 23.3, GDD 6.2 and 8.2): every 2 s per player
-// (staggered), each idle civil unit (no job, no direct order in the last 20 s) takes the best open
-// work slot inside its owner's territory (wall pieces of an own city count wherever they stand, and
-// standalone forts other than siege forts anywhere that is not enemy territory).
-// Unfinished own sites and damaged buildings come first, wall piece sites before the rest of them
-// (towers, then gates, then walls); otherwise the score is weight(resource) / (1 + distance / 100).
-// A wall ring takes at most RING_BUILDERS builders, spread over its pieces nearest first (TECH 31).
-// Scholars only study at universities; caravans, priests, merchants, scouts and supply wagons are
-// never assigned (merchants take rare sites on their own, rares.ts).
+// Every two seconds, idle citizens take construction and repair jobs first. Then
+// eligible gatherers are distributed among available sites by the selected shares.
+// Explicit work orders, working builders and specialists keep their assignments.
 
-import { BUILDINGS } from '../../data/buildings';
-import type { Resource } from '../../data/resources';
+import { BUILDINGS, gatherLimit } from '../../data/buildings';
+import { buildingFire } from '../combat/torches';
 import { hallRepairLock } from '../capture/hall';
 import { hostile } from '../cities/sides';
 import type { Building, Squad } from '../types';
 import type { World } from '../World';
+import { allocate, emptySplit, gatherResource, governorWeights } from './governorShares';
 import { checkCityLevels } from './growth';
 import type { EconState } from './state';
 import { autoAssignCaravans } from './trade';
 import {
-  CAPPED_WEIGHT,
-  GOVERNOR_DIST,
   GOVERNOR_INTERVAL,
   GOVERNOR_MAX_ASSIGN,
-  GOVERNOR_WEIGHTS,
   MANUAL_HOLD,
   RING_BUILDERS,
   RING_SPREAD,
 } from './tuning';
 import { campHasTree } from './trees';
-import { assignJob, builderCapFor, countJobs, leadOf, needsBuilders } from './work';
+import { assignJob, builderCapFor, countJobs, endJob, leadOf, needsBuilders } from './work';
 
 const KIND_BUILD = 0;
 const KIND_GATHER = 1;
-/** Site score bands: any site beats any gather slot; wall piece sites go towers, gates, walls, then the rest. */
-const SITE_SCORE = 1e6;
 const PIECE_BAND = 1e5;
 
 /** The ring id of a wall piece site, or -1 for every other building. */
@@ -82,65 +72,69 @@ export function stepGovernor(world: World, st: EconState, dt: number): void {
   }
 }
 
-/** The weights the player's focus gives each resource (all zero when off). */
-export function weightsOf(world: World, player: number): Record<Resource, number> | null {
-  const ps = world.player(player);
-  if (ps.governor === 'off') return null;
-  return ps.governor === 'custom' ? ps.weights : GOVERNOR_WEIGHTS[ps.governor];
-}
-
 const isWorker = (sq: Squad): boolean => sq.type.role === 'citizen' || sq.type.role === 'scholar';
 
 /** One governor run for a player. */
 export function runGovernor(world: World, st: EconState, player: number): void {
-  const weights = weightsOf(world, player);
+  const weights = governorWeights(world.player(player));
   if (weights === null) return;
-  const ps = world.player(player);
   const time = world.time;
 
   const idle = st.idle;
   idle.length = 0;
+  const working: Squad[] = [];
+  const current = emptySplit();
+  const fixed = emptySplit();
   for (const sq of world.squads) {
-    if (sq.owner !== player || sq.destroyed || sq.job !== null || sq.garrison >= 0 || !isWorker(sq)) continue;
-    if (sq.retreating || sq.engaged || time - sq.manualAt < MANUAL_HOLD) continue;
-    idle.push(sq);
+    if (sq.owner !== player || sq.destroyed || sq.garrison >= 0 || !isWorker(sq)) continue;
+    const held = sq.retreating || sq.engaged || time - sq.manualAt < MANUAL_HOLD || sq.jobQueue.length > 0;
+    if (sq.job === null) {
+      if (!held) idle.push(sq);
+    } else if (sq.job.kind === 'gather' && sq.type.role === 'citizen') {
+      const b = world.getBuilding(sq.job.building);
+      if (!b || b.owner !== player || b.state !== 'done') continue;
+      const r = gatherResource(b);
+      if (r) current[r]++;
+      if (held || st.civ.get(sq)?.manualGather || needsBuilders(b) || buildingFire(world, b) > 0) {
+        if (r) fixed[r]++;
+      } else {
+        working.push(sq);
+      }
+    }
   }
-  if (idle.length === 0) return;
+  if (!idle.length && !working.length) return;
 
-  // Open slots inside own territory: builders for sites and repairs, workers for gather buildings.
-  // Wall piece sites also count the builders each ring already has.
-  const slotB = st.slotB;
-  const slotOpen = st.slotOpen;
-  const slotKind = st.slotKind;
-  const slotJobs = st.slotJobs;
-  const rings = st.ringBuilders;
-  slotB.length = 0;
-  slotOpen.length = 0;
-  slotKind.length = 0;
-  slotJobs.length = 0;
+  // Existing workers count even at a full site or a camp with no free trees.
+  const capacity = { ...current };
+  const { slotB, slotOpen, slotKind, slotJobs, ringBuilders: rings } = st;
+  slotB.length = slotOpen.length = slotKind.length = slotJobs.length = 0;
   rings.clear();
   const buildings = world.buildings;
   for (let i = 0; i < buildings.length; i++) {
     const b = buildings[i]!;
     if (b.owner !== player || b.state === 'razed') continue;
-    if (!inReach(world, player, b)) continue;
-    const def = BUILDINGS[b.type];
     let open: number;
     let kind: number;
     let jobs: number;
     if (needsBuilders(b)) {
-      // A broken Town Hall waits out its repair lock (play-test round 2).
-      if (hallRepairLock(world, b) > 0) continue;
+      if (!idle.length || !inReach(world, player, b) || hallRepairLock(world, b) > 0) continue;
       jobs = countJobs(world, b, 'build');
       open = builderCapFor(b) - jobs;
       kind = KIND_BUILD;
       const ring = ringOf(b);
       if (ring >= 0) rings.set(ring, (rings.get(ring) ?? 0) + jobs);
-    } else if (b.state === 'done' && def.gathers !== null && b.resource !== null) {
-      // A woodcutter camp with no free standing tree in reach takes no one (play-test round 5).
-      if (b.type === 'woodcutter' && !campHasTree(world, b)) continue;
+    } else if (b.state === 'done' && BUILDINGS[b.type].gathers !== null && b.resource !== null) {
+      if (!inReach(world, player, b)) continue;
       jobs = countJobs(world, b, 'gather');
-      open = def.workers - jobs;
+      open = gatherLimit(b) - jobs;
+      if (open <= 0 || (b.type === 'woodcutter' && !campHasTree(world, b))) continue;
+      if (b.resource === 'knowledge') {
+        if (weights.knowledge <= 0 || !idle.length) continue;
+      } else {
+        const r = gatherResource(b);
+        if (!r || weights[r] <= 0) continue;
+        capacity[r] += open;
+      }
       kind = KIND_GATHER;
     } else continue;
     if (open <= 0) continue;
@@ -149,56 +143,78 @@ export function runGovernor(world: World, st: EconState, player: number): void {
     slotKind.push(kind);
     slotJobs.push(jobs);
   }
-  if (slotB.length === 0) return;
 
+  // Builders and scholars are separate from the pool of gathering citizens.
   let assigned = 0;
-  for (let u = 0; u < idle.length && assigned < GOVERNOR_MAX_ASSIGN; u++) {
-    const sq = idle[u]!;
+  let free = 0;
+  for (const sq of idle) {
     const lead = leadOf(sq);
-    if (lead === undefined) continue;
+    if (!lead) continue;
     const scholar = sq.type.role === 'scholar';
     const c = st.civ.get(sq);
-    const avoid = c !== undefined && time < c.avoidUntil ? c.avoid : -1;
+    const avoid = c && time < c.avoidUntil ? c.avoid : -1;
     let best = -1;
     let bestScore = -Infinity;
-    let bestBuild = false;
     for (let k = 0; k < slotB.length; k++) {
       if (slotOpen[k]! <= 0) continue;
       const b = buildings[slotB[k]!]!;
       if (b.id === avoid) continue;
-      const d = Math.sqrt((b.x - lead.pos.x) ** 2 + (b.z - lead.pos.z) ** 2);
-      let score: number;
-      let build = false;
-      if (slotKind[k] === KIND_BUILD) {
-        if (scholar) continue;
-        // Sites come first: any site beats any gather slot; towers, gates and walls lead the
-        // sites in that order, then the nearest site wins. A ring takes RING_BUILDERS at most,
-        // and its pieces without builders come before the ones that have some.
-        const ring = ringOf(b);
-        if (ring >= 0 && (rings.get(ring) ?? 0) >= RING_BUILDERS) continue;
-        score = SITE_SCORE + siteBand(b) - d - (ring >= 0 ? slotJobs[k]! * RING_SPREAD : 0);
-        build = true;
-      } else {
-        const r = b.resource!;
-        if (scholar !== (r === 'knowledge')) continue;
-        let w = weights[r];
-        if (ps.capped[r]) w *= CAPPED_WEIGHT;
-        if (!(w > 0)) continue;
-        score = w / (1 + d / GOVERNOR_DIST);
-      }
+      if (scholar ? slotKind[k] !== KIND_GATHER || b.resource !== 'knowledge' : slotKind[k] !== KIND_BUILD) continue;
+      const ring = ringOf(b);
+      if (ring >= 0 && (rings.get(ring) ?? 0) >= RING_BUILDERS) continue;
+      const d = Math.hypot(b.x - lead.pos.x, b.z - lead.pos.z);
+      const score = siteBand(b) - d - (ring >= 0 ? slotJobs[k]! * RING_SPREAD : 0);
       if (score > bestScore) {
         bestScore = score;
         best = k;
-        bestBuild = build;
       }
     }
-    if (best < 0) continue;
+    if (best < 0) {
+      if (!scholar) idle[free++] = sq;
+      continue;
+    }
     const b = buildings[slotB[best]!]!;
-    assignJob(world, st, sq, b, bestBuild ? 'build' : 'gather');
-    slotOpen[best] = slotOpen[best]! - 1;
-    slotJobs[best] = slotJobs[best]! + 1;
-    const ring = bestBuild ? ringOf(b) : -1;
+    assignJob(world, st, sq, b, scholar ? 'gather' : 'build');
+    slotOpen[best]!--;
+    slotJobs[best]!++;
+    const ring = ringOf(b);
     if (ring >= 0) rings.set(ring, (rings.get(ring) ?? 0) + 1);
+    if (++assigned >= GOVERNOR_MAX_ASSIGN) return;
+  }
+
+  // Fill shortfalls with idle citizens first. Only move working citizens from a surplus.
+  const target = allocate(weights, free + working.length, fixed, capacity);
+  for (let i = 0; i < free + working.length && assigned < GOVERNOR_MAX_ASSIGN; i++) {
+    const sq = i < free ? idle[i]! : working[i - free]!;
+    const from = sq.job?.kind === 'gather' ? gatherResource(world.getBuilding(sq.job.building)!) : null;
+    if (from && current[from] <= target[from]) continue;
+    const lead = leadOf(sq);
+    if (!lead) continue;
+    const c = st.civ.get(sq);
+    const avoid = c && time < c.avoidUntil ? c.avoid : -1;
+    let best = -1;
+    let nearest = Infinity;
+    for (let k = 0; k < slotB.length; k++) {
+      if (slotKind[k] !== KIND_GATHER || slotOpen[k]! <= 0) continue;
+      const b = buildings[slotB[k]!]!;
+      const r = gatherResource(b);
+      if (!r || current[r] >= target[r] || b.id === avoid) continue;
+      const distance = (b.x - lead.pos.x) ** 2 + (b.z - lead.pos.z) ** 2;
+      if (distance < nearest) {
+        best = k;
+        nearest = distance;
+      }
+    }
+    if (best >= 0) {
+      const b = buildings[slotB[best]!]!;
+      assignJob(world, st, sq, b, 'gather');
+      current[gatherResource(b)!]++;
+      slotOpen[best]!--;
+    } else if (sq.job && (!from || weights[from] <= 0)) {
+      // Zero means stop gathering this resource, even when other sites are full.
+      endJob(world, st, sq, false);
+    } else continue;
+    if (from) current[from]--;
     assigned++;
   }
 }

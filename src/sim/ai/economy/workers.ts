@@ -1,6 +1,6 @@
+import { gatherLimit } from '../../../data/buildings';
 // Moving workers (docs/TECH.md section 25.4, GDD 6.2: "you can still place any worker by hand"): the
-// governor only places idle citizens and never moves a working one, so a camp that filled first keeps
-// its crew when its resource piles up. Now and then the AI moves a couple of gatherers from a resource
+// governor respects direct work orders. Now and then the AI moves a couple of gatherers from a resource
 // it has plenty of (or that is capped) to one it is short of, where a finished building has room.
 // Levels are free stock (beyond the savings and the prices of the top wants) over a comfortable amount.
 // How often it looks is planning depth by difficulty (Easy never does).
@@ -74,7 +74,7 @@ export class Workers {
       const k = RESOURCES.indexOf(b.resource);
       const jobs = countJobs(ctx.world, b, 'gather');
       this.working[k]! += jobs;
-      const open = def.workers - jobs;
+      const open = gatherLimit(b) - jobs;
       if (open > this.room[k]!) {
         this.room[k] = open;
         this.roomAt[k] = b;

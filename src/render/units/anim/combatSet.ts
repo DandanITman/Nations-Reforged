@@ -111,6 +111,8 @@ export interface CombatSet {
 
 /** What a unit type adds to its visual's family (see SetCtx). */
 export interface SetOptions {
+  /** Keep horizontal crossbows level. The most distant limb is sideways, unlike an upright bow. */
+  horizontalBow?: boolean;
   melee?: MeleeWeaponId | null;
   gun?: GunId | null;
 }
@@ -227,7 +229,7 @@ export function combatSetFor(weapon: WeaponKind, shield: boolean, mounted: boole
   // The offset bayonet, tool heads, books and streamers would tilt a measured axis.
   const measuredR = weapon === 'tool' || weapon === 'staff' || weapon === 'gun' ? null : built.heldR;
   const axisR = handAxis(bones, false, measuredR, assumedAxisR(weapon, gripR));
-  const axisL = weapon === 'bow' ? handAxis(bones, true, built.heldL, [0, 1, 0.1]) : shield ? forearmAxis(bones, true, SHIELD_NORMAL) : null;
+  const axisL = weapon === 'bow' ? handAxis(bones, true, opts.horizontalBow ? null : built.heldL, [0, 1, 0.1]) : shield ? forearmAxis(bones, true, SHIELD_NORMAL) : null;
   const reachR = built.heldR?.reach ?? 0;
   const reachL = built.heldL?.reach ?? 0;
   const buttR = weapon === 'spear' || weapon === 'polearm' ? measureButt(built, axisR) : 0;

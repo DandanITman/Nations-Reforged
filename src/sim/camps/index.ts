@@ -17,7 +17,8 @@ import { hostile } from '../cities/sides';
 import { squadCombatOf } from '../combat/state';
 import { footprintDistance } from '../combat/structureHits';
 import { placeBuilding, removeEconomyBuilding, siteDamage, siteIntegrity } from '../economy/construction';
-import { missing, notEnough, pay, refund } from '../economy/players';
+import { missing, nationOf, notEnough, pay, refund } from '../economy/players';
+import { BARRACKS_HINT, supportsSite } from '../../data/militarySites';
 import { econOf } from '../economy/state';
 import { SUPPLY_TICKS } from '../economy/tuning';
 import { campCost, campSpeed, ringCamp, unringCamp } from '../nations/camps';
@@ -83,6 +84,7 @@ export function campProblem(world: World, g: Squad): string | null {
 
 /** Both manual and commander camps respect the same separation and enemy exclusion. */
 export function campSiteProblem(world: World, owner: number, x: number, z: number): string | null {
+  if (!supportsSite(nationOf(world, owner), 'siege_camp')) return BARRACKS_HINT;
   if (enemiesNear(world, owner, x, z)) return 'Enemies are too close';
   const list = world.buildings;
   for (let i = 0; i < list.length; i++) {

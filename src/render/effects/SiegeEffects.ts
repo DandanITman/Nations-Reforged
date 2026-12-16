@@ -15,6 +15,7 @@ import { STANDALONE } from '../../data/forts';
 import { RANGED, type ProjectileKind } from '../../data/weapons';
 import type { Building, SimEvent } from '../../sim/types';
 import type { World } from '../../sim/World';
+import { greatWallOf } from '../../sim/forts/greatWall';
 import type { BillboardLayer } from './BillboardLayer';
 import { Debris } from './Debris';
 import { BuildingFires, Emitters } from './Fires';
@@ -467,6 +468,24 @@ export class SiegeEffects {
    * When the chain's root is gone, the chain of the member nearest the sighting lights up.
    */
   private onSignal(e: Ev<'signal'>): void {
+    if (e.beacon !== undefined) {
+      const wall = greatWallOf(this.world, e.owner);
+      const tower = this.world.getBuilding(e.beacon);
+      const start = tower?.fort?.greatWall;
+      if (!wall || !tower || start === undefined) return;
+      if (this.fog === null || this.fog.building(tower)) this.recipes.beacon(tower, 0);
+      for (const dir of [1, -1]) {
+        let delay = 0;
+        for (let at = start + dir; at >= 0 && at < wall.pieces.length; at += dir) {
+          const b = wall.pieces[at]!;
+          if (b.state !== 'done' || b.owner !== e.owner || this.world.getBuilding(b.id) !== b) break;
+          if (b.type !== 'tower') continue;
+          delay += BEACON_STEP;
+          if (this.fog === null || this.fog.building(b)) this.recipes.beacon(b, delay);
+        }
+      }
+      return;
+    }
     const list = this.world.buildings;
     if (this.cand.length < list.length) {
       let n = this.cand.length;
@@ -479,7 +498,7 @@ export class SiegeEffects {
     let root = -1;
     for (let i = 0; i < list.length; i++) {
       const b = list[i]!;
-      if (b.owner !== e.owner || b.state !== 'done' || (b.type !== 'watch_fort' && b.type !== 'tower')) continue;
+      if (b.owner !== e.owner || b.state !== 'done' || b.fort?.greatWall !== undefined || (b.type !== 'watch_fort' && b.type !== 'tower')) continue;
       if (b.id === e.chain) root = n;
       this.depth[n] = -1;
       this.cand[n++] = i;

@@ -1,3 +1,4 @@
+import { applyProject, stepProjects } from './nations/projects';
 // The sim world (docs/TECH.md section 3). Owns all gameplay state. No three.js, no DOM.
 // The public API below is the contract.
 
@@ -9,11 +10,11 @@ import { DEFAULT_RULES, type GameRules } from '../data/maps';
 import { applyAbilityCommand, stepAbilities } from './abilities';
 import { stepAi } from './ai';
 import { stepAlerts } from './alerts';
-import { applyArmyCommand, leaveAreaGroups, stepArmies, stepRetreats } from './armies';
+import { applyArmyCommand, chooseStance, leaveAreaGroups, stepArmies, stepRetreats } from './armies';
 import { endArmyOrders } from './armies/manual';
 import { applyCaptureCommand, stepCapture } from './capture';
 import { applyDeleteCommand, stepDemolish } from './demolish';
-import { orderAttack, orderAttackBuilding, orderAttackMove, orderStance, releaseCombat, stepCombat } from './combat';
+import { orderAttack, orderAttackBuilding, orderAttackMove, releaseCombat, stepCombat } from './combat';
 import { guardNote } from './combat/screen';
 import { orderAttackFieldwork } from './combat/siegeWorks';
 import { orderManWall, wallRefusal } from './combat/wallMen';
@@ -30,6 +31,7 @@ import { applyObjectiveCommand, stepObjectives } from './objectives';
 import { applyScoutCommand, clearAutoScout, clearsAutoScout, stepScouts } from './scouts';
 import { applySignatureCommand, stepSignatures } from './signature';
 import { stepNations } from './nations';
+import { orderMigration } from './nations/migration';
 import { Vision } from './vision';
 import { heightAt, surfaceAt } from './map/heightfield';
 import type { MapData } from './map/types';
@@ -533,6 +535,7 @@ export class World {
     stepGenerals(this, dt);
     stepHeroes(this, dt);
     stepSignatures(this, dt);
+    stepProjects(this, dt);
     stepNations(this, dt);
     stepGuards(this, dt);
     stepFieldworks(this, dt);
@@ -583,9 +586,14 @@ export class World {
       case 'setAutoScout':
         applyScoutCommand(this, cmd);
         return;
+      case 'improveDistrict':
+        applyEconomyCommand(this, cmd);
+        return;
       case 'fortify':
       case 'upgradeWalls':
       case 'borderWall':
+      case 'greatWall':
+      case 'greatWallPolicy':
       case 'placeTrap':
       case 'rearmTrap':
       case 'setDrawbridge':
@@ -617,6 +625,9 @@ export class World {
       case 'heroAbility':
         applyHeroCommand(this, cmd);
         return;
+      case 'districtProject':
+        applyProject(this, cmd);
+        return;
       case 'signaturePower':
         applySignatureCommand(this, cmd);
         return;
@@ -634,6 +645,10 @@ export class World {
         if (cmd.kind === 'digIn') leaveAreaGroups(this, this.resolve(cmd.squadIds));
         applyFieldworkCommand(this, cmd);
         return;
+      case 'moveCamp':
+        orderMigration(this, cmd);
+        return;
+      case 'freeCity':
       case 'bribe':
       case 'exploreRuin':
       case 'pickRelic':
@@ -731,7 +746,7 @@ export class World {
         orderAttackFieldwork(this, squads, cmd.fieldwork);
         break;
       case 'manWall': {
-        // Man the walls (combat/wallMen.ts): ranged foot squads only, on an own or allied finished wall piece.
+        // Ranged foot can post on all friendly walls. The Great Wall also carries melee infantry.
         const men = squads.filter((sq) => wallRefusal(this, sq, cmd.building) === null);
         for (const sq of men) sq.manualAt = this.time;
         releaseCombat(this, men);
@@ -739,9 +754,7 @@ export class World {
         break;
       }
       case 'setStance':
-        // The player's choice is kept: an army's brain gives it back where its task allows (drive.ts).
-        for (const sq of squads) sq.stanceWish = cmd.stance;
-        orderStance(squads, cmd.stance);
+        chooseStance(this, squads, cmd.stance);
         break;
     }
   }
@@ -752,7 +765,7 @@ export class World {
     for (const id of ids) {
       const sq = this.squadById.get(id);
       if (sq === undefined || sq.destroyed || out.includes(sq)) continue;
-      if (sq.retreating) continue;
+      if (sq.retreating || sq.migrationCity !== undefined) continue;
       out.push(sq);
     }
     return out;

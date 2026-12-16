@@ -3,14 +3,16 @@
 import { DITCH } from '../../data/forts';
 import type { City } from '../types';
 import { nationKit } from '../../data/nations';
+import { BARRACKS_HINT, supportsSite } from '../../data/militarySites';
 import { ageDef } from '../../data/ages';
-import { BUILDINGS, CITY_MIN_SPACING, FOUND_REACH, type BuildingTypeId } from '../../data/buildings';
+import { BUILDINGS, FOUND_REACH, type BuildingTypeId } from '../../data/buildings';
 import { getWonder } from '../../data/wonders';
 import type { Deposit, MapData } from '../map/types';
 import type { World } from '../World';
 import { farmSiteAt, fieldProblem } from './farms';
 import { fortProblem } from './forts';
 import { houseProblem } from './houses';
+import { CITYFORT_HINT, cityfortOrder, districtProblem, isImperial, isRus, townSpacing } from './urban';
 import { hostile } from './sides';
 import { circleHitsRect, footX, footZ, rectDistance, rectsOverlap } from './geometry';
 import { BUILD_CLEARANCE, TIGHT_CLEARANCE, buildingProblem, depositProblem, groundProblem, rareProblem, treesNear } from './site';
@@ -132,6 +134,7 @@ export function wonderProblem(world: World, player: number, variant: string): st
   const nation = world.players.find((p) => p.id === player)?.nation;
   if (def.nation !== nation) return 'Not your nation';
   if (def.minAge > ps.age) return `Needs the ${ageDef(def.minAge).name}`;
+  if (def.bonus === 'greatWall') return 'Draw the Great Wall from the Wonders menu';
   for (const b of world.buildings) if (b.type === 'wonder' && b.owner === player && b.variant === def.id) return 'Already built';
   return '';
 }
@@ -143,8 +146,9 @@ export function wonderProblem(world: World, player: number, variant: string): st
  */
 export function nationBuildingProblem(world: World, player: number, type: BuildingTypeId): string {
   const need = BUILDINGS[type]?.nation;
-  if (need === undefined) return '';
   const nation = world.players.find((p) => p.id === player)?.nation;
+  if (nation && !supportsSite(nation, type)) return BARRACKS_HINT;
+  if (need === undefined) return '';
   if (!nation || nationKit(nation) !== need) return 'Not your nation';
   for (const b of world.buildings) if (b.type === type && b.owner === player) return 'Already built';
   return '';
@@ -185,6 +189,7 @@ export function checkPlacement(
   const ps = world.playerStates[owner];
   if (ps === undefined) return no('Unknown player');
   if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(rot)) return no('Outside the map');
+  if (def.kind === 'camp') return no(nationBuildingProblem(world, owner, type) || 'Generals pitch siege camps');
   if (def.minAge > ps.age) return no(`Needs the ${ageDef(def.minAge).name}`);
   // A wonder takes its size from its WonderDef.
   const wonder = type === 'wonder' ? getWonder(variant ?? '') : undefined;
@@ -192,7 +197,7 @@ export function checkPlacement(
     const why = wonderProblem(world, owner, variant ?? '');
     if (why !== '') return no(why);
   }
-  if (def.nation !== undefined) {
+  if (def.nation !== undefined || type === 'stable' || type === 'siege_works') {
     const why = nationBuildingProblem(world, owner, type);
     if (why !== '') return no(why);
   }
@@ -202,6 +207,16 @@ export function checkPlacement(
   const hd = (wonder?.d ?? def.d) * 0.5;
 
   const district = world.getCity(world.territory.cityAt(x, z));
+  if (isRus(world, owner) && district?.owner === owner) {
+    if (cityfortOrder(world, owner, type) && autoCity !== district.id) return no(CITYFORT_HINT);
+    if (['stable', 'woodcutter', 'mine', 'siege_works'].includes(type) && Math.hypot(district.x - x, district.z - z) < 31) {
+      return no('Build rural sites beyond the Cityfort streets');
+    }
+  }
+  if (isImperial(world, owner)) {
+    const why = districtProblem(world, owner, type, x, z, rot);
+    if (why) return no(why);
+  }
   if (district?.owner === owner && district.fortLayout === 'squareFort' && autoCity !== district.id) {
     if (squareManaged(type)) return no(SQUARE_BUILD_HINT);
     // Manually sited resource camps, forts and wonders cannot occupy the courtyard or moat.
@@ -229,11 +244,13 @@ export function checkPlacement(
     }
   } else if (type === 'town_hall') {
     for (const c of world.cities) {
-      if (Math.hypot(c.x - x, c.z - z) < CITY_MIN_SPACING) return no('Too close to another city');
+      if (Math.hypot(c.x - x, c.z - z) < townSpacing(world, owner, c.owner)) return no('Too close to another city');
+      const camp = c.migration?.arrival;
+      if (camp && Math.hypot(camp.x - x, camp.z - z) < townSpacing(world, owner, c.owner)) return no('Too close to a moving camp');
     }
     // A Town Hall still being built is a city to be: keep the same spacing from it.
     for (const b of world.buildings) {
-      if (b.type === 'town_hall' && b.state === 'site' && Math.hypot(b.x - x, b.z - z) < CITY_MIN_SPACING) {
+      if (b.type === 'town_hall' && b.state === 'site' && Math.hypot(b.x - x, b.z - z) < townSpacing(world, owner, b.owner)) {
         return no('Too close to another city');
       }
     }
@@ -283,7 +300,7 @@ export function checkPlacement(
 
   // Play-test round 16 (tight cities): terraced slopes, trees cut, closer to other buildings (site.ts).
   const why =
-    groundProblem(world, x, z, hw, hd, rot, def.solid, false, true) ||
+    groundProblem(world, x, z, hw, hd, rot, def.solid, false, true, world.players[owner]?.nation==='inca') ||
     depositProblem(map, x, z, hw, hd, rot, null) ||
     rareProblem(map, x, z, hw, hd, rot) ||
     buildingProblem(world, type, x, z, hw, hd, rot, -1, true);

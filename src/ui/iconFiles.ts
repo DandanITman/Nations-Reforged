@@ -51,7 +51,11 @@ function shareArt(category: string, id: string, source: string): void {
 }
 for (const u of UNIT_TYPES) if (u.artId) {
   shareArt('units', u.id, u.artId);
-  if (u.special === 'hero') shareArt('cries', u.id, u.artId);
+  if (u.special === 'hero') {
+    const portrait = byKey.get('units/' + u.id);
+    if (portrait && !byKey.has('cries/' + u.id)) byKey.set('cries/' + u.id, portrait);
+    shareArt('cries', u.id, u.artId);
+  }
 }
 for (const w of WONDERS) if (w.artId) shareArt('wonders', w.id, w.artId);
 

@@ -1,3 +1,4 @@
+import { GARDEN_WIDTH } from '../../data/districts';
 // Auto Farms slots (GDD 6.2, docs/TECH.md sections 22 and 32): rows of touching 14 by 14 m fields around
 // the Town Hall, aligned to its axis, at most 60 m out, on open gentle ground clear of everything else
 // (rare resource sites too, TECH 31). The row pattern comes from layoutFields (fieldLayout.ts).
@@ -12,6 +13,7 @@ import { fieldRise, FIELD_HALF, layoutFields, layoutSeed, type FieldPick } from 
 import { footX, footZ, rectsOverlap } from './geometry';
 import { BUILD_CLEARANCE, buildingProblem, depositProblem, groundProblem, rareProblem } from './site';
 import { cityRadiusOf } from './territory';
+import { CITYFORT_FIELD, isRus } from './urban';
 
 /** Deposits keep this much clear ground around them from fields. */
 const FARM_DEPOSIT_CLEARANCE = 2;
@@ -24,7 +26,8 @@ export const FARM_SNAP = 2;
  * placed (site.ts cutTreesUnder).
  */
 export function fieldProblem(world: World, city: City, x: number, z: number, rot: number, wild = false): string {
-  const h = FIELD_HALF;
+  if (isRus(world, city.owner) && Math.hypot(x - city.x, z - city.z) < CITYFORT_FIELD) return 'Place farms beyond the Cityfort';
+  const h = world.players[city.owner]?.nation==='haudenosaunee' ? GARDEN_WIDTH / 2 : FIELD_HALF;
   // Inside the city's own reach, and never on another player's ground.
   const r = cityRadiusOf(city);
   for (let k = 0; k < 4; k++) {
@@ -37,7 +40,7 @@ export function fieldProblem(world: World, city: City, x: number, z: number, rot
     if (o !== -1 && o !== city.owner) return 'In enemy territory';
   }
   return (
-    groundProblem(world, x, z, h, h, rot, false, true, wild) ||
+    groundProblem(world, x, z, h, h, rot, false, true, wild, world.players[city.owner]?.nation==='inca') ||
     depositProblem(world.map, x, z, h, h, rot, null, FARM_DEPOSIT_CLEARANCE) ||
     rareProblem(world.map, x, z, h, h, rot) ||
     buildingProblem(world, 'farm', x, z, h, h, rot)
@@ -54,7 +57,8 @@ const slotTaken = (world: World, s: FarmSlot): boolean => s.building !== -1 && w
  * and come first; the rest are planned again around them.
  */
 export function planFarmSlots(world: World, city: City, keep: (s: FarmSlot) => boolean = (s) => slotTaken(world, s)): FarmSlot[] {
-  const want = FARMS_PER_LEVEL[FARMS_PER_LEVEL.length - 1]!;
+  const gardens = world.players[city.owner]?.nation==='haudenosaunee';
+  const want = gardens ? Math.min(3,1+Math.floor((city.level-1)/2)) : FARMS_PER_LEVEL[FARMS_PER_LEVEL.length - 1]!;
   const th = world.getBuilding(city.townHall);
   const ox = th !== undefined ? th.x : city.x;
   const oz = th !== undefined ? th.z : city.z;
@@ -68,6 +72,18 @@ export function planFarmSlots(world: World, city: City, keep: (s: FarmSlot) => b
     const dz = slot.z - oz;
     return { lx: dx * c - dz * s, lz: dx * s + dz * c };
   });
+  if (gardens) {
+    const result = keptSlots.slice();
+    const half = GARDEN_WIDTH / 2;
+    for (const wild of [false,true]) for (const r of [28,40,51,62,76,90]) {
+      for (let j=0;j<20 && result.length<want;j++) {
+        const x=ox+r*Math.cos(j*Math.PI/10+rot), z=oz+r*Math.sin(j*Math.PI/10+rot);
+        if (result.some(p=>rectsOverlap(x,z,half,half,rot,p.x,p.z,half,half,p.rot))) continue;
+        if (!fieldProblem(world,city,x,z,rot,wild)) result.push({x,z,rot,building:-1});
+      }
+    }
+    return result;
+  }
   const seed = layoutSeed(world.map.seed, ox, oz);
   const rise = (lx: number, lz: number): number => fieldRise(world.map, ox, oz, rot, lx, lz);
   let picks = layoutFields(seed, want, kept, (lx, lz) => fieldProblem(world, city, footX(ox, rot, lx, lz), footZ(oz, rot, lx, lz), rot) === '', rise);
@@ -94,10 +110,11 @@ export function refitFarmSlots(world: World, city: City, drop: (s: FarmSlot) => 
 }
 
 /** True when a free slot lies under building `b` or within BUILD_CLEARANCE of it (farms may touch). */
-function slotUnder(world: World, s: FarmSlot, b: Building): boolean {
+function slotUnder(world: World, city: City, s: FarmSlot, b: Building): boolean {
   if (slotTaken(world, s)) return false;
   const gap = b.type === 'farm' ? 0 : BUILD_CLEARANCE;
-  return rectsOverlap(s.x, s.z, FIELD_HALF, FIELD_HALF, s.rot, b.x, b.z, b.w * 0.5, b.d * 0.5, b.rot, gap);
+  const half = world.players[city.owner]?.nation === 'haudenosaunee' ? GARDEN_WIDTH / 2 : FIELD_HALF;
+  return rectsOverlap(s.x, s.z, half, half, s.rot, b.x, b.z, b.w * 0.5, b.d * 0.5, b.rot, gap);
 }
 
 /**
@@ -110,7 +127,7 @@ export function clearFieldsUnder(world: World, b: Building): void {
   if (kind === 'piece' || kind === 'earthwork') return;
   for (const city of world.cities) {
     if (city.ruined) continue;
-    refitFarmSlots(world, city, (s) => slotUnder(world, s, b));
+    refitFarmSlots(world, city, (s) => slotUnder(world, city, s, b));
   }
 }
 
@@ -213,6 +230,6 @@ export function claimFarmSlot(world: World, site: FarmSite, b: Building): void {
   slot.rot = b.rot;
   for (const city of world.cities) {
     if (city.ruined) continue;
-    refitFarmSlots(world, city, (s) => slotUnder(world, s, b));
+    refitFarmSlots(world, city, (s) => slotUnder(world, city, s, b));
   }
 }

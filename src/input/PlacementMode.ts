@@ -14,6 +14,7 @@ import { SQUARE_BUILD_HINT } from '../sim/cities/placement';
 import type { Command, FarmSlot, Squad } from '../sim/types';
 import type { World } from '../sim/World';
 import { WorkerBadge } from '../ui/WorkerBadge';
+import { WallSurveyMode } from './WallSurveyMode';
 import { CursorNote } from '../ui/CursorNote';
 import type { PausedProduction } from '../ui/pausedProduction';
 import { needsAgeText, shortfallText } from '../ui/econText';
@@ -102,6 +103,7 @@ export class PlacementMode {
   private type: BuildingTypeId | null = null;
   /** The wonder placed with a 'wonder', else null. */
   private wonder: WonderDef | null = null;
+  private wall: WallSurveyMode | null = null;
   /** Farms placed since placement began (they share out the citizens). */
   private farmRun = 0;
   private facing = GRID_FACING;
@@ -171,6 +173,12 @@ export class PlacementMode {
     this.snapAt = -Infinity;
     this.type = type;
     this.wonder = type === 'wonder' ? (getWonder(variant ?? '') ?? null) : null;
+    this.wall?.end();
+    this.wall = null;
+    if (this.wonder?.bonus === 'greatWall') {
+      this.hideGhost();
+      this.wall = new WallSurveyMode(this.deps, this.note);
+    }
     this.hasPoint = false;
     this.checkedX = Number.NaN;
     this.deps.camera.lockKeyRotate(true);
@@ -180,6 +188,8 @@ export class PlacementMode {
     if (this.type === null) return;
     this.type = null;
     this.wonder = null;
+    this.wall?.end();
+    this.wall = null;
     this.farmRun = 0;
     this.facing = GRID_FACING;
     this.hasPoint = false;
@@ -193,6 +203,7 @@ export class PlacementMode {
   /** Q (+1) and E (-1): turn the ghost 15 degrees. */
   rotate(steps: number): void {
     if (this.type === null) return;
+    if (this.wall) return this.wall.undo();
     this.facing = rotateSteps(this.facing, steps);
     this.snapped = false;
     this.snapAt = -Infinity;
@@ -205,6 +216,7 @@ export class PlacementMode {
    */
   update(dt: number, hit: { x: number; z: number } | null, clientX: number, clientY: number): void {
     if (this.type === null) return;
+    if (this.wall) return this.wall.update(dt, hit, clientX, clientY);
     this.clock += dt;
     this.sinceCheck += dt;
     if (!hit) {
@@ -243,6 +255,7 @@ export class PlacementMode {
    * per field, so they never queue.
    */
   place(queue = false): boolean {
+    if (this.wall) return this.wall.place(queue);
     const type = this.type;
     if (type === null || !this.hasPoint || !this.valid) return false;
     const ids = this.citizens();
@@ -346,7 +359,7 @@ export class PlacementMode {
     if (ps.age < def.minAge) return needsAgeText(def.minAge);
     if (type === 'town_hall') {
       if (cityCount(world, player) >= ps.cityLimit) return `City limit reached (${ps.cityLimit})`;
-      if (nearHallSite(world, this.x, this.z)) return 'Too close to another city';
+      if (nearHallSite(world, this.x, this.z, player)) return 'Too close to another city';
     }
     const short = shortfallText(buildCost(world, player, type), ps.resources);
     if (short !== '') return short;

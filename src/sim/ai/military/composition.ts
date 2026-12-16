@@ -6,6 +6,7 @@
 // first; lines the player cannot train yet are left out.
 
 import { getUnitType, type UnitLine } from '../../../data/units';
+import { isSimpleRoster, trainingLines } from '../../../data/roster';
 import type { Mil } from './ctx';
 import { ALL_LINES, canBreach, wealthTight } from './forces';
 
@@ -36,6 +37,9 @@ const WEALTH_SAVE = 0.35;
 /** Most siege squads (alive and queued) wanted at once. */
 const SIEGE_MAX = 4;
 
+/** The compact rosters retain bows and infantry throughout the later ages. */
+const SIMPLE_RECIPE: Recipe = { spear: 0.28, shock: 0.32, archers: 0.30, siege: 0.10 };
+
 const weight = new Float64Array(ALL_LINES.length);
 const score = new Float64Array(ALL_LINES.length);
 const order: number[] = [];
@@ -44,7 +48,8 @@ const order: number[] = [];
 function desired(m: Mil, targetWalled: boolean, targetCapital: boolean): boolean {
   const world = m.world;
   const ps = world.player(m.me);
-  const recipe = RECIPE[Math.min(RECIPE.length - 1, Math.max(1, ps.age))]!;
+  const available = isSimpleRoster(m.nation) ? trainingLines(m.nation, 'barracks') : null;
+  const recipe = available ? SIMPLE_RECIPE : RECIPE[Math.min(RECIPE.length - 1, Math.max(1, ps.age))]!;
   const style = STYLE[m.personality.style];
   const seen = m.seen.lines;
   const total = seen.spear + seen.shock + seen.archers + seen.gunpowder + seen.lightCav + seen.heavyCav;
@@ -61,7 +66,7 @@ function desired(m: Mil, targetWalled: boolean, targetCapital: boolean): boolean
     const line = ALL_LINES[i]!;
     weight[i] = 0;
     const id = ps.lineUnit[line];
-    if (line === 'support' || id === undefined) continue;
+    if (line === 'support' || id === undefined || (available && !available.includes(line))) continue;
     let w = recipe[line] ?? 0;
     if (w <= 0) {
       // A line the recipe has no row for yet (Briton chariots in the Ancient age) still gets a little.

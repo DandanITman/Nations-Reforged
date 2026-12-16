@@ -1,3 +1,6 @@
+import { districtName } from '../data/districts';
+import { districtProjects } from './districtProjects';
+import { functionMark } from './functionMark';
 // Building panel (docs/TECH.md sections 22.5 and 23.4): what the selected building does. Train buttons (cost,
 // time, hotkey; right click toggles repeat; extra units such as rams after the line units), the queue with
 // progress (click to cancel), research (tracks, upgrades) and its queue at a library, the age-up at a Town Hall, and priest techs at a
@@ -33,7 +36,7 @@ import { CAPTURE, DITCH, STRUCTURE_FIRE } from '../data/forts';
 import { TRADE_GOODS, type TradeGood } from '../data/market';
 import type { NationId } from '../data/nations';
 import { RESOURCE_NAMES, type Cost } from '../data/resources';
-import { unitForAge } from '../data/roster';
+import { isSimpleRoster, trainingLines, unitForAge } from '../data/roster';
 import { GATHER_LINE_NAMES, GATHER_UPGRADES, getTech, isGatherSite, LIBRARY_UPGRADES, siteTechs, type GatherSite, type TechDef } from '../data/techs';
 import { FORGE_NAMES } from '../data/forge';
 import { NATIONS } from '../data/nations';
@@ -57,9 +60,14 @@ import { hallInfo, lockClock, newHallInfo } from '../sim/capture/hall';
 import { structureShots, townHallArrows } from '../sim/combat/structureFire';
 import { shelterCapacity } from '../sim/fieldworks/shelter';
 import { borderWallOffer, ditchOffer, hasUpgrades, moatOffer, rearmOffer, upgradeOffers, upgradeProblem, upgradesFor } from '../sim/forts';
+import { greatWallOf, repairGreatWallOffer, type WallProject } from '../sim/forts/greatWall';
+import { activeOffice, examProblem, EXAM_COST, EXAM_INTERVAL, OFFICES, type Office } from '../sim/economy/examinations';
 import { castleHas, castleIcon, castleJob, castleKey, castleTitle } from './castleText';
 import { campBare, countJobs, lineOfResearch, lineResearchId, lineUpgradeFor, marketPrice, queuedAt, researchItems, researchOffer, researchProblem, scholarsInside } from '../sim/economy';
 import { econOf } from '../sim/economy/state';
+import { CHARTER_COST, CHARTERS, CITY_TIERS, cityBuildMenu, isRus, tierCost, tierEffect } from '../sim/cities/urban';
+import { SICH_COST, sichProblem } from '../sim/economy/urban';
+import { improveProblem } from '../sim/economy/urban';
 import { needsBuilders } from '../sim/economy/work';
 import { campArmy } from '../sim/camps/state';
 import { RESEARCH_QUEUE_MAX, TRAIN_QUEUE_MAX } from '../sim/economy/tuning';
@@ -112,6 +120,8 @@ import { iconOr } from './iconFiles';
 import { BUILD_ICON } from './commandIcons';
 import { BELL_ICON, CANCEL_ICON, CAPTURE_ICON, chevronsIcon, LOOP_ICON, REBUILD_ICON, resourceIcon, TRAP_ICON, WORKER_ICON } from './icons';
 import { MARKET_SHIFT_LOTS, marketReason, marketTitle } from './marketText';
+import { tradeDirectory } from './objectives/FreeCities';
+import { campPanel } from './CampPanel';
 import { ActionSet, bar, countBadge, panelButton, smallButton, svgSpan, type Action } from './panelKit';
 import { buildSignatureSection, type SignatureSection } from './signaturePanel';
 import { buildingDeleteButton, DELETE_KEY, type BuildingDelete } from './deleteButton';
@@ -480,6 +490,9 @@ export class BuildingPanel {
   private castle: { fill: HTMLDivElement; text: HTMLSpanElement } | null = null;
   private readonly border: BorderRow[] = [];
   private readonly market: MarketRow[] = [];
+  private patchDistrict: (() => void) | null = null;
+  private patchTradeDirectory: (() => void) | null = null;
+  private patchCamp: (() => void) | null = null;
   private borderAt = -Infinity;
   private shownProgress = -1;
   private shownIntegrity = -1;
@@ -570,23 +583,88 @@ export class BuildingPanel {
     this.body.append(box);
   }
 
+  private buildExaminations(hall: Building): void {
+    const { world, humanPlayer, issue } = this.deps;
+    const box = el('div', 'rw-bsection');
+    const row = el('div', 'rw-prow');
+    const post = world.getCity(hall.city)?.prefect;
+    const current = activeOffice(world, hall);
+    const status = post ? OFFICES[post.office].name + (current ? ' · ' + OFFICES[current].effect : ' · Needs a staffed hall')
+      : 'Assign a scholar to appoint one city prefect.';
+    box.append(sectionHead('Examination · ' + costText(EXAM_COST)), el('div', 'rw-binfo-hint', status));
+    for (const office of Object.keys(OFFICES) as Office[]) {
+      const { name, effect, icon } = OFFICES[office];
+      const tile = ptile('rw-rbtn rw-defbtn', BUILDING_ICONS[icon], name, '');
+      tile.root.setAttribute('aria-label', 'Appoint ' + name);
+      tile.root.setAttribute('aria-pressed', String(post?.office === office));
+      this.actions.add(tile.root,
+        `${name} · ${costText(EXAM_COST)}\n${effect}\nKeep a scholar assigned. Replace the prefect after ${EXAM_INTERVAL}s.`,
+        () => examProblem(world, humanPlayer, hall, office),
+        () => issue({ kind: 'examination', player: humanPlayer, building: hall.id, office }));
+      row.append(tile.root);
+    }
+    box.append(row);
+    this.body.append(box);
+  }
+
+  private buildGreatWall(project: WallProject): void {
+    const { world, humanPlayer, issue } = this.deps;
+    const box = el('div', 'rw-bsection');
+    const next = project.sections[project.next];
+    const status = project.wait || (project.paused && next ? 'Funding paused' : next ? 'Next · ' + costText(next.cost) :
+      project.current.length ? 'Finishing construction' : 'Patrols move at 2× speed');
+    box.append(sectionHead(`Great Wall · ${project.next} / ${project.sections.length} funded`), el('div', 'rw-binfo-hint', status));
+    const row = el('div', 'rw-prow');
+    const policy = (mode: Extract<Command, {kind: 'greatWallPolicy'}>['policy'], label: string, help: string) => {
+      const button = panelButton('rw-sbtn-sm rw-wall-policy', label);
+      button.setAttribute('aria-label', label);
+      if (mode === project.response) {
+        button.setAttribute('aria-pressed', 'true');
+        button.textContent = '✓ ' + label;
+      }
+      this.actions.add(button, help, () => '', () => issue({ kind: 'greatWallPolicy', player: humanPlayer, policy: mode }));
+      row.append(button);
+    };
+    if (next) policy('fund', project.paused ? 'Resume' : 'Pause', 'Pause or resume payments for upcoming sections. Paid sections finish automatically.');
+    const repair = repairGreatWallOffer(world, project);
+    if (repair.broken.length) policy('rebuild', 'Rebuild', 'Restore the breached sections for ' + costText(repair.cost));
+    policy('hold', 'Hold', 'Keep all wall squads where they are when beacons light.');
+    policy('local', 'Local', 'Send nearby idle wall squads toward a beacon at double speed.');
+    policy('all', 'All', 'Call idle squads from anywhere along the connected wall at double speed.');
+    box.append(row);
+    this.body.append(box);
+  }
+
   private structureKey(b: Building): string {
     const { world } = this.deps;
     const ps = world.player(this.deps.humanPlayer);
     const def = BUILDINGS[b.type];
     let key = `${b.id}|${b.state}|${b.owner}|${ps.age}|${ps.techs.length}|${b.research ? b.research.id : '-'}`;
+    if (b.floor) key += '|floor' + b.floor;
+    if (b.type === 'university' && this.nation() === 'chinese') {
+      const post = world.getCity(b.city)?.prefect;
+      key += '|Exam' + post?.office + post?.hall + activeOffice(world, b);
+    }
+    if (b.sich) key += '|sich';
     for (const q of b.researchQueue) key += `,${q.id}`;
-    for (const line of def.trainsLines) key += `|${ps.lineUnit[line] ?? '-'}`;
+    for (const line of trainingLines(this.nation(), def.id)) key += `|${ps.lineUnit[line] ?? '-'}`;
     if (b.type === 'town_hall') {
       const city = world.getCity(b.city);
       key += `|L${city?.level ?? 0}|${city?.ruined ? 'R' : ''}|B${city?.radius ?? 0}`;
       if (city?.fortLayout === 'squareFort') key += '|Square';
+      if (city?.charter) key += '|charter' + city.charter;
+      if (city?.noCurtain) key += '|noCurtain';
+      if (city?.curtain) key += '|curtain';
       // The capture bar moves to and from the city-state's objective card as that card opens and closes.
       if (captureOnObjectiveCard(world, this.deps.selection.objective, b)) key += '|O';
     }
     const bridge = this.bridgeFor(b);
     if (bridge) key += '|D' + bridge.id + bridge.state + bridge.drawbridge!.raised;
     if (b.fort !== null) key += `|E${b.fort.era}`;
+    if (b.fort?.greatWall !== undefined) {
+      const p = greatWallOf(world, b.owner);
+      if (p) key += `|GW${p.next}|${p.paused}|${p.response}|${p.wait}|${p.current.length > 0}|${repairGreatWallOffer(world, p).broken.length}`;
+    }
     if (hasUpgrades(b)) key += `|C${castleKey(world, b)}`;
     if (b.type === 'gate' || b.type === 'tower') key += `|T${trapsOn(world, b.id, this.trapScratch).length}`;
     if (def.kind === 'fort') {
@@ -631,6 +709,9 @@ export class BuildingPanel {
     this.castle = null;
     this.border.length = 0;
     this.market.length = 0;
+    this.patchTradeDirectory = null;
+    this.patchDistrict = null;
+    this.patchCamp = null;
     this.borderAt = -Infinity;
     this.shownProgress = -1;
     this.shownIntegrity = -1;
@@ -649,6 +730,10 @@ export class BuildingPanel {
     this.root.style.setProperty('--rw-player', cssColor(playerColor(world.players, b.owner)));
     this.root.classList.toggle('rw-enemy', !own);
     this.buildInfo(b, def, own);
+    if (own && b.fort?.greatWall !== undefined) {
+      const project = greatWallOf(world, humanPlayer);
+      if (project) this.buildGreatWall(project);
+    }
 
     if (own && b.state === 'site') {
       this.buildSite(b);
@@ -658,10 +743,11 @@ export class BuildingPanel {
       const bridge = this.bridgeFor(b);
       if (bridge) this.buildBridgeControl(bridge);
       if (def.trainsLines.length > 0 || def.trainsRoles.length > 0) this.buildTraining(b, def, ps, nation);
+      if (b.type === 'university' && nation === 'chinese') this.buildExaminations(b);
       if (def.research) this.buildResearch(b, ps);
       // Play-test round 10: the next age is researched at the Town Hall (its tile after the citizens).
       const age = b.type === 'town_hall' ? this.buildAgeUp(b, ps) : null;
-      if (def.trainsLines.length > 0 && b.type !== 'siege_camp') this.buildUpgrades(b, def, ps, nation);
+      if (!isSimpleRoster(nation) && def.trainsLines.length > 0 && b.type !== 'siege_camp') this.buildUpgrades(b, def, ps, nation);
       if (b.type === 'town_hall') {
         this.buildAutoFarms(b);
         const city = world.getCity(b.city);
@@ -678,6 +764,11 @@ export class BuildingPanel {
       if (def.kind === 'fort') this.buildBorderWalls(b);
       if (hasUpgrades(b)) this.buildCastle(b);
       if (b.type === 'market') this.buildMarket(b);
+      if (nation === 'byzantines') this.buildImperial(b);
+      if (nation === 'kievan_rus' && b.type === 'stable' && !b.sich) this.buildSich(b);
+      if (b.type === 'market') this.patchTradeDirectory = tradeDirectory(this.body, this.deps);
+      if (nation === 'mongols') this.patchCamp = campPanel(this.body, world, b, this.actions, this.deps.issue);
+      this.patchDistrict = districtProjects(this.body,this.deps,b);
       this.sigPower = buildSignatureSection(world, b, humanPlayer, this.actions, this.deps.issue);
       if (this.sigPower) {
         this.body.append(this.sigPower.root);
@@ -690,7 +781,7 @@ export class BuildingPanel {
     }
     // Play-test round 11: Delete sits in the header and takes the Delete key (after every letter key is given out).
     const head = this.info.firstElementChild as HTMLElement | null;
-    if (own && head !== null && (b.state === 'done' || b.state === 'site')) {
+    if (own && head !== null && b.fort?.greatWall === undefined && (b.state === 'done' || b.state === 'site')) {
       const { issue, selection } = this.deps;
       this.del = buildingDeleteButton(world, humanPlayer, b, structureName(b, this.nation()), head, this.actions, issue, () => selection.clear());
       this.hotkeys.set(DELETE_KEY, this.del.key);
@@ -729,7 +820,7 @@ export class BuildingPanel {
     this.info.append(head);
 
     if (b.state === 'razed') {
-      this.info.append(el('div', 'rw-binfo-hint', razedHint(b, own)));
+      this.info.append(el('div', 'rw-binfo-hint', own && b.fort?.greatWall !== undefined ? 'Use Rebuild on a Great Wall section.' : razedHint(b, own)));
       // A razed Town Hall's city can still be captured: show its state.
       if (b.type === 'town_hall' && city && !city.ruined) this.buildCaptureRows(b, city, own);
       return;
@@ -785,7 +876,9 @@ export class BuildingPanel {
       r.append(el('span', 'rw-binfo-key', 'Sheltered'), this.shelterText);
       this.info.append(r);
     }
-    const hint = b.type === 'wonder' ? wonderHint(b.variant) : STRUCTURE_HINT[b.type];
+    const hint = b.fort?.greatWall !== undefined && b.type === 'wall'
+      ? 'Right-click to post melee or ranged infantry. Right-click another section to march at 2× speed.'
+      : b.type === 'wonder' ? wonderHint(b.variant) : STRUCTURE_HINT[b.type];
     if (hint !== undefined) this.info.append(el('div', 'rw-binfo-hint', hint));
   }
 
@@ -887,6 +980,11 @@ export class BuildingPanel {
     const plus = workerButton('+', 'workerAdd', 'Send the nearest idle citizen to build');
     row.append(this.workersText, plus);
     this.actions.add(plus, 'Send the nearest idle citizen to build', () => this.addWorkerReason(), () => this.addWorker());
+    if (b.fort?.greatWall !== undefined) {
+      box.append(row);
+      this.body.append(box);
+      return;
+    }
     const name = structureName(b, this.nation());
     const cancel = ptile('rw-ibtn-sm rw-danger rw-cancel-site', iconOr('commands', 'cancel', CANCEL_ICON), 'Cancel', '');
     const action = this.actions.add(
@@ -931,6 +1029,11 @@ export class BuildingPanel {
       const code = entry.unlock === 0 ? this.nextKey() : '';
       const spec = unitTileSpec(entry, code);
       const tile = ptile(`${entry.extra ? 'rw-tbtn rw-tbtn-extra' : 'rw-tbtn'} ${tileClass(spec)}`, unitImg(color, type), type.name, code);
+      if (type.role === 'merchant') {
+        const mark = el('span', 'rw-merchant-corner');
+        mark.innerHTML = functionMark('merchant');
+        tile.root.append(mark);
+      }
       const btn = tile.root;
       tile.name.className = 'rw-tbtn-name rw-sr';
       const { count } = dressTile(btn, spec);
@@ -942,7 +1045,7 @@ export class BuildingPanel {
       const typeId = type.id;
       const unlock = entry.unlock;
       const seconds = trainTime(this.deps.world, b.owner, type) * buildingTrainMul(b, type);
-      const title = trainTip(type, ps, spec.age, SHIFT_COUNT, seconds, unitCost(this.deps.world, b.owner, type));
+      const title = trainTip(type, ps, spec.age, SHIFT_COUNT, seconds, unitCost(this.deps.world, b.owner, type, b));
       const action = this.actions.add(
         btn,
         title,
@@ -1020,7 +1123,7 @@ export class BuildingPanel {
     if (own.length === 0) return;
     const grid = this.prodArea().grid;
     const icon = BUILDING_ICONS[b.type];
-    const site = b.type === 'forge' ? FORGE_NAMES[nation] : BUILDINGS[b.type].name;
+    const site = districtName(nation, b.type) ?? (b.type === 'forge' ? FORGE_NAMES[nation] : BUILDINGS[b.type].name);
     const head = el('div', 'bp-crest-row');
     const crest = el('span', 'bp-crest');
     crest.innerHTML = iconOr('nations', nation, icon);
@@ -1197,17 +1300,77 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     if (!def.research) this.buildResearchQueue(b, ps);
   }
 
+  private buildSich(b: Building): void {
+    const { world, humanPlayer, issue } = this.deps;
+    const box = el('div', 'rw-bsection rw-district');
+    const button = el('button', 'rw-district-btn', 'Cossack Sich');
+    button.type = 'button';
+    this.actions.add(button, 'Fortify the stable for +350 integrity and unlock Cossack cavalry. ' + costText(SICH_COST),
+      () => sichProblem(world, humanPlayer, b),
+      () => issue({ kind: 'improveDistrict', player: humanPlayer, building: b.id, sich: true }));
+    box.append(sectionHead('Frontier upgrade'), button, el('span', 'rw-binfo-hint', 'Age IV · Trains Cossacks'));
+    this.body.append(box);
+  }
+
+  /** Imperial districts keep ordinary building roles and develop in place. */
+  private buildImperial(b: Building): void {
+    const { world, humanPlayer, issue } = this.deps;
+    const city = world.getCity(b.city);
+    if (!city || city.ruined) return;
+    const box = el('div', 'rw-bsection rw-district');
+    if (b.type === 'town_hall') {
+      box.append(sectionHead('District charter'));
+      if (city.charter) {
+        const [name, effect] = CHARTERS[city.charter];
+        box.append(el('strong', '', name), el('span', 'rw-binfo-hint', effect));
+      } else {
+        const select = el('select', 'rw-district-select');
+        select.ariaLabel = 'Choose district specialty';
+        for (const [key, [name, effect]] of Object.entries(CHARTERS)) {
+          const option = el('option', '', name);
+          option.value = key;
+          option.title = effect;
+          select.append(option);
+        }
+        const chosen = () => select.value as keyof typeof CHARTERS;
+        const hint = el('span', 'rw-binfo-hint', CHARTERS[chosen()][1]);
+        select.onchange = () => setText(hint, CHARTERS[chosen()][1]);
+        const button = el('button', 'rw-district-btn', 'Adopt charter');
+        button.type = 'button';
+        this.actions.add(button, 'Choose this specialty permanently for this district. ' + costText(CHARTER_COST),
+          () => improveProblem(world, humanPlayer, b, chosen()), () => issue({kind:'improveDistrict', player:humanPlayer, building:b.id, charter:chosen()}));
+        box.append(select, hint, button);
+      }
+    } else {
+      const tiers = CITY_TIERS[b.type];
+      if (!tiers) return;
+      box.append(sectionHead('Building level ' + ((b.floor ?? 0) + 1)));
+      if (b.floor !== 2) {
+        const name = tiers[b.floor ?? 0]!;
+        const button = el('button', 'rw-district-btn', 'Upgrade to ' + name);
+        button.type = 'button';
+        this.actions.add(button, tierEffect(b.type) + ' and +20% integrity. ' + costText(tierCost(b)),
+          () => improveProblem(world, humanPlayer, b), () => issue({kind:'improveDistrict', player:humanPlayer, building:b.id}));
+        box.append(button);
+      }
+      box.append(el('span', 'rw-binfo-hint', tierEffect(b.type) + ' per upgrade'));
+    }
+    this.body.append(box);
+  }
+
   /** Town Hall: Auto Farms, one farm per click on the city's next best free slot, and the bell. */
   private buildAutoFarms(b: Building): void {
     const box = el('div', 'rw-bsection');
     box.append(sectionHead('City'));
     const row = el('div', 'rw-prow');
     const city = this.deps.world.getCity(b.city);
-    if (city?.fortLayout === 'squareFort' && !city.ruined) {
+    if (city && cityBuildMenu(this.deps.world, city) && !city.ruined) {
       const ui = this.deps.selection.ui;
       const build = ptile('rw-rbtn rw-city-build', BUILD_ICON, 'Build', 'KeyB');
       build.root.ariaLabel = 'Build';
-      this.actions.add(build.root, 'Build in this city. Citizens place civic buildings inside the fort and homes, farms and military buildings beyond the moat.',
+      this.actions.add(build.root, isRus(this.deps.world, b.owner)
+        ? 'Choose a building. City crews place it and expand the Cityfort walls. Rural buildings need citizens.'
+        : 'Build in this city. Citizens place civic buildings inside the fort and homes, farms and military buildings beyond the moat.',
         () => '', () => ui.setBuildMenu(!ui.buildMenu, b.city));
       row.append(build.root);
     }
@@ -1228,6 +1391,9 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     this.farm = { action, badge };
     row.append(tile.root);
     if (city && !city.ruined) row.append(this.buildBell(b, city));
+    if (city?.noCurtain || city?.curtain) {
+      box.append(el('span', 'rw-binfo-hint', city.curtain ? 'Expanding walls' : 'Walls need clear ground'));
+    }
     box.append(row);
     this.body.append(box);
   }
@@ -1594,8 +1760,9 @@ ${costText(cost)}, ${formatDuration(time)}.`,
       const n = countJobs(world, b, slots > 0 ? 'gather' : 'build');
       if (this.siteStatus) {
         const { row, label } = this.siteStatus;
-        row.classList.toggle('rw-warnrow', n === 0);
-        if (n === 0) setText(label, 'Needs builders');
+        row.classList.toggle('rw-warnrow', n === 0 && b.fort?.greatWall === undefined);
+        if (b.fort?.greatWall !== undefined) setText(label, 'Imperial crew');
+        else if (n === 0) setText(label, 'Needs builders');
         else if (b.progress === 0) setText(label, n === 1 ? 'Builder on the way' : 'Builders on the way');
         else setText(label, 'Under construction');
       }
@@ -1683,6 +1850,9 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     if (this.castle) this.patchCastle(b);
     if (this.border.length > 0) this.patchBorder(b);
     if (this.market.length > 0) this.patchMarket();
+    this.patchTradeDirectory?.();
+    this.patchDistrict?.();
+    this.patchCamp?.();
     for (const row of this.hostTraps) {
       setText(row.state, trapStateText(row.trap));
       setText(row.charges, chargesText(row.trap));

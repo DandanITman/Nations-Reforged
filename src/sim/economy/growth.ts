@@ -4,6 +4,7 @@
 // regions and names come from sim/cities.
 
 import { BUILDINGS, FARMS_PER_LEVEL, FIRST_HALL_FREE } from '../../data/buildings';
+import { isImperial, isRus } from '../cities/urban';
 import type { Cost } from '../../data/resources';
 import type { NationId } from '../../data/nations';
 import { cityLevelFor, nextCityName, planFarmSlots, regionAt } from '../cities';
@@ -39,6 +40,8 @@ export function foundCity(world: World, st: EconState, th: Building, quiet = fal
   };
   world.addCity(city);
   th.city = city.id;
+  if (isImperial(world, owner) && city.capital) th.palace = true;
+  if (isRus(world, owner) && !neutral) city.survey = true;
   if (city.capital) ps.capital = city.id;
   // Only Town Halls the player finished count (not cities laid out at the start, not captures).
   else if (!neutral && !quiet) ps.citiesFounded++;
@@ -91,7 +94,7 @@ function setLevel(world: World, city: City, level: number): void {
  * `quiet`, for cities laid out at the start). Ruins keep theirs.
  */
 export function updateCityLevel(world: World, city: City, quiet = false): void {
-  if (city.ruined) return;
+  if (city.ruined || city.migration) return;
   const level = clampLevel(cityLevelFor(world, city));
   if (level === city.level) return;
   setLevel(world, city, level);

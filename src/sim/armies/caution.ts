@@ -764,7 +764,7 @@ function skirmishLine(c: Ctx, s: Caution): void {
         }
       }
       if (best !== null) {
-        setStance(sq, roleOf(sq) === 'ranged' ? 'skirmish' : 'aggressive', true);
+        setStance(sq, 'aggressive');
         if (attackSquad(c.world, c.st, sq, best.id)) {
           shooting++;
           continue;
@@ -791,7 +791,7 @@ function skirmishShot(c: Ctx): number {
     const sq = c.squads[i]!;
     if (!shooter(sq)) continue;
     mine += strengthOf(sq, aliveOf(sq));
-    if (roleOf(sq) === 'ranged') range = Math.min(range, shotRange(sq, squadCombatOf(sq)));
+    range = Math.min(range, shotRange(sq, squadCombatOf(sq)));
   }
   if (mine <= 0 || range === Infinity) return 0;
   let theirs = 0;

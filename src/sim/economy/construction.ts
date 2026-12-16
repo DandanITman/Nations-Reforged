@@ -1,3 +1,4 @@
+import { GARDEN_WIDTH } from '../../data/districts';
 // Construction (docs/TECH.md sections 22.2 and 23.3): sites paid up front, built by citizens in
 // worker-seconds, solid footprints on the nav grid from the moment a site is placed, cancel with a
 // refund (all before work starts, half after), farms on farm slots, and what finishing a building
@@ -23,6 +24,7 @@ import { nationOf, rebuildTerritory, refreshPlayer, refund } from './players';
 import type { EconState } from './state';
 import { SITE_INTEGRITY, SITE_REFUND_STARTED } from './tuning';
 import { builderDone, endJob, needsBuilders } from './work';
+import { cityfortOrder, imperialEncloses, isImperial } from '../cities/urban';
 
 /** One-night castle (GDD 8.9): trees counted within this distance of a Japanese siege fort (m). */
 export const CASTLE_FOREST_RADIUS = STANDALONE.forestRadius;
@@ -116,6 +118,10 @@ export function placeBuilding(
     era: eraOfAge(world.player(owner).age),
     ...structureDefaults(type),
   };
+  if (type==='farm' && world.players[owner]?.nation==='haudenosaunee') {
+    b.w = b.d = GARDEN_WIDTH;
+    b.gardenSections = 1;
+  }
   if (wonder !== undefined) {
     b.variant = wonder.id;
     b.w = wonder.w;
@@ -145,6 +151,7 @@ export function finishBuilding(world: World, st: EconState, b: Building): void {
   const ps = world.player(b.owner);
   // Hits taken while it was a site stay (citizens repair them once it is done).
   const lost = b.state === 'site' ? siteDamage(b) : 0;
+  delete b.municipal;
   b.state = 'done';
   b.progress = buildTimeOf(b);
   b.integrity = lost > 0 ? Math.max(1, b.maxIntegrity - lost) : b.maxIntegrity;
@@ -160,6 +167,13 @@ export function finishBuilding(world: World, st: EconState, b: Building): void {
     if (city !== undefined) updateCityLevel(world, city);
   }
   if (b.type === 'market') st.routesDirty = true;
+  if (cityfortOrder(world, b.owner, b.type)) {
+    const city = world.getCity(b.city);
+    if (city) city.survey = true;
+  } else if (isImperial(world, b.owner) && imperialEncloses(b.type)) {
+    const palace = world.getCity(ps.capital);
+    if (palace?.owner === b.owner && palace.fortLayout) palace.survey = true;
+  }
   // A house raises its owner's population cap (play-test round 6).
   if (b.type === 'house') refreshPlayer(world, b.owner);
   // A border fort pushes its owner's territory out around it (GDD 8.7).

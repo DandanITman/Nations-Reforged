@@ -34,13 +34,10 @@ export type StanceMode = 'march' | 'hold' | 'square' | 'retreat';
 /** Stance of one squad for a task: holding squads do not chase off on their own; archers shoot what is in range. */
 export function stanceFor(sq: Squad, mode: StanceMode): void {
   const role = roleOf(sq);
-  // A retreat, a square and a hold (waiting out of reach, as at a siege) need their own stance; on the
-  // march the player's chosen stance wins (drive.ts setStance, play-test round 16b).
-  const hard = mode !== 'march';
-  if (mode === 'retreat') setStance(sq, 'defensive', true);
-  else if (mode === 'square') setStance(sq, 'standGround', true);
-  else if (role === 'ranged' || role === 'gun' || role === 'siege') setStance(sq, 'aggressive', hard);
-  else setStance(sq, 'defensive', hard);
+  if (mode === 'retreat') setStance(sq, 'defensive');
+  else if (mode === 'square') setStance(sq, 'standGround');
+  else if (role === 'ranged' || role === 'gun' || role === 'siege') setStance(sq, 'aggressive');
+  else setStance(sq, 'defensive');
 }
 
 /** Stances for a task for every commandable squad (or the given ones). */

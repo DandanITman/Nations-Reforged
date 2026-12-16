@@ -15,6 +15,7 @@ import { applyCommand, offerFor } from './commands';
 import { stepDam } from './dam';
 import { stepEffects } from './effects';
 import { stepEvents } from './events';
+import { stepFreeCities } from './freeCities';
 import { thinkGuards } from './guards';
 import { stepHold } from './hold';
 import { raiderSquad, thinkRaids } from './raiders';
@@ -51,6 +52,7 @@ export function stepObjectives(world: World, dt: number): void {
   stepRelics(world);
   stepTasks(world, st, dt);
   if (st.ready) {
+    if (tick % EFFECT_TICKS === EFFECT_PHASE) stepFreeCities(world, st);
     stepEvents(world, st, dt);
     st.holdAcc += dt;
     if (tick % HOLD_TICKS === 0) {

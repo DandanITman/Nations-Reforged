@@ -172,3 +172,8 @@ export const CITY_CORE = 40;
 
 /** The first Town Hall a player founds (after the capital) skips these parts of its cost. */
 export const FIRST_HALL_FREE: readonly Resource[] = ['wealth'];
+
+/** All worker panels and the simulation use the same upgraded capacity. */
+export function gatherLimit(b: {type: BuildingTypeId; gardenSections?: number}):number {
+  return b.gardenSections ? 2 * b.gardenSections : BUILDINGS[b.type].workers;
+}

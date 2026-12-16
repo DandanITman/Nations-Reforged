@@ -4,6 +4,9 @@
 // per SIGNAL_COOLDOWN seconds. The event's x and z are where the enemy was seen.
 
 import { STANDALONE, TOWER_WEAPONS } from '../../data/forts';
+import { answerBeacon } from '../combat/wallMen';
+import { greatWallOf } from './greatWall';
+import { intact } from './wallMarch';
 import type { Building } from '../types';
 import type { World } from '../World';
 import { hostileMasks, squadBounds } from './scan';
@@ -18,6 +21,7 @@ function membersSig(world: World): number {
   const all = world.buildings;
   for (let i = 0; i < all.length; i++) {
     const b = all[i]!;
+    if (b.fort?.greatWall !== undefined) h = Math.imul(h ^ (b.state === 'done' ? b.id + 1 : 0), 0x01000193);
     if (!isMember(b)) continue;
     h = Math.imul(h ^ b.id, 0x01000193);
     h = Math.imul(h ^ (b.owner + 1), 0x01000193);
@@ -47,6 +51,11 @@ function rebuild(world: World, st: FortState): void {
       const dx = a.x - b.x;
       const dz = a.z - b.z;
       if (dx * dx + dz * dz > link2) continue;
+      if (a.fort?.greatWall !== undefined || b.fort?.greatWall !== undefined) {
+        const wall = greatWallOf(world, a.owner);
+        const x = a.fort?.greatWall, y = b.fort?.greatWall;
+        if (x === undefined || y === undefined || !wall || !intact(world, wall.pieces, x, y, a.owner)) continue;
+      }
       const ra = find(i);
       const rb = find(j);
       // The root is always the lower index, so a chain's id is its lowest member id.
@@ -68,8 +77,24 @@ export function chainOfImpl(world: World, building: number): number {
 
 /** How far a member sees (m). */
 function sightOf(b: Building): number {
+  if (b.fort?.greatWall !== undefined) return STANDALONE.watchSight;
   if (b.type === 'watch_fort') return STANDALONE.watchSight;
   return TOWER_WEAPONS[b.fort?.weapon ?? 'arrows'].range;
+}
+
+/** Towers scan on different ticks. Relay the alarm from the nearest intact tower to the
+ * sighting, so defenders don't stop at the first one that happened to spot trouble. */
+function nearestBeacon(world: World, st: FortState, chain: number, source: Building, x: number, z: number): Building {
+  let best = source;
+  let distance = Math.hypot(source.x - x, source.z - z);
+  for (const id of st.members) {
+    if (st.chainOf.get(id) !== chain) continue;
+    const tower = world.getBuilding(id);
+    if (!tower || tower.state !== 'done' || tower.fort?.greatWall === undefined) continue;
+    const d = Math.hypot(tower.x - x, tower.z - z);
+    if (d < distance) { best = tower; distance = d; }
+  }
+  return best;
 }
 
 /** One tick of the signal chains. */
@@ -109,7 +134,10 @@ export function stepSignals(world: World): void {
       const reach = sight + br;
       if (dx * dx + dz * dz > reach * reach) continue;
       st.lastSignal.set(chain, time);
-      world.events.push({ kind: 'signal', owner: b.owner, chain, x: sb.bx[q]!, z: sb.bz[q]! }, world.tick);
+      const x = sb.bx[q]!, z = sb.bz[q]!;
+      const beacon = b.fort?.greatWall === undefined ? undefined : nearestBeacon(world, st, chain, b, x, z);
+      world.events.push({ kind: 'signal', owner: b.owner, chain, x, z, ...(beacon ? { beacon: beacon.id } : {}) }, world.tick);
+      if (beacon) answerBeacon(world, beacon);
       break;
     }
   }

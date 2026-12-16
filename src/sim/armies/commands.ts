@@ -92,6 +92,9 @@ export function createArmy(world: World, player: number, ids: readonly number[])
     autoSkills: { rally: true, inspire: true, forcedMarch: true },
     strength0: 0,
   };
+  // A stance chosen on the selection before Make Army should carry through too.
+  const shared = squads[0]!.stanceWish;
+  if (shared && squads.every(sq => sq.stanceWish === shared)) army.stance = shared;
   world.addArmy(army);
   for (let i = 0; i < squads.length; i++) {
     clearSquadManual(world, squads[i]!.id);

@@ -65,6 +65,7 @@ export function isAllyRoute(world: World, route: TradeRoute): boolean {
 
 /** True when `city` is an allied player's live city that `player` may trade with. */
 function allyCity(world: World, player: number, city: City): boolean {
+  if (city.migration) return false;
   if (city.owner === player || city.ruined || city.owner < 0 || isNeutral(world, city.owner)) return false;
   if (world.playerStates[city.owner]?.defeated !== false) return false;
   return allied(world, player, city.owner);
@@ -98,13 +99,24 @@ export function rebuildRoutes(world: World, st: EconState): void {
   st.routesDirty = false;
   st.routeSig = routeSignature(world);
   const wanted: { from: City; to: City; market: Building }[] = [];
+  const free = world.cities.filter(c => c.freeCity && !c.ruined && isNeutral(world, c.owner));
   for (const c of world.cities) {
     // The neutral side's city-states do not trade.
     if (c.ruined || isNeutral(world, c.owner)) continue;
     const market = marketOf(world, c);
     if (market === undefined) continue;
+    // A single charter per nation and Free City. Avoid multiplying the same payment by
+    // building a cluster of markets. The nearest surviving market takes over.
+    for (const to of free) {
+      const prev = wanted.find(w => w.from.owner === c.owner && w.to.id === to.id);
+      if (!prev) wanted.push({ from: c, to, market });
+      else if (Math.hypot(market.x - to.x, market.z - to.z) < Math.hypot(prev.market.x - to.x, prev.market.z - to.z)) {
+        prev.market = market;
+        prev.from = c;
+      }
+    }
     const others = world.cities
-      .filter((o) => o.owner === c.owner && o.id !== c.id && !o.ruined)
+      .filter((o) => o.owner === c.owner && o.id !== c.id && !o.ruined && !o.migration)
       .sort((p, q) => (p.x - c.x) ** 2 + (p.z - c.z) ** 2 - ((q.x - c.x) ** 2 + (q.z - c.z) ** 2) || p.id - q.id);
     for (let i = 0; i < Math.min(ROUTES_PER_MARKET, others.length); i++) wanted.push({ from: c, to: others[i]!, market });
     // Trade Routes: the nearest allied cities too (play-test round 12).
@@ -120,9 +132,13 @@ export function rebuildRoutes(world: World, st: EconState): void {
   // Drop routes no longer wanted.
   for (let i = routes.length - 1; i >= 0; i--) {
     const r = routes[i]!;
-    if (wanted.some((w) => w.from.id === r.from && w.to.id === r.to && w.from.owner === r.owner)) continue;
+    // Conquest or liberation may keep the same endpoints but changes the gate access,
+    // the place where deliveries happen and the source of the merchant's proceeds.
+    const fair = st.routes.get(r.id)?.fair === true;
+    if (wanted.some(w => w.from.id === r.from && w.to.id === r.to && w.from.owner === r.owner &&
+        fair === (!!w.to.freeCity && isNeutral(world, w.to.owner)))) continue;
     const sq = r.caravan !== -1 ? world.getSquad(r.caravan) : undefined;
-    const ally = isAllyRoute(world, r);
+    const ally = fair || isAllyRoute(world, r);
     routes.splice(i, 1);
     const old = st.routes.get(r.id);
     if (old !== undefined) retireRoad(st, old.road);
@@ -165,7 +181,14 @@ function planRoute(world: World, route: TradeRoute, rs: RouteState): boolean {
   if (to === undefined || market === undefined) return false;
   doorOf(world, market, 2.5, a);
   const th = world.getBuilding(to.townHall);
-  if (th !== undefined) doorOf(world, th, 2.5, b);
+  if (to.freeCity && isNeutral(world, to.owner)) {
+    rs.fair = true;
+    // Trade at an open-air fair on the approach, outside the neutral city's closed gates.
+    const dx = a.x - to.x, dz = a.z - to.z;
+    const margin = 54 / Math.max(1, Math.hypot(dx, dz));
+    b.x = to.x + dx * margin;
+    b.z = to.z + dz * margin;
+  } else if (th !== undefined) doorOf(world, th, 2.5, b);
   else {
     b.x = to.x;
     b.z = to.z;
@@ -183,6 +206,7 @@ function planRoute(world: World, route: TradeRoute, rs: RouteState): boolean {
   // An allied city behind walls closed to us, across water or out of reach: the path must end near it.
   if (to.owner !== route.owner) {
     const end = path[path.length - 1]!;
+    if (to.freeCity && Math.hypot(end.x - to.x, end.z - to.z) > 80) return false;
     if ((end.x - b.x) ** 2 + (end.z - b.z) ** 2 > ALLY_REACH * ALLY_REACH) return false;
   }
   const start = { x: a.x, z: a.z };
@@ -238,6 +262,11 @@ export function stepRoutes(world: World, st: EconState, dt: number): void {
     }
     if (r.caravan !== -1) {
       rs.missingT = ROUTE_ALERT - ROUTE_FIRST_ALERT;
+      if (rs.proceeds && rs.proceeds > 0) {
+        const due = Math.min(rs.proceeds, dt * 3);
+        creditIndex(world, st, r.owner, WEALTH, due);
+        rs.proceeds -= due;
+      }
       continue;
     }
     rs.missingT += dt;
@@ -255,6 +284,7 @@ export function stepRoutes(world: World, st: EconState, dt: number): void {
 
 /** Put a caravan on `route` and send it down the first leg. */
 export function assignRoute(world: World, st: EconState, sq: Squad, route: TradeRoute): void {
+  if (sq.migrationCity !== undefined) return;
   const c = civOf(st, sq);
   clearWork(world, st, sq, c);
   sq.job = { kind: 'trade', route: route.id };
@@ -346,7 +376,20 @@ export function stepCaravan(world: World, st: EconState, sq: Squad, c: CivState,
       const pe = st.players[sq.owner]!;
       // Commerce, the Golden Scale and trade wonders, and Silk (TECH 31) raise the income.
       const mul = pe.fx.caravanMul * pe.bonus.trade * pe.rare.tradeIncome;
-      const amount = creditIndex(world, st, sq.owner, WEALTH, TRADE_RATE * route.length * mul);
+      const city = world.getCity(route.to);
+      let amount: number;
+      if (city?.freeCity && isNeutral(world, city.owner) && !city.ruined) {
+        const f = city.freeCity;
+        const rate = world.players[sq.owner]?.nation !== 'persians' ? 25 : f.protector === sq.owner ? 90 : 60;
+        // Nominal per-minute return at caravan speed, contingent on actual deliveries.
+        const value = rate * route.length / (60 * sq.type.runSpeed) * (1 + 0.15 * (f.level - 1)) * mul;
+        amount = creditIndex(world, st, sq.owner, WEALTH, Math.min(8, value));
+        rs.proceeds = (rs.proceeds ?? 0) + Math.max(0, value - 8);
+        if (c.leg === 0) {
+          f.deliveries++;
+          creditIndex(world, st, sq.owner, RES_INDEX[f.specialty], f.embassies.includes(sq.owner) ? 12 : 6);
+        }
+      } else amount = creditIndex(world, st, sq.owner, WEALTH, TRADE_RATE * route.length * mul);
       world.events.push(
         { kind: 'tradeArrived', owner: sq.owner, route: route.id, amount, x: lead.pos.x, z: lead.pos.z },
         world.tick,
@@ -396,7 +439,7 @@ function caravansTo(world: World, owner: number, to: number): number {
  * trip), else the nearest own route.
  */
 export function autoAssignCaravan(world: World, st: EconState, sq: Squad): boolean {
-  if (sq.job !== null || sq.destroyed || sq.type.role !== 'caravan') return false;
+  if (sq.job !== null || sq.destroyed || sq.type.role !== 'caravan' || sq.migrationCity !== undefined) return false;
   if (world.time - sq.manualAt < MANUAL_HOLD) return false;
   const lead = leadOf(sq);
   if (lead === undefined) return false;
