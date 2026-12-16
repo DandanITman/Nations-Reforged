@@ -314,6 +314,7 @@ function scan(world: World, cs: CombatState, ss: SiegeState, b: Building, w: Ran
     const j = ss.qbuf[k]!;
     const sq = world.squads[ss.squadIdx[j]!]!;
     if (sq.destroyed || !foe(cs, sq.owner, b.owner)) continue;
+    if (sq.job?.kind === 'trade' && world.players[b.owner]?.neutral && world.getCity(b.city)?.freeCity) continue;
     const sc = cs.scs[ss.squadIdx[j]!]!;
     // Not a general his guard screens (round 10b, screen.ts).
     if (sc.alive === 0 || sc.screened) continue;

@@ -1,3 +1,4 @@
+import { program } from '../nations/projects';
 // Training (docs/TECH.md sections 22.2 and 23.1, GDD 6.6): queues paid when an item is queued
 // (refunded on cancel), train time (15 percent less with Military 2), a queue that waits at the
 // population cap, repeat while affordable and under the cap, new squads walking out to the rally
@@ -8,7 +9,7 @@
 
 import { ageDef } from '../../data/ages';
 import { BUILDINGS } from '../../data/buildings';
-import { campRoster, EXTRA_UNITS, keptTrainable, type ExtraUnit } from '../../data/roster';
+import { trainingLines, campRoster, EXTRA_UNITS, keptTrainable, type ExtraUnit } from '../../data/roster';
 import { SCHOLAR } from '../../data/scholars';
 import type { Cost } from '../../data/resources';
 import { UNIT_TYPES, type UnitTypeDef } from '../../data/units';
@@ -97,6 +98,7 @@ export function trainProblem(world: World, b: Building, typeId: string, building
   // A city-state's Town Hall trains its unique unit (another nation's) beside the citizen.
   if (uniqueUnitAt(world, b) === typeId) return type.age > ps.age ? `Needs the ${ageDef(type.age).name}` : '';
   if (type.nation !== nationOf(world, b.owner)) return 'Not your nation';
+  if (typeId === 'kr_cossack' && !b.sich) return 'Upgrade this Frontier Stable to a Cossack Sich';
   if (b.type === 'siege_camp') {
     if (!campRoster(type.nation, ps.lineUnit.siege).includes(typeId)) return 'Cannot build that at a Siege Camp';
     return type.age > ps.age ? `Needs the ${ageDef(type.age).name}` : '';
@@ -104,7 +106,7 @@ export function trainProblem(world: World, b: Building, typeId: string, building
   const extra = extraOf(typeId);
   if (extra !== undefined) return extraProblem(world, b, type, extra, buildings);
   if (type.role === 'military') {
-    if (!def.trainsLines.includes(type.line)) return `${def.name} cannot train that`;
+    if (!trainingLines(type.nation, b.type).includes(type.line)) return `${def.name} cannot train that`;
     if (ps.lineUnit[type.line] !== type.id && !keptTrainable(type.nation, type.id, ps.lineUnit[type.line], ps.age)) return 'Not available in this age';
   } else if (type.role === 'guard' || !def.trainsRoles.includes(type.role)) {
     // Guard animals come from a city's kennel (sim/guards), never from a building's queue.
@@ -128,18 +130,18 @@ export function trainTime(world: World, player: number, type: UnitTypeDef): numb
   const special =
     type.role === 'priest' ? pe.bonus.priestTrain * pe.fx.priestTrain : isCavalry(type) ? pe.rare.cavalryTrain * pe.fx.cavalryTrain : 1;
   // Play-test round 10b: Egypt's Royal Stables train chariots faster (sim/signature).
-  return type.trainTime * pe.fx.trainMul * special * signatureTrainMul(world, player, type);
+  return type.trainTime * (type.nation === 'mexica' && type.role === 'military' && program(world,player,'eagles') ? .75 : 1) * pe.fx.trainMul * special * signatureTrainMul(world, player, type);
 }
 
 /** What `type` costs `player` to train (play-test round 10b: Egypt's Royal Stables make chariots cheaper). */
-export function unitCost(world: World, player: number, type: UnitTypeDef): Cost {
-  const k = signatureCostMul(world, player, type);
+export function unitCost(world: World, player: number, type: UnitTypeDef, b?: Building): Cost {
+  const k = signatureCostMul(world, player, type) * (type.id==='kh_elite' && b?.practice==='sanctuary' ? .75 : 1);
   return k === 1 ? type.cost : scaleCost(type.cost, k);
 }
 
 /** Queue one item and pay for it. The caller checked trainProblem and the cost. */
 export function enqueue(world: World, st: EconState | null, b: Building, type: UnitTypeDef, ps = world.player(b.owner)): void {
-  const cost = unitCost(world, b.owner, type);
+  const cost = unitCost(world, b.owner, type, b);
   pay(ps, cost);
   // Play-test round 10b: Rome's Castra Praetoria trains foot faster (sim/signature).
   b.queue.push({ typeId: type.id, progress: 0, time: trainTime(world, b.owner, type) * buildingTrainMul(b, type), paid: { ...cost } });
@@ -200,7 +202,7 @@ function tryRepeat(world: World, st: EconState, b: Building, typeId: string): bo
   if (type === undefined || trainProblem(world, b, typeId) !== '') return false;
   const ps = world.player(b.owner);
   const pe = st.players[b.owner];
-  if (missing(ps, unitCost(world, b.owner, type)) !== null) return false;
+  if (missing(ps, unitCost(world, b.owner, type, b)) !== null) return false;
   if (overCap(ps.pop + (pe?.queuedPop ?? 0), type.pop, ps.popCap)) return false;
   enqueue(world, st, b, type);
   return true;

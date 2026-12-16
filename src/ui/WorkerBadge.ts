@@ -1,3 +1,4 @@
+import { gatherLimit } from '../data/buildings';
 // One non-interactive readout over the selected workplace or placement ghost.
 import { BUILDINGS, type BuildingTypeId } from '../data/buildings';
 import { BUILDING_PICK_HEIGHT } from '../input/buildingPick';
@@ -14,7 +15,7 @@ import './workerBadge.css';
 const person = '<svg viewBox="0 0 14 20" aria-hidden="true"><circle cx="7" cy="4" r="3"/><path d="M5 9h4q3 0 3 4v2h-2l-.5 4h-5L4 15H2v-2q0-4 3-4Z"/></svg>';
 
 export function workplaceReadout(world: World, type: BuildingTypeId, x: number, z: number, building?: Building) {
-  const slots = BUILDINGS[type].workers;
+  const slots = building ? gatherLimit(building) : BUILDINGS[type].workers;
   const ready = building?.state === 'done';
   const assigned = ready ? countJobs(world, building, 'gather') : 0;
   const role = type === 'university' ? 'scholar slots' : 'worker slots';

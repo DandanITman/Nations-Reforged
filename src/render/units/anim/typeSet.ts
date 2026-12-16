@@ -10,5 +10,5 @@ import { combatSetFor, type CombatSet } from './combatSet';
 export function typeSet(type: UnitTypeDef, built: BuiltVisual): CombatSet {
   const def = VISUALS[type.visual];
   const seated = type.mount === 'horse' || type.mount === 'cart';
-  return combatSetFor(def.weapon, def.shield, seated, built, { melee: type.melee, gun: type.gun });
+  return combatSetFor(def.weapon, def.shield, seated, built, { melee: type.melee, gun: type.gun, horizontalBow: type.ranged === 'repeater' });
 }

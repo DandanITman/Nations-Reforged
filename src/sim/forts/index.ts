@@ -18,6 +18,8 @@ import { digDitch, floodMoat, stepDitches } from './ditch';
 import { setDrawbridge, stepDrawbridges } from './drawbridge';
 import { estimateFor, type FortEstimate } from './estimate';
 import { stepPieces, stepUpkeep } from './pieces';
+import { stepCityWalls } from './urban';
+import { greatWallCommand, stepGreatWalls } from './greatWall';
 import { borderPlan, borderWall, fortify, layoutsFor, lookAt, offerFor, offerProblem, upgradeOfferImpl, upgradeWalls, walledProblem } from './place';
 import { PLAN_SLICE_MS, planFor, planStep, planStepsFor, readyPlan, stepPlans } from './plan';
 import { chainOfImpl, stepSignals } from './signal';
@@ -97,6 +99,8 @@ export interface FortifyOffer {
  */
 export function stepForts(world: World, dt: number): void {
   if (!(dt > 0)) return;
+  stepGreatWalls(world, dt);
+  stepCityWalls(world);
   stepPieces(world);
   stepDitches(world);
   stepDrawbridges(world, dt);
@@ -119,6 +123,10 @@ export function applyFortCommand(world: World, cmd: Command): void {
       break;
     case 'borderWall':
       borderWall(world, cmd);
+      break;
+    case 'greatWall':
+    case 'greatWallPolicy':
+      greatWallCommand(world, cmd);
       break;
     case 'placeTrap':
       placeTrap(world, cmd);

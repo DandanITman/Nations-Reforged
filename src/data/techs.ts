@@ -6,6 +6,7 @@
 // A tech needs the age shown and its `requires` tech (a track level needs the level before it).
 
 import type { NationId } from './nations';
+import { supportsResearch } from './militarySites';
 import type { Cost } from './resources';
 
 export type TechTrack = 'military' | 'civic' | 'commerce' | 'science';
@@ -241,7 +242,8 @@ export const STABLE_TECHS: readonly TechDef[] = TECHS.filter((x) => x.at === 'st
  * then that nation's own when `own` is true (play-test round 10b: the Forge panel's crest row).
  */
 export function siteTechs(site: string, nation: NationId, own: boolean): TechDef[] {
-  return TECHS.filter((x) => x.at === site && x.track === null && (own ? x.nation === nation : x.nation === undefined));
+  return TECHS.filter((x) => x.at === site && x.track === null &&
+    (own ? x.nation === nation : x.nation === undefined) && supportsResearch(nation, x));
 }
 /** Shared Temple techs, in panel order (nation techs there: siteTechs). */
 export const TEMPLE_TECHS: readonly TechDef[] = TECHS.filter((x) => x.at === 'temple' && x.nation === undefined);

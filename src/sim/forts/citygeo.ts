@@ -3,6 +3,7 @@
 // and where the nearest enemy lies.
 
 import { BUILDINGS } from '../../data/buildings';
+import { cityfortOrder, imperialEncloses, imperialNetwork, isImperial, isRus } from '../cities/urban';
 import { GATE_WIDTH, GATES, RING_MARGIN, TOWER_SIZE } from '../../data/forts';
 import { hostile, styleOf } from './common';
 import { centroid, convexHull, pointInPoly, simplifyConvex } from './geom';
@@ -57,12 +58,23 @@ function pushCorners(b: Building, out: number[]): void {
  */
 export function cityGeo(world: World, city: City): CityGeo {
   const th = world.getBuilding(city.townHall);
+  const rus = isRus(world, city.owner);
+  const districts = isImperial(world, city.owner) && city.capital
+    ? new Set(imperialNetwork(world, city.owner).map(c => c.id)) : null;
   const pts: number[] = [];
   if (th !== undefined) pushCorners(th, pts);
   else pts.push(city.x - 6, city.z - 6, city.x + 6, city.z - 6, city.x + 6, city.z + 6, city.x - 6, city.z + 6);
   for (const b of world.buildings) {
-    if (b.city !== city.id || b === th || b.state === 'razed' || b.type === 'farm') continue;
-    if (BUILDINGS[b.type].kind !== 'normal') continue;
+    if (b === th || b.state === 'razed' || (!districts && b.type === 'farm')) continue;
+    if (districts ? !districts.has(b.city) : b.city !== city.id) continue;
+    // Build beyond the existing curtain. Until the replacement is closed it is still
+    // the defensive line, so never try to draw a new section through the old one.
+    if ((rus || districts) && b.city === city.id && b.fort && b.fort.ring > 0 && BUILDINGS[b.type].kind === 'piece') {
+      pushCorners(b, pts);
+      continue;
+    }
+    if (rus && !cityfortOrder(world, city.owner, b.type)) continue;
+    if (districts ? !imperialEncloses(b.type) : BUILDINGS[b.type].kind !== 'normal') continue;
     pushCorners(b, pts);
   }
   const hull = simplifyConvex(convexHull(pts));

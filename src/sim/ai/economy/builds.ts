@@ -22,6 +22,7 @@ import { rebuildOffer } from '../../capture';
 import { checkPlacement, hostile, houseLimit, mineDepositAt, nationBuildingProblem, wonderProblem } from '../../cities';
 import { squareManaged } from '../../cities/placement';
 import { squareSite } from '../../cities/squareBuild';
+import { cityfortOrder, urbanCost } from '../../cities/urban';
 import { basePriceOf, builderCapFor, countJobs, hallCost } from '../../economy';
 import type { Building, Squad } from '../../types';
 import type { EconCtx } from './ctx';
@@ -257,15 +258,19 @@ export class BuildPlanner {
       this.addMines(ctx, cv, isCap);
       if (isCap) {
         if ((age >= 2 || view.aging) && barracks === 0) this.add('build', 'barracks', cv, style === 'raider' ? 80 : 76, true);
-        if (age >= 2 && barracksDone && view.placed[TI.stable] === 0) this.add('build', 'stable', cv, style === 'raider' ? 74 : 60, true);
-        if (age >= 2 && barracksDone && view.placed[TI.siege_works] === 0) this.add('build', 'siege_works', cv, 52, true);
+        if (age >= 2 && barracksDone && !view.simpleRoster) {
+          if (view.placed[TI.stable] === 0) this.add('build', 'stable', cv, style === 'raider' ? 74 : 60, true);
+          if (view.placed[TI.siege_works] === 0) this.add('build', 'siege_works', cv, 52, true);
+        }
         // Play-test round 10b: the Forge (gear tiers for the whole nation) once the army has a home.
         if (age >= 2 && barracksDone && view.placed[TI.forge] === 0) this.add('build', 'forge', cv, style === 'raider' || style === 'legion' ? 56 : 48, true);
         if (age >= 3 && cv.has('university') === 0) this.add('build', 'university', cv, 58, true);
         // Play-test round 10b: the nation's signature building (one per player) once the Medieval age is in.
         const sig = SIGNATURES[ctx.world.players[ctx.player]!.nation].id;
         if (age >= 3 && barracksDone && nationBuildingProblem(ctx.world, ctx.player, sig) === '') this.add('build', sig, cv, 57, true);
-        if (barracksDone && barracks < 2 && war && ctx.bank.total > 1500) this.add('build', 'barracks', cv, 34, false);
+        // Leave a second queue for infantry once the only siege trainer is busy.
+        const reserveQueue = view.simpleRoster && age >= 2 && view.trainers.some(b => b.type === 'barracks' && (b.repeat || b.queue.length));
+        if (barracksDone && barracks < 2 && (war || reserveQueue) && ctx.bank.total > 1500) this.add('build', 'barracks', cv, 34, false);
       }
       if (isCap && wood > 0 && cv.has('market') === 0 && MARKET_TRAINS_MERCHANTS && this.rares.wantTrainer) {
         // Merchants for the free rare sites in its land: wealth gates ages, cities and caravans, so the
@@ -425,7 +430,7 @@ export class BuildPlanner {
     if (w.kind === 'hall') return b.hall(ctx);
     if (w.type === 'border_fort') return w.site === STEP_SITE ? b.stepFort(ctx) : b.rareFort(ctx, this.rares);
     const cv = w.cv!;
-    if (cv.city.fortLayout === 'squareFort' && squareManaged(w.type)) {
+    if ((cv.city.fortLayout === 'squareFort' && squareManaged(w.type)) || cityfortOrder(ctx.world, ctx.player, w.type)) {
       const spot = squareSite(ctx.world, ctx.player, cv.city.id, w.type);
       return typeof spot === 'string' ? null : spot;
     }
@@ -440,7 +445,7 @@ export class BuildPlanner {
     const p = ctx.player;
     if (w.kind === 'farm') return ctx.issue({ kind: 'autoFarms', player: p, city: w.cv!.city.id });
     if (spot === null) return false;
-    if (w.cv?.city.fortLayout === 'squareFort' && squareManaged(w.type)) {
+    if (w.cv && ((w.cv.city.fortLayout === 'squareFort' && squareManaged(w.type)) || cityfortOrder(ctx.world, p, w.type))) {
       return ctx.issue({ kind: 'build', player: p, squadIds: [], building: w.type, autoCity: w.cv.city.id, x: spot.x, z: spot.z, rot: spot.rot });
     }
     if (!this.builder.confirm(ctx, w.type, spot, w.variant)) return false;
@@ -602,7 +607,7 @@ export class BuildPlanner {
 function costOf(ctx: EconCtx, w: Want): Cost {
   if (w.variant !== null) return getWonder(w.variant)?.cost ?? {};
   if (w.type === 'town_hall') return hallCost(ctx.world, ctx.player);
-  return BUILDINGS[w.type].cost;
+  return urbanCost(ctx.world, ctx.player, w.type);
 }
 
 /** Price of a placed building (spending log). */

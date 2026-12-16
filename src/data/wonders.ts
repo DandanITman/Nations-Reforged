@@ -13,6 +13,7 @@ export type WonderBonus =
   | 'priests'
   | 'ageCost'
   | 'cityDefense'
+  | 'greatWall'
   | 'great';
 
 export interface WonderDef {
@@ -70,9 +71,16 @@ const coreWonders: readonly WonderDef[] = [
   w({ id: 'colosseum', name: 'Colosseum', nation: 'rome', era: 0, minAge: 3, bonus: 'great', value: 0, help: 'The Great Wonder: when it stands, the Wonder victory countdown starts.', cost: { timber: 1200, stone: 2500, wealth: 1500, knowledge: 500 }, buildTime: GREAT_TIME, w: 28, d: 24, integrity: 12000 }),
 ];
 
+/** A linear project rather than a standard building. Paid in sections, never a victory countdown. */
+export const GREAT_WALL: WonderDef = {
+  id: 'cn_wonder_1', nation: 'chinese', name: 'Great Wall', era: 1, minAge: 3, bonus: 'greatWall', value: 0,
+  help: 'Draw a frontier. Shift-click adds bends. Towers relay alarms. Right-click a wall with melee or ranged infantry, then another section to march at 2× speed.',
+  cost: { timber: 120, stone: 300, wealth: 100 }, buildTime: 120, w: 24, d: 14, integrity: 7000, artId: 'theodosian_walls',
+};
+
 export const WONDERS: readonly WonderDef[] = [...coreWonders, ...EXPANSION_IDS.flatMap(nation => {
   const f = HORIZON[nation];
-  return coreWonders.filter(w => w.nation === f.kit).map(w => ({
+  return coreWonders.filter(w => w.nation === f.kit).map(w => nation === 'chinese' && w.era === 1 ? GREAT_WALL : ({
     ...w, nation, artId: w.id, id: f.code + '_wonder_' + w.era, name: f.wonders[w.era === 0 ? 3 : w.era - 1]!,
   }));
 })];

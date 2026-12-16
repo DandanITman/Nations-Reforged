@@ -170,12 +170,7 @@ export interface Squad {
 
   // ---- Combat (milestone 2) ----
   stance: Stance;
-  /**
-   * The stance the player chose (a setStance command), or null when he never chose one. An army's brain
-   * sets `stance` for its tasks; where the task leaves the squad free to fight it uses this one
-   * (armies/drive.ts setStance), and the stance buttons show it (play-test round 16b: the brain flipped
-   * a chosen stance back at its next think, so the button seemed to do nothing).
-   */
+  /** Explicit player choice, inherited from the army or set for this squad. */
   stanceWish: Stance | null;
   /** True while the squad retreats to an own city (GDD 10.3, armies/retreat.ts): it takes no orders, does not fight back and takes RETREAT.damage of the damage. */
   retreating: boolean;
@@ -232,6 +227,8 @@ export interface Squad {
   job: Job | null;
   /** Sim time of the player's last direct move order; the Economy Governor leaves the unit alone for a while after. */
   manualAt: number;
+  /** A packed settlement travels under its own orders until it lands. */
+  migrationCity?: number;
   /** Shift-queued orders, next first (units/queue.ts). Any order that is not queued clears it. */
   queue: QueuedOrder[];
   /** Civil units: Shift-queued job buildings (ids), next first (economy/work.ts nextQueuedJob). */
@@ -253,6 +250,7 @@ export type GovernorFocus = 'boom' | 'military' | 'balanced' | 'custom' | 'off';
 
 /** Per-player economy state (GDD 6). */
 export interface PlayerState {
+  prestige?: number;
   id: number;
   resources: Record<Resource, number>;
   /** Gathered per minute over the last minute (UI). */
@@ -299,6 +297,35 @@ export interface FarmSlot {
 }
 
 export interface City {
+  /** Chinese examinations appoint a local official. The appointment ends on capture. */
+  prefect?: { office: import('./economy/examinations').Office; hall: number; changeAt: number };
+  /** Mongol sites packed on a travelling caravan. Their IDs and queues are preserved. */
+  migration?: {
+    cart: number;
+    arrival: { x: number; z: number };
+    lots: { building: Building; x: number; z: number; workers: number[] }[];
+    people: number[];
+    deadline: number;
+    unpack: number;
+    retryAt: number;
+  };
+  campReadyAt?: number;
+  seasonalCamp?: { x: number; z: number };
+  /** A commissioned imperial district keeps its civil charter until it changes hands. */
+  charter?: keyof typeof import('./cities/urban').CHARTERS;
+  /** Finished urban construction requests one survey. Old sections wait for a complete replacement. */
+  survey?: boolean;
+  noCurtain?: boolean;
+  curtain?: { sections: number[]; retire: number[] };
+  /** The map's merchant republics remain identifiable even after capture. */
+  freeCity?: {
+    specialty: Resource;
+    level: number;
+    protector: number;
+    embassies: number[];
+    deliveries: number;
+    nextTax: number;
+  };
   id: number;
   owner: number;
   name: string;
@@ -344,6 +371,8 @@ export interface City {
 
 /** A wall piece's part of a Fortify ring (Building.fort, TECH 23.3). */
 export interface FortInfo {
+  /** Ordered chain index for a section of the Chinese Great Wall. */
+  greatWall?: number;
   /** Ring id, unique per world (the inner ring keeps its id when Tight grows into Roomy). */
   ring: number;
   layout: FortLayout;
@@ -388,6 +417,8 @@ export interface Army {
   /** Squad id of its general, or -1. */
   general: number;
   doctrine: Doctrine;
+  /** Last whole-army stance. Until one is picked, the army uses role defaults. */
+  stance?: Stance;
   order: ArmyOrder;
   /** Short state text for the UI ("Breaking wall", "Waiting for 6 more units", "Capturing 70%"). */
   label: string;
@@ -540,6 +571,16 @@ export interface ResearchItem {
 export type BuildingState = 'site' | 'done' | 'razed';
 
 export interface Building {
+  gardenSections?: number;
+  practice?: string;
+  practiceUntil?: number;
+  reserve?: number;
+  palace?: boolean;
+  floor?: 1 | 2;
+  /** Kievan Rus stable upgraded independently at the frontier. */
+  sich?: boolean;
+  /** A municipally staffed project. The mark is cleared on completion. */
+  municipal?: 'cityfort' | 'curtain';
   /** English square gate crossing. Lift runs from 0 (down) to 1 (up). */
   drawbridge?: { gate: number; lift: number; raised: boolean };
   id: number;
@@ -738,7 +779,7 @@ export type SimEvent = EventBase &
     /** Enemies cut (or the owner retook) a city's water point. */
     | { kind: 'waterCut'; city: number; owner: number; cut: boolean; x: number; z: number }
     /** A watch fort or tower spotted enemies; every linked fort of the chain lights up. */
-    | { kind: 'signal'; owner: number; chain: number; x: number; z: number }
+    | { kind: 'signal'; owner: number; chain: number; x: number; z: number; beacon?: number }
     /** A hidden Japanese siege fort was finished in its forest: the nearby enemy city's squads are worn out. */
     | { kind: 'castleRevealed'; building: number; owner: number; city: number }
     // ---- Armies, generals, vision and alerts (milestone 5) ----
@@ -844,8 +885,12 @@ export type Command =
   | { kind: 'fortify'; player: number; city: number; layout: FortLayout }
   /** Convert a city's walls to the current era's style for half price (GDD 8.1), or England's extra step. */
   | { kind: 'upgradeWalls'; player: number; city: number }
+  | { kind: 'improveDistrict'; player: number; building: number; charter?: keyof typeof import('./cities/urban').CHARTERS; sich?: true }
   /** A border wall between 2 of the player's standalone forts (GDD 8.7). */
   | { kind: 'borderWall'; player: number; from: number; to: number }
+  | { kind: 'greatWall'; player: number; route: Vec2[] }
+  | { kind: 'examination'; player: number; building: number; office: import('./economy/examinations').Office }
+  | { kind: 'greatWallPolicy'; player: number; policy: 'fund' | 'hold' | 'local' | 'all' | 'rebuild' }
   /** Place a trap: step traps on the ground in own territory, gate and tower traps on their host. */
   | { kind: 'placeTrap'; player: number; trap: string; x: number; z: number; host: number }
   | { kind: 'rearmTrap'; player: number; trap: number }
@@ -886,6 +931,8 @@ export type Command =
   // ---- Map objectives (milestone 7) ----
   /** Pay a city-state to join (GDD 12.2). */
   | { kind: 'bribe'; player: number; objective: number }
+  | { kind: 'moveCamp'; player: number; city: number; seasonal: boolean }
+  | { kind: 'freeCity'; player: number; objective: number; policy: 'embassy' | 'develop' | 'protect' | 'liberate' }
   /** Scouts explore ruins. */
   | { kind: 'exploreRuin'; squadIds: number[]; objective: number }
   /** A priest picks up a relic (on the ground, or stolen from an enemy temple it stands at). */
@@ -903,10 +950,11 @@ export type Command =
   /** Scouts: switch Auto Scout on or off. Non-scouts in the list are ignored. */
   | { kind: 'setAutoScout'; squadIds: number[]; on: boolean }
   // ---- Play-test round 3: man the walls ----
-  /** Ranged foot squads climb onto an own (or allied) finished wall piece and shoot from it (combat/wallMen.ts). */
+  /** Post ranged foot on a friendly wall, or any regular foot unit on the Great Wall. */
   | { kind: 'manWall'; squadIds: number[]; building: number }
   // ---- Play-test round 10b: signature buildings ----
   /** Cast the power of an own signature building (sim/signature, data/signatures.ts). */
+  | { kind: 'districtProject'; player: number; building: number; project: string }
   | { kind: 'signaturePower'; player: number; building: number }
   // ---- Play-test round 10b: squad abilities ----
   /** Use a squad ability (data/abilities.ts, sim/abilities): cast it, switch a toggle on or off, or set its auto-cast. */

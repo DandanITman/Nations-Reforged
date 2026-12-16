@@ -9,6 +9,7 @@
 // when no site in reach is left (builds.ts, reach.ts StepReach).
 
 import { CITY_MIN_SPACING, FOUND_REACH } from '../../../data/buildings';
+import { isImperial, PLAZA_MIN, PLAZA_REACH } from '../../cities/urban';
 import { checkPlacementOffFields, hostile, mineDepositAt } from '../../cities';
 import { heightAt } from '../../map/heightfield';
 import type { MapData } from '../../map/types';
@@ -258,7 +259,10 @@ export class CitySites {
     // Others' land counts where the player has looked. Own land is fine past CITY_MIN_SPACING (round 13).
     const owner = world.territory.ownerAt(x, z);
     if (owner !== -1 && owner !== p && world.vision.explored(p, x, z)) return -Infinity;
-    const space = CITY_MIN_SPACING + 4;
+    const plaza = isImperial(world, p);
+    const space = (plaza ? PLAZA_MIN : CITY_MIN_SPACING) + 4;
+    if (plaza && !world.cities.some(c => !c.ruined && c.owner === p &&
+      (c.x - x) ** 2 + (c.z - z) ** 2 <= PLAZA_REACH ** 2)) return -Infinity;
     for (let k = 0; k < this.cityN; k++) {
       const dx = this.cities[2 * k]! - x;
       const dz = this.cities[2 * k + 1]! - z;

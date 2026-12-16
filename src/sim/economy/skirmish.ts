@@ -11,7 +11,8 @@ import { UNIT_TYPES, type UnitRole } from '../../data/units';
 import type { World } from '../World';
 import { placeBuilding } from './construction';
 import { foundCity } from './growth';
-import { nationOf, refreshPlayer, spawnFor, unlockLines } from './players';
+import { advanceAgeLines } from './lines';
+import { nationOf, refreshPlayer, spawnFor } from './players';
 import { econOf } from './state';
 import { doorOf, nearestFor } from './work';
 
@@ -40,7 +41,7 @@ export function setupSkirmishPlayer(world: World, player: number): void {
   const startAge = Math.max(1, Math.min(world.rules.startAge, world.rules.lastAge, LAST_AGE));
   if (startAge > ps0.age) {
     ps0.age = startAge;
-    unlockLines(ps0, nationOf(world, player));
+    advanceAgeLines(world, player, true);
   }
   const start = map.starts[player] ?? map.starts[player % map.starts.length]!;
   const cx = map.width / 2 - start.x;

@@ -37,7 +37,7 @@ import * as THREE from 'three';
 import { angleDiff, clamp, smoothstep } from '../../core/math';
 import { hash01 } from '../../core/rng';
 import { KIRIKOMI } from '../../data/japan';
-import type { NationId } from '../../data/nations';
+import { HORIZON, EXPANSION_IDS, type NationId } from '../../data/nations';
 import type { UnitTypeDef, VisualId } from '../../data/units';
 import { siegeStateOf } from '../../sim/combat/siegeState';
 import { scholarActivity } from '../../sim/economy/scholars';
@@ -1314,6 +1314,9 @@ function toolFor(kind: Work): number {
 }
 
 /** The nation of a visual, from its id prefix. */
+const visualNations = new Map<string, NationId>(EXPANSION_IDS.map(n => [HORIZON[n].code, n]));
 function nationOf(visual: VisualId): NationId {
+  const nation = visualNations.get(visual.slice(0, 2));
+  if (nation) return nation;
   return visual.startsWith('jp_') ? 'japan' : visual.startsWith('eg_') ? 'egypt' : visual.startsWith('ro_') ? 'rome' : 'england';
 }

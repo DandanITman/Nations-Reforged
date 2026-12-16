@@ -359,6 +359,7 @@ export class InputController {
   update(dt: number, alpha: number): void {
     this.alpha = alpha;
     this.readEvents();
+    this.deps.selection.syncArmy(this.armySquads);
     this.commandFeedback.update(dt);
     this.dropHiddenForeign();
     this.deps.selection.pruneBuilding(this.buildingExists);
@@ -1034,8 +1035,8 @@ export class InputController {
   }
 
   /**
-   * Right click on an own or allied wall piece (play-test round 3): the selected archers, crossbows and
-   * gunners man it; citizens of the selection repair it, the other squads move to the clicked point. A
+   * Right click on an own or allied wall piece. Eligible infantry man it. Citizens of the
+   * selection repair it and the other squads move to the clicked point. A
    * refusal shows as a toast. False when none of the selection mans it.
    */
   private issueManWall(b: Building): boolean {
@@ -1373,7 +1374,8 @@ export class InputController {
     }
     const { selection, world, humanPlayer } = this.deps;
     const b = world.getBuilding(selection.building);
-    if (b?.type === 'town_hall' && b.owner === humanPlayer && b.state === 'done' && world.getCity(b.city)?.fortLayout === 'squareFort') {
+    if (b?.type === 'town_hall' && b.owner === humanPlayer && b.state === 'done' &&
+        (world.getCity(b.city)?.fortLayout === 'squareFort' || world.players[humanPlayer]?.nation === 'kievan_rus')) {
       ui.setBuildMenu(true, b.city);
     } else if (this.placement.citizens().length > 0) ui.setBuildMenu(true);
   }

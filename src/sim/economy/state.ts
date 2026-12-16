@@ -26,6 +26,8 @@ export const PHASE_WALK = 1;
 export const PHASE_WORK = 2;
 
 export interface CivState {
+  /** The current gathering job was ordered explicitly, including Shift-queued work. */
+  manualGather: boolean;
   /** Building whose work spot this unit holds, or -1. */
   building: number;
   /** Spot index at that building, or -1. */
@@ -70,6 +72,10 @@ export interface BuildingWork {
 }
 
 export interface RouteState {
+  /** Routes to independent towns finish outside the gates, even if the owner changes mid-leg. */
+  fair?: boolean;
+  /** Free City deliveries clear gradually so a long journey isn't lost to one income bucket. */
+  proceeds?: number;
   /** Path from the market door to the far city's door, start point included. */
   path: Vec2[];
   /** Nav grid version the path was planned on (planned again when buildings changed the grid). */
@@ -391,6 +397,7 @@ export function civOf(st: EconState, sq: Squad): CivState {
   let c = st.civ.get(sq);
   if (c === undefined) {
     c = {
+      manualGather: false,
       building: -1,
       spot: -1,
       route: -1,

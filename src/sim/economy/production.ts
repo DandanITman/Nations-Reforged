@@ -41,7 +41,7 @@ export function applyProduction(world: World, c: ProductionOrder, queues: Produc
         // Limited extras and scholars count earlier items in this same batch.
         const again = i > 0 ? trainProblem(world, b, c.typeId, queues.buildings) : '';
         if (again) return again;
-        const short = missing(ps, unitCost(world, c.player, type));
+        const short = missing(ps, unitCost(world, c.player, type, b));
         if (short !== null) return notEnough(short);
         enqueue(world, st, b, type, ps);
       }

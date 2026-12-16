@@ -4,7 +4,7 @@
 
 import type { BuildingDef } from '../data/buildings';
 import type { NationId } from '../data/nations';
-import { campRoster, EXTRA_UNITS, KEPT_UNITS, keptTrainable, unitForAge } from '../data/roster';
+import { trainingLines, campRoster, EXTRA_UNITS, KEPT_UNITS, keptTrainable, unitForAge } from '../data/roster';
 import { UNIT_TYPES, type UnitTypeDef } from '../data/units';
 import type { PlayerState } from '../sim/types';
 import { civilUnitFor } from '../input/civilQueries';
@@ -36,7 +36,7 @@ export function trainList(ps: PlayerState, nation: NationId, def: BuildingDef): 
     }
     return out;
   }
-  for (const line of def.trainsLines) {
+  for (const line of trainingLines(nation, def.id)) {
     const id = ps.lineUnit[line] ?? null;
     const at = id === null ? nextLineAge(nation, line, ps.age) : 0;
     const typeId = id ?? (at > 0 ? unitForAge(nation, line, at) : null);
@@ -46,7 +46,7 @@ export function trainList(ps: PlayerState, nation: NationId, def: BuildingDef): 
   // Round 10b (B5): horse archers stay trainable beside the line after it moved on.
   for (const k of KEPT_UNITS) {
     const type = unitById.get(k.id);
-    if (!type || type.nation !== nation || !def.trainsLines.includes(type.line)) continue;
+    if (!type || type.nation !== nation || !trainingLines(nation, def.id).includes(type.line)) continue;
     if (keptTrainable(nation, k.id, ps.lineUnit[type.line], ps.age)) out.push({ type, unlock: 0, extra: true });
   }
   for (const e of EXTRA_UNITS) {

@@ -49,7 +49,7 @@ import { footprintVisible, HostileTable } from './fog';
 import { Ghost } from './Ghost';
 import { PAD_Y } from './kit/parts';
 import { BuildingLooks, clampAge, eraFixed, type Look, publishShownBuildings, type ShownBuilding } from './looks';
-import { hallVariant, KEY_COUNT, ModelCache, nationIndex, ornateAge, variantKey, wonderIndex, wonderOf, type BuildingModel } from './models';
+import { hallVariant, hasDistrictModel, KEY_COUNT, ModelCache, nationIndex, ornateAge, variantKey, wonderIndex, wonderOf, type BuildingModel } from './models';
 import { createBuildingMaterials, createUniforms, type BuildingMaterials, type BuildingUniforms } from './material';
 import { CampView } from '../camps/CampView';
 import { fireClipOf } from '../effects/burning';
@@ -673,7 +673,7 @@ export class BuildingRenderer {
       const target = this.targetEra(b);
       // A Town Hall also follows its city's level and the owner's age within the era (its variant).
       let variant = s.variant;
-      if (s.type === 'town_hall') {
+      if (s.type === 'town_hall' || (s.type === 'farm' && s.nation === 'mongols') || b.floor || b.sich) {
         this.lookOf(b, s.flavour, look);
         variant = look.variant;
       }
@@ -683,7 +683,7 @@ export class BuildingRenderer {
           // No ring: a captured or rebuilt building changes at once; a Town Hall that grew a level shows it.
           const grew = target === s.era && s.state === 'done' && this.frames > 0;
           this.setLook(s, s.nation, target, variant);
-          if (grew) this.morph(s, 14, 1.1);
+          if (grew && (s.type === 'town_hall' || b.floor || b.sich)) this.morph(s, 14, 1.1);
         } else if (wave.r >= Math.hypot(s.x - wave.x, s.z - wave.z)) {
           this.setLook(s, s.nation, target, variant);
           this.morph(s, 12, 1.0);
@@ -793,7 +793,7 @@ export class BuildingRenderer {
     // Touching farm plots share a boundary. Pop upwards only so the fields never overlap.
     const width = s.type === 'farm' ? 1 : k;
     batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, width * s.kx, k, width * s.kz, s.gx, s.gz, col.r, col.g, col.b, fire);
-    if (s.type === 'farm' && this.uniforms.uPropFade.value > 0) this.drawCrop(s, k);
+    if (s.type === 'farm' && !hasDistrictModel(s.nation, s.type) && this.uniforms.uPropFade.value > 0) this.drawCrop(s, k);
   }
 
   /** A deleted building coming down (render/effects/collapse.ts); nothing once the collapse is over. */

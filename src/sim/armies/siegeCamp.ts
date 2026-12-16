@@ -1,5 +1,6 @@
 import { BUILDINGS } from '../../data/buildings';
 import { SIEGE_CAMP } from '../../data/camps';
+import { supportsSite } from '../../data/militarySites';
 import { campOf, campSiteProblem } from '../camps';
 import { missing } from '../economy/players';
 import { castSkill, skillCooldown } from '../generals';
@@ -24,6 +25,7 @@ const plans = new WeakMap<Army, Pitch>();
 export function stageSiegeCamp(c: Ctx, city: CityInfo): boolean {
   const { army, world, owner, time, b } = c;
   if (army.order.kind !== 'siege' || !world.players[owner]?.isHuman || army.general < 0) return false;
+  if (!supportsSite(world.players[owner]!.nation, 'siege_camp')) return false;
   let p = plans.get(army);
   if (p?.order !== army.order) {
     p = { order: army.order, until: time + 12, done: false, x: NaN, z: NaN };

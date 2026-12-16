@@ -71,6 +71,12 @@ export function siegeRole(sq: Squad): SiegeRole {
   return sq.type.ranged !== null ? 'ranged' : 'melee';
 }
 
+/** Moving engines take a small margin. A deployed one can already fire to its full range
+ * (artillery.ts), and even a short step would restart setup. */
+export function engineStandRange(sq: Squad, range: number): number {
+  return sq.gun?.deployed ? range : range * SIEGE_IN_RANGE;
+}
+
 /** Stone throwers, trebuchets and the Warwolf: they only ever shoot structures (TECH 23.2). */
 export const stonesOnly = (sq: Squad): boolean => sq.type.ranged !== null && RANGED[sq.type.ranged].projectile === 'stone';
 
@@ -216,7 +222,7 @@ export function siegeTargets(world: World, cs: CombatState, sq: Squad, sc: Squad
  * The structure target is gone: release it. Under the siege order the squad holds where it is; any
  * other order (an economy job, say) keeps its own path.
  */
-function endSiege(world: World, sq: Squad, sc: SquadCombat): void {
+export function endSiege(world: World, sq: Squad, sc: SquadCombat): void {
   releaseSiege(world, sq);
   sq.target = -1;
   if (sq.order.kind !== 'attackBuilding') return;
@@ -491,7 +497,7 @@ export function siegeIntents(world: World, cs: CombatState): void {
       const d = nearestOnFootprint(b, px, pz, pt);
       const fx = pt.x;
       const fz = pt.z;
-      if (d > range * (role === 'engine' ? SIEGE_IN_RANGE : SIEGE_APPROACH)) {
+      if (d > (role === 'engine' ? engineStandRange(sq, range) : range * SIEGE_APPROACH)) {
         if (!ordered) continue;
         if (st.goalFor !== b.id || st.goalTorch) standOffGoal(world, sq, st, b, fx, fz, px, pz, range * (role === 'engine' ? SIEGE_APPROACH : SIEGE_APPROACH * 0.9));
         siegeMove(world, cs, sq, sc, st);

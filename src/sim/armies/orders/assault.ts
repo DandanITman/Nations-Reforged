@@ -19,8 +19,8 @@
 // Play-test round 13 (conquer, "sieges that work"): bombard, cover, brace, breach, charge. The engines
 // all take the wall piece beside the gate the rams batter (foot fill a dry ditch on the rams' and
 // ladders' way first); the archers stand at 0.65 of their range from the men on the walls and shoot
-// them; the spears brace in front of the archers and engines, so a sally meets them, and an engine only
-// pulls back with enemy melee at it. The first piece down (or a ladder up) is the breach: no more
+// them; the spears brace in front of the archers and engines, so a sally meets them. A player's battery
+// keeps its firing position. The first piece down (or a ladder up) is the breach: no more
 // waiting on towers, the men on the walls count for 0.3 in the strength check, the ladders stay up, and
 // the melee go in as a column, spears in front. An AI siege with engines does the same.
 // Play-test round 13b (siegetune, "the army just surrounds the city"): siege breaks the defences from
@@ -49,7 +49,7 @@ import { screened } from '../../combat/screen';
 import { fillsDitch, ditchTarget } from '../../combat/fill';
 import { canBrace } from '../../combat/gear';
 import { segDist2 } from '../../combat/scan';
-import { attacksSquads, siegeRole } from '../../combat/siege';
+import { attacksSquads, engineStandRange, siegeRole } from '../../combat/siege';
 import { batteryOf, dropMantlets, HELP_REACH, helpEngine, MANTLET_COVER, setLadderMaking, setMantlets, stopVolley, TOWER_AIM, TOWER_SLOW, towerSuppression, volleyAt } from '../../combat/siegeCover';
 import { raiseLadder } from '../../combat/ladders';
 import { siegeOf, siegeStateOf } from '../../combat/siegeState';
@@ -569,10 +569,14 @@ function standSpot(c: Ctx, o: CityInfo, sq: Squad, t: Building, out: Vec2): bool
   const x = g !== null ? g.pos.x : sq.anchor.x;
   const z = g !== null ? g.pos.z : sq.anchor.z;
   const flat = shootsFlat(sq);
-  const here = footprintDistance(t, x, z) <= range * STAND_IN_RANGE && standSafe(o, x, z) && (!flat || clearShot(world, sq, t, x, z)) && !crowded(sq, t, x, z) && !fieldNear(x, z, false);
-  // Round 16b (engines): where it stands only out of the reach of the men on the walls and the shooters under
-  // them too, while a stand out of it can be found (a trebuchet stood in the longbows' reach and lost its crew).
-  if (here && !reached(c, o, x, z) && !fieldShot(c, o, x, z, REACH_PAD)) {
+  // A player's battery keeps a usable shot as the fight shifts around it. Re-evaluate
+  // a blocked line, a crowded position or a target that really is out of range.
+  const working = committed(c) && (g?.deployed || sq.targetBuilding === t.id);
+  const inPosition = footprintDistance(t, x, z) <= (working ? engineStandRange(sq, range) : range * STAND_IN_RANGE)
+    && (!flat || clearShot(world, sq, t, x, z)) && !crowded(sq, t, x, z);
+  // When choosing a fresh stand, prefer a place beyond the defenders' reach.
+  const here = inPosition && standSafe(o, x, z) && !fieldNear(x, z, false);
+  if ((working && inPosition) || (here && !reached(c, o, x, z) && !fieldShot(c, o, x, z, REACH_PAD))) {
     out.x = x;
     out.z = z;
     return true;
@@ -1677,8 +1681,7 @@ function conquerThink(c: Ctx, city: City | undefined, step: string): boolean {
  * A sally: visible enemies outside the walls near the army (in the march: CLOSE of any squad; at the
  * stage and the walls: beyond SALLY_WALL of the walls, within SALLY_NEAR of a squad) are fought in the
  * open. On the march the engines wait behind the line meanwhile. Play-test round 13 (conquer): at the
- * walls the spears' brace line meets the sally and the engines keep at their piece; only an engine with
- * enemy melee within ENGINE_SAFE of it pulls back, and it goes back to its piece once they are gone.
+ * walls the spears' brace line meets the sally and a player-ordered battery keeps at its piece.
  * True when the army turned on a sally this think.
  */
 function sally(c: Ctx, o: CityInfo, name: string): boolean {
@@ -1720,7 +1723,8 @@ function sally(c: Ctx, o: CityInfo, name: string): boolean {
     waitPoint(c, o, wait);
     for (let i = 0; i < c.squads.length; i++) {
       const sq = c.squads[i]!;
-      if (!isEngine(sq) || (!marching && !meleeNear(c, sq))) continue;
+      if (!isEngine(sq) || (!marching && !shouldWithdraw(c, sq))) continue;
+      if (marching && committed(c) && shootsWalls(sq) && wasTold(sq)) continue;
       stanceFor(sq, 'hold');
       moveTo(c.world, c.st, sq, wait.x, wait.z, toward(o, wait.x, wait.z));
     }
@@ -2015,7 +2019,7 @@ function openField(c: Ctx, o: CityInfo, name: string): boolean {
     // An engine with enemy melee at it rolls behind the line.
     for (let i = 0; i < c.squads.length; i++) {
       const sq = c.squads[i]!;
-      if (!isEngine(sq) || !meleeNear(c, sq, ENGINE_ALERT)) continue;
+      if (!isEngine(sq) || !shouldWithdraw(c, sq, ENGINE_ALERT)) continue;
       stanceFor(sq, 'hold');
       moveTo(c.world, c.st, sq, st.x - Math.sin(st.f) * 30, st.z - Math.cos(st.f) * 30, st.f, true);
     }
@@ -2379,8 +2383,8 @@ const handFoe = (e: Contact): boolean => !e.ranged && !e.siege && e.sq.type.spec
  * their work: the army forms a battle line (deploy.ts formLine) before its engines toward the threat, out of
  * the walls' reach, and stands to. It goes in (releaseLine) once an enemy out of cover is near, or one comes
  * on top of the line from under it, or FIELD_HOLD after it formed against enemies out of cover; a squad left
- * with no enemy he may go at comes back to the line. The engines work on; one with enemy melee near rolls
- * behind the line. With the field clear the siege goes on from where it was. True when the think was spent.
+ * with no enemy he may go at comes back to the line. The battery works on while its escort responds.
+ * With the field clear the siege goes on from where it was. True when the think was spent.
  */
 function fieldThreat(c: Ctx, o: CityInfo, name: string): boolean {
   const b = c.b;
@@ -2564,8 +2568,7 @@ function fieldThreat(c: Ctx, o: CityInfo, name: string): boolean {
     }
   });
   sent += guardEngines(c, o);
-  // The engines work on, but one with enemy melee near rolls behind the line; rams and ladders come back
-  // from pieces the enemy stands by (bombard, pieceDanger).
+  // A player's battery keeps working. Uncommitted engines may fall back behind the line.
   if (b.phase === 'breach') {
     const piece = breachTarget(c, o);
     bombard(c, o, piece, gateOf(c, o), ditchBefore(c, o, piece));
@@ -2573,7 +2576,7 @@ function fieldThreat(c: Ctx, o: CityInfo, name: string): boolean {
   else stageGuns(c, o);
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
-    if (!isEngine(sq) || pushingRam(c, sq) || !meleeNear(c, sq, ENGINE_ALERT, o)) continue;
+    if (!isEngine(sq) || pushingRam(c, sq) || !shouldWithdraw(c, sq, ENGINE_ALERT, o)) continue;
     engineTo(c, o, sq, fs.x - Math.sin(fs.f) * 30, fs.z - Math.cos(fs.f) * 30, fs.f);
   }
   c.army.label = go && sent > 0 ? `Fighting near ${name}` : outs.length > 0 ? `Forming a line near ${name}` : `Standing to: enemy outside ${name}`;
@@ -2809,13 +2812,15 @@ function guardEngines(c: Ctx, o: CityInfo): number {
 const guarding: Squad[] = [];
 
 /**
- * Round 13: true when a seen enemy melee squad (riders too) stands within ENGINE_SAFE of engine `sq`; a raised
+ * Should the engine withdraw from nearby melee? A player-committed battery stays in place. A raised
  * ladder never counts as threatened. Round 16b (guard): with the city `o` given, men inside its ring are no
  * threat to an engine outside it (a standing wall is between them: at a tight ring the garrison in the square
  * stood 14 m from the rams at the wall, and the rams rolled back and came on again for ever). Men who come
  * out by a gate are outside the ring and count.
  */
-function meleeNear(c: Ctx, sq: Squad, r = ENGINE_SAFE, o: CityInfo | null = null): boolean {
+function shouldWithdraw(c: Ctx, sq: Squad, r = ENGINE_SAFE, o: CityInfo | null = null): boolean {
+  // Crossing this radius repeatedly used to cancel setup before the first shot.
+  if (committed(c) && shootsWalls(sq)) return false;
   if (siegeOf(sq).ladder !== null) return false;
   const g = sq.gun;
   const x = g !== null ? g.pos.x : sq.anchor.x;
@@ -3067,7 +3072,7 @@ let bombTower: Building | null = null;
  * Round 13: the engines at their work: guns and engines on the breach piece `piece`, rams at `gate`
  * (else the piece), ladders at the piece (a wall piece beside it when the piece is the gate: siege.ts);
  * a ram or ladder whose way a dry ditch cuts (`ditch` before the piece, ditchBefore the gate) waits at
- * the stage until it is filled, and an engine with enemy melee near it (meleeNear) pulls back there
+ * the stage until it is filled, and an uncommitted engine with enemy melee near it (shouldWithdraw) pulls back there
  * until they are gone. A raised ladder is never moved. Round 13b (siegetune): while towers cover the
  * breach the engines break them first. Round 13c (siege2): the engines walk round the ring to stands out
  * of every reach (towerFor, goStand) and break the towers over the way in until the storm need not wait
@@ -3106,7 +3111,7 @@ function bombard(c: Ctx, o: CityInfo, piece: Building | null, gate: Building | n
       const sharedGate = ramOn && piece === gate;
       const tower = !ready || gap !== null || sharedGate ? towerFor(c, o, sq, !press && !ready) : null;
       const t = tower ?? (gap === null && (press || !sharedGate) ? piece : null);
-      if (t !== null && !meleeNear(c, sq, ENGINE_SAFE, o)) {
+      if (t !== null && !shouldWithdraw(c, sq, ENGINE_SAFE, o)) {
         if (tower !== null) bombTower = tower;
         bombSiege++;
         if (goStand(c, o, sq, t)) bombShooting++;
@@ -3132,7 +3137,7 @@ function bombard(c: Ctx, o: CityInfo, piece: Building | null, gate: Building | n
       // went on from the open gate to the next wall and died there; the ladder crew climbed into the town), nor
       // at a piece an enemy squad stands by outside the walls (pieceDanger).
       const open = gap !== null && gap.state === 'razed';
-      if (t !== null && !open && (!clearing || atWork(c, o, sq)) && (press || !pieceDanger(t)) && ((press && ram) || !meleeNear(c, sq, ENGINE_SAFE, o))) {
+      if (t !== null && !open && (!clearing || atWork(c, o, sq)) && (press || !pieceDanger(t)) && ((press && ram) || !shouldWithdraw(c, sq, ENGINE_SAFE, o))) {
         const cut = ram && gate !== null ? ramDitch !== null : ditch !== null;
         // Once off it commits (atWork): only a tower over its approach stops it (rollOn). Round 16 (siege):
         // a ram goes at once under its roof (it sheds arrows and bullets, combat/tables.ts ROOF_BLOCK), only

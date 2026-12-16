@@ -110,6 +110,18 @@ export function rangedGap(t: Squad, x: number, z: number): number {
   return n !== null ? len(n.pos.x - x, n.pos.z - z) : Infinity;
 }
 
+/** Measure from the piece, not its trailing crew. Round shot uses the target block's
+ * edge (artillery.ts), while a bolt still needs an individual soldier in reach. */
+export function shotGap(sq: Squad, sc: SquadCombat, t: Squad): number {
+  const g = sq.gun;
+  if (g === null) return rangedGap(t, sc.cx, sc.cz);
+  if (sq.type.ranged !== null && RANGED[sq.type.ranged].projectile === 'roundshot') {
+    const tc = squadCombatOf(t);
+    return tc.alive > 0 ? len(tc.cx - g.pos.x, tc.cz - g.pos.z) - tc.radius : Infinity;
+  }
+  return rangedGap(t, g.pos.x, g.pos.z);
+}
+
 /** True for a squad that fires volleys (gunpowder foot). */
 const volleys = (sq: Squad): boolean => sq.type.ranged !== null && RANGED[sq.type.ranged].volley;
 
@@ -210,6 +222,9 @@ const contact = (sq: Squad): number => MELEE[sq.type.melee].reach + PAIR_SLACK +
  * that attacks this squad. The current target is kept a little past the range.
  */
 function acquire(world: World, sq: Squad, sc: SquadCombat, cs: CombatState): number {
+  // Great Wall melee infantry hold their posts. The melee step pairs them with enemies
+  // that climb up to them, without targeting unreachable ground troops or leaving the wall.
+  if (sq.type.ranged === null && offGround(sq)) return -1;
   // Engine crews without a ranged weapon (rams, ladders) never go after squads: they only defend.
   if (sq.type.gun !== null && sq.type.ranged === null) return -1;
   // A general never charges (TECH 33.x): whatever his stance he fights only an enemy that reaches him.
@@ -281,8 +296,8 @@ function targetLost(world: World, sq: Squad, sc: SquadCombat): void {
   }
 }
 
-/** The attack order's target is dead or gone: hold where the squad is. */
-function endAttack(sq: Squad, sc: SquadCombat): void {
+/** End a forced pursuit and resume stance-based targeting at the current position. */
+export function endAttack(sq: Squad, sc: SquadCombat): void {
   sq.order = { kind: 'hold' };
   sq.target = -1;
   sq.charging = false;
@@ -672,13 +687,10 @@ function chooseFlank(world: World, sq: Squad, sc: SquadCombat, t: Squad, tc: Squ
 function rangedIntent(world: World, sq: Squad, sc: SquadCombat, t: Squad, tc: SquadCombat): void {
   // The range the squad shoots at (Forge gear, a wall), the same one ranged.ts fires with.
   const range = shotRange(sq, sc);
-  const dx = tc.cx - sc.cx;
-  const dz = tc.cz - sc.cz;
+  const dx = tc.cx - (sq.gun?.pos.x ?? sc.cx);
+  const dz = tc.cz - (sq.gun?.pos.z ?? sc.cz);
   const d = len(dx, dz);
-  // In range when a man of the target is (play-test round 8: with short bows, a long line seen
-  // broadside could sit "in range" by its edge while every man stood out of reach). Round 13: the one
-  // measure, man to man, that the volley gate and the target pick use too.
-  const gap = rangedGap(t, sc.cx, sc.cz);
+  const gap = shotGap(sq, sc, t);
   if (sq.order.kind === 'attack' && !sq.engaged) {
     // Walk in, stop, shoot (play-test round 12, constants RANGED_*): a walk in goes on until the gap is
     // RANGED_STOP of the range; a standing squad walks in again only when the target slipped past
@@ -694,13 +706,17 @@ function rangedIntent(world: World, sq: Squad, sc: SquadCombat, t: Squad, tc: Sq
       sc.stepping = false;
       sc.rangedStandAt = time;
     }
-    if (volleys(sq) && screenStep(world, sq, sc, time)) return;
+    // A player squad with a clear shot stays put. Skirmish explicitly allows backing off.
+    const stay = world.players[sq.owner]?.isHuman && sq.stance !== 'skirmish' && gap <= range;
+    if (!stay && volleys(sq) && screenStep(world, sq, sc, time)) return;
     const walking = sc.combatPath && sq.path.length > 0;
     const held = time - sc.skirmishAt < SKIRMISH_HOLD || screenHeld(world, sq, sc, time);
     let go: boolean;
     if (walking) go = gap > RANGED_STOP * range;
     else if (gap > range) go = !held;
-    else go = gap > RANGED_SLIP * range && time - sc.rangedStandAt >= RANGED_SETTLE && !held;
+    // Even a short step resets the entire setup timer. A stopped piece keeps its
+    // firing position until the target actually leaves range, including mid-setup.
+    else go = !stay && sq.gun === null && gap > RANGED_SLIP * range && time - sc.rangedStandAt >= RANGED_SETTLE && !held;
     if (go) {
       sc.lofStep = false;
       // Toward the target, to where the gap will be RANGED_APPROACH of the range.

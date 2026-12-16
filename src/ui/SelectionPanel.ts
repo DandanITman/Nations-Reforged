@@ -407,7 +407,7 @@ export class SelectionPanel {
     squads.sort(
       (a, b) =>
         Number(a.owner !== humanPlayer) - Number(b.owner !== humanPlayer) ||
-        Number(a.type.role !== 'military') - Number(b.type.role !== 'military') ||
+        Number(a.type.role !== 'military' && a.type.role !== 'supply') - Number(b.type.role !== 'military' && b.type.role !== 'supply') ||
         (a.type.id < b.type.id ? -1 : a.type.id > b.type.id ? 1 : 0) ||
         a.id - b.id,
     );
@@ -835,7 +835,7 @@ ${reason}` : '');
     const type = sq.type;
     const color = playerColor(world.players, sq.owner);
     const enemy = sq.owner !== humanPlayer;
-    const civil = type.role !== 'military';
+    const civil = type.role !== 'military' && type.role !== 'supply';
     let cls = 'rw-tile';
     if (enemy) cls += ' rw-enemy';
     if (type.unique) cls += ' rw-unique';
@@ -904,7 +904,7 @@ ${reason}` : '');
       tile.alive = alive;
       tile.woundedN = wounded;
       tile.share = share;
-      const size = Math.max(1, sq.type.squadSize);
+      const size = Math.max(1, sq.migrationCity === undefined ? sq.type.squadSize : sq.soldiers.length);
       tile.count.textContent = String(alive);
       const a = Math.min(100, Math.max(0, share * 100));
       const w = Math.min(100 - a, wounded * 100);
@@ -1066,7 +1066,8 @@ ${reason}` : '');
       const ib = iconButton('rw-ibtn-sm rw-stbtn', STANCE_ICONS[stance], STANCE_LABEL[stance]);
       if (hold) setKeyCap(ib.kbd, ORDER_KEY_CODES.holdFire);
       const b = ib.root;
-      b.title = `${STANCE_LABEL[stance]}: ${STANCE_HINT[stance]}` + (hold ? '' : '\nV cycles the stances.');
+      b.title = `${STANCE_LABEL[stance]}: ${STANCE_HINT[stance]}` + (hold ? '' : '\nV cycles the stances.') +
+        '\nSelect the whole army to include reinforcements. Select individual squads to change only their stance.';
       b.addEventListener('click', () => this.setStance(stance));
       if (hold) b.classList.add('rw-holdfire');
       (hold ? box : seg).append(b);

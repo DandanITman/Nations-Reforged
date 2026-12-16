@@ -5,6 +5,7 @@
 // (planStep, and the forts tick for plans a menu or an AI asked for), with the same result either way.
 
 import { BUILDINGS } from '../../data/buildings';
+import { isImperial } from '../cities/urban';
 import { SQUARE_FORT, type FortLayout } from '../../data/forts';
 import type { Cost } from '../../data/resources';
 import type { City } from '../types';
@@ -234,7 +235,8 @@ export function planSignature(world: World, city: City): number {
   const mix = (v: number): void => {
     h = Math.imul(h ^ (v | 0), 0x01000193);
   };
-  const reach2 = PLAN_REACH * PLAN_REACH;
+  const metropolis = isImperial(world, city.owner) && city.capital;
+  const reach2 = metropolis ? Infinity : PLAN_REACH * PLAN_REACH;
   const list = world.buildings;
   for (let i = 0; i < list.length; i++) {
     const b = list[i]!;
@@ -263,6 +265,7 @@ export function planSignature(world: World, city: City): number {
   mix(styleOf(world, city.owner).era);
   mix(city.owner);
   mix(fortsOf(world).terrainEpoch);
+  if (metropolis) mix(world.map.nav.version);
   mix(navSignature(world, city));
   return h >>> 0;
 }

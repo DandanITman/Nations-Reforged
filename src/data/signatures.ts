@@ -39,7 +39,7 @@ const horizonSignatures: Record<ExpansionId, [string, string]> = {
   mexica: ['Jaguar Hall', 'Warrior Procession'],
   mongols: ['Yam Station', 'Fresh Remounts'],
   haudenosaunee: ['Grand Council', 'Gather the Clans'],
-  khmer: ['Royal Elephant Stables', 'Open the Sluices'],
+  khmer: ['Royal Elephant Stables', 'Royal Harvest'],
   byzantines: ['Imperial Citadel', 'Golden Beacons'],
   kievan_rus: ['Detinets', 'River Beacons'],
   chinese: ['Imperial Courier Post', 'Dispatch Riders'],
@@ -109,7 +109,7 @@ export const SIGNATURES: Record<NationId, SignatureDef> = fromKits<SignatureDef>
     beaconFires: 'All towers and forts shoot 50% faster with fire arrows for 30 seconds.',
     legionMuster: 'Two veteran squads of your current shock infantry march out at rank 2.',
     swiftRelay: 'All armies march faster for 25 seconds without fatigue. Scouts reveal the area around each army.',
-    nileInundation: 'Receive goods for each city level. Farms near water double their output for 60 seconds.',
+    nileInundation: 'Receive goods for each city level. All farms double their output for 60 seconds.',
   };
   const passive = base.id === 'castra'
     ? 'Foot soldiers train here 30% faster. Your infantry gain 0.03 melee skill and resist 5% of hits in your territory.'

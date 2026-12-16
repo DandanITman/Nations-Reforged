@@ -4,10 +4,37 @@
 // fills in every age).
 
 import { GENERAL_LIMIT } from './armies';
-import type { BuildingTypeId } from './buildings';
+import { BUILDINGS, type BuildingTypeId } from './buildings';
 import { horizonId } from './horizonUnits';
 import { EXPANSION_IDS, HORIZON, fromKits, type NationId } from './nations';
 import { UNIT_TYPES, type UnitLine } from './units';
+
+export function isSimpleRoster(nation: NationId): nation is 'inca' | 'haudenosaunee' {
+  return nation === 'inca' || nation === 'haudenosaunee';
+}
+
+const FIELD_LINES: readonly UnitLine[] = ['spear', 'shock', 'archers', 'siege'];
+const COUNCIL_LINES: readonly UnitLine[] = ['spear', 'shock', 'archers'];
+
+/** Keep the panel, AI and command validator on the same set of recruitment sites. */
+export function trainingLines(nation: NationId, type: BuildingTypeId): readonly UnitLine[] {
+  if (!isSimpleRoster(nation)) return BUILDINGS[type].trainsLines;
+  if (type === 'barracks') return FIELD_LINES;
+  if (type === 'castra') return COUNCIL_LINES;
+  return [];
+}
+
+/** Only the four active lines are exposed. Legacy unit IDs still resolve for saves. */
+function simpleRows(n: 'inca' | 'haudenosaunee'): Partial<Record<UnitLine, AgeRow>> {
+  const code = HORIZON[n].code;
+  const row = (...ids: (string | null)[]) => Array.from({length: 8}, (_, i) => ids[i] ? code + '_' + ids[i] : null);
+  return {
+    spear: row('hastatus', 'triarius', 'skoutatos', 'menavlatos'),
+    shock: n === 'inca' ? row('princeps', 'legionary', 'elite') : row('princeps', 'legionary', 'palatinus', 'varangian'),
+    archers: row('veles', 'sagittarius', n === 'haudenosaunee' ? 'elite' : 'toxotes'),
+    siege: row(null, 'scorpio', 'onager'),
+  };
+}
 
 /** Index 0 is the Ancient age, 7 the Information age. */
 export type AgeRow = readonly (string | null)[];
@@ -56,7 +83,7 @@ export const ROSTER: Record<NationId, Partial<Record<UnitLine, AgeRow>>> = fromK
     siege: [null, 'ro_scorpio', 'ro_onager', 'ro_bombard', null, null, null, null],
     artillery: [null, null, null, 'ro_culverin', null, null, null, null],
   },
-}, (rows, n) => Object.fromEntries(Object.entries(rows).map(([line, row]) =>
+}, (rows, n) => isSimpleRoster(n) ? simpleRows(n) : Object.fromEntries(Object.entries(rows).map(([line, row]) =>
   [line, row.map(id => id ? horizonId(n, id) : null)])));
 
 const defined = new Set(UNIT_TYPES.map((u) => u.id));
@@ -123,11 +150,16 @@ const coreExtras: readonly ExtraUnit[] = [
 
 export const EXTRA_UNITS: readonly ExtraUnit[] = [
   ...coreExtras,
+  { id: 'kr_cossack', building: 'stable', minAge: 4, maxAge: 8, limit: 0 },
   ...EXPANSION_IDS.flatMap(n => {
     const id = HORIZON[n].code + '_elite';
     const elite = UNIT_TYPES.find(u => u.id === id)!;
     const extras = coreExtras.filter(e => defined.has(horizonId(n, e.id)) &&
       UNIT_TYPES.find(u => u.id === e.id)?.nation === HORIZON[n].kit);
+    if (isSimpleRoster(n)) {
+      return extras.filter(e => e.id === 'ro_legate' || e.id === 'ro_caesar')
+        .map(e => ({ ...e, id: horizonId(n, e.id), building: 'town_hall' as const }));
+    }
     return [...extras.map(e => ({ ...e, id: horizonId(n, e.id) })),
       { id, building: elite.mount === 'horse' ? 'stable' as const : 'barracks' as const, minAge: 3, maxAge: 5, limit: 0 }];
   }),
@@ -158,6 +190,7 @@ const CAMP_KIT = fromKits<readonly string[]>({
 }, (kit, n) => kit.map(id => horizonId(n, id)));
 
 export function campRoster(nation: NationId, siege: string | undefined): readonly string[] {
+  if (isSimpleRoster(nation)) return [];
   const kit = CAMP_KIT[nation];
   if (!siege || kit.includes(siege) || !ROSTER[nation].siege?.includes(siege)) return kit;
   return [...kit, siege];

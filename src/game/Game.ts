@@ -616,7 +616,7 @@ export class Game {
     this.objectives.sync(alpha, dt, this.camera.camera, st);
     this.rares.sync(alpha, dt, this.camera.camera, st);
     // Play-test round 13: placing a Town Hall rings the ground where a new city may go.
-    this.territory.update(dt, st, this.selection.ui.placing === 'town_hall');
+    this.territory.update(dt, st, this.selection.ui.placing === 'town_hall', this.selection.ui.placing);
     this.effects.update(alpha, dt, this.camera.camera, st);
     if (this.effects.shake > 0) this.camera.addShake(this.effects.shake);
     this.strategic.sync(alpha, this.selection, st, this.camera.camera);

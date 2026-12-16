@@ -5,6 +5,7 @@
 import { LAST_AGE } from '../data/ages';
 import { WONDERS, wondersFor, type WonderDef } from '../data/wonders';
 import { wonderProblem } from '../sim/cities';
+import { greatWallProblem } from '../sim/forts/greatWall';
 import type { World } from '../sim/World';
 import { shortfallText } from '../ui/econText';
 
@@ -31,7 +32,7 @@ export function ownWonder(world: World, player: number, id: string): { state: st
 export function wonderBlockReason(world: World, player: number, w: WonderDef, resources = world.player(player).resources): string {
   const own = ownWonder(world, player, w.id);
   if (own) return own.state === 'site' ? 'Being built already' : own.state === 'razed' ? 'Razed: rebuild it from its city' : 'Built already';
-  const why = wonderProblem(world, player, w.id);
+  const why = w.bonus === 'greatWall' ? greatWallProblem(world, player) : wonderProblem(world, player, w.id);
   if (why !== '') return why;
   if (w.bonus === 'great' && !world.rules.wonderVictory) return 'Wonder victory is off in this match';
   return shortfallText(w.cost, resources);

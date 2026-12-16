@@ -1,3 +1,5 @@
+import { districtHelp } from '../data/districts';
+import { isSimpleRoster } from '../data/roster';
 import { BUILDINGS, HOUSE_POP, type BuildingTypeId } from '../data/buildings';
 import { HORIZON, isExpansion, type NationId } from '../data/nations';
 import { SIGNATURES } from '../data/signatures';
@@ -42,9 +44,25 @@ export const BUILDING_ROLE: Record<BuildingTypeId, string> = {
 
 export function buildingRole(type: BuildingTypeId, nation: NationId): string {
   const sig = SIGNATURES[nation];
-  if (isExpansion(nation)) {
-    if (type === sig.id) return sig.passive + ' ' + sig.power.name + '. ' + sig.power.help;
-    if (type === 'town_hall') return BUILDING_ROLE[type] + '\n' + HORIZON[nation].perk + '. ' + HORIZON[nation].help;
+  const help = districtHelp(nation, type);
+  if (isSimpleRoster(nation)) {
+    if (type === 'forge') return 'Research melee, armour and ranged upgrades for your troops.';
+    if (type === 'barracks') return 'Train spears, guards and ranged troops here. Siege unlocks in Age II. Your squads improve for free as you advance.';
+    if (type === 'town_hall') return 'Found a city. Train citizens, scouts, generals and your hero here. Advance the age to improve your army automatically.' + (help ? '\n' + help : '');
   }
-  return BUILDING_ROLE[type];
+  if (nation === 'byzantines' && type === 'town_hall') {
+    return 'Extend the capital by placing a City Plaza in the green band. Train citizens, advance the age and choose a district charter. Fortify all linked districts from the Imperial Palace.';
+  }
+  if (nation === 'kievan_rus' && type === 'town_hall') {
+    return 'Found a Cityfort. Use Build (B) here for streets and self-building town blocks. The 15 timber levy funds expanding walls. Citizens build farms and rural sites outside.';
+  }
+  if (nation === 'kievan_rus' && type === 'stable') {
+    return 'Train cavalry beyond the Cityfort. Upgrade to a Cossack Sich in Age IV to raise fast raiders.';
+  }
+  if (type === 'farm' && help && (nation === 'haudenosaunee' || nation === 'inca')) return help;
+  if (isExpansion(nation)) {
+    if (type === sig.id) return sig.passive + ' ' + sig.power.name + '. ' + sig.power.help + (help ? '\n' + help : '');
+    if (type === 'town_hall') return BUILDING_ROLE[type] + '\n' + HORIZON[nation].perk + '. ' + HORIZON[nation].help + (help ? '\n' + help : '');
+  }
+  return BUILDING_ROLE[type] + (help ? '\n' + help : '');
 }

@@ -147,12 +147,22 @@ export function rankOf(sq: Squad): number {
 
 /** What a civil unit is doing, for its card: Idle, Moving, Farming, Woodcutting, Mining, Studying, Building... */
 export function jobLabel(world: World, sq: Squad): string {
+  if (sq.migrationCity !== undefined) {
+    const j = world.getCity(sq.migrationCity)?.migration;
+    if (!j) return 'Moving camp';
+    const distance = Math.ceil(Math.hypot(sq.anchor.x-j.arrival.x, sq.anchor.z-j.arrival.z));
+    return j.unpack < 6 ? 'Unpacking · ' + Math.ceil(j.unpack) + ' s' : 'Moving camp · ' + distance + ' m';
+  }
   if (sq.autoScout) return 'Scouting';
   const job = sq.job;
   if (job === null) return sq.moving ? 'Moving' : 'Idle';
   if (job.kind === 'trade') {
     // An allied city's route (Trade Routes, play-test round 12).
     const route = routeById(world, job.route);
+    if (route) {
+      const city = world.getCity(route.to);
+      if (city?.freeCity) return 'Trading · ' + city.name;
+    }
     return route !== undefined && isAllyRoute(world, route) ? 'Trading with ally' : 'Trading';
   }
   if (job.kind === 'rare') return 'Trading rare goods';
@@ -161,7 +171,7 @@ export function jobLabel(world: World, sq: Squad): string {
   if (!b) return 'Working';
   switch (b.type) {
     case 'farm':
-      return 'Farming';
+      return sq.type.nation === 'mongols' ? 'Herding' : 'Farming';
     case 'woodcutter':
       return 'Woodcutting';
     case 'mine':
@@ -220,13 +230,14 @@ export function tileTip(sq: Squad, nationName: string, enemy: boolean, job: stri
   const kills = Math.max(0, Math.floor(sq.kills));
   const rank = rankOf(sq);
   const head = `${sq.name}${sq.type.unique ? ' (unique)' : ''}: ${sq.type.name}, ${nationName}${enemy ? ', enemy' : ''}`;
-  const stats = [`${alive} / ${sq.type.squadSize} soldiers`];
+  const camp = sq.migrationCity !== undefined;
+  const stats = [camp ? `${alive} / ${sq.soldiers.length} wagons` : `${alive} / ${sq.type.squadSize} soldiers`];
   if (wounded > 0) stats.push(`${wounded} wounded`);
   if (sq.type.role === 'military') {
     stats.push(`${kills} ${kills === 1 ? 'kill' : 'kills'}`);
     stats.push(RANK_NAMES[rank]!);
   }
-  const lines = [head, stats.join(', '), unitRoleText(sq.type)];
+  const lines = [head, stats.join(', '), camp ? 'Escort these wagons to the rally flag. The camp unpacks automatically.' : unitRoleText(sq.type)];
   if (job !== null) lines.push(job);
   else lines.push(`${squadState(sq)}, ${formationLabel(sq)} formation${testudoNeedsGeneral(sq) ? ' (testudo needs a general)' : ''}, ${STANCE_LABEL[sq.stance]}`);
   if (job === null && sq.supplyCut > 0) lines.push(OUT_OF_SUPPLY_TIP);

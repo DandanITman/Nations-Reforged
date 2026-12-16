@@ -10,11 +10,12 @@ import type { BuildingTypeId } from '../../data/buildings';
 import { nationKit, type NationId } from '../../data/nations';
 import type { Building } from '../../sim/types';
 import type { World } from '../../sim/World';
+import { grassLeft } from '../../sim/nations/pasture';
 import type { FortRenderer } from '../forts/FortRenderer';
 import { PAD_Y } from './kit/parts';
 import { inPaddy, PADDY_Y } from './kit/works';
 import { siteClip } from './placement';
-import { clampEra, hallVariant, LANDMARK_AGES, NATION_IDS, ornateAge, wonderIndex, wonderOf, type BuildingModel } from './models';
+import { clampEra, hallVariant, hasDistrictModel, HALL_LEVELS, LANDMARK_AGES, NATION_IDS, ornateAge, wonderIndex, wonderOf, type BuildingModel } from './models';
 
 /** Neutral buildings take the flavour of a map site with a nation within this distance (m). */
 const FLAVOUR_REACH = 160;
@@ -151,6 +152,9 @@ export class BuildingLooks {
   lookOf(b: Building, flavour: NationId, out: Look): Look {
     const neutral = this.neutral(b.owner);
     out.nation = siteFlavoured(b.type) || neutral ? flavour : this.nationOf(b.owner);
+    const native = this.world.players[b.owner]?.nation;
+    if (!neutral && native && hasDistrictModel(native, b.type)) out.nation = native;
+    if (neutral && b.type === 'market' && this.world.getCity(b.city)?.freeCity) out.nation = 'persians';
     out.era = this.targetEra(b);
     if (b.type === 'wonder') {
       const v = wonderIndex(b.variant);
@@ -162,6 +166,14 @@ export class BuildingLooks {
       // Its city's level (a new city's site: 1) and whether the owner is in the later age of the era.
       const city = b.city >= 0 ? this.world.getCity(b.city) : undefined;
       out.variant = hallVariant(city?.level ?? 1, ornateAge(this.world.playerStates[b.owner]?.age ?? 1));
+      if (out.nation === 'byzantines' && b.palace) out.variant += 2 * HALL_LEVELS;
+    } else if (out.nation === 'byzantines' && b.floor) {
+      out.variant = b.floor;
+    } else if (out.nation === 'kievan_rus' && b.sich) {
+      out.variant = 1;
+    } else if (out.nation === 'mongols' && b.type === 'farm') {
+      const grass = grassLeft(this.world, b);
+      out.variant = grass < .3 ? 2 : grass < .66 ? 1 : 0;
     } else out.variant = -1;
     return out;
   }

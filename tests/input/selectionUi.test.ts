@@ -2,6 +2,33 @@ import { describe, expect, it, vi } from 'vitest';
 import { Selection } from '../../src/input/Selection';
 import { keyLabel, PANEL_KEYS, UiState } from '../../src/input/UiState';
 
+describe('army selection', () => {
+  it('keeps an army chip or recalled army current, but leaves a hand-picked subset alone', () => {
+    const s = new Selection();
+    const army = [1, 2];
+    const members = (id: number) => id === 8 ? army : null;
+    s.selectArmy(8, army);
+    s.setGroup(3, 8);
+    army.push(3);
+    s.syncArmy(members);
+    expect(s.ids()).toEqual([1, 2, 3]);
+    s.select([2]);
+    s.syncArmy(members);
+    expect(s.ids()).toEqual([2]);
+    s.recallGroup(3, members);
+    army.splice(0, 1);
+    s.syncArmy(members);
+    expect(s.ids()).toEqual([2, 3]);
+    s.toggle([2]);
+    s.syncArmy(members);
+    expect(s.ids()).toEqual([3]);
+    s.selectArmy(8, army);
+    s.selectBuilding(4);
+    s.syncArmy(members);
+    expect(s.ids()).toEqual([]);
+  });
+});
+
 describe('building selection', () => {
   it('is exclusive with squads both ways', () => {
     const s = new Selection();

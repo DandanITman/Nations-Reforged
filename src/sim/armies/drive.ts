@@ -259,8 +259,15 @@ export function arrived(st: ArmiesState, sq: Squad, near = 8): boolean {
   return Math.hypot(sq.anchor.x - r.ex, sq.anchor.z - r.ez) < within || standsBeside(sq, r.ex, r.ez, within);
 }
 
+/** A forced attack would make reactive squads chase regardless of their chosen stance.
+ * They still move to the army's positions and acquire enemies by their own combat rules. */
+export function usesOwnTargets(sq: Squad): boolean {
+  return sq.stanceWish === 'standGround' || sq.stanceWish === 'defensive' || sq.stanceWish === 'holdFire';
+}
+
 /** Attack an enemy squad (the player's attack order). Returns false when not given or refused. */
 export function attackSquad(world: World, st: ArmiesState, sq: Squad, target: number): boolean {
+  if (usesOwnTargets(sq)) return false;
   told.add(sq);
   const r = recOf(st, sq);
   if (r.kind === 'attack' && r.target === target && r.at >= sq.manualAt && sq.order.kind === 'attack' && sq.order.target === target) return true;
@@ -279,6 +286,7 @@ export function attackSquad(world: World, st: ArmiesState, sq: Squad, target: nu
 
 /** Attack a structure (wall piece, gate, tower, fort, Town Hall). Returns false when not given or refused. */
 export function attackStructure(world: World, st: ArmiesState, sq: Squad, building: number): boolean {
+  if (sq.stanceWish === 'holdFire') return false;
   told.add(sq);
   const r = recOf(st, sq);
   if (r.kind === 'building' && r.target === building && r.at >= sq.manualAt && sq.order.kind === 'attackBuilding') return true;
@@ -317,15 +325,9 @@ export function halt(world: World, st: ArmiesState, sq: Squad): void {
   r.at = world.time;
 }
 
-/**
- * The brain's stance for one squad (nothing when it already has that stance). Where the task leaves the
- * squad free to fight, the stance the player chose (Squad.stanceWish) wins; `hard` is for tasks that need
- * their own stance to work (a retreat, a square, waiting out of reach at a siege). Hold Fire is always
- * kept: the player said not to shoot.
- */
-export function setStance(sq: Squad, stance: Stance, hard = false): void {
-  const wish = sq.stanceWish;
-  if (wish !== null && (!hard || wish === 'holdFire')) stance = wish;
+/** Role and task defaults only apply until the player chooses a stance. */
+export function setStance(sq: Squad, stance: Stance): void {
+  stance = sq.stanceWish ?? stance;
   if (sq.stance === stance) return;
   one[0] = sq;
   one.length = 1;

@@ -1,3 +1,4 @@
+import { functionMark } from './functionMark';
 // Flat icons for building types (build menu, building panel). 16 by 16 view box, drawn in currentColor
 // with a darker detail tone, so CSS sets the colour (greyed buttons go muted on their own).
 // Play-test icons (2026-10-29): the painted PNGs (src/assets/icons/buildings, wonders) replace them where a
@@ -177,7 +178,7 @@ export const BUILDING_SVGS: Record<BuildingTypeId, string> = {
 
 /** Each building type's icon: its painted file (buildings/<type>.png) when there is one, else its flat SVG. */
 export const BUILDING_ICONS: Record<BuildingTypeId, string> = Object.fromEntries(
-  Object.entries(BUILDING_SVGS).map(([type, svg]) => [type, iconOr('buildings', type, svg)]),
+  Object.entries(BUILDING_SVGS).map(([type, svg]) => [type, iconOr('buildings', type, svg) + functionMark(type as BuildingTypeId)]),
 ) as Record<BuildingTypeId, string>;
 
 /** A wonder's icon: its painted file (wonders/<id>.png), else the generic wonder icon. */
@@ -191,5 +192,7 @@ export function wonderIcon(id: string | null): string {
  */
 export function buildingIcon(type: BuildingTypeId, nation: NationId | null, variant: string | null = null): string {
   if (type === 'wonder') return wonderIcon(variant);
-  return nation === null ? BUILDING_ICONS[type] : iconOr('buildings', `${type}_${nationKit(nation)}`, BUILDING_ICONS[type]);
+  if (nation === null) return BUILDING_ICONS[type];
+  const painted = iconOr('buildings', `${type}_${nationKit(nation)}`, '' );
+  return painted ? painted + functionMark(type) : BUILDING_ICONS[type];
 }

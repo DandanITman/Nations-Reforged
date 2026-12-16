@@ -22,6 +22,8 @@ import { wallFormOf, wallWalkOf, type WallWalk } from '../../data/wallWalk';
 import { pointInRect } from '../cities/geometry';
 import { allied } from '../cities/sides';
 import { cityInside, insideAt, type Inside } from '../forts/inside';
+import { greatWallOf, GREAT_WALL_STYLE } from '../forts/greatWall';
+import { alongMarch, intact, marchSoldier, wallMarch, type WallMarch } from '../forts/wallMarch';
 import type { Building, Soldier, Squad, SquadOrder } from '../types';
 import { motionOf } from '../units/motion';
 import { moveSquadTo } from '../units/orders';
@@ -62,6 +64,7 @@ interface WallMan {
   /** Up on the wall and walking the wall walk to new spots (shiftPost, play-test round 8): seconds walked and the walk's length. */
   glideT: number;
   glideDur: number;
+  march?: WallMarch;
   /** The order it holds: any other order takes it down. */
   order: SquadOrder;
   /** Per soldier (indexed like sq.soldiers): spot on the wall top, its piece (-1: none), climb start. */
@@ -114,6 +117,15 @@ export function wallShooter(sq: Squad): boolean {
   );
 }
 
+/** Regular foot regiments can use the Great Wall as a road. Keep city walls and army
+ * auto-posting on their original ranged-foot rule. */
+export function wallTroop(sq: Squad, b: Building): boolean {
+  if (b.fort?.greatWall === undefined) return wallShooter(sq);
+  const t = sq.type;
+  return t.role === 'military' && t.mount === 'none' && t.gun === null && t.special === null &&
+    (t.line === 'spear' || t.line === 'shock' || t.ranged !== null);
+}
+
 /** A finished wall piece of a ring that men can stand on (towers and gates are not stood on). */
 export const standable = (b: Building): boolean => b.type === 'wall' && b.fort !== null && b.state === 'done';
 
@@ -124,7 +136,9 @@ export function wallRefusal(world: World, sq: Squad, id: number): string | null 
   if (b.type !== 'wall' || b.fort === null) return 'Only wall pieces can be manned';
   if (!allied(world, sq.owner, b.owner)) return 'That is not your wall';
   if (b.state !== 'done') return 'That wall is not finished';
-  if (!wallShooter(sq)) return 'Only archers, crossbows and gunners man walls';
+  if (!wallTroop(sq, b)) return b.fort.greatWall !== undefined
+    ? 'Only melee and ranged infantry can patrol the Great Wall'
+    : 'Only archers, crossbows and gunners man walls';
   if (sq.destroyed || sq.retreating || sq.garrison >= 0) return 'That squad cannot climb now';
   return null;
 }
@@ -163,7 +177,8 @@ export function wallLift(sq: Squad, alpha = 1): number {
  */
 export function wallWalk(world: World, b: Building, out: WallWalk = { y: 0, z: 0 }): WallWalk {
   const f = b.fort;
-  const H = f !== null && f.height > 0 ? f.height : structureTop(b);
+  // The walkway passes through gatehouses and beacons beneath their roofs.
+  const H = f?.greatWall !== undefined ? GREAT_WALL_STYLE.wallHeight : f !== null && f.height > 0 ? f.height : structureTop(b);
   let nation = world.players[0]?.nation ?? 'england';
   for (let i = 0; i < world.players.length; i++) if (world.players[i]!.id === b.owner) nation = world.players[i]!.nation;
   const era = f !== null && f.era >= 1 ? f.era : 1;
@@ -180,6 +195,7 @@ export function wallWalk(world: World, b: Building, out: WallWalk = { y: 0, z: 0
 export function wallPieceOf(sq: Squad, i: number): Building | null {
   const m = posts.get(sq);
   if (m === undefined || m.phase === 'walk' || i >= m.laid) return null;
+  if (m.march) return m.march.underfoot[i] ?? m.march.piece;
   const k = m.pk[i]!;
   return k >= 0 ? m.pieces[k]! : null;
 }
@@ -271,7 +287,7 @@ function inwardOf(inside: Inside | null, b: Building, cx: number, cz: number, ou
       return;
     }
   }
-  const k = fx * (cx - b.x) + fz * (cz - b.z) >= 0 ? 1 : -1;
+  const k = b.fort?.greatWall !== undefined || fx * (cx - b.x) + fz * (cz - b.z) >= 0 ? 1 : -1;
   out.x = fx * k;
   out.z = fz * k;
 }
@@ -283,7 +299,7 @@ function inwardOf(inside: Inside | null, b: Building, cx: number, cz: number, ou
 function choosePieces(world: World, sq: Squad, main: Building, need: number): Building[] {
   const out = [main];
   let held = room(main);
-  if (held >= need || main.fort === null) return out;
+  if (held >= need || main.fort === null || main.fort.greatWall !== undefined) return out;
   const ring = main.fort.ring;
   const near: Building[] = [];
   const list = world.buildings;
@@ -400,6 +416,12 @@ export function orderManWall(world: World, squads: readonly Squad[], id: number)
       }
     }
     sq.queue.length = 0;
+    const post = wallPiece(sq);
+    if (post?.fort?.greatWall !== undefined && post.fort.ring === main.fort?.ring) {
+      if (post !== main && !shiftPost(world, sq, main))
+        world.events.push({ kind: 'refused', owner: sq.owner, reason: 'Finish transit or repair the broken Great Wall' }, world.tick);
+      continue;
+    }
     startManning(world, sq, main, 'hand');
   }
 }
@@ -425,6 +447,11 @@ export function shiftPost(world: World, sq: Squad, main: Building): boolean {
   const old = m.pieces[0]!;
   if (main === old || !standable(main) || main.city !== old.city || main.fort!.ring !== old.fort!.ring) return false;
   if (!allied(world, sq.owner, main.owner) || pieceTaken(world, main, sq)) return false;
+  if (old.fort!.greatWall !== undefined) {
+    const route = wallMarch(world, old, main);
+    if (!route) return false;
+    m.march = route;
+  }
   const city = world.getCity(main.city);
   const hall = city !== undefined ? world.getBuilding(city.townHall) : undefined;
   const cx = hall !== undefined ? hall.x : city !== undefined ? city.x : main.x;
@@ -471,12 +498,42 @@ export function shiftPost(world: World, sq: Squad, main: Building): boolean {
     if (soldiers[i]!.alive) far = Math.max(far, Math.hypot(m.px[i]! - m.fx[i]!, m.pz[i]! - m.fz[i]!));
   }
   m.glideT = 0;
-  m.glideDur = Math.max(WALL_MEN.climb, far / GLIDE_SPEED);
+  m.glideDur = m.march ? m.march.distance / (2 * GLIDE_SPEED) : Math.max(WALL_MEN.climb, far / GLIDE_SPEED);
   m.walkY = wallWalk(world, main, walk).y;
   m.lift = m.walkY;
-  sq.anchor.x = footX;
-  sq.anchor.z = footZ;
+  if (!m.march) {
+    sq.anchor.x = footX;
+    sq.anchor.z = footZ;
+  }
   return true;
+}
+
+/** An alarm can draw nearby idle wall crews or all connected crews. Never redirect troops already in transit. */
+export function answerBeacon(world: World, beacon: Building): void {
+  const link = beacon.fort?.greatWall;
+  const project = greatWallOf(world, beacon.owner);
+  const posts = states.get(world)?.list;
+  if (!project || link === undefined || !posts || project.response === 'hold') return;
+  const chain = project.pieces;
+  const candidates: Building[] = [];
+  for (const dir of [-1, 1]) {
+    for (let i = link + dir; i >= 0 && i < chain.length; i += dir) {
+      const b = chain[i]!;
+      if (Math.abs(i - link) > 6 || !intact(world, chain, i, i, beacon.owner)) break;
+      if (standable(b) && !pieceTaken(world, b)) candidates.push(b);
+    }
+  }
+  candidates.sort((a, b) => Math.abs(a.fort!.greatWall! - link) - Math.abs(b.fort!.greatWall! - link));
+  for (const m of posts) {
+    if (!candidates.length) break;
+    const post = m.pieces[0]!;
+    const index = post.fort?.greatWall;
+    if (m.sq.owner !== beacon.owner || index === undefined || m.phase !== 'up' || m.march || m.sq.engaged || m.sq.target >= 0) continue;
+    const gap = Math.abs(index - link);
+    if (gap <= 3 || (project.response === 'local' && gap > 18)) continue;
+    const target = candidates[0]!;
+    if (Math.abs(target.fort!.greatWall! - link) < gap && shiftPost(world, m.sq, target)) candidates.shift();
+  }
 }
 
 /** Lay out the spots on the wall top: a line along each piece in turn, then further lines inward. */
@@ -563,13 +620,22 @@ function ground(world: World, m: WallMan): void {
   const sq = m.sq;
   const nav = world.map.nav;
   nav.mover = sq.owner;
+  if (m.march && nav.nearestWalkableInto(m.march.x, m.march.z, 16, tmp)) {
+    m.footX = tmp.x;
+    m.footZ = tmp.z;
+  }
   for (let i = 0; i < sq.soldiers.length; i++) {
     const so = sq.soldiers[i]!;
     if (!so.alive) continue;
     const k = i < m.laid ? m.pk[i]! : -1;
     let x = m.footX;
     let z = m.footZ;
-    if (k >= 0) {
+    if (m.march) {
+      const piece = m.march.underfoot[i] ?? m.march.piece;
+      const off = piece.d * 0.5 + WALL_MEN.foot;
+      x = so.pos.x + Math.sin(piece.rot) * off;
+      z = so.pos.z + Math.cos(piece.rot) * off;
+    } else if (k >= 0) {
       const b = m.pieces[k]!;
       const off = b.d * 0.5 + WALL_MEN.foot;
       x = m.px[i]! + m.nx[k]! * off;
@@ -695,6 +761,11 @@ export function stepWallMen(world: World, dt: number): void {
       }
       continue;
     }
+    if (m.march && !intact(world, m.march.path, m.march.link, m.march.path.length - 1, m.march.path[0]!.owner)) {
+      // A remote break stops the column at its actual position, never at its ordered destination.
+      leaveWall(world, sq);
+      continue;
+    }
     if (razed) {
       fall(world, m);
       continue;
@@ -730,11 +801,14 @@ export function stepWallMen(world: World, dt: number): void {
       // Walking the wall walk to new spots (shiftPost): up the whole way, facing where they go.
       m.glideT += dt;
       const u = Math.min(1, m.glideT / m.glideDur);
+      const route = m.march;
+      if (route) alongMarch(route, u);
       for (let k = 0; k < soldiers.length; k++) {
         const so = soldiers[k]!;
         if (!so.alive) continue;
-        const x = m.fx[k]! + (m.px[k]! - m.fx[k]!) * u;
-        const z = m.fz[k]! + (m.pz[k]! - m.fz[k]!) * u;
+        if (route) marchSoldier(route, k, u, m.fx[k]!, m.fz[k]!, m.px[k]!, m.pz[k]!, tmp);
+        const x = route ? tmp.x : m.fx[k]! + (m.px[k]! - m.fx[k]!) * u;
+        const z = route ? tmp.z : m.fz[k]! + (m.pz[k]! - m.fz[k]!) * u;
         const step = Math.hypot(x - so.pos.x, z - so.pos.z);
         so.speed = step / dt;
         so.stride += step;
@@ -743,6 +817,11 @@ export function stepWallMen(world: World, dt: number): void {
         else if (u >= 1) so.facing = m.out;
         so.pos.x = x;
         so.pos.z = z;
+      }
+      if (route) {
+        sq.anchor.x = u >= 1 ? m.footX : route.x;
+        sq.anchor.z = u >= 1 ? m.footZ : route.z;
+        if (u >= 1) delete m.march;
       }
       m.lift = m.walkY;
     } else {
@@ -762,8 +841,10 @@ export function stepWallMen(world: World, dt: number): void {
       m.lift = m.walkY;
     }
     // Out of movement: the anchor waits at the foot, no path, no combat steering.
-    sq.anchor.x = m.footX;
-    sq.anchor.z = m.footZ;
+    if (!m.march) {
+      sq.anchor.x = m.footX;
+      sq.anchor.z = m.footZ;
+    }
     sq.moving = false;
     if (sq.path.length > 0) sq.path = [];
     const sc = squadCombatOf(sq);

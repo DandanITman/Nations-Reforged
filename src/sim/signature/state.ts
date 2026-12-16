@@ -239,6 +239,8 @@ export function signatureCostMul(world: World, owner: number, t: UnitTypeDef): n
 
 /** Train time multiplier of building `b` itself (the Castra trains foot faster; 1 for most). */
 export function buildingTrainMul(b: Building, t: UnitTypeDef): number {
+  if (b.practice==='sanctuary' && t.id==='kh_elite') return .75;
+  if (b.practice==='stud' && t.nation==='mongols' && t.mount==='horse') return .8;
   return b.type === 'castra' && FOOT_LINES.has(t.line) ? SIGNATURE.castra.train : 1;
 }
 
@@ -255,7 +257,7 @@ export function signatureFoodCapMul(world: World, player: number): number {
 export function inundationFoodMul(world: World, owner: number, b: Building): number {
   const p = peek(world, owner);
   if (p === undefined || !(world.time < p.until) || p.nation !== 'egypt' || b.type !== 'farm') return 1;
-  return farmNearWater(world, b) ? SIGNATURE.stables.farmFood : 1;
+  return world.players[owner]?.nation !== 'egypt' || farmNearWater(world, b) ? SIGNATURE.stables.farmFood : 1;
 }
 
 // ---- Japan: the faster types ----

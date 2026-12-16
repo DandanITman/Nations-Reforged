@@ -256,9 +256,10 @@ export class SkillBar {
     const g = this.general >= 0 ? world.getSquad(this.general) : undefined;
     if (!g) return;
     const v = skillViews(world, g).find((s) => s.skill === skill);
+    if (!v?.shown) return;
     const b = this.buttons.find((x) => x.skill === skill);
-    if (!v || v.reason !== '') {
-      if (v) selection.ui.toast(v.reason);
+    if (v.reason !== '') {
+      selection.ui.toast(v.reason);
       if (b) deny(b.root);
       return;
     }

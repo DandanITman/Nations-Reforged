@@ -19,6 +19,7 @@ import {
 } from '../../data/forts';
 import type { Cost } from '../../data/resources';
 import { blockBatch, planFarmSlots } from '../cities';
+import { imperialNetwork, isImperial, isRus } from '../cities/urban';
 import { pointInRect, rectsOverlap } from '../cities/geometry';
 import { structureDefaults } from '../structures';
 import type { Building, City, Command } from '../types';
@@ -64,6 +65,9 @@ const ageOfEra = (era: number): string => (AGES.find((a) => a.era >= era) ?? AGE
 
 /** Why a ring cannot be added to a city before any plan is made, or null. */
 export function walledProblem(world: World, city: City, layout: FortLayout, walled = hasPieces(world, city.id)): string | null {
+  if (isImperial(world, city.owner) && !city.capital && imperialNetwork(world, city.owner).includes(city)) return 'Fortify all districts from the Imperial Palace';
+  if (city.curtain && (isRus(world, city.owner) || isImperial(world, city.owner))) return 'Expanding the city walls';
+  if (walled && (isRus(world, city.owner) || isImperial(world, city.owner))) return 'Walls expand with the city';
   if (!walled) return null;
   return city.fortLayout === 'tight' && GROWS_FROM_TIGHT.includes(layout) ? null : 'Already fortified';
 }
@@ -76,7 +80,8 @@ export function offerProblem(world: World, city: City, layout: FortLayout, wall:
   const { era } = styleOf(world, city.owner);
   const def = LAYOUTS[layout];
   if (era < def.minEra) return `Needs the ${ageOfEra(def.minEra)}`;
-  const limit = WALL_LIMIT[Math.max(1, Math.min(5, city.level))] ?? 0;
+  let limit = WALL_LIMIT[Math.max(1, Math.min(5, city.level))] ?? 0;
+  if (city.capital && isImperial(world, city.owner)) limit *= Math.max(1, imperialNetwork(world, city.owner).length);
   if ((built ?? cityWall(world, city.id)) + wall > limit + 1e-6) return 'Wall limit reached';
   const r = lacking(world.player(city.owner), cost);
   return r === null ? null : notEnough(r);
@@ -132,7 +137,7 @@ function orderOffer(world: World, city: City, layout: FortLayout): { problem: st
 }
 
 /** Next ring id (rings are numbered per world; ids survive save and load because they live on the pieces). */
-function nextRing(world: World): number {
+export function nextRing(world: World): number {
   let top = 0;
   for (const b of world.buildings) if (b.fort !== null && b.fort.ring > top) top = b.fort.ring;
   return top + 1;
@@ -160,7 +165,7 @@ export function pieceIntegrity(style: FortStyle, type: Draft['type'], w: number)
 }
 
 /** Place one planned piece as a construction site and start sealing it. */
-function placePiece(
+export function placePiece(
   world: World,
   owner: number,
   city: number,
@@ -248,7 +253,9 @@ export function fortify(world: World, cmd: Extract<Command, { kind: 'fortify' }>
   if (cmd.layout === 'squareFort') squareMoat(world, city, ring);
   city.fortEra = era;
   city.fortStep = step;
-  refitSlots(world, city, drafts);
+  if (isImperial(world, p) && city.capital) {
+    for (const district of imperialNetwork(world, p)) refitSlots(world, district, drafts);
+  } else refitSlots(world, city, drafts);
   world.events.push({ kind: 'fortifyPlaced', city: city.id, owner: p, layout: cmd.layout, pieces: drafts.length }, world.tick);
 }
 
@@ -266,7 +273,7 @@ function slotUnder(world: World, city: City, drafts: readonly Draft[]): boolean 
  * A close ring may run over free farm slots it could not get round: plan the city's free slots again
  * around the new walls (slots with farms stay), and drop any that still lie under a piece.
  */
-function refitSlots(world: World, city: City, drafts: readonly Draft[]): void {
+export function refitSlots(world: World, city: City, drafts: readonly Draft[]): void {
   if (!slotUnder(world, city, drafts)) return;
   city.farmSlots = planFarmSlots(world, city);
   const h = BUILDINGS.farm.w * 0.5;

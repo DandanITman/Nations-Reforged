@@ -11,7 +11,7 @@ import { applyArmyCommand as apply, armyStrength as strength, orderProblem as pr
 
 export { addProblem, attackAreaOnRegion, createArmy, upgradeOrder } from './commands';
 export { areaGroupOf, areaGroups, leaveAreaGroups, takesAttackArea } from './groups';
-export { hasGeneral, joinsArmies, soldiersOf } from './members';
+export { chooseStance, hasGeneral, joinsArmies, soldiersOf } from './members';
 export { LINE_WEIGHT, soldierWeight, squadStrength } from './strength';
 export { canRetreat, nearestOwnCity, retreatCity, stepRetreats } from './retreat';
 export { conquerPlanText } from './orders/assault';

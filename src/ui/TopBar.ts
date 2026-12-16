@@ -103,7 +103,7 @@ export class TopBar {
     this.governorButton = el('button', 'rw-gov-btn');
     this.governorButton.type = 'button';
     this.governorButton.tabIndex = -1;
-    this.governorButton.title = 'Economy Governor: where idle citizens go to work';
+    this.governorButton.title = 'Economy Governor · Set worker targets and check current assignments';
     this.governorButton.addEventListener('mousedown', (e) => e.preventDefault());
     const govIcon = el('span', 'rw-ico');
     govIcon.innerHTML = GOVERNOR_ICON;

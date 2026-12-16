@@ -1,5 +1,5 @@
 import { EXPANSION_IDS, HORIZON, type ExpansionId } from './nations';
-import type { UnitTypeDef } from './units';
+import type { KitVisualId, UnitTypeDef, VisualId } from './units';
 
 /** Keep each faction's technology, limits and existing animation kit independent. */
 export const horizonId = (n: ExpansionId, source: string): string =>
@@ -81,6 +81,21 @@ export function horizonUnits(base: readonly UnitTypeDef[]): UnitTypeDef[] {
       cost: { ...base.find(u => u.id === peer)!.cost },
       pop: 4, trainTime: mounted ? 36 : 30,
     });
+    if (n === 'kievan_rus') {
+      const riders = base.find(u => u.id === 'en_border_reiver')!;
+      units.push({
+        ...adapt(n, riders), id: 'kr_cossack', name: 'Cossacks', unique: true, age: 4,
+        runSpeed: 7.45, skill: 0.76, armor: 'light', cost: { food: 85, wealth: 60 }, trainTime: 30,
+      });
+    }
+    // Keep guard animals in their own renderer. Each faction shares a batch for
+    // like crews while heroes, elites and Cossacks have an individual model.
+    for (const type of units) {
+      if (type.mount === 'beast') continue;
+      type.kitVisual = type.visual as KitVisualId;
+      type.visual = type.unique || type.special === 'hero' || type.id === 'kr_cossack'
+        ? type.id as VisualId : horizonId(n, type.visual) as VisualId;
+    }
     return units;
   });
 }

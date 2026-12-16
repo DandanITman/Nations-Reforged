@@ -133,8 +133,7 @@ function goalOf(c: Ctx, o: ArmyOrder): boolean {
 }
 
 /**
- * Work out the army's groups and its main body for this think (before the order runs). Marks nothing
- * when the order is not an attack order or the army is one group.
+ * Work out the main body and any stragglers for this think, before the attack order runs.
  */
 export function findBody(c: Ctx): void {
   awaySet.clear();
@@ -179,7 +178,7 @@ export function findBody(c: Ctx): void {
     if (inFight(list[i]!)) fighting[r]!++;
     if (known) near[r] = Math.min(near[r]!, dist(list[i]!.anchor.x, list[i]!.anchor.z, goal.x, goal.z));
   }
-  if (groups < 2) return;
+  if (groups < 2 && (!known || !fighting[root(0)])) return;
   for (let r = 0; r < n; r++) {
     if (count[r] === 0) continue;
     if (body < 0) {
@@ -199,9 +198,15 @@ export function findBody(c: Ctx): void {
   }
   bodyX /= count[body]!;
   bodyZ /= count[body]!;
-  // Away: out of the body and farther than LINK from every squad of it.
+  // A chain of reinforcements can be linked to a fight long before its tail arrives.
+  // Keep those at the back coming forward without pulling shooters off live targets.
+  const rear = known && fighting[body]! > 0 ? dist(bodyX, bodyZ, goal.x, goal.z) + 2 * LINK : Infinity;
   for (let i = 0; i < n; i++) {
-    if (root(i) === body) continue;
+    if (root(i) === body) {
+      const sq = list[i]!;
+      if (rear !== Infinity && !inFight(sq) && sq.target < 0 && dist(sq.anchor.x, sq.anchor.z, goal.x, goal.z) > rear) awaySet.add(sq);
+      continue;
+    }
     let out = true;
     for (let j = 0; j < n && out; j++) if (root(j) === body && linked(list[i]!, list[j]!)) out = false;
     if (out) awaySet.add(list[i]!);

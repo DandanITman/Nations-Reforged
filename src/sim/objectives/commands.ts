@@ -12,6 +12,7 @@ import { missing, nationOf, notEnough, pay } from '../economy/players';
 import type { Command, Objective, Squad } from '../types';
 import type { World } from '../World';
 import { bribe, bribeCost, bribeProblem } from './citystate';
+import { freeCityOrder } from './freeCities';
 import { carriedBy, dropRelic, templeProblem } from './relics';
 import type { ObjState } from './state';
 import { setTask } from './tasks';
@@ -157,6 +158,9 @@ function house(world: World, st: ObjState, squads: Squad[], building: number): v
 /** Apply an objective command: bribe, exploreRuin, pickRelic, houseRelic, hireMercenaries. */
 export function applyCommand(world: World, st: ObjState, cmd: Command): void {
   switch (cmd.kind) {
+    case 'freeCity':
+      if (validPlayer(world, st, cmd.player)) freeCityOrder(world, st, cmd);
+      return;
     case 'bribe': {
       if (!validPlayer(world, st, cmd.player)) return;
       const o = world.getObjective(cmd.objective);

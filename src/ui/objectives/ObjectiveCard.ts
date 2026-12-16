@@ -21,6 +21,7 @@ import { CLOSE_ICON, cssColor, el, isolatePointer, NEUTRAL_COLOR, playerColor, s
 import { CAPTURE_ICON } from '../icons';
 import { ActionSet, bar, costRow, panelButton, svgSpan, type Action } from '../panelKit';
 import { objectiveCardIcon, objectiveIcon } from './objectiveIcons';
+import { freeCityKey, freeCityTreaties } from './FreeCities';
 import {
   actionKindOf,
   ageOf,
@@ -154,7 +155,7 @@ export class ObjectiveCard {
     const broken = o.kind === 'dam' && damBroken(world, o) ? 1 : 0;
     return (
       `${o.id}|${o.owner}|${o.used ? 1 : 0}|${bonusAge(world, o, humanPlayer)}|${ageOf(world, humanPlayer)}|` +
-      `${relic}|${broken}|${Math.round(o.sight)}|${o.unit}|${actionKindOf(world, o)}`
+      `${relic}|${broken}|${Math.round(o.sight)}|${o.unit}|${actionKindOf(world, o)}|${freeCityKey(world, humanPlayer, o)}`
     );
   }
 
@@ -227,6 +228,7 @@ export class ObjectiveCard {
     this.root.append(this.buildInfo(o));
     const body = el('div', 'rw-bbody');
     body.append(this.buildGives(o));
+    freeCityTreaties(body, this.deps, this.actions, o);
     this.buildKindRows(o, body);
     this.root.append(body);
     const kind = actionKindOf(world, o);
@@ -246,7 +248,8 @@ export class ObjectiveCard {
     name.title = 'Click to look at it';
     name.addEventListener('click', () => camera.focus(o.x, o.z));
     const sub = el('div', 'rw-binfo-sub');
-    if (name.textContent !== def.name) sub.append(el('span', '', def.name));
+    const free = o.kind === 'cityState' && world.getCity(o.city)?.freeCity;
+    if (name.textContent !== def.name) sub.append(el('span', '', free ? 'Free City' : def.name));
     const place = placeName(world, o.x, o.z);
     if (place !== '') sub.append(el('span', '', place));
     if (o.owner === this.deps.humanPlayer) sub.append(el('span', 'rw-obj-tag', 'Yours'));
@@ -286,7 +289,9 @@ export class ObjectiveCard {
     }
     const rule = holdRule(o);
     if (rule !== '') info.append(el('div', 'rw-binfo-hint', `${rule}.`));
-    info.append(el('div', 'rw-binfo-hint', def.help));
+    info.append(el('div', 'rw-binfo-hint', free
+      ? 'Independent cities trade with caravans. Annexation ends foreign trade and pays 40 wealth per minute after unrest.'
+      : def.help));
     return info;
   }
 

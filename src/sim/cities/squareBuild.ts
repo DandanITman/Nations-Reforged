@@ -9,6 +9,7 @@ import { footX, footZ, rectsOverlap } from './geometry';
 import { houseLimit, housesIn } from './houses';
 import { checkPlacement, squareFrame, squareManaged, SQUARE_CIVIC } from './placement';
 import { buildingProblem } from './site';
+import { cityfortOrder } from './urban';
 
 export interface SquareSite {
   city: number;
@@ -26,7 +27,8 @@ export function squareSite(
   pending: readonly SquareSite[] = [],
 ): SquareSite | string {
   const city = world.getCity(cityId);
-  if (!city || city.owner !== owner || city.ruined || city.fortLayout !== 'squareFort' || !squareManaged(type)) return 'Requires a Square Fort';
+  const rus = cityfortOrder(world, owner, type);
+  if (!city || city.owner !== owner || city.ruined || (!rus && (city.fortLayout !== 'squareFort' || !squareManaged(type)))) return 'Requires a Square Fort';
   const hall = world.getBuilding(city.townHall);
   if (hall?.state !== 'done' || hall.owner !== owner) return 'Requires a finished Town Hall';
   const def = BUILDINGS[type];
@@ -36,6 +38,37 @@ export function squareSite(
     return queued ? `${def.name} already queued` : `Only one ${def.name} per city`;
   }
   if (type === 'house' && housesIn(world, cityId).placed + queued >= houseLimit(city)) return 'House limit reached for this city';
+  if (rus) {
+    if (def.nation && (queued || pending.some(p => p.type === type) || world.buildings.some(b => b.type === type && b.owner === owner))) {
+      return 'Already built or queued';
+    }
+    // Four outward-growing blocks. The space between the blocks stays open all the way
+    // through town. Fit the nearest block first, with at least one walkable lane per lot.
+    const hw = def.w / 2, hd = def.d / 2;
+    const neighbours = world.buildings.filter(b => Math.abs(b.x - hall.x) < 76 && Math.abs(b.z - hall.z) < 76);
+    for (let row = 0; row <= 17; ++row) {
+      for (let offset = 0; offset <= row; ++offset) {
+        for (let side = 0; side < 4; ++side) {
+          const face = hall.rot + side * Math.PI / 2;
+          const u = 3.5 + hw + offset * 2;
+          const v = 3.5 + hd + (row - offset) * 2;
+          if (Math.hypot(u, v) > 40) continue;
+          const x = footX(hall.x, face, u, v), z = footZ(hall.z, face, u, v);
+          const rot = face + (u > v ? Math.PI : -Math.PI / 2);
+          // Orient the entrance toward the nearer of the two reserved avenues.
+          const w = u > v ? hw : hd, d = u > v ? hd : hw;
+          if (u - w < 3 || v - d < 3 || world.territory.cityAt(x, z) !== city.id) continue;
+          if (neighbours.some(b => rectsOverlap(x, z, hw, hd, rot, b.x, b.z, b.w / 2, b.d / 2, b.rot, 3))) continue;
+          if (pending.some(p => {
+            const prev = BUILDINGS[p.type];
+            return rectsOverlap(x, z, hw, hd, rot, p.x, p.z, prev.w / 2, prev.d / 2, p.rot, 3);
+          })) continue;
+          if (checkPlacement(world, owner, type, x, z, rot, undefined, cityId).ok) return { city: cityId, type, x, z, rot };
+        }
+      }
+    }
+    return 'Cityfort full. Found another town for additional blocks.';
+  }
   const fields = type === 'farm' ? city.farmSlots.slice(0, unlockedFarmSlots(city)).filter(s => s.building < 0 || !world.getBuilding(s.building)) : [];
   if (type === 'farm' && fields.length <= queued) return 'No free farm slots';
   const f = squareFrame(world, city);

@@ -4,8 +4,14 @@
 
 import { ARMY_ORDERS } from '../../data/armies';
 import { leadsArmies } from '../../data/units';
-import type { Army, ArmyOrder, Squad } from '../types';
+import { orderStance } from '../combat';
+import { endSiege } from '../combat/siege';
+import { squadCombatOf } from '../combat/state';
+import { endAttack } from '../combat/targeting';
+import type { Army, ArmyOrder, Squad, Stance } from '../types';
 import type { World } from '../World';
+import { usesOwnTargets } from './drive';
+import { isManual } from './manual';
 import { armiesOf, brainOf, resetBrain } from './state';
 import { aliveOf } from './strength';
 
@@ -19,6 +25,36 @@ export const THINK_TICKS = 20;
 export function joinsArmies(sq: Squad): boolean {
   const role = sq.type.role;
   return role === 'military' || role === 'supply' || role === 'priest';
+}
+
+/** A partial selection sets local exceptions. A full selection sets the default for
+ * future members too, even if another squad in the selection belongs elsewhere. */
+export function chooseStance(world: World, squads: Squad[], stance: Stance): void {
+  const selected = new Set(squads);
+  for (const army of world.armies) {
+    let member = false;
+    let whole = true;
+    for (const id of army.squads) {
+      const sq = world.getSquad(id);
+      if (!sq || sq.destroyed) continue;
+      if (!selected.has(sq)) {
+        whole = false;
+        break;
+      }
+      member = true;
+    }
+    if (member && whole) army.stance = stance;
+  }
+  for (const sq of squads) applyChoice(world, sq, stance);
+  orderStance(squads, stance);
+}
+
+/** Interrupt the army's forced pursuit, never the player's own target or queued orders. */
+function applyChoice(world: World, sq: Squad, stance: Stance): void {
+  sq.stanceWish = stance;
+  if (sq.army < 0 || !usesOwnTargets(sq) || sq.order.sweep || isManual(world, sq)) return;
+  if (sq.order.kind === 'attack') endAttack(sq, squadCombatOf(sq));
+  if (stance === 'holdFire' && sq.order.kind === 'attackBuilding') endSiege(world, sq, squadCombatOf(sq));
 }
 
 /** The army's first living general squad, or -1. */
@@ -59,6 +95,10 @@ export function joinArmy(world: World, army: Army, sq: Squad): void {
   }
   army.squads.push(sq.id);
   sq.army = army.id;
+  if (army.stance !== undefined) {
+    applyChoice(world, sq, army.stance);
+    orderStance([sq], army.stance);
+  }
   army.strength0 += aliveOf(sq);
   if (army.general < 0 && leadsArmies(sq.type)) army.general = sq.id;
 }

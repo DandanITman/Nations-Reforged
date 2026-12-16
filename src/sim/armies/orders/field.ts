@@ -446,7 +446,7 @@ function standOffGoal(c: Ctx, x: number, z: number, block: 'engines' | 'hold'): 
       }
       const e = outsideMark(c, sq);
       if (e !== null) {
-        setStance(sq, role === 'ranged' ? 'skirmish' : 'aggressive');
+        setStance(sq, 'aggressive');
         if (attackSquad(c.world, c.st, sq, e.id)) {
           shooting++;
           continue;
@@ -584,7 +584,7 @@ function attackBuildings(c: Ctx): number {
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
     const role = roleOf(sq);
-    if (role === 'general' || role === 'support' || wasSent(sq)) continue;
+    if (role === 'general' || role === 'support' || wasSent(sq) || keepsShot(c, sq, 1)) continue;
     const rec = recOf(c.st, sq);
     let best = -1;
     let bestS = Infinity;
@@ -603,7 +603,7 @@ function attackBuildings(c: Ctx): number {
       }
     }
     if (best < 0) continue;
-    setStance(sq, role === 'ranged' ? 'skirmish' : 'aggressive');
+    setStance(sq, 'aggressive');
     if (attackStructure(c.world, c.st, sq, list[best]!.id)) {
       areaSent[best]!++;
       n++;

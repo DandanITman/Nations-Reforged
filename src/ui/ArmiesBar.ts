@@ -198,7 +198,7 @@ export class ArmiesBar {
     const a = world.getArmy(id);
     if (!a) return;
     const ids = armySquadIds(world, a);
-    if (ids.length > 0) selection.select(ids);
+    if (ids.length > 0) selection.selectArmy(a.id, ids);
   }
 
   private jumpTo(id: number): void {

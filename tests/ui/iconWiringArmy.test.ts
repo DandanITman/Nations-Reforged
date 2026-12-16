@@ -42,7 +42,7 @@ describe('painted army icons', () => {
   });
 
   it('each hero has his own war cry, an unknown one keeps the shared sword', () => {
-    for (const hero of Object.values(HERO_OF)) painted(C.heroCryIcon(hero), `cries/${getUnitType(hero).artId ?? hero}.webp`);
+    for (const hero of Object.values(HERO_OF)) painted(C.heroCryIcon(hero), getUnitType(hero).artId ? `units/${hero}.webp` : `cries/${hero}.webp`);
     expect(C.heroCryIcon('no_such_hero')).toBe(C.HERO_CRY_ICON);
   });
 

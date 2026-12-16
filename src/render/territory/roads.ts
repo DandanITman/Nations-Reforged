@@ -10,6 +10,8 @@
 
 import * as THREE from 'three';
 import type { Vec2 } from '../../core/math';
+import { footX, footZ } from '../../sim/cities/geometry';
+import { cityfortOrder } from '../../sim/cities/urban';
 import { ROAD } from '../../data/roads';
 import { roadLaid, roadLength, roadShown, roadWear, tradeRoads, type TradeRoad } from '../../sim/economy/roads';
 import { surfaceAt } from '../../sim/map/heightfield';
@@ -220,12 +222,16 @@ export class RoadView {
   private readonly uniforms: RoadUniforms = { uRoadWiden: { value: 0 }, uRoadLift: { value: ROAD.lift } };
   private readonly ground: GroundUniforms;
   private readonly meshes: RoadMesh[] = [];
+  private readonly streets: THREE.Mesh[] = [];
+  private readonly cityPlayer?: number;
+  private streetVersion = '';
   private frame = 0;
   /** Road mesh builds so far (tests and debug). */
   builds = 0;
 
   constructor(parent: THREE.Object3D, scene: THREE.Scene, world: World) {
     this.world = world;
+    this.cityPlayer = world.players.find(p => p.isHuman && p.nation === 'kievan_rus')?.id;
     this.group.name = 'trade-roads';
     this.ground = groundUniformsFor(scene);
     parent.add(this.group);
@@ -236,6 +242,7 @@ export class RoadView {
     const st = Math.min(1, Math.max(0, strategicT));
     this.uniforms.uRoadWiden.value = (ROAD.strategicWiden - 1) * st;
     this.uniforms.uRoadLift.value = ROAD.lift + ROAD.strategicLift * st;
+    if (this.cityPlayer !== undefined) this.updateStreets(this.cityPlayer);
     const stamp = ++this.frame;
     const roads = tradeRoads(this.world);
     const list = this.meshes;
@@ -283,6 +290,53 @@ export class RoadView {
     }
   }
 
+  /** The four avenues left clear by squareSite. Draw them only on our own dry ground,
+   * ending a street at a blocked wall segment rather than painting a path through it. */
+  private updateStreets(owner: number): void {
+    const { map, territory, buildings } = this.world;
+    const nav = map.nav;
+    const version = nav.version + '/' + territory.version + '/' + buildings.length;
+    if (this.streetVersion === version) return;
+    this.streetVersion = version;
+    this.clearStreets();
+    for (const city of this.world.cities) {
+      if (city.owner !== owner || city.ruined) continue;
+      const hall = this.world.getBuilding(city.townHall);
+      if (!hall) continue;
+      let reach = 14;
+      for (const b of buildings) {
+        if (b.city === city.id && cityfortOrder(this.world, owner, b.type)) reach = Math.max(reach, Math.hypot(b.x - hall.x, b.z - hall.z) + 5);
+      }
+      for (let i = 0; i < 4; ++i) {
+        const face = hall.rot + i * Math.PI / 2;
+        const local = (u: number, v: number) => ({ x: footX(hall.x, face, u, v), z: footZ(hall.z, face, u, v) });
+        const points: Vec2[] = [local(0, 5)];
+        for (let v = 7; v <= reach; ++v) {
+          const p = local(0, v);
+          if (!nav.speed[nav.index(nav.cellX(p.x), nav.cellZ(p.z))]) break;
+          points.push(p);
+        }
+        const geometry = buildRoadGeometry(map, points, 0.94);
+        if (!geometry) continue;
+        const mesh = new THREE.Mesh(geometry, roadMaterial(this.uniforms, { value: new THREE.Vector3(ALL_LAID, 0, 0) }, this.ground));
+        mesh.name = 'cityfort-avenue';
+        mesh.receiveShadow = true;
+        mesh.renderOrder = 1;
+        this.group.add(mesh);
+        this.streets.push(mesh);
+      }
+    }
+  }
+
+  private clearStreets(): void {
+    for (const mesh of this.streets) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    }
+    this.streets.length = 0;
+  }
+
   private drop(rm: RoadMesh): void {
     rm.mesh.removeFromParent();
     rm.mesh.geometry.dispose();
@@ -290,6 +344,7 @@ export class RoadView {
   }
 
   dispose(): void {
+    this.clearStreets();
     for (const rm of this.meshes) this.drop(rm);
     this.meshes.length = 0;
     this.group.removeFromParent();

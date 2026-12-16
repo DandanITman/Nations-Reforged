@@ -10,9 +10,9 @@ import { isHeavy } from '../nav/heavy';
 import type { Fieldwork, Squad, Sweep } from '../types';
 import { motionOf } from '../units/motion';
 import type { World } from '../World';
-import { RETARGET_INTERVAL, SIEGE_APPROACH, SIEGE_IN_RANGE } from './constants';
+import { RETARGET_INTERVAL, SIEGE_APPROACH } from './constants';
 import { len } from './scan';
-import { face, releaseSiege, siegeMove, siegeRole, stopPath } from './siege';
+import { engineStandRange, face, releaseSiege, siegeMove, siegeRole, stopPath } from './siege';
 import { liveWork, siegeOf, siegeStateOf, type SiegeSquad } from './siegeState';
 import { squadCombatOf, type CombatState, type SquadCombat } from './state';
 import { nearestOnFootprint, type RectPoint } from './structureHits';
@@ -148,7 +148,7 @@ export function workIntents(world: World, cs: CombatState): void {
     const pz = g !== null ? g.pos.z : sq.anchor.z;
     const range = RANGED[sq.type.ranged!].range;
     const d = nearestOnFootprint(f, px, pz, pt);
-    if (d > range * SIEGE_IN_RANGE) {
+    if (d > engineStandRange(sq, range)) {
       if (st.workGoal !== f.id) standOff(world, sq, st, f, pt.x, pt.z, px, pz, range * SIEGE_APPROACH);
       siegeMove(world, cs, sq, sc, st);
       continue;

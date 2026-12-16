@@ -11,6 +11,8 @@ export class Selection {
   readonly selected = new Set<number>();
   /** Build menu, governor panel, placement and panel hotkeys (shared by input and HUD). */
   readonly ui = new UiState();
+  /** An army chosen by its chip or control group follows live membership until the user edits the selection. */
+  private followedArmy = -1;
   private buildingId = -1;
   private trapId = -1;
   private objectiveId = -1;
@@ -146,6 +148,7 @@ export class Selection {
    * objective and the rare site.
    */
   select(ids: readonly number[], additive = false): void {
+    this.followedArmy = -1;
     let changed = false;
     if ((this.buildingId >= 0 || this.trapId >= 0 || this.objectiveId >= 0 || this.rareId >= 0) && (ids.length > 0 || !additive)) {
       this.buildingId = -1;
@@ -168,9 +171,22 @@ export class Selection {
     if (changed) this.emit();
   }
 
+  selectArmy(army: number, ids: readonly number[]): void {
+    this.select(ids);
+    this.followedArmy = ids.length ? army : -1;
+  }
+
+  syncArmy(armySquads: (army: number) => readonly number[] | null): void {
+    if (this.followedArmy < 0) return;
+    const ids = armySquads(this.followedArmy);
+    if (!ids) this.followedArmy = -1;
+    else if (ids.length !== this.size || ids.some(id => !this.has(id))) this.selectArmy(this.followedArmy, ids);
+  }
+
   /** Flip each id in or out of the selection. */
   toggle(ids: readonly number[]): void {
     if (ids.length === 0) return;
+    this.followedArmy = -1;
     this.buildingId = -1;
     this.trapId = -1;
     this.objectiveId = -1;
@@ -186,7 +202,10 @@ export class Selection {
   remove(ids: readonly number[]): void {
     let changed = false;
     for (const id of ids) if (this.selected.delete(id)) changed = true;
-    if (changed) this.emit();
+    if (changed) {
+      this.followedArmy = -1;
+      this.emit();
+    }
   }
 
   /** Clear squads, the building, the trap, the objective and the rare site. */
@@ -243,7 +262,8 @@ export class Selection {
     }
     filterInPlace(g, this.exists);
     if (g.length === 0) return [];
-    this.select(g);
+    if (army !== undefined && this.groupArmies.has(n) && armySquads) this.selectArmy(army, g);
+    else this.select(g);
     return [...g];
   }
 
@@ -290,6 +310,7 @@ export class Selection {
   }
 
   private emit(): void {
+    if (this.size === 0) this.followedArmy = -1;
     for (const cb of this.listeners) cb();
   }
 }

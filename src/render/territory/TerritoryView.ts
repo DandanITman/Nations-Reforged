@@ -13,7 +13,9 @@
 
 import * as THREE from 'three';
 import { smoothstep } from '../../core/math';
-import { FOUND_REACH } from '../../data/buildings';
+import { FOUND_REACH, type BuildingTypeId } from '../../data/buildings';
+import { imperialNetwork, inPlazaZone, isImperial, PLANNED_TYPES } from '../../sim/cities/urban';
+import { heightAt } from '../../sim/map/heightfield';
 import { NEUTRAL_COLOR } from '../../data/players';
 import type { World } from '../../sim/World';
 import { applyGroundFog, groundUniformsFor } from '../fog/groundShader';
@@ -54,6 +56,8 @@ export class TerritoryView {
   private readonly zone: THREE.Mesh;
   /** Territory version the zone was built for (-1: not built). */
   private zoneVersion = -1;
+  private zoneHall = false;
+  private readonly district?: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly tint: StrategicUniform = { value: 0 };
   private readonly glintU: GlintUniforms;
   private readonly rockMat: THREE.MeshLambertMaterial;
@@ -100,6 +104,16 @@ export class TerritoryView {
     this.zone.visible = false;
     this.zone.frustumCulled = false;
     this.zone.matrixAutoUpdate = false;
+    if (isImperial(world, this.humanPlayer)) {
+      const mat = createFillMaterial({ value: 0.19 }, this.fillLift);
+      applyBorderFog(mat, fog);
+      this.district = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+      this.district.name = 'district-zone';
+      this.district.renderOrder = 2;
+      this.district.frustumCulled = false;
+      this.district.visible = false;
+      this.group.add(this.district);
+    }
     for (const m of [this.ribbons, this.fill]) {
       m.frustumCulled = false;
       m.matrixAutoUpdate = false;
@@ -139,15 +153,17 @@ export class TerritoryView {
    * Rebuild border lines when world.territory.version changes; fade with strategicT. `foundZone`: the
    * viewer is placing a Town Hall, so the ground where a new city may go is ringed (play-test round 13).
    */
-  update(dt: number, strategicT: number, foundZone = false): void {
+  update(dt: number, strategicT: number, foundZone = false, placing: BuildingTypeId | null = null): void {
     this.time += dt;
     const t = this.world.territory;
     if (t.version !== this.version) {
       this.version = t.version;
       this.rebuild();
     }
-    if (foundZone && this.zoneVersion !== t.version) this.buildZone();
-    this.zone.visible = foundZone && this.zone.geometry.getAttribute('position') !== undefined;
+    const show = foundZone || (!!this.district && placing !== null && PLANNED_TYPES.includes(placing));
+    if (show && (this.zoneVersion !== t.version || this.zoneHall !== foundZone)) this.buildZone(foundZone);
+    this.zone.visible = show && this.zone.geometry.getAttribute('position') !== undefined;
+    if (this.district) this.district.visible = show && this.district.geometry.getAttribute('position') !== undefined;
     const st = Math.min(1, Math.max(0, strategicT));
     const u = this.uniforms;
     u.uTime.value = this.time;
@@ -159,6 +175,7 @@ export class TerritoryView {
     this.fillOpacity.value = smoothstep(0.15, 0.7, st) * 0.26;
     this.fillLift.value = 0.5 + 1.5 * st;
     this.fillMat.depthTest = !over;
+    if (this.district) this.district.material.depthTest = !over;
     const showFill = this.fillOpacity.value > 0.002;
     if (showFill && this.fields !== null) this.buildFill();
     this.fill.visible = showFill && this.fill.geometry.getAttribute('position') !== undefined;
@@ -181,6 +198,8 @@ export class TerritoryView {
     this.fill.geometry.dispose();
     this.zone.geometry.dispose();
     this.ribbonMat.dispose();
+    this.district?.geometry.dispose();
+    this.district?.material.dispose();
     this.fillMat.dispose();
     for (const m of [this.deposits.beds, this.deposits.rocks, this.deposits.glints, this.deposits.oil, this.deposits.derricks]) {
       if (!m) continue;
@@ -218,10 +237,16 @@ export class TerritoryView {
    * within FOUND_REACH of it (sim/cities foundingInReach). Nothing while the viewer has no land (a city
    * may then go anywhere).
    */
-  private buildZone(): void {
+  private buildZone(hall: boolean): void {
     const t = this.world.territory;
     const me = this.humanPlayer;
     this.zoneVersion = t.version;
+    this.zoneHall = hall;
+    const districts = this.district ? imperialNetwork(this.world, me) : null;
+    if (this.district) {
+      this.district.geometry.dispose();
+      this.district.geometry = new THREE.BufferGeometry();
+    }
     this.zone.geometry.dispose();
     this.zone.geometry = new THREE.BufferGeometry();
     this.zone.removeFromParent();
@@ -247,13 +272,17 @@ export class TerritoryView {
       for (let cx = Math.max(0, x0 - pad); cx <= Math.min(cols - 1, x1 + pad); cx++) {
         const i = cz * cols + cx;
         const o = owner[i]!;
-        if (o === me || (o === -1 && t.gapTo(me, (cx + 0.5) * cell, (cz + 0.5) * cell, FOUND_REACH) <= FOUND_REACH)) grid[i] = me;
+        const x = (cx + 0.5) * cell, z = (cz + 0.5) * cell;
+        if (districts && (!inPlazaZone(districts, x, z, hall) || heightAt(this.world.map, x, z) < this.world.map.waterLevel + 0.3)) continue;
+        if (o === me || (hall && o === -1 && t.gapTo(me, x, z, FOUND_REACH) <= FOUND_REACH)) grid[i] = me;
       }
     }
     const fields = new Map<number, Float32Array>();
     const lines = borderLines(grid, cols, rows, cell, fields);
     this.zone.geometry.dispose();
-    this.zone.geometry = buildRibbons(this.world.map, lines, fields, cols, rows, cell, () => this.color.setHex(ZONE_COLOR));
+    const color = () => this.color.setHex(this.district ? 0x58ff89 : ZONE_COLOR);
+    this.zone.geometry = buildRibbons(this.world.map, lines, fields, cols, rows, cell, color);
+    if (this.district) this.district.geometry = buildFill(this.world.map, fields, cols, rows, cell, color);
     if (this.zone.geometry.getAttribute('position') !== undefined) this.group.add(this.zone);
   }
 

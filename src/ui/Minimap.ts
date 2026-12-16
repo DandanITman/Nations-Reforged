@@ -27,6 +27,7 @@ import type { RTSCamera } from '../render/camera/RTSCamera';
 import type { Markers } from '../render/Markers';
 import { hostile } from '../sim/cities';
 import { ditchFlooded } from '../sim/forts';
+import { greatWallOf } from '../sim/forts/greatWall';
 import { planGroupMove } from '../sim/units/formation';
 import { planQueuedMove } from '../sim/units/queue';
 import type { World } from '../sim/World';
@@ -275,6 +276,7 @@ export class Minimap {
     drawRoadLines(ctx, world, human, this.toPx, d);
     drawDepositMarks(ctx, world, human, this.toPx);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawWallRoute(ctx, d, kx, kz);
 
     // Buildings and walls under the units; razed pieces stay as faint lines so breaches show. Enemy
     // buildings show as last seen; ones never seen are not there.
@@ -301,7 +303,7 @@ export class Minimap {
       const wantSelected = pass === 1;
       for (let i = 0; i < squads.length; i++) {
         const sq = squads[i]!;
-        if (sq.type.role !== 'military' || selection.has(sq.id) !== wantSelected || !this.seen(sq)) continue;
+        if ((sq.type.role !== 'military' && sq.type.role !== 'supply') || selection.has(sq.id) !== wantSelected || !this.seen(sq)) continue;
         this.drawSquad(ctx, sq, wantSelected, d, kx, kz);
       }
     }
@@ -598,7 +600,7 @@ export class Minimap {
       ctx.beginPath();
       for (let i = 0; i < squads.length; i++) {
         const sq = squads[i]!;
-        if (sq.owner !== owner || sq.type.role === 'military' || selection.has(sq.id) !== selected) continue;
+        if (sq.owner !== owner || sq.type.role === 'military' || sq.type.role === 'supply' || selection.has(sq.id) !== selected) continue;
         if (!this.seen(sq) || !this.centreOf(sq)) continue;
         const last = this.lastPos.get(sq.id);
         if (last) {
@@ -738,6 +740,33 @@ export class Minimap {
     return true;
   }
 
+  /** Keep both endpoints visible even when a route extends well past the camera. After
+   * commissioning, mark the unfunded stretch until its actual wall pieces replace it. */
+  private drawWallRoute(ctx: CanvasRenderingContext2D, d: number, kx: number, kz: number): void {
+    const { world, selection, humanPlayer } = this.deps;
+    if (world.players[humanPlayer]?.nation !== 'chinese') return;
+    const ghost = selection.ui.fortGhost;
+    const project = greatWallOf(world, humanPlayer);
+    if (ghost?.city !== -1 && (!project || project.next >= project.sections.length)) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.lineWidth = 2 * d;
+    if (ghost?.city === -1) {
+      ctx.strokeStyle = selection.ui.fortGhostValid ? '#80ff8f' : '#ff7966';
+      for (const p of ghost.pieces) ctx.lineTo(p.x * kx, p.z * kz);
+    } else if (project) {
+      ctx.setLineDash([4 * d, 2 * d]);
+      ctx.strokeStyle = '#ffe195';
+      const tail = project.pieces.at(-1);
+      if (tail) ctx.moveTo(tail.x * kx, tail.z * kz);
+      for (let i = project.next; i < project.sections.length; i++) {
+        for (const p of project.sections[i]!.pieces) ctx.lineTo(p.x * kx, p.z * kz);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   private drawPings(ctx: CanvasRenderingContext2D, now: number, d: number, kx: number, kz: number): void {
     let live = 0;
     ctx.lineWidth = 1.5 * d;
@@ -786,6 +815,7 @@ export class Minimap {
   private handleEvent(e: SimEvent): void {
     // Only where the human player sees it (fog of war).
     const { world, humanPlayer } = this.deps;
+    if (e.kind === 'signal' && e.beacon !== undefined && e.owner === humanPlayer) this.flash(e.x, e.z);
     if (e.kind === 'squadDestroyed') {
       const last = this.lastPos.get(e.squad);
       if (last && (e.owner === humanPlayer || world.vision.visible(humanPlayer, last.x, last.z))) this.flash(last.x, last.z);

@@ -34,6 +34,7 @@ import type { Building, Command } from '../types';
 import type { World } from '../World';
 import { addCost, hostile, lacking, nationOf, notEnough, payCost, refuse, roundCost } from './common';
 import { retypePiece } from './pieces';
+import { GREAT_WALL_STYLE, GREAT_WALL_STRENGTH } from './greatWall';
 import { pieceCost, pieceIntegrity, stepMul } from './place';
 import { gateHeight } from './ring';
 import { dropTraps } from './traps';
@@ -75,6 +76,7 @@ const NONE: readonly PieceUpgradeId[] = [];
 
 /** The style a piece was built in (its owner's nation, its own era). */
 function styleFor(world: World, b: Building): FortStyle {
+  if (b.fort?.greatWall !== undefined) return GREAT_WALL_STYLE;
   const era = Math.max(1, Math.min(4, b.fort?.era ?? b.era));
   return FORT_STYLES[nationOf(world, b.owner)][era - 1]!;
 }
@@ -342,7 +344,8 @@ function convert(world: World, u: PieceUpgrades, to: 'gate' | 'wall'): void {
     f.buildTime = style.buildPerMeter * (to === 'wall' ? b.w : PIECE_METERS);
     const city = world.getCity(b.city);
     const step = city !== undefined && city.fortEra === f.era ? city.fortStep : 0;
-    b.maxIntegrity = Math.round(pieceIntegrity(style, to, b.w) * stepMul(world, b.owner, f.era, step) * integrityMul(world, b));
+    const base = f.greatWall === undefined ? stepMul(world, b.owner, f.era, step) : GREAT_WALL_STRENGTH;
+    b.maxIntegrity = Math.round(pieceIntegrity(style, to, b.w) * base * integrityMul(world, b));
     b.integrity = share * b.maxIntegrity;
   });
 }

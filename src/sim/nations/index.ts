@@ -14,6 +14,7 @@
 
 import type { World } from '../World';
 import { stepJapan } from './japan';
+import { stepMigration } from './migration';
 import { stepMurderHoles } from './murderHoles';
 import { stepNetwork } from './network';
 import { stepTheodosian } from './theodosian';
@@ -24,6 +25,7 @@ export { nationFx, type NationFx } from './common';
 
 /** One sim tick of the nation uniques that act on their own. */
 export function stepNations(world: World, dt: number): void {
+  stepMigration(world, dt);
   stepMurderHoles(world, dt);
   stepNetwork(world, dt);
   stepViae(world, dt);

@@ -1,3 +1,4 @@
+import { gatherLimit } from '../data/buildings';
 // Civil unit queries for the economy input and HUD (docs/TECH.md section 22.5): idle citizens, the next
 // idle one in a cycle, the nearest idle worker, and which civil units a building takes as workers.
 // Plain functions over sim data, no DOM.
@@ -9,7 +10,7 @@ import type { Building, Squad } from '../sim/types';
 import type { World } from '../sim/World';
 
 /** True for civil units (citizens, scouts, caravans, ...), false for military squads. */
-export const isCivil = (sq: Squad): boolean => sq.type.role !== 'military';
+export const isCivil = (sq: Squad): boolean => sq.type.role !== 'military' && sq.type.role !== 'supply';
 
 /** True when a squad still has a living soldier. */
 function alive(sq: Squad): boolean {
@@ -99,7 +100,7 @@ export function acceptsWorker(b: Building, role: UnitRole): boolean {
 export function workerSlots(b: Building): number {
   if (b.state !== 'done') return 0;
   const def = BUILDINGS[b.type];
-  return def.gathers !== null ? def.workers : 0;
+  return def.gathers !== null ? gatherLimit(b) : 0;
 }
 
 /** Work spots the sim lays out around every building, at least (its builder limit for a work order). */
@@ -107,7 +108,7 @@ export const MIN_WORK_SPOTS = 8;
 
 /** Most builders a work order can put on a site: one per work spot (the sim refuses more). */
 export function builderSlots(b: Building): number {
-  return Math.max(BUILDINGS[b.type].workers, MIN_WORK_SPOTS);
+  return Math.max(gatherLimit(b), MIN_WORK_SPOTS);
 }
 
 /** The squad that joined `b` last and still works there (gathering or building), or null. */

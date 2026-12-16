@@ -7,7 +7,7 @@ import { EXPANSION_IDS, HORIZON, type NationId } from '../../src/data/nations';
 import { SIGNATURES } from '../../src/data/signatures';
 import { applySignatureCommand, powerProblem } from '../../src/sim/signature';
 import { nationBuildingProblem } from '../../src/sim/cities/placement';
-import { EXTRA_UNITS, ROSTER, unitForAge } from '../../src/data/roster';
+import { EXTRA_UNITS, isSimpleRoster, ROSTER, unitForAge } from '../../src/data/roster';
 import { getUnitType, type UnitLine } from '../../src/data/units';
 import { wondersFor } from '../../src/data/wonders';
 import { setupSkirmish } from '../../src/game/skirmish';
@@ -66,7 +66,10 @@ describe('Empires Beyond the Horizon', () => {
     for (const role of ['citizen', 'merchant', 'caravan', 'scholar', 'supply', 'priest', 'scout'] as const) {
       expect(getUnitType(civilTypeId(n, role))).toMatchObject({ nation: n, role });
     }
-    for (const id of Object.values(extrasOf(n))) expect(getUnitType(id).nation).toBe(n);
+    for (const [key, id] of Object.entries(extrasOf(n))) {
+      if (isSimpleRoster(n) && ['ram','engineer','elite'].includes(key)) expect(id).toBe('');
+      else expect(getUnitType(id).nation).toBe(n);
+    }
     expect(getUnitType(KENNELS[n].unit).nation).toBe(n);
     expect(wondersFor(n, LAST_AGE).map(w => w.name)).toEqual(HORIZON[n].wonders);
   });
@@ -93,12 +96,12 @@ describe('Empires Beyond the Horizon', () => {
     expect(nationBuildingProblem(world, 0, sig.id)).toBe('');
     const base = addBuilding(world, sig.id, 0, world.player(0).capital, 175, 310);
     const hero = HERO_OF[n], elite = ELITE_OF[n];
-    expect(extrasOf(n)).toMatchObject({ hero, elite });
+    expect(extrasOf(n)).toMatchObject({ hero, elite: isSimpleRoster(n) ? '' : elite });
     expect(getUnitType(hero)).toMatchObject({ nation: n, name: HORIZON[n].hero, special: 'hero' });
     expect(getUnitType(elite)).toMatchObject({ nation: n, name: HORIZON[n].elite, unique: true });
     for (const [i, id] of [hero, elite].entries()) {
-      const extra = EXTRA_UNITS.find(e => e.id === id)!;
-      const b = addBuilding(world, extra.building, 0, world.player(0).capital, 140 + i * 20, 360);
+      const site = isSimpleRoster(n) && id === elite ? 'barracks' : EXTRA_UNITS.find(e => e.id === id)!.building;
+      const b = addBuilding(world, site, 0, world.player(0).capital, 140 + i * 20, 360);
       expect(trainProblem(world, b, id)).toBe('');
     }
     expect(heroAbilityOf(hero)).toMatchObject({ nation: n, hero, name: HORIZON[n].cry });

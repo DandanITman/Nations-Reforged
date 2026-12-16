@@ -1,9 +1,11 @@
+import { gatherLimit } from '../../../data/buildings';
 // What the AI economy knows of its own player each think (docs/TECH.md section 25.1): cities,
 // buildings by type, people by role, queues and open work. Its own state is read in full; nothing
 // here looks at other players. Rebuilt in one pass per think into reused storage.
 
 import { BUILDINGS, FARMS_PER_LEVEL, type BuildingTypeId } from '../../../data/buildings';
 import type { NationId } from '../../../data/nations';
+import { isSimpleRoster, trainingLines } from '../../../data/roster';
 import { RESOURCES, type Resource } from '../../../data/resources';
 import { UNIT_TYPES, type UnitLine, type UnitRole, type UnitTypeDef } from '../../../data/units';
 import type { Building, City, Squad } from '../../types';
@@ -136,7 +138,10 @@ export class EconView {
 
   private readonly pool: CityView[] = [];
 
-  constructor(nation: NationId) {
+  readonly simpleRoster: boolean;
+
+  constructor(readonly nation: NationId) {
+    this.simpleRoster = isSimpleRoster(nation);
     this.citizenType = civilOf(nation, 'citizen');
     this.scholarType = civilOf(nation, 'scholar');
     this.caravanType = civilOf(nation, 'caravan');
@@ -274,12 +279,12 @@ export class EconView {
         continue;
       }
       if (def.gathers !== null && def.gathers !== 'knowledge' && b.resource !== null) {
-        this.gatherSlots += def.workers;
+        this.gatherSlots += gatherLimit(b);
         const k = RESOURCES.indexOf(b.resource);
         const jobs = countJobs(world, b, 'gather');
         this.gatherers[k]! += jobs;
         // A woodcutter camp with no free tree in reach has no room (play-test round 5).
-        if (b.type !== 'woodcutter' || campHasTree(world, b)) this.room[k]! += Math.max(0, def.workers - jobs);
+        if (b.type !== 'woodcutter' || campHasTree(world, b)) this.room[k]! += Math.max(0, gatherLimit(b) - jobs);
       }
       if (queuedAt(b, 'age')) this.aging = true;
       switch (b.type) {
@@ -289,7 +294,10 @@ export class EconView {
         case 'barracks':
         case 'stable':
         case 'siege_works':
-          this.trainers.push(b);
+        case 'castra':
+          // A captured Stable cannot open a removed line. For the two compact rosters
+          // the signature hall can cover infantry while the Barracks makes siege.
+          if (this.simpleRoster ? trainingLines(this.nation, b.type).length > 0 : b.type !== 'castra') this.trainers.push(b);
           break;
         case 'market':
           this.markets.push(b);

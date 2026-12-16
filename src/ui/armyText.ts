@@ -7,6 +7,7 @@ import { ARMY, ARMY_ORDERS, DOCTRINES, GENERAL_SKILLS, RETREATING, type ArmyOrde
 import { armiesOf, armyOrderProblem, hasGeneral, sendAllProblem } from '../input/armyCommand';
 import { cityKnown, makeOrder, TARGET_MODE, type TargetMode } from '../input/armyTargets';
 import { leadsArmies } from '../data/units';
+import { supportsSite } from '../data/militarySites';
 import { canRetreat, conquerPlanText } from '../sim/armies';
 import { defendNote } from '../sim/armies/orders/defend';
 import { hostile } from '../sim/cities';
@@ -198,7 +199,8 @@ export function skillViews(world: World, general: Squad): SkillView[] {
       reason,
       auto: army && skill !== 'siegeCamp' && skill !== 'nagashino' ? army.autoSkills[skill] : null,
       strike,
-      shown: skill !== 'nagashino' || nationFx(world, general.owner).nagashino,
+      shown: skill === 'siegeCamp' ? strike || supportsSite(general.type.nation, 'siege_camp')
+        : skill !== 'nagashino' || nationFx(world, general.owner).nagashino,
     };
   });
 }
@@ -222,14 +224,14 @@ export function retreatReason(world: World, player: number, squads: readonly Squ
 }
 
 /**
- * Own squads of the selection that can go into an army, in id order: military squads, and priests (play-test
+ * Own squads of the selection that can go into an army, in id order: military squads, supply wagons and priests (play-test
  * round 10: they march with the army and heal it). Not other civil units, not sheltered, alive.
  */
 export function armyCandidates(world: World, selected: Iterable<number>, player: number): number[] {
   const out: number[] = [];
   for (const id of selected) {
     const sq = world.getSquad(id);
-    if (!sq || sq.owner !== player || (sq.type.role !== 'military' && sq.type.role !== 'priest') || sq.destroyed || sq.garrison >= 0) continue;
+    if (!sq || sq.owner !== player || (sq.type.role !== 'military' && sq.type.role !== 'supply' && sq.type.role !== 'priest') || sq.destroyed || sq.garrison >= 0) continue;
     out.push(sq.id);
   }
   return out.sort((a, b) => a - b);

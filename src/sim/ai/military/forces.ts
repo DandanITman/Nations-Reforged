@@ -5,6 +5,7 @@
 import { ageDef, LAST_AGE } from '../../../data/ages';
 import { ELITE_OF, HERO_OF } from '../../../data/heroes';
 import type { NationId } from '../../../data/nations';
+import { isSimpleRoster } from '../../../data/roster';
 import { UNIT_TYPES, getUnitType, type UnitLine, type UnitTypeDef } from '../../../data/units';
 import { RANGED } from '../../../data/weapons';
 import { squadStrength } from '../../armies';
@@ -30,15 +31,16 @@ const extraIds = new Map<NationId, ExtraIds>();
 export function extrasOf(nation: NationId): ExtraIds {
   let ids = extraIds.get(nation);
   if (ids === undefined) {
+    const simple = isSimpleRoster(nation);
     const find = (f: (u: UnitTypeDef) => boolean): string => UNIT_TYPES.find((u) => u.nation === nation && f(u))?.id ?? '';
     ids = {
       general: find((u) => u.special === 'general'),
-      ram: find((u) => u.gun === 'ram'),
-      engineer: find((u) => u.special === 'engineer'),
+      ram: simple ? '' : find((u) => u.gun === 'ram'),
+      engineer: simple ? '' : find((u) => u.special === 'engineer'),
       supply: find((u) => u.role === 'supply'),
       priest: find((u) => u.role === 'priest'),
       hero: HERO_OF[nation] ?? '',
-      elite: ELITE_OF[nation] ?? '',
+      elite: simple ? '' : ELITE_OF[nation] ?? '',
     };
     extraIds.set(nation, ids);
   }

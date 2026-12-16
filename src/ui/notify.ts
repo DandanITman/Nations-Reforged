@@ -267,7 +267,7 @@ function siegeNoteFor(world: World, e: SimEvent, player: number): NoteSpec | nul
     }
     case 'signal':
       if (e.owner !== player) return null;
-      return spec('signal', `signal:${e.chain}`, 'warn', 'Watchtower alarm', -1, e.x, e.z, NOTE_LIFE);
+      return spec('signal', `signal:${e.chain}`, 'warn', e.beacon === undefined ? 'Watchtower alarm' : 'Great Wall beacon · Enemy sighted', -1, e.x, e.z, NOTE_LIFE);
     default:
       return warNoteFor(world, e, player) ?? mapNoteFor(world, e, player) ?? signatureNoteFor(world, e, player);
   }

@@ -1,3 +1,5 @@
+import { gatherLimit } from '../../data/buildings';
+import { harvest, program } from '../nations/projects';
 // Civil units at work (docs/TECH.md section 22.2): jobs and their bookkeeping, work spots around a
 // building's footprint, walking there and working (gathering, building, repairing). A worker that
 // stands at its spot holds still with action 'none'; render reads squad.job and civilPhase.
@@ -16,19 +18,22 @@ import { hallRepairLock } from '../capture/hall';
 import { mineDepositAt } from '../cities/placement';
 import { buildingFire, douseFire } from '../combat/torches';
 import { nileFood } from '../nations/egypt';
+import { graze } from '../nations/pasture';
 import { isHeavy } from '../nav/heavy';
-import { farmNearWater, inundationFoodMul, keepRepairMul } from '../signature/state';
+import { inundationFoodMul, keepRepairMul } from '../signature/state';
 import { motionOf } from '../units/motion';
 import { orderStop } from '../units/orders';
 import { noteRepair, repairHoldLeft } from '../structures';
 import type { Building, Squad } from '../types';
 import type { World } from '../World';
+import { districtSpeed } from './urban';
 import { buildTimeOf, finishBuilding, siteDamage, siteIntegrity } from './construction';
 import { pushWagon } from './attrition';
 import { lineMulOf } from './fx';
 import { civOf, peekEcon, PHASE_IDLE, PHASE_WALK, PHASE_WORK, RES_INDEX, type BuildingWork, type CivState, type EconState } from './state';
 import { idleMerchant, releaseRare, stepMerchant } from './rares';
 import { stepScholar } from './scholars';
+import { activeOffice } from './examinations';
 import { stepCaravan, freeRoute } from './trade';
 import { chopTree, dropTree, markBare, pickTree, takeTree, TREE, treesOf, TREE_STANDING } from './trees';
 import {
@@ -108,7 +113,7 @@ const stillBurning = (world: World, b: Building): boolean => b.type !== 'siege_c
 export function workOf(st: EconState, b: Building): BuildingWork {
   let w = st.work.get(b.id);
   if (w === undefined) {
-    const n = Math.max(BUILDINGS[b.type].workers, MIN_SPOTS, b.type === 'wonder' ? WONDER_CREW : 0);
+    const n = Math.max(gatherLimit(b), MIN_SPOTS, b.type === 'wonder' ? WONDER_CREW : 0);
     w = { holder: new Int32Array(n).fill(-1), popWait: false };
     st.work.set(b.id, w);
   }
@@ -276,6 +281,7 @@ function removeWorker(b: Building, id: number): void {
 
 /** Drop what the economy holds for this unit (spot, worker entry, route) without touching sq.job. */
 export function clearWork(world: World, st: EconState, sq: Squad, c: CivState): void {
+  c.manualGather = false;
   if (c.building !== -1) {
     const w = st.work.get(c.building);
     if (w !== undefined && c.spot >= 0 && w.holder[c.spot] === sq.id) w.holder[c.spot] = -1;
@@ -502,8 +508,9 @@ export function nextQueuedJob(world: World, st: EconState, sq: Squad): boolean {
       assignJob(world, st, sq, b, 'build');
       return true;
     }
-    if (canGather(sq, b) && countJobs(world, b, 'gather') < BUILDINGS[b.type].workers) {
+    if (canGather(sq, b) && countJobs(world, b, 'gather') < gatherLimit(b)) {
       assignJob(world, st, sq, b, 'gather');
+      civOf(st, sq).manualGather = true;
       return true;
     }
   }
@@ -550,7 +557,7 @@ export function countJobs(world: World, b: Building, kind: 'gather' | 'build'): 
 export function builderDone(world: World, st: EconState, sq: Squad, b: Building): void {
   // A Shift-queued job wins over staying on (TECH 32).
   if (sq.jobQueue.length > 0 && nextQueuedJob(world, st, sq)) return;
-  if (canGather(sq, b) && countJobs(world, b, 'gather') < BUILDINGS[b.type].workers) {
+  if (canGather(sq, b) && countJobs(world, b, 'gather') < gatherLimit(b)) {
     sq.job = { kind: 'gather', building: b.id };
     return;
   }
@@ -836,8 +843,9 @@ export function doWork(world: World, st: EconState, sq: Squad, c: CivState, b: B
     else if (r === 'timber') rate *= pe.bonus.gather * pe.fx.gatherMul;
     else if (r === 'stone' || r === 'metal') rate *= pe.fx.mineMul;
     if (r === 'food' && b.type === 'farm') {
+      if (sq.type.nation === 'mongols') rate *= graze(world,b,dt);
       if (sq.type.nation === 'inca') rate *= 1.12;
-      if (sq.type.nation === 'khmer' && farmNearWater(world, b)) rate *= 1.15;
+      if (sq.type.nation === 'chinese' && activeOffice(world, b) === 'agriculture') rate *= 1.2;
     }
     if (r === 'timber' && sq.type.nation === 'haudenosaunee') rate *= 1.15;
     rate *= lineMulOf(pe.fx, b.type);
@@ -847,8 +855,17 @@ export function doWork(world: World, st: EconState, sq: Squad, c: CivState, b: B
     const city = world.getCity(b.city);
     if (city !== undefined && world.time < city.unrestUntil) rate *= CAPTURE.unrestOutput;
     // A woodcutter's timber comes out of his tree (the last cut fells it).
-    const got = c.tree >= 0 ? chopTree(world, treesOf(world), c.tree, rate * dt) : rate * dt;
+    if (b.type==='woodcutter' && sq.type.nation==='haudenosaunee') {
+      if (b.practice==='regrow') return;
+      if (b.practice==='maple' || b.practice==='basket') {
+        if (c.tree>=0) pe.pending[b.practice==='maple'? RES_INDEX.food : RES_INDEX.wealth] += rate * dt * (b.practice==='maple' ? .82 : .47);
+        return;
+      }
+    }
+    const got = c.tree >= 0 ? chopTree(world, treesOf(world), c.tree, rate * dt)
+      : b.type === 'farm' ? harvest(world, b, rate * dt) : rate * dt;
     pe.pending[RES_INDEX[r]] += got;
+    if (r === 'knowledge' && activeOffice(world, b) === 'treasury') pe.pending[RES_INDEX.wealth] += got * 0.5;
     return;
   }
   // Builders beat out a fire first, even while repairs must wait (torches, play-test round 2).
@@ -856,7 +873,10 @@ export function doWork(world: World, st: EconState, sq: Squad, c: CivState, b: B
   if (b.state === 'site') {
     // Integrity rises with progress; hits the site took (siege) stay off it.
     const lost = siteDamage(b);
-    b.progress += dt * buildMulOf(st, sq.owner);
+    const engineering = sq.type.nation === 'chinese' && activeOffice(world, b) === 'works' ? 1.25 : 1;
+    const labor = sq.type.nation === 'inca' && program(world, sq.owner, 'mita', b.city) ? 1.7
+      : sq.type.nation === 'kievan_rus' && b.type === 'farm' ? 2 : 1;
+    b.progress += dt * buildMulOf(st, sq.owner) * districtSpeed(world, b, 'build') * labor * engineering;
     const fresh = siteIntegrity(b);
     b.integrity = lost > 0 ? Math.max(1, fresh - lost) : fresh;
     if (b.progress >= buildTimeOf(b)) finishBuilding(world, st, b);

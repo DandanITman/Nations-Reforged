@@ -4,13 +4,12 @@
 // fresh spear block from the front), and when that mark stands behind the enemy front it rides round the
 // end of the enemy line (out past the line's end at the enemy front, then down the flank to the mark's
 // depth) and charges from there. An enemy block already held by the foot is charged at once: targeting.ts
-// flankPoint rides round it to its flank or rear first. Once in a melee for PULL_AFTER s the riders pull
-// back out OUT_DIST m and charge again, instead of standing in the melee.
+// flankPoint rides round it to its flank or rear first. Computer commanders and Skirmish riders can
+// pull out and charge again. Other riders commit unless Wheel Away is enabled.
 // Round 16b: the riders never open the fight against the enemy's foot. A foot block no own squad holds in
 // a melee yet is no mark (the riders wait on their wing until the lines meet, or ride round for the
 // shooters behind); enemy riders are a mark only once they come within RIDERS_NEAR m (a counter-charge).
-// The rides and the pull-out keep their own stance (drive.ts setStance `hard`): the riders must not turn
-// on every block they pass. "Once the lines meet": until a foot squad of the army is in a melee or within
+// "Once the lines meet": until a foot squad of the army is in a melee or within
 // LINES_MEET m of an enemy block, the riders keep station on their wing, level with the army's front (so a
 // line released early, at the first arrow, does not send them round on their own); an army with no foot
 // does not wait.
@@ -23,7 +22,7 @@ import { squadCombatOf } from '../combat/state';
 import type { Squad } from '../types';
 import type { World } from '../World';
 import { dist, roleOf, type Ctx } from './ctx';
-import { arrived, attackSquad, halt, moveTo, setStance } from './drive';
+import { arrived, attackSquad, halt, moveTo, setStance, usesOwnTargets } from './drive';
 import { candidates } from './engage';
 import type { Contact } from './state';
 
@@ -212,9 +211,8 @@ function find(list: readonly Contact[], id: number): Contact | null {
 }
 
 /**
- * The line fight's riders (after engage.ts fight, which left them out): pick, ride round, charge, pull out
- * and charge again. Every rider is addressed each think (moveTo, attackSquad or halt), so catch-up leaves
- * them be.
+ * Handle flanking and charging after engage.ts assigns the main line. Riders with
+ * a reactive stance defend their position using their own combat targeting.
  */
 export function rideWings(c: Ctx): number {
   const list = candidates();
@@ -248,7 +246,7 @@ export function rideWings(c: Ctx): number {
   let n = 0;
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
-    if (roleOf(sq) !== 'cavalry') continue;
+    if (roleOf(sq) !== 'cavalry' || usesOwnTargets(sq)) continue;
     n++;
     let r = rides.get(sq);
     if (r === undefined) {
@@ -284,7 +282,9 @@ export function rideWings(c: Ctx): number {
         r.melee = Number.NaN;
         continue;
       }
-      if (pull && !wheeling(sq)) {
+      // A player charge commits to contact. Keep explicit Wheel Away and Skirmish available.
+      const cycle = !c.world.players[c.owner]?.isHuman || sq.stanceWish === 'skirmish';
+      if (cycle && pull && !wheeling(sq)) {
         const t = sq.target >= 0 ? c.world.getSquad(sq.target) : undefined;
         let dx = t !== undefined ? sq.anchor.x - t.anchor.x : -ax.ux;
         let dz = t !== undefined ? sq.anchor.z - t.anchor.z : -ax.uz;
@@ -307,7 +307,7 @@ export function rideWings(c: Ctx): number {
         dz = l > 1e-6 ? dz / l : -ax.uz;
         r.px = sq.anchor.x + dx * OUT_DIST + ax.uz * side * 6;
         r.pz = sq.anchor.z + dz * OUT_DIST - ax.ux * side * 6;
-        setStance(sq, 'defensive', true);
+        setStance(sq, 'defensive');
         if (moveTo(c.world, c.st, sq, r.px, r.pz, Math.atan2(-dx, -dz), true)) {
           r.phase = 4;
           r.at = time;
@@ -359,7 +359,7 @@ export function rideWings(c: Ctx): number {
     const k = pick(sq, side, list, !met);
     if (k < 0) {
       // No mark yet (the lines have not met): keep station on the wing, level with the army's front.
-      setStance(sq, 'defensive', true);
+      setStance(sq, 'defensive');
       if (!met) {
         const lw = side > 0 ? ownRight + STATION_OUT : ownLeft - STATION_OUT;
         moveTo(c.world, c.st, sq, toX(ownFront - STATION_BACK, lw), toZ(ownFront - STATION_BACK, lw), Math.atan2(ax.ux, ax.uz));
@@ -377,7 +377,7 @@ export function rideWings(c: Ctx): number {
       const lw = side > 0 ? ax.right + RIDE_WIDE : ax.left - RIDE_WIDE;
       r.px = toX(ax.front - RIDE_SHORT, lw);
       r.pz = toZ(ax.front - RIDE_SHORT, lw);
-      setStance(sq, 'defensive', true);
+      setStance(sq, 'defensive');
       moveTo(c.world, c.st, sq, r.px, r.pz, Number.NaN);
       continue;
     }

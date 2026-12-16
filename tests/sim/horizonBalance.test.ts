@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_RULES, type MapKind } from '../../src/data/maps';
 import { EXPANSION_IDS, HORIZON, type ExpansionId, type NationId } from '../../src/data/nations';
 import { PLAYER_COLORS, type PlayerInfo } from '../../src/data/players';
-import { unitForAge } from '../../src/data/roster';
+import { isSimpleRoster, unitForAge } from '../../src/data/roster';
 import { getUnitType, type UnitLine } from '../../src/data/units';
 import { createMatch } from '../../src/game/match';
 import { costValue } from '../../src/sim/ai/economy/budget';
@@ -23,8 +23,8 @@ function players(nation: ExpansionId, side: number, ai: boolean, opponent: Natio
   }));
 }
 
-function line(nation: NationId, role: UnitLine): string {
-  const id = unitForAge(nation, role, 3)!;
+function line(nation: NationId, role: UnitLine, age = 3): string {
+  const id = unitForAge(nation, role, age)!;
   expect(getUnitType(id).nation).toBe(nation);
   return id;
 }
@@ -33,7 +33,10 @@ type Trial = 'line' | 'peer' | 'solo';
 
 /** The second test matches the elite's role and gives both sides the corresponding support line. */
 function matchup(nation: ExpansionId, trial: Trial) {
-  const regular = (n: NationId) => [line(n, 'shock'), line(n, 'archers')];
+  // Simple rosters automatically replace one of these lines with their elite in Age III.
+  // Compare the last regular, equal-cost pair, then test the Age III unit in both elite trials.
+  const age = isSimpleRoster(nation) ? 2 : 3;
+  const regular = (n: NationId) => [line(n, 'shock', age), line(n, 'archers', age)];
   if (trial === 'line') return { ours: regular(nation), theirs: regular('rome') };
   const id = HORIZON[nation].code + '_elite';
   const type = getUnitType(id);

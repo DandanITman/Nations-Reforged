@@ -1,8 +1,11 @@
+import { districtName } from '../data/districts';
 // Text for the city panel, the Fortify and trap menus, wall piece and fort cards, and trap cards
 // (docs/TECH.md section 23.4, GDD 7 and 8). Plain functions over sim data, no DOM, so they are easy to test.
 
 import { SIGNATURES } from '../data/signatures';
+import { imperialName } from '../sim/cities/urban';
 import { fromKits } from '../data/nations';
+import { isSimpleRoster } from '../data/roster';
 import { eraOfAge } from '../data/ages';
 import { BUILDINGS, HOUSE_POP, type BuildingTypeId } from '../data/buildings';
 import { FORGE_NAMES } from '../data/forge';
@@ -62,7 +65,7 @@ export const FORT_NAMES: Record<FortType, Record<NationId, string>> = {
   watch_fort: fromKits<string>({ japan: 'Beacon Tower', egypt: 'Signal Fort', england: 'Pele Tower', rome: 'Watchtower' }, () => 'Watchtower'),
   border_fort: fromKits<string>({ japan: 'Branch Castle', egypt: 'Frontier Fort', england: 'Border Castle', rome: 'Limes Fort' }, () => 'Border Fort'),
   supply_fort: fromKits<string>({ japan: 'Supply Depot', egypt: 'Road Waystation', england: 'Supply Depot', rome: 'Mansio' }, () => 'Supply Depot'),
-  siege_fort: fromKits<string>({ japan: 'Tsukejiro', egypt: 'Siege Camp', england: 'Siege Castle', rome: 'Siege Castra' }, () => 'Siege Camp'),
+  siege_fort: fromKits<string>({ japan: 'Tsukejiro', egypt: 'Siege Camp', england: 'Siege Castle', rome: 'Siege Castra' }, (_, n) => isSimpleRoster(n) ? 'Forward Fort' : 'Siege Camp'),
   river_fort: fromKits<string>({ japan: 'Water Castle', egypt: 'Nile Fort', england: 'River Castle', rome: 'River Castellum' }, () => 'River Fort'),
 };
 
@@ -109,7 +112,16 @@ export function ringName(nation: NationId, layout: FortLayout, era: number): str
 
 /** Display name of a building: wall pieces by kind, standalone forts by the owner's nation, wonders by name. */
 export function structureName(b: Building, nation: NationId): string {
+  if (b.sich && nation === 'kievan_rus') return 'Cossack Sich';
+  if (nation === 'byzantines') {
+    const name = imperialName(b);
+    if (name) return name;
+  }
+  if (b.type === 'town_hall' && nation === 'kievan_rus') return 'Cityfort';
+  if (b.fort?.greatWall !== undefined) return b.type === 'wall' ? 'Great Wall' : b.type === 'tower' ? 'Great Wall Beacon' : 'Great Wall Gate';
   if (b.type === 'wonder') return (b.variant !== null ? getWonder(b.variant)?.name : undefined) ?? BUILDINGS.wonder.name;
+  const district = districtName(nation, b.type);
+  if (district) return district;
   if (b.type === 'forge') return FORGE_NAMES[nation];
   if (b.type === SIGNATURES[nation].id) return SIGNATURES[nation].name;
   return isFortType(b.type) ? FORT_NAMES[b.type][nation] : BUILDINGS[b.type].name;

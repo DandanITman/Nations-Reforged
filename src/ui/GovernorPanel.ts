@@ -1,87 +1,102 @@
-// Economy Governor panel (docs/TECH.md section 22.2, GDD 6.2): a small drop-down under the top bar with the
-// presets (Boom, Military, Balanced, Custom, Off) and a slider per resource for Custom. Issues setGovernor.
-
-import { RESOURCE_NAMES, type Resource } from '../data/resources';
+// The target is the requested split. The live column counts actual gathering jobs,
+// including workers on their way to a site, even if the governor is switched off.
+import { gatherLimit } from '../data/buildings';
+import { RESOURCE_NAMES } from '../data/resources';
+import { isIdleCivil } from '../input/civilQueries';
+import {
+  allocate, emptySplit, GATHER_RESOURCES, gatherResource, governorWeights,
+  type GatherResource, type WorkerSplit,
+} from '../sim/economy/governorShares';
 import type { Command, GovernorFocus, PlayerState } from '../sim/types';
+import type { World } from '../sim/World';
 import { CLOSE_ICON, el, isolatePointer, setText, withIcon } from './dom';
-import { OIL_AGE } from './econText';
 import { resourceIcon } from './icons';
 import { GOVERNOR_LABEL } from './TopBar';
 
 const FOCI: readonly GovernorFocus[] = ['boom', 'military', 'balanced', 'custom', 'off'];
-
 const FOCUS_HINT: Record<GovernorFocus, string> = {
-  boom: 'Idle citizens favour food and timber.',
-  military: 'Idle citizens favour food, metal and wealth.',
-  balanced: 'Idle citizens spread over every resource.',
-  custom: 'Idle citizens follow your sliders.',
-  off: 'Idle citizens wait for your orders.',
+  boom: 'Prioritize food and timber for growth.',
+  military: 'Prioritize food, metal and wealth for armies.',
+  balanced: 'Split gatherers evenly across the five resources.',
+  custom: 'Adjust one target to rebalance the others.',
+  off: 'Keep current jobs and leave new assignments to you.',
+};
+const SITE_HINT: Record<GatherResource, string> = {
+  food: 'Build a farm to gather food.',
+  timber: 'Build a woodcutter camp near trees.',
+  stone: 'Build a mine on stone.',
+  metal: 'Build a mine on metal.',
+  wealth: 'Build a mine on gold. Trade uses caravans.',
 };
 
-/**
- * Resources with a slider (oil joins from the Industrial age). Knowledge steers the scholars: at 0 the
- * governor leaves idle scholars alone.
- */
-const SLIDER_RES: readonly Resource[] = ['food', 'timber', 'stone', 'metal', 'wealth', 'knowledge', 'oil'];
-
 interface Slider {
-  res: Resource;
-  row: HTMLDivElement;
+  res: GatherResource;
   input: HTMLInputElement;
   value: HTMLSpanElement;
-  /** Last weight shown from the player state (NaN = not yet). */
-  shown: number;
+  live: HTMLSpanElement;
 }
 
 export interface GovernorDeps {
   player: number;
   issue: (cmd: Command) => void;
-  /** Close the panel (the HUD owns the open flag). */
   close: () => void;
 }
 
-export class GovernorPanel {
-  readonly root: HTMLDivElement;
-  private readonly deps: GovernorDeps;
-  private readonly buttons = new Map<GovernorFocus, HTMLButtonElement>();
-  private readonly hint: HTMLDivElement;
-  private readonly sliders: Slider[] = [];
-  private readonly sliderBox: HTMLDivElement;
-  private focus: GovernorFocus | null = null;
-  /** True while the player drags a slider: the state echo must not move it under the hand. */
-  private dragging = false;
-  private ps: PlayerState | null = null;
+/** Keep the dragged value exact. Use the split at drag start so moving back restores it. */
+function adjusted(start: WorkerSplit, res: GatherResource, value: number): WorkerSplit {
+  const others = { ...start, [res]: 0 };
+  if (!GATHER_RESOURCES.some(r => others[r] > 0)) {
+    for (const r of GATHER_RESOURCES) if (r !== res) others[r] = 1;
+  }
+  const split = allocate(others, 100 - value);
+  split[res] = value;
+  return split;
+}
 
-  constructor(parent: HTMLElement, deps: GovernorDeps) {
-    this.deps = deps;
-    this.root = el('div', 'rw-panel rw-gov');
+export class GovernorPanel {
+  readonly root = el('div', 'rw-panel rw-gov');
+  private readonly buttons = new Map<GovernorFocus, HTMLButtonElement>();
+  private readonly hint = el('div', 'rw-gov-hint');
+  private readonly sliders: Slider[] = [];
+  private readonly totals = el('div', 'rw-gov-totals');
+  private readonly study = el('input', 'rw-gov-study');
+  private readonly note = el('div', 'rw-gov-note');
+  private focus: GovernorFocus | null = null;
+  private split = emptySplit();
+  private dragStart: WorkerSplit | null = null;
+  private ps: PlayerState | null = null;
+  private world: World | null = null;
+
+  constructor(parent: HTMLElement, private readonly deps: GovernorDeps) {
     this.root.hidden = true;
     const head = el('div', 'rw-gov-head');
-    head.append(el('span', 'rw-gov-title', 'Economy Governor'));
-    const close = el('button', 'rw-x', '');
+    const close = el('button', 'rw-x');
     close.type = 'button';
     close.tabIndex = -1;
     close.title = 'Close (Esc)';
     close.innerHTML = CLOSE_ICON;
     close.addEventListener('click', () => deps.close());
-    head.append(close);
+    head.append(el('span', 'rw-gov-title', 'Economy Governor'), close);
 
     const row = el('div', 'rw-gov-foci');
     for (const f of FOCI) {
-      // The focus's painted icon (governor/<focus>.png) over the label, when the file exists.
       const b = withIcon(el('button', 'rw-gov-focus', GOVERNOR_LABEL[f]), 'governor', f);
       b.type = 'button';
       b.tabIndex = -1;
-      b.title = FOCUS_HINT[f];
-      b.addEventListener('mousedown', (e) => e.preventDefault());
-      b.addEventListener('click', () => this.setFocus(f));
+      b.title = f === 'custom' ? 'Restore your last custom split' : FOCUS_HINT[f];
+      b.addEventListener('mousedown', e => e.preventDefault());
+      b.addEventListener('click', () => {
+        this.deps.issue({ kind: 'setGovernor', player: deps.player, focus: f, weights: null });
+      });
       row.append(b);
       this.buttons.set(f, b);
     }
-    this.hint = el('div', 'rw-gov-hint');
 
-    this.sliderBox = el('div', 'rw-gov-sliders');
-    for (const res of SLIDER_RES) {
+    const table = el('div', 'rw-gov-sliders');
+    const labels = el('div', 'rw-gov-row rw-gov-columns');
+    labels.append(el('span', '', 'Resource'), el('span', '', 'Target'), el('span', '', 'Assigned'));
+    table.append(labels);
+    for (const res of GATHER_RESOURCES) {
       const r = el('div', 'rw-gov-row');
       const icon = el('span', 'rw-ico');
       icon.innerHTML = resourceIcon(res);
@@ -90,36 +105,41 @@ export class GovernorPanel {
       input.type = 'range';
       input.min = '0';
       input.max = '100';
-      input.step = '5';
+      input.step = '1';
       input.tabIndex = -1;
-      input.title =
-        res === 'knowledge'
-          ? 'How much idle scholars favour study (0: they wait for your orders)'
-          : `How much idle citizens favour ${RESOURCE_NAMES[res].toLowerCase()}`;
-      const value = el('span', 'rw-gov-val', '50');
-      const slider: Slider = { res, row: r, input, value, shown: NaN };
-      // The release may land outside the slider, so it is caught on the window. A focused range input
-      // would swallow the camera keys, so it lets go of the focus then.
-      const release = (): void => {
-        this.dragging = false;
-        input.blur();
-      };
-      input.addEventListener('pointerdown', () => {
-        this.dragging = true;
-        window.addEventListener('pointerup', release, { once: true });
-        window.addEventListener('pointercancel', release, { once: true });
+      input.setAttribute('aria-label', RESOURCE_NAMES[res] + ' target');
+      input.title = 'Drag to set the percentage of gatherers assigned to ' + RESOURCE_NAMES[res].toLowerCase();
+      const value = el('span', 'rw-gov-val');
+      const live = el('span', 'rw-gov-live');
+      input.addEventListener('pointerdown', () => { this.dragStart = this.split; });
+      input.addEventListener('input', () => {
+        this.dragStart ??= this.split;
+        this.renderTargets('custom', adjusted(this.dragStart, res, Number(input.value)));
       });
-      input.addEventListener('input', () => setText(value, input.value));
       input.addEventListener('change', () => {
-        release();
+        this.dragStart = null;
         this.applyCustom();
+        input.blur();
       });
-      r.append(icon, name, input, value);
-      this.sliderBox.append(r);
-      this.sliders.push(slider);
+      // A press with no change must also release the preview lock.
+      const release = (): void => { this.dragStart = null; };
+      input.addEventListener('pointerup', release);
+      input.addEventListener('pointercancel', release);
+      input.addEventListener('lostpointercapture', release);
+      input.addEventListener('blur', release);
+      r.append(icon, name, input, value, live);
+      table.append(r);
+      this.sliders.push({ res, input, value, live });
     }
 
-    this.root.append(head, row, this.hint, this.sliderBox);
+    const scholars = el('label', 'rw-gov-scholars');
+    const book = el('span', 'rw-ico');
+    book.innerHTML = resourceIcon('knowledge');
+    this.study.type = 'checkbox';
+    this.study.tabIndex = -1;
+    this.study.addEventListener('change', () => this.applyCustom());
+    scholars.append(book, el('span', '', 'Send idle scholars to universities'), this.study);
+    this.root.append(head, row, this.hint, table, this.totals, this.note, scholars);
     isolatePointer(this.root);
     parent.append(this.root);
   }
@@ -129,60 +149,92 @@ export class GovernorPanel {
   }
 
   setOpen(open: boolean): void {
-    if (this.root.hidden === !open) return;
+    if (open === this.open) return;
     this.root.hidden = !open;
-    if (open && this.ps) this.update(this.ps);
+    this.dragStart = null;
+    if (open && this.ps && this.world) this.update(this.ps, this.world);
   }
 
-  /** Show the player's current focus and weights (call at about 10 Hz; cheap when closed). */
-  update(ps: PlayerState): void {
+  update(ps: PlayerState, world: World): void {
     this.ps = ps;
-    if (this.root.hidden) return;
-    if (ps.governor !== this.focus) {
-      this.focus = ps.governor;
-      for (const [f, b] of this.buttons) b.classList.toggle('on', f === ps.governor);
-      setText(this.hint, FOCUS_HINT[ps.governor]);
-      this.sliderBox.classList.toggle('dim', ps.governor !== 'custom');
+    this.world = world;
+    if (!this.open) return;
+    if (!this.dragStart) {
+      const weights = governorWeights(ps);
+      this.renderTargets(ps.governor, weights ? allocate(weights, 100) : emptySplit());
+      this.study.checked = !!weights && weights.knowledge > 0;
     }
-    const oil = ps.age >= OIL_AGE;
+    this.renderAssignments(world, ps);
+  }
+
+  private renderTargets(focus: GovernorFocus, split: WorkerSplit): void {
+    this.split = split;
+    const off = focus === 'off';
+    if (this.focus !== focus) {
+      this.focus = focus;
+      for (const [f, b] of this.buttons) {
+        b.classList.toggle('on', f === focus);
+        b.setAttribute('aria-pressed', String(f === focus));
+      }
+      setText(this.hint, FOCUS_HINT[focus]);
+      this.study.disabled = off;
+    }
     for (const s of this.sliders) {
-      if (s.res === 'oil') s.row.hidden = !oil;
-      if (this.dragging) continue;
-      const w = Math.round((ps.weights[s.res] ?? 0) * 100);
-      if (w === s.shown) continue;
-      s.shown = w;
-      s.input.value = String(w);
-      setText(s.value, String(w));
+      const pct = String(split[s.res]);
+      if (s.input.value !== pct) s.input.value = pct;
+      const text = off ? '–' : pct + '%';
+      if (s.value.textContent !== text) {
+        setText(s.value, text);
+        s.input.setAttribute('aria-valuetext', text);
+        s.input.disabled = off;
+      }
     }
   }
 
-  private setFocus(focus: GovernorFocus): void {
-    this.deps.issue({
-      kind: 'setGovernor',
-      player: this.deps.player,
-      focus,
-      weights: focus === 'custom' ? this.readWeights() : null,
-    });
+  private renderAssignments(world: World, ps: PlayerState): void {
+    const counts = emptySplit();
+    const sites = emptySplit();
+    let total = 0, building = 0, idle = 0;
+    for (const b of world.buildings) {
+      if (b.owner !== this.deps.player || b.state !== 'done') continue;
+      const r = gatherResource(b);
+      if (r) sites[r] += gatherLimit(b);
+    }
+    for (const sq of world.squads) {
+      if (sq.owner !== this.deps.player || sq.destroyed || sq.garrison >= 0 || sq.type.role !== 'citizen') continue;
+      if (!sq.job) {
+        if (isIdleCivil(sq)) idle++;
+      } else if (sq.job.kind === 'build') building++;
+      else if (sq.job.kind === 'gather') {
+        const b = world.getBuilding(sq.job.building);
+        const r = b && gatherResource(b);
+        if (r) { counts[r]++; total++; }
+      }
+    }
+    const actual = allocate(counts, 100);
+    const livePlayer = world.player(this.deps.player);
+    const pending = ps.governor !== livePlayer.governor || (ps.governor === 'custom' && ps !== livePlayer &&
+      (ps.weights.knowledge !== livePlayer.weights.knowledge || GATHER_RESOURCES.some(r => ps.weights[r] !== livePlayer.weights[r])));
+    const full = GATHER_RESOURCES.filter(r => sites[r] > 0 && counts[r] === sites[r] && actual[r] < this.split[r]);
+    let note = 'Open jobs and direct orders can change the actual split.';
+    if (pending) note = 'Your changes will take effect when play resumes.';
+    else if (this.focus === 'off') note = 'Choose a focus to resume automatic assignments.';
+    else if (full.length) note = 'All work slots filled for ' + full.map(r => RESOURCE_NAMES[r].toLowerCase()).join(', ') + '.';
+    setText(this.note, note);
+    for (const { res, live } of this.sliders) {
+      const missing = !sites[res] && !counts[res];
+      setText(live, missing ? 'No site' : counts[res] + ' (' + actual[res] + '%)');
+      live.classList.toggle('missing', missing);
+      live.title = missing ? SITE_HINT[res] : counts[res] + ' of ' + total + ' gatherers assigned. ' +
+        sites[res] + ' work slots built.';
+    }
+    setText(this.totals, total + ' gathering  ·  ' + building + ' building  ·  ' + idle + ' idle');
   }
 
-  /** Moving any slider switches to Custom with the slider values. */
   private applyCustom(): void {
-    this.deps.issue({ kind: 'setGovernor', player: this.deps.player, focus: 'custom', weights: this.readWeights() });
-  }
-
-  /** Weights 0 to 1 from the sliders; resources without a slider keep the player's value. */
-  private readWeights(): Record<Resource, number> {
-    const base = this.ps?.weights;
-    const out: Record<Resource, number> = {
-      food: base?.food ?? 0.5,
-      timber: base?.timber ?? 0.5,
-      stone: base?.stone ?? 0.5,
-      metal: base?.metal ?? 0.5,
-      wealth: base?.wealth ?? 0.5,
-      knowledge: base?.knowledge ?? 0.5,
-      oil: base?.oil ?? 0.5,
-    };
-    for (const s of this.sliders) out[s.res] = Number(s.input.value) / 100;
-    return out;
+    if (!this.ps) return;
+    const weights = { ...this.ps.weights, knowledge: this.study.checked ? 1 : 0 };
+    for (const r of GATHER_RESOURCES) weights[r] = this.split[r] / 100;
+    this.deps.issue({ kind: 'setGovernor', player: this.deps.player, focus: 'custom', weights });
   }
 }
