@@ -1,7 +1,6 @@
 import './factions.css';
 import { HORIZON, isExpansion, NATIONS, type NationId } from '../data/nations';
 import { el, labelIcon } from '../ui/dom';
-import { iconFile } from '../ui/iconFiles';
 import { NATION_ORDER } from './lobby';
 
 const focus: Record<NationId, string> = {
@@ -12,14 +11,6 @@ const focus: Record<NationId, string> = {
   chinese: 'The Great Wall', persians: 'Free City trade',
 };
 
-function picture(id: NationId): HTMLImageElement {
-  const img = el('img', 'rw-faction-image');
-  img.alt = '';
-  img.src = iconFile('factions', id)!;
-  img.draggable = false;
-  return img;
-}
-
 /** A native modal keeps the choice list above the scrolling lobby and traps focus. */
 export function factionPicker(current: NationId, player: number, onPick: (id: NationId) => void): HTMLElement {
   const root = el('div', 'rw-faction-picker');
@@ -29,10 +20,9 @@ export function factionPicker(current: NationId, player: number, onPick: (id: Na
   trigger.setAttribute('aria-expanded', 'false');
   trigger.setAttribute('aria-label', 'Player ' + player + ' nation, ' + NATIONS[current].name);
   trigger.title = NATIONS[current].name + ' · ' + focus[current];
-  trigger.append(picture(current));
   const crest = labelIcon('nations', current, 'rw-setup-crest');
   if (crest) trigger.append(crest);
-  trigger.append(el('span', '', NATIONS[current].name), el('i', '', '▾'));
+  trigger.append(el('span', 'rw-setup-nation-name', NATIONS[current].name), el('i', '', '▾'));
   const panel = document.createElement('dialog');
   panel.className = 'rw-faction-dialog';
   panel.setAttribute('aria-label', 'Choose a civilization for player ' + player);
@@ -49,7 +39,9 @@ export function factionPicker(current: NationId, player: number, onPick: (id: Na
     button.setAttribute('aria-pressed', String(current === id));
     const detail = el('span', 'rw-faction-copy');
     detail.append(el('strong', '', NATIONS[id].name), el('small', '', focus[id]));
-    button.append(picture(id), detail);
+    const icon = labelIcon('nations', id, 'rw-faction-image');
+    if (icon) button.append(icon);
+    button.append(detail);
     if (isExpansion(id)) button.title = HORIZON[id].help + '\n' + HORIZON[id].hero + ' · ' + HORIZON[id].elite;
     button.onclick = () => {
       panel.close();
