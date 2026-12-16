@@ -10,6 +10,7 @@ import { AGES } from '../../src/data/ages';
 import { BUILDINGS } from '../../src/data/buildings';
 import { FORGE_NAMES, FORGE_TRACKS, forgeAffects } from '../../src/data/forge';
 import { DEFAULT_RULES, MAP_SIDE } from '../../src/data/maps';
+import { EXPANSION_IDS } from '../../src/data/nations';
 import type { PlayerInfo } from '../../src/data/players';
 import { NEUTRAL_COLOR } from '../../src/data/players';
 import { FORGE_TECHS, getTech, siteTechs, STABLE_TECHS, TECHS } from '../../src/data/techs';
@@ -60,7 +61,10 @@ describe('Forge data', () => {
     expect(f).toMatchObject({ w: 9, d: 8, minAge: 2, research: true, perCity: 1, buildTime: 50, kind: 'normal', solid: true });
     expect(f.cost).toEqual({ timber: 150, stone: 50 });
     expect(f.integrity).toBe(BUILDINGS.library.integrity);
-    expect(FORGE_NAMES).toEqual({ japan: 'Kaji-ba', egypt: 'Armoury', england: 'Smithy', rome: 'Fabrica' });
+    expect(FORGE_NAMES).toEqual({
+      japan: 'Kaji-ba', egypt: 'Armoury', england: 'Smithy', rome: 'Fabrica',
+      ...Object.fromEntries(EXPANSION_IDS.map(nation => [nation, 'Smithy'])),
+    });
   });
 
   it('holds the shared tiers with their prices, each tier after the one before', () => {

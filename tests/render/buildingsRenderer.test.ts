@@ -53,10 +53,10 @@ function overview(): THREE.PerspectiveCamera {
   return cam;
 }
 
-/** 150 buildings of every type for two players (a mix of states), each player in one era. */
+/** 150 buildings for two players (a mix of states), each player in one era. */
 function populate(world: World): void {
-  // Castle ditches are drawn by the DitchView on the ground (tests/render/ditches.test.ts), not as models.
-  const types = (Object.keys(BUILDINGS) as BuildingTypeId[]).filter((t) => t !== 'ditch');
+  // Moat pieces and their moving parts have their own batching checks (ditches and drawbridge).
+  const types = (Object.keys(BUILDINGS) as BuildingTypeId[]).filter((t) => t !== 'ditch' && t !== 'drawbridge');
   let i = 0;
   for (let gz = 0; gz < 10; gz++) {
     for (let gx = 0; gx < 15; gx++) {

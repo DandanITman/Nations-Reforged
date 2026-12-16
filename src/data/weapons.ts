@@ -77,6 +77,7 @@ export const MELEE: Record<MeleeWeaponId, MeleeWeaponDef> = {
 export type RangedWeaponId =
   | 'yumi'
   | 'longbow'
+  | 'repeater'
   | 'composite'
   | 'horsebow'
   | 'matchlock'
@@ -156,6 +157,7 @@ export interface RangedWeaponDef {
 export const RANGED: Record<RangedWeaponId, RangedWeaponDef> = {
   yumi: { id: 'yumi', projectile: 'arrow', reloadMin: 6, reloadMax: 9, range: 40, accuracy: 0.65, damage: 58, speed: 55, killShare: 0.41, pierce: 0.2, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   longbow: { id: 'longbow', projectile: 'arrow', reloadMin: 6, reloadMax: 9, range: 44, accuracy: 0.66, damage: 60, speed: 58, killShare: 0.41, pierce: 0.35, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
+  repeater: { id: 'repeater', projectile: 'arrow', reloadMin: 2.4, reloadMax: 3.8, range: 32, accuracy: 0.61, damage: 36, speed: 51, killShare: 0.37, pierce: 0.13, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   composite: { id: 'composite', projectile: 'arrow', reloadMin: 5.5, reloadMax: 8.5, range: 41, accuracy: 0.65, damage: 58, speed: 56, killShare: 0.41, pierce: 0.25, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   horsebow: { id: 'horsebow', projectile: 'arrow', reloadMin: 4.5, reloadMax: 7, range: 33, accuracy: 0.6, damage: 48, speed: 52, killShare: 0.37, pierce: 0.2, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   // Two hard volleys followed by a long, exposed reload. Bows still reach farther.

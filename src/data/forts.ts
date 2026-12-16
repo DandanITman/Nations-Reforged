@@ -3,12 +3,13 @@
 // Wall timber was cut to about a third in every era after the 2026-10-24 play-test.
 // Round 13b (siegetune): Egypt's era 1 mudbrick tower 700 (was 800), so a stone thrower (352 a hit) breaks it in two hits like the era 1 wood and earth towers.
 
+import { fromKits } from './nations';
 import type { NationId } from './nations';
 import type { Cost } from './resources';
 import { RANGED, type RangedWeaponDef } from './weapons';
 
 /** Fortify menu layouts (GDD 8.2): Tight, Roomy, and each nation's specials. */
-export type FortLayout = 'tight' | 'roomy' | 'teikaku' | 'renkaku' | 'cataract' | 'castleTown';
+export type FortLayout = 'tight' | 'roomy' | 'teikaku' | 'renkaku' | 'cataract' | 'castleTown' | 'squareFort';
 
 export interface LayoutDef {
   id: FortLayout;
@@ -27,17 +28,21 @@ export const LAYOUTS: Record<FortLayout, LayoutDef> = {
   teikaku: { id: 'teikaku', name: 'Teikaku Ladder', help: 'The keep backs onto a cliff or river; the edge is a free wall.', needs: 'edge', minEra: 2 },
   renkaku: { id: 'renkaku', name: 'Renkaku Line', help: 'Enclosures in a row along a ridge. Long and deep, weak on the flanks.', needs: 'ridge', minEra: 2 },
   cataract: { id: 'cataract', name: 'Cataract Fort', help: 'Follows the hilltop, with spur walls down to the river to guard the water.', needs: 'hillRiver', minEra: 1 },
+  squareFort: { id: 'squareFort', name: 'Square Fort', help: 'Encloses the Town Hall with four corner towers. The first tower fills the moat for free.', needs: 'none', minEra: 1 },
   castleTown: { id: 'castleTown', name: 'Castle-and-Town', help: 'The castle is built into one corner of the town wall.', needs: 'none', minEra: 2 },
 };
 
 /** Which specials each nation has (GDD 8.2: some have none, some more than one). */
-export const NATION_SPECIALS: Record<NationId, readonly FortLayout[]> = {
+export const NATION_SPECIALS: Record<NationId, readonly FortLayout[]> = fromKits<readonly FortLayout[]>({
   japan: ['teikaku', 'renkaku'],
   egypt: ['cataract'],
-  england: ['castleTown'],
+  england: ['squareFort', 'castleTown'],
   // Rome builds no special layout: its strength is the field army (play-test round 8).
   rome: [],
-};
+}, () => []);
+
+/** England's compact city upgrade includes every wall, tower, gate and the moat. */
+export const SQUARE_FORT = { cost: { timber: 40, stone: 20 }, buildPerMeter: 0.5 } as const;
 
 /** Ring distance beyond the city's buildings (m): Tight close, Roomy with room to grow (GDD 8.3). */
 export const RING_MARGIN: Record<'tight' | 'roomy', number> = { tight: 6, roomy: 28 };
@@ -86,7 +91,7 @@ const s = (o: FortStyle): FortStyle => ({
 });
 
 /** FORT_STYLES[nation][era - 1]. */
-export const FORT_STYLES: Record<NationId, readonly FortStyle[]> = {
+export const FORT_STYLES: Record<NationId, readonly FortStyle[]> = fromKits<readonly FortStyle[]>({
   japan: [
     s({ tightName: 'Hilltop Stockade', roomyName: 'Moated Village', material: 'wood', wallHeight: 3, wallThickness: 0.6, towerHeight: 6, towerSpacing: 30, costPerMeter: { timber: 1.3 }, towerCost: { timber: 20 }, gateCost: { timber: 17 }, integrityPerMeter: 40, towerIntegrity: 500, gateIntegrity: 450, towerWeapon: 'arrows', buildPerMeter: 2 }),
     s({ tightName: 'Mountain Castle', roomyName: 'Rinkaku Rings', material: 'stone', wallHeight: 6, wallThickness: 2.5, towerHeight: 11, towerSpacing: 34, costPerMeter: { stone: 6, timber: 0.7 }, towerCost: { stone: 90, timber: 13 }, gateCost: { stone: 80, timber: 13 }, integrityPerMeter: 110, towerIntegrity: 1400, gateIntegrity: 1100, towerWeapon: 'guns', buildPerMeter: 4 }),
@@ -113,7 +118,7 @@ export const FORT_STYLES: Record<NationId, readonly FortStyle[]> = {
     s({ tightName: 'Bastion Fort', roomyName: 'Ring of Ravelins', material: 'brick', wallHeight: 6, wallThickness: 5, towerHeight: 8, towerSpacing: 40, costPerMeter: { stone: 5, timber: 0.7, metal: 1 }, towerCost: { stone: 120, metal: 50 }, gateCost: { stone: 90, metal: 30 }, integrityPerMeter: 165, towerIntegrity: 1850, gateIntegrity: 1350, towerWeapon: 'cannon', buildPerMeter: 4 }),
     s({ tightName: 'Bunker Line', roomyName: 'Fortified Line', material: 'concrete', wallHeight: 2.2, wallThickness: 2, towerHeight: 2.6, towerSpacing: 28, costPerMeter: { stone: 3, metal: 2 }, towerCost: { metal: 110, stone: 70 }, gateCost: { metal: 50 }, integrityPerMeter: 180, towerIntegrity: 2300, gateIntegrity: 1100, towerWeapon: 'mg', buildPerMeter: 1.2 }),
   ],
-};
+});
 
 /** GDD 8.1: from the Gunpowder age, walls of an older era take this much extra cannon damage. */
 export const OLD_WALL_CANNON_MULT = 2;

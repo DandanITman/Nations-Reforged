@@ -13,7 +13,7 @@ import { getWonder, type WonderDef } from '../../data/wonders';
 import { clearFieldsUnder, cutTreesUnder, mineDepositAt, setFootprint } from '../cities';
 import { clearWorksUnder } from '../fieldworks/dig';
 import { treesNear } from '../cities/site';
-import { setGate, structureDefaults } from '../structures';
+import { razeBuilding, setGate, structureDefaults } from '../structures';
 import type { Building } from '../types';
 import type { World } from '../World';
 import { revealCastle } from './castle';
@@ -186,6 +186,16 @@ export function finishBuilding(world: World, st: EconState, b: Building): void {
 /** Cancel a construction site: refund all of its price before any work, half after, and clear it away. */
 export function cancelSite(world: World, st: EconState, b: Building): void {
   refund(world.player(b.owner), sitePriceOf(st, b), b.progress > 0 ? SITE_REFUND_STARTED : 1);
+  if (b.drawbridge) {
+    // Rebuilding a crossing must never remove the water by cancelling its site.
+    for (const id of b.workers.slice()) {
+      const sq = world.getSquad(id);
+      if (sq) endJob(world, st, sq, false);
+    }
+    st.sitePaid.delete(b.id);
+    razeBuilding(world, b, true);
+    return;
+  }
   removeEconomyBuilding(world, st, b);
 }
 

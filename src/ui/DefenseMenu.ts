@@ -17,6 +17,7 @@ import { keyLabel, PANEL_KEYS, type DefenseMenu as MenuKind, type HotkeyAction }
 import { fortifyOffers, upgradeOffer, warmFortify, type FortifyOffer } from '../sim/forts';
 import type { World } from '../sim/World';
 import type { Command } from '../sim/types';
+import type { PausedProduction } from './pausedProduction';
 import { BUILDING_ICONS } from './buildingIcons';
 import {
   fortifyOfferView,
@@ -41,6 +42,7 @@ const WARM_MS = 4;
 const STALE_MS = 6;
 
 export interface DefenseMenuDeps {
+  production?: PausedProduction;
   world: World;
   selection: Selection;
   humanPlayer: number;
@@ -210,7 +212,8 @@ export class DefenseMenu {
 
   private offerButton(offer: FortifyOffer, nation: NationId, era: number): HTMLButtonElement {
     const { world, humanPlayer } = this.deps;
-    const stock = world.player(humanPlayer).resources;
+    const { production } = this.deps;
+    const stock = (production?.queues ?? world).player(humanPlayer).resources;
     const v = fortifyOfferView(offer, nation, era, stock);
     const btn = panelButton('rw-rbtn rw-fortbtn');
     const top = el('span', 'rw-rbtn-top');
@@ -230,7 +233,9 @@ export class DefenseMenu {
     ob.action = this.actions.add(
       btn,
       title,
-      () => fortifyOfferView(ob.offer, nation, era, this.deps.world.player(this.deps.humanPlayer).resources).problem,
+      () => production?.pendingFort(this.city)
+        ? 'Fortification already queued'
+        : fortifyOfferView(ob.offer, nation, era, (production?.queues ?? world).player(humanPlayer).resources).problem,
       () => this.fortify(ob.offer),
     );
     if (code) this.hotkeys.set(code, (shift) => this.actions.press(ob.action, shift));

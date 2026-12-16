@@ -14,7 +14,7 @@ import { civOf, econOf, PHASE_WALK, PHASE_WORK } from '../../src/sim/economy/sta
 import type { RareSite } from '../../src/sim/map/types';
 import type { Squad } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
-import { roleNote } from '../../src/ui/BuildingPanel';
+import { unitRoleText } from '../../src/ui/unitRoleText';
 import { noteAlert, noteMuted } from '../../src/ui/noteCore';
 import { collectRareMarks, rareMarkPad, RARE_MARK_PICK_PX, type RareMark } from '../../src/ui/rares/minimapRares';
 import {
@@ -392,7 +392,7 @@ describe('merchant train button', () => {
     expect(m).toBeDefined();
     expect(m!.type.cost).toEqual(getUnitType('jp_merchant').cost);
     expect(m!.type.cost.wealth ?? 0).toBe(0);
-    expect(roleNote(m!.type)).toContain('rare resource');
-    expect(roleNote(getUnitType('jp_citizen'))).toBe('');
+    expect(unitRoleText(m!.type)).toContain('rare resource');
+    expect(unitRoleText(getUnitType('jp_citizen'))).toContain('Gathers resources');
   });
 });

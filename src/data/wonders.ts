@@ -1,6 +1,7 @@
 // Wonders (GDD 5.9, 13.2). Each nation has one wonder per art era and one Great Wonder (the Wonder
 // victory). Era 4 wonders wait for the post-MVP ages.
 
+import { EXPANSION_IDS, HORIZON } from './nations';
 import type { NationId } from './nations';
 import type { Cost } from './resources';
 
@@ -16,6 +17,8 @@ export type WonderBonus =
 
 export interface WonderDef {
   id: string;
+  /** Existing model and painting for a matching footprint. */
+  artId?: string;
   name: string;
   nation: NationId;
   /** Art era it belongs to (1 to 3), or 0 for the Great Wonder. */
@@ -44,7 +47,7 @@ const GREAT_TIME = 600 * WONDER_CREW;
 
 const w = (d: WonderDef): WonderDef => d;
 
-export const WONDERS: readonly WonderDef[] = [
+const coreWonders: readonly WonderDef[] = [
   // Japan.
   w({ id: 'great_shrine', name: 'Great Shrine', nation: 'japan', era: 1, minAge: 1, bonus: 'skill', value: 0.05, help: '+0.05 melee skill for every squad.', cost: { timber: 600, stone: 400, wealth: 300 }, buildTime: 1800, w: 16, d: 16, integrity: 5000 }),
   w({ id: 'great_buddha_hall', name: 'Great Buddha Hall', nation: 'japan', era: 2, minAge: 3, bonus: 'research', value: 0.2, help: 'Research is 20 percent faster.', cost: { timber: 900, stone: 700, wealth: 600 }, buildTime: 2600, w: 20, d: 18, integrity: 7000 }),
@@ -67,6 +70,12 @@ export const WONDERS: readonly WonderDef[] = [
   w({ id: 'colosseum', name: 'Colosseum', nation: 'rome', era: 0, minAge: 3, bonus: 'great', value: 0, help: 'The Great Wonder: when it stands, the Wonder victory countdown starts.', cost: { timber: 1200, stone: 2500, wealth: 1500, knowledge: 500 }, buildTime: GREAT_TIME, w: 28, d: 24, integrity: 12000 }),
 ];
 
+export const WONDERS: readonly WonderDef[] = [...coreWonders, ...EXPANSION_IDS.flatMap(nation => {
+  const f = HORIZON[nation];
+  return coreWonders.filter(w => w.nation === f.kit).map(w => ({
+    ...w, nation, artId: w.id, id: f.code + '_wonder_' + w.era, name: f.wonders[w.era === 0 ? 3 : w.era - 1]!,
+  }));
+})];
 const byId = new Map(WONDERS.map((x) => [x.id, x]));
 export const getWonder = (id: string): WonderDef | undefined => byId.get(id);
 

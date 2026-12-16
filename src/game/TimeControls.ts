@@ -2,6 +2,10 @@
 // and speed; the "Paused" banner; the FPS readout when the setting asks for it; a short note under the
 // buttons when the game was saved (TECH 17).
 
+import { BUILDINGS } from '../data/buildings';
+import { LAYOUTS } from '../data/forts';
+import { getWonder } from '../data/wonders';
+import type { Command } from '../sim/types';
 import { el, isolatePointer, setText } from '../ui/dom';
 import { iconOr } from '../ui/iconFiles';
 import { SPEEDS, speedLabel, type SimClock } from './clock';
@@ -19,6 +23,36 @@ const FASTER_ICON = iconOr('hud', 'faster', svg('<path d="M3.5 8h9M8 3.5v9" stro
 
 /** How long a flash note shows (ms). */
 const NOTE_MS = 2500;
+
+const SHIFT_LABELS = { move: 'Move', attackMove: 'Attack move', attack: 'Attack', attackBuilding: 'Attack building', work: 'Work' };
+
+/** Pending requests only. Placement checks run again on resume. Show the two most recent kinds first. */
+export function pendingOrderText(orders: readonly Command[]): string {
+  const counts = new Map<string, number>();
+  let more = 0;
+  for (let i = orders.length - 1; i >= 0; i--) {
+    const order = orders[i]!;
+    let label: string;
+    if (order.kind === 'autoFarms') {
+      label = BUILDINGS.farm.name;
+    } else if (order.kind === 'setDrawbridge') {
+      label = order.raised ? 'Raise bridge' : 'Lower bridge';
+    } else if (order.kind === 'fortify') {
+      label = LAYOUTS[order.layout].name;
+    } else if (order.kind === 'build') {
+      const wonder = order.variant ? getWonder(order.variant) : undefined;
+      label = wonder?.name ?? BUILDINGS[order.building]?.name ?? 'Building';
+    } else if ('queue' in order && order.queue) {
+      label = SHIFT_LABELS[order.kind];
+    } else continue;
+    if (counts.size === 2 && !counts.has(label)) more++;
+    else counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  if (!counts.size) return '';
+  const labels = Array.from(counts, ([name, count]) => count > 1 ? `${name} ×${count}` : name);
+  if (more) labels.push(`+${more} more`);
+  return `Pending · ${labels.join(' · ')}`;
+}
 
 export interface TimeControlsDeps {
   togglePause(): void;
@@ -44,6 +78,7 @@ export class TimeControls {
   private readonly faster: HTMLButtonElement;
   private readonly speed: HTMLSpanElement;
   private readonly banner: HTMLDivElement;
+  private readonly pending = el('small');
   private readonly fps: HTMLDivElement;
   private readonly note: HTMLDivElement;
   private noteTimer: ReturnType<typeof setTimeout> | undefined;
@@ -64,12 +99,18 @@ export class TimeControls {
     isolatePointer(this.root);
 
     this.banner = el('div', 'rw-paused', 'Paused');
+    this.banner.append(this.pending);
     this.banner.hidden = true;
     this.fps = el('div', 'rw-panel rw-fps');
     this.fps.hidden = true;
     this.note = el('div', 'rw-panel rw-time-note');
     this.note.hidden = true;
     parent.append(this.root, this.banner, this.fps, this.note);
+  }
+
+  /** Construction and Shift orders have no production strip of their own. */
+  showPending(orders: readonly Command[]): void {
+    setText(this.pending, pendingOrderText(orders));
   }
 
   /** A short note under the controls for a moment ("Game saved", "Autosaved"). */

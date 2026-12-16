@@ -10,10 +10,12 @@ import { getWonder, type WonderDef } from '../data/wonders';
 import type { BuildingRenderer } from '../render/buildings/BuildingRenderer';
 import type { RTSCamera } from '../render/camera/RTSCamera';
 import { checkPlacement, SNAP_REACH, snapPlacement } from '../sim/cities';
+import { SQUARE_BUILD_HINT } from '../sim/cities/placement';
 import type { Command, FarmSlot, Squad } from '../sim/types';
 import type { World } from '../sim/World';
 import { WorkerBadge } from '../ui/WorkerBadge';
 import { CursorNote } from '../ui/CursorNote';
+import type { PausedProduction } from '../ui/pausedProduction';
 import { needsAgeText, shortfallText } from '../ui/econText';
 import { wonderBlockReason } from './wonders';
 import {
@@ -29,6 +31,7 @@ import {
 import type { Selection } from './Selection';
 
 export interface PlacementDeps {
+  production: PausedProduction;
   world: World;
   player: number;
   buildings: BuildingRenderer;
@@ -328,12 +331,12 @@ export class PlacementMode {
   private blockReason(type: BuildingTypeId): string {
     const { world, player } = this.deps;
     this.siteRefusal = false;
-    const ps = world.player(player);
+    const ps = this.deps.production.queues.player(player);
     const def = BUILDINGS[type];
     if (type === 'wonder') {
       const w = this.wonder;
       if (w === null) return 'Pick a wonder in the build menu';
-      const why = wonderBlockReason(world, player, w);
+      const why = wonderBlockReason(world, player, w, ps.resources);
       if (why !== '') return why;
       if (this.pendingAt(type, this.x, this.z)) return 'Too close to another building';
       const check = checkPlacement(world, player, type, this.x, this.z, this.rot, w.id);
@@ -349,7 +352,7 @@ export class PlacementMode {
     if (short !== '') return short;
     if (this.pendingAt(type, this.x, this.z)) return 'Too close to another building';
     const check = checkPlacement(world, player, type, this.x, this.z, this.rot);
-    this.siteRefusal = !check.ok;
+    this.siteRefusal = !check.ok && check.reason !== SQUARE_BUILD_HINT;
     return check.ok ? '' : check.reason || 'Cannot build here';
   }
 

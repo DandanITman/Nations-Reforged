@@ -130,7 +130,7 @@ How we build it (engine, code, data formats, performance) goes in the separate t
 
 ## 5. Nations
 
-**Locked:** Japan, Egypt, England, Rome (added in round 8, 2026-10-28). Each nation has one AI personality, unique units, a unique perk, its own traps and its own fort path (section 8).
+**Skirmish** offers Japan, Egypt, England and Rome plus nine [Empires Beyond the Horizon nations](FACTION_CONCEPTS.md#empires-beyond-the-horizon). The original nations have their own trap and fort paths (section 8). The expansion shares art, AI plans and signature mechanics, with its own rosters and bonuses.
 
 Watch out: Egypt and Japan in the Modern ages need a clear look of their own, or they will look like England in other colours. Design these early.
 
@@ -503,8 +503,10 @@ Based on 2 real kinds. **Plains forts** like Buhen were rectangles with a moat a
 | 3 Enlightenment, Industrial | Martello tower cluster, or one polygon fort | **Ring of detached forts** around the city (Palmerston forts around Plymouth and Portsmouth) |
 | 4 Modern, Information | Hedgehog: pillboxes in a tight circle | Stop-line ring with anti-tank blocks |
 
-**Specials (1)**
+**Specials (2)**
 
+- **Square Fort** (all eras). From the Town Hall's Fortify menu, pay 40 timber and 20 stone for a compact square around the city center. Citizens build four corner towers, gates and walls. The first completed tower fills the moat at no extra cost, even inland. Select either gate or its drawbridge to raise or lower the crossing. Each takes two seconds and only admits traffic when fully lowered. A destroyed bridge stays closed until Town Hall Rebuild finishes.
+  - Select **Town Hall > Build** or press **B** with the hall selected. The city places markets, universities, libraries, temples and forges inside the walls. It places barracks, stables, siege workshops, houses and farms beyond the moat. Citizens build the chosen sites. Existing buildings stay put.
 - **Castle-and-Town** (Era 2). The castle is built into one corner of the town wall (Conwy style).
 
 England's Medieval perk: 3 upgrade steps inside the age (motte, stone keep, concentric walls).

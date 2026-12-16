@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ABILITIES } from '../../src/data/abilities';
 import { BUILDINGS, type BuildingTypeId } from '../../src/data/buildings';
-import { NATIONS } from '../../src/data/nations';
+import { nationKit, NATIONS } from '../../src/data/nations';
 import { SIGNATURE_POWERS } from '../../src/data/signatures';
 import { TECHS } from '../../src/data/techs';
 import { UNIT_TYPES } from '../../src/data/units';
@@ -36,7 +36,7 @@ describe('new content artwork coverage', () => {
 
   it('covers all buildings and each nation forge variant', () => {
     for (const type of Object.keys(BUILDINGS) as BuildingTypeId[]) painted(buildingIcon(type, null), `buildings/${type}`);
-    for (const nation of Object.values(NATIONS)) painted(buildingIcon('forge', nation.id), `buildings/forge_${nation.id}`);
+    for (const nation of Object.values(NATIONS)) painted(buildingIcon('forge', nation.id), `buildings/forge_${nationKit(nation.id)}`);
   });
 
   it('covers new command and castle slots and uses a tintable supply mask', () => {

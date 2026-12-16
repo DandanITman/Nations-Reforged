@@ -59,6 +59,8 @@ export interface FortState {
   pieces: Map<number, PieceRec>;
   /** The same records in a stable order, for allocation-free ticks. */
   list: PieceRec[];
+  /** Drawbridge decks keep their own obstacle cells, separate from gate ownership. */
+  bridges: Map<number, { b: Building; cells: Int32Array; blocked: boolean }>;
   /** world.buildings.length when untracked pieces were last looked for. */
   scanned: number;
   /** Seconds since the last upkeep payment. */
@@ -112,6 +114,7 @@ export function fortsOf(world: World): FortState {
     st = {
       pieces: new Map(),
       list: [],
+      bridges: new Map(),
       scanned: -1,
       upkeepT: 0,
       chainOf: new Map(),

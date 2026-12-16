@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { GENERAL_LIMIT } from '../../src/data/armies';
 import { BUILDINGS } from '../../src/data/buildings';
-import type { NationId } from '../../src/data/nations';
+import { horizonId } from '../../src/data/horizonUnits';
+import { fromKits, type NationId } from '../../src/data/nations';
 import type { PlayerInfo } from '../../src/data/players';
 import { EXTRA_UNITS, extrasFor } from '../../src/data/roster';
 import { getUnitType } from '../../src/data/units';
@@ -20,7 +21,7 @@ import { trainList } from '../../src/ui/trainList';
 import { ofKind, run } from './combatHelpers';
 import { flatMap } from './helpers';
 
-const GENERAL: Record<NationId, string> = { japan: 'jp_taisho', egypt: 'eg_commander', england: 'en_general', rome: 'ro_legate' };
+const GENERAL = fromKits<string>({ japan: 'jp_taisho', egypt: 'eg_commander', england: 'en_general', rome: 'ro_legate' }, (id, nation) => horizonId(nation, id));
 const NATIONS = Object.keys(GENERAL) as NationId[];
 
 /** A skirmish world where player 0 of `nation` is at `age` with a finished Barracks and plenty of everything. */

@@ -12,7 +12,7 @@ import { building, city, world } from './armyFixtures';
 import { asHtml, FakeEl, installFakeDom } from './fakeDom';
 
 installFakeDom();
-const { BuildingPanel, roleNote, QUEUE_MAX } = await import('../../src/ui/BuildingPanel');
+const { BuildingPanel, QUEUE_MAX } = await import('../../src/ui/BuildingPanel');
 const { trainBlockReason, trainTip } = await import('../../src/ui/trainGrid');
 
 function panel(w: World, id: number): FakeEl {
@@ -29,7 +29,7 @@ const hints = (root: FakeEl): string[] => root.find('rw-binfo-hint').map((e) => 
 
 describe('university panel', () => {
   it('tells what scholars do on their train tile', () => {
-    expect(roleNote(getUnitType('jp_scholar'))).toContain('up to 7 per University');
+    expect(trainTip(getUnitType('jp_scholar'), world().player(0), 2, 5)).toContain('up to 7 per University');
   });
 
   it('says on the panel when the population cap holds training back, but not on a University', () => {
@@ -56,7 +56,7 @@ describe('university panel', () => {
     ps.age = 2;
     const type = getUnitType('jp_scholar');
     expect(type.pop).toBe(0);
-    expect(trainTip(type, ps, 2, '', 5)).toContain('0 population');
+    expect(trainTip(type, ps, 2, 5)).toContain('0 population');
     expect(trainBlockReason(w, uni, type, 0, QUEUE_MAX)).not.toBe('Only 7 scholars per University');
     for (let i = 0; i < 7; i++) uni.queue.push({ typeId: type.id, progress: 0, time: 15, paid: {} });
     expect(trainBlockReason(w, uni, type, 0, QUEUE_MAX)).toBe('Only 7 scholars per University');

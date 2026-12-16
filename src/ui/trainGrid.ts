@@ -6,7 +6,9 @@
 
 import type { TechDef } from '../data/techs';
 import type { UnitTypeDef } from '../data/units';
-import { trainProblem } from '../sim/economy';
+import { trainProblem, unitCost } from '../sim/economy';
+import type { ProductionQueues } from '../sim/economy/production';
+import { unitRoleText } from './unitRoleText';
 import type { World } from '../sim/World';
 import type { Building, PlayerState } from '../sim/types';
 import { el } from './dom';
@@ -93,27 +95,27 @@ export function queuedCount(b: Building, typeId: string): number {
  * Why a train tile is greyed ('' when it can train): a later age, the queue, the sim's own rule (limits,
  * the building), then the price. The population cap is only a warning: the queue takes the unit and waits.
  */
-export function trainBlockReason(world: World, b: Building, type: UnitTypeDef, unlock: number, queueMax: number): string {
+export function trainBlockReason(world: World, b: Building, type: UnitTypeDef, unlock: number, queueMax: number, queues: ProductionQueues = world): string {
   if (unlock > 0) return needsAgeText(unlock);
-  const cur = world.getBuilding(b.id);
+  const cur = queues.getBuilding(b.id);
   if (!cur || cur.state !== 'done') return 'Not built yet';
   if (cur.queue.length >= queueMax) return 'Queue is full';
-  const problem = trainProblem(world, cur, type.id);
+  const problem = trainProblem(world, cur, type.id, queues.buildings);
   if (problem !== '') return problem;
-  return shortfallText(type.cost, world.player(cur.owner).resources);
+  return shortfallText(unitCost(world, cur.owner, type), queues.player(cur.owner).resources);
 }
 
 /**
- * A train tile's tooltip: name and price, then time, population and age, the role note (civil units), and
+ * A train tile's tooltip: name and role, then price, time, population and age, and
  * what clicks do. HudTip shows the name bold and the rest as lines; the greyed reason is added below.
  * `seconds` is the sim's real time at this building when known (round 10b: the Castra trains faster).
  */
-export function trainTip(type: UnitTypeDef, ps: PlayerState, age: number, note: string, shiftCount: number, seconds?: number): string {
+export function trainTip(type: UnitTypeDef, ps: PlayerState, age: number, shiftCount: number, seconds?: number, cost = type.cost): string {
   const unique = type.unique ? ' (unique)' : '';
   const time = formatDuration(seconds ?? trainTimeFor(ps, type.trainTime));
   return (
-    `${type.name}${unique}: ${costText(type.cost)}\n` +
-    `${time}, ${type.pop} population. ${ageName(age)}.${note}\n` +
+    `${type.name}${unique}: ${unitRoleText(type)}\n` +
+    `${costText(cost)} · ${time}\n${type.pop} population. ${ageName(age)}.\n` +
     `Click to train (Shift: ${shiftCount}). Right click to repeat.`
   );
 }

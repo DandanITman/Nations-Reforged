@@ -4,7 +4,7 @@
 // the commands are in ./index.ts.
 
 import { BUILDINGS, type BuildingTypeId } from '../../data/buildings';
-import type { NationId } from '../../data/nations';
+import { nationKit, type NationId } from '../../data/nations';
 import { SIGNATURE, SIGNATURES, signatureOfType, type SignatureDef } from '../../data/signatures';
 import type { UnitTypeDef } from '../../data/units';
 import type { Building, Squad } from '../types';
@@ -54,7 +54,7 @@ export function stateOf(world: World): SigState {
   if (st === undefined) {
     st = {
       players: world.players.map((p) => ({
-        nation: p.nation,
+        nation: nationKit(p.nation),
         has: false,
         building: -1,
         keepCities: [],

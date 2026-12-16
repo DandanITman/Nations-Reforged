@@ -4,7 +4,7 @@
 // so a work looks the same every time it is drawn.
 
 import type { FieldworkKind } from '../../data/fieldworks';
-import type { NationId } from '../../data/nations';
+import { nationKit, type NationId } from '../../data/nations';
 import { rng, type Rnd } from '../forts/kit/geom';
 
 /** What a piece is to its work: a part of the defense, the dug earth under it, the pennant, or razed bits. */
@@ -42,6 +42,7 @@ const jit = (r: Rnd, a: number): number => (r() - 0.5) * 2 * a;
 
 /** Pieces of a field work of `kind` and size w by d, for a work of `nation`. `seed` varies the jitter. */
 export function layoutFieldwork(kind: FieldworkKind, nation: NationId, w: number, d: number, seed: number): PieceSpec[] {
+  nation = nationKit(nation);
   const r = rng(seed * 7919 + 17);
   const out: PieceSpec[] = [spec('scar', Role.Ground, 0, 0, -1, { sx: w, sz: d })];
   const hw = w / 2;

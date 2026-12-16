@@ -6,6 +6,7 @@
 // Play-test round 10: a Watch Fort can buy arrow slits (it shoots a few tower arrows) and later fire
 // arrows (a hit may set the man on fire: sim/combat/burning.ts).
 
+import { fromKits } from './nations';
 import type { NationId } from './nations';
 import type { Cost } from './resources';
 
@@ -33,7 +34,7 @@ export const MOUNTS: Record<MountId, MountDef> = {
     period: 16,
     enginePull: 40,
     minRange: 0,
-    names: { japan: 'Oyumi Platform', egypt: 'Scorpion', england: 'Springald', rome: 'Ballista Tower' },
+    names: fromKits<string>({ japan: 'Oyumi Platform', egypt: 'Scorpion', england: 'Springald', rome: 'Ballista Tower' }),
   },
   stoneThrower: {
     id: 'stoneThrower',
@@ -41,7 +42,7 @@ export const MOUNTS: Record<MountId, MountDef> = {
     period: 26,
     enginePull: 40,
     minRange: 14,
-    names: { japan: 'Stone Thrower Platform', egypt: 'Onager Platform', england: 'Mangonel Platform', rome: 'Onager Battery' },
+    names: fromKits<string>({ japan: 'Stone Thrower Platform', egypt: 'Onager Platform', england: 'Mangonel Platform', rome: 'Onager Battery' }),
   },
 };
 

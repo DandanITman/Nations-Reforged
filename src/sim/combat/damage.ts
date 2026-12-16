@@ -277,6 +277,11 @@ export function creditKill(world: World, sq: Squad): void {
   sq.kills++;
   while (sq.rank < RANK_KILLS.length && sq.kills >= RANK_KILLS[sq.rank]!) {
     sq.rank++;
+    if (sq.type.nation === 'mexica') {
+      const player = world.player(sq.owner);
+      player.resources.wealth += 10;
+      player.stats.gathered.wealth += 10;
+    }
     world.events.push({ kind: 'rankUp', squad: sq.id, rank: sq.rank }, world.tick);
   }
 }

@@ -4,7 +4,7 @@
 // file exists; BUILDING_SVGS keeps the flat SVGs as the fallback.
 
 import type { BuildingTypeId } from '../data/buildings';
-import type { NationId } from '../data/nations';
+import { nationKit, type NationId } from '../data/nations';
 import { iconOr } from './iconFiles';
 
 const svg = (body: string): string =>
@@ -124,6 +124,10 @@ export const BUILDING_SVGS: Record<BuildingTypeId, string> = {
   landmark: svg('<path d="M2 15h12l-2-6H4z" fill="currentColor"/><circle cx="8" cy="5" r="3" fill="currentColor"/>'),
   dam: svg('<path d="M1 6h14v4H1z" fill="currentColor"/><path d="M1 12c2-1 4 1 7 0s5 1 7 0v2H1z" fill="currentColor"/>'),
   // Play-test round 3: a ditch, the trench seen end on with its spoil banks.
+  drawbridge: svg(
+    '<path fill="currentColor" d="M1 3h2v8H1zm12 0h2v8h-2zM3 9h10v2H3zm0-1V6l5-3 5 3v2L8 5z"/>' +
+      '<path fill="none" stroke="#66bfed" d="M.5 13q2-2 4 0t4 0t4 0t3 0"/>',
+  ),
   ditch: svg('<path d="M.5 8.5 3 6.5h2.4l1.4 6h2.4l1.4-6H13l2.5 2V15H.5z" fill="currentColor"/>' + `<path d="M6.8 12.5h2.4" stroke="${CUT}" stroke-width="0.8"/>`),
   // Play-test round 5: a siege camp, a tent with its door and a pennant.
   siege_camp: svg(
@@ -187,5 +191,5 @@ export function wonderIcon(id: string | null): string {
  */
 export function buildingIcon(type: BuildingTypeId, nation: NationId | null, variant: string | null = null): string {
   if (type === 'wonder') return wonderIcon(variant);
-  return nation === null ? BUILDING_ICONS[type] : iconOr('buildings', `${type}_${nation}`, BUILDING_ICONS[type]);
+  return nation === null ? BUILDING_ICONS[type] : iconOr('buildings', `${type}_${nationKit(nation)}`, BUILDING_ICONS[type]);
 }

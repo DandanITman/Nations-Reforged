@@ -53,7 +53,7 @@ function econWorld(p: number, type: 'stable' | 'barracks', seed = 1): { world: W
 
 describe('hero and elite data', () => {
   it('one hero per nation: a single unique rider with special hero, a war cry, trained at the Stable one at a time', () => {
-    for (const nation of ['japan', 'egypt', 'england', 'rome'] as NationId[]) {
+    for (const nation of Object.keys(HERO_OF) as NationId[]) {
       const heroes = UNIT_TYPES.filter((u) => u.nation === nation && u.special === 'hero');
       expect(heroes.map((u) => u.id)).toEqual([HERO_OF[nation]]);
       const h = heroes[0]!;
@@ -72,11 +72,11 @@ describe('hero and elite data', () => {
       expect(extrasFor(nation, 'stable', 3).map((e) => e.id)).toContain(h.id);
       expect(extrasFor(nation, 'stable', 2).map((e) => e.id)).not.toContain(h.id);
     }
-    expect(HERO_ABILITIES).toHaveLength(4);
+    expect(HERO_ABILITIES).toHaveLength(Object.keys(HERO_OF).length);
   });
 
   it('one elite squad per nation: unique, a full squad, an extra unit beside the lines', () => {
-    for (const nation of ['japan', 'egypt', 'england', 'rome'] as NationId[]) {
+    for (const nation of Object.keys(HERO_OF) as NationId[]) {
       const t = getUnitType(ELITE_OF[nation]);
       expect(t.nation).toBe(nation);
       expect(t.unique).toBe(true);

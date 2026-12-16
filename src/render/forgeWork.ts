@@ -9,6 +9,7 @@
 // clink (effects/workSites.ts, heard by the audio) agree without sharing state.
 // Plain TypeScript, no three.js, no allocations.
 
+import { fromKits } from '../data/nations';
 import { BUILDINGS } from '../data/buildings';
 import type { NationId } from '../data/nations';
 import type { Building } from '../sim/types';
@@ -65,12 +66,12 @@ function spots(kneel: boolean, hearthTop: number): ForgeSpots {
  * The smiths' places per nation. Japanese and Egyptian smiths kneel at a low anvil by a hearth on the
  * floor; English and Roman smiths stand at an anvil on a stump by a raised hearth.
  */
-export const FORGE_SPOTS: Readonly<Record<NationId, ForgeSpots>> = {
+export const FORGE_SPOTS: Readonly<Record<NationId, ForgeSpots>> = fromKits<ForgeSpots>({
   japan: spots(true, 0.48),
   egypt: spots(true, 0.33),
   england: spots(false, 0.93),
   rome: spots(false, 0.93),
-};
+});
 
 /** Beat key of a Forge's smith (slot 0) or helper (slot 1): negative, so it never meets a squad's (workKey). */
 export function forgeKey(building: number, slot: 0 | 1): number {

@@ -2,7 +2,8 @@
 // power does; a hostile player sees a warning when it can see the building, or (for the powers that act on
 // the whole land) when it has ever seen the building. Plain data, no DOM.
 
-import { SIGNATURE_POWERS } from '../data/signatures';
+import { isExpansion } from '../data/nations';
+import { SIGNATURES, SIGNATURE_POWERS } from '../data/signatures';
 import { hostile } from '../sim/cities';
 import type { SimEvent } from '../sim/types';
 import type { World } from '../sim/World';
@@ -30,16 +31,18 @@ export function signatureNoteFor(world: World, e: SimEvent, player: number): Not
   if (e.kind !== 'signaturePower') return null;
   const def = SIGNATURE_POWERS[e.power];
   const b = world.getBuilding(e.building);
+  const nation = world.players[e.owner]?.nation;
+  const power = nation && isExpansion(nation) ? SIGNATURES[nation].power : undefined;
   // The power's painted icon, else its building's, else the plain building card's.
   const icon = pickIcon(`powers/${e.power}`, b ? `buildings/${b.type}` : '', 'notes/buildingDone');
   if (e.owner === player) {
-    const text = OWN_TEXT[e.power] ?? `${def.name}!`;
+    const text = power ? power.name + '. ' + power.help : OWN_TEXT[e.power] ?? `${def.name}!`;
     return withIcon(spec('wonder', `power:${e.power}`, 'good', text, e.building, e.x, e.z, NOTE_LIFE), icon);
   }
   if (!hostile(world, player, e.owner)) return null;
   // A power that acts far from the building warns anyone who knows the building; Legion Muster only one who sees the gate.
   const sees = b !== undefined && (e.power === 'legionMuster' ? world.vision.buildingInSight(player, b) : world.vision.buildingSeen(player, b));
   if (!sees) return null;
-  const text = `${playerName(world, e.owner)} ${FOE_TEXT[e.power] ?? `casts ${def.name}`}`;
+  const text = `${playerName(world, e.owner)} ${power ? 'uses ' + power.name : FOE_TEXT[e.power] ?? `casts ${def.name}`}`;
   return withIcon(spec('wonder', `power:${e.owner}:${e.power}`, 'warn', text, e.building, e.x, e.z, ALERT_LIFE), icon);
 }

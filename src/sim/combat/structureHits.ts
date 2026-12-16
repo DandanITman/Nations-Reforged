@@ -161,6 +161,7 @@ const SITE_TOP = 0.35;
 
 /** Height of a structure's top above its ground (m): what a projectile must clear. Sites rise with progress. */
 export function structureTop(b: Building): number {
+  if (b.drawbridge) return 0.6 + (b.d - 1) * Math.sin(b.drawbridge.lift * Math.PI / 2);
   const full = b.fort !== null && b.fort.height > 0 ? b.fort.height : (TOP[b.type] ?? 6);
   if (b.state !== 'site') return full;
   const time = b.fort !== null ? b.fort.buildTime : BUILDINGS[b.type].buildTime;

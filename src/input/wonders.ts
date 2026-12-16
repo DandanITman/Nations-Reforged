@@ -28,11 +28,11 @@ export function ownWonder(world: World, player: number, id: string): { state: st
  * Why the player cannot start wonder `w` now ('' when they can): built (or rising) already, the age, the
  * Great Wonder when Wonder victory is off (it gives nothing else), then the price.
  */
-export function wonderBlockReason(world: World, player: number, w: WonderDef): string {
+export function wonderBlockReason(world: World, player: number, w: WonderDef, resources = world.player(player).resources): string {
   const own = ownWonder(world, player, w.id);
   if (own) return own.state === 'site' ? 'Being built already' : own.state === 'razed' ? 'Razed: rebuild it from its city' : 'Built already';
   const why = wonderProblem(world, player, w.id);
   if (why !== '') return why;
   if (w.bonus === 'great' && !world.rules.wonderVictory) return 'Wonder victory is off in this match';
-  return shortfallText(w.cost, world.player(player).resources);
+  return shortfallText(w.cost, resources);
 }

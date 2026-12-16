@@ -6,6 +6,9 @@
 // server the glob below becomes a plain object of URLs (devIconFiles in vite.config.ts): one module per icon
 // made the first page load slow.
 
+import { UNIT_TYPES } from '../data/units';
+import { WONDERS } from '../data/wonders';
+
 const FILES = import.meta.glob('../assets/icons/**/*.{webp,png}', { eager: true, query: '?url', import: 'default' }) as Record<
   string,
   string
@@ -39,6 +42,18 @@ export function iconKeyMap(files: Record<string, string>): Map<string, string> {
 }
 
 const byKey = iconKeyMap(FILES);
+
+// Prefer a dedicated painting when supplied. Otherwise share the kit's art without duplicating files.
+function shareArt(category: string, id: string, source: string): void {
+  const key = `${category}/${id}`;
+  const url = byKey.get(`${category}/${source}`);
+  if (url && !byKey.has(key)) byKey.set(key, url);
+}
+for (const u of UNIT_TYPES) if (u.artId) {
+  shareArt('units', u.id, u.artId);
+  if (u.special === 'hero') shareArt('cries', u.id, u.artId);
+}
+for (const w of WONDERS) if (w.artId) shareArt('wonders', w.id, w.artId);
 
 /** URL of the painted icon `category/id`, or null when there is no file. */
 export function iconFile(category: string, id: string): string | null {

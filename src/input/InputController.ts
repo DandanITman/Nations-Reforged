@@ -36,6 +36,7 @@ import type { World } from '../sim/World';
 import type { Building, Command, SimEvent, Squad, Stance } from '../sim/types';
 import { HitChanceTip } from '../ui/HitChanceTip';
 import { CursorNote } from '../ui/CursorNote';
+import type { PausedProduction } from '../ui/pausedProduction';
 import { CommandFeedback } from '../ui/CommandFeedback';
 import { depositTipText } from '../ui/depositText';
 import { depositIndexAt, seenMineOwner } from '../sim/cities/deposits';
@@ -72,6 +73,7 @@ import {
 } from './squadQueries';
 
 export interface InputDeps {
+  production: PausedProduction;
   /** The canvas that receives mouse input. */
   dom: HTMLElement;
   /** Overlay element for DOM visuals such as the selection box. */
@@ -285,6 +287,7 @@ export class InputController {
     this.commandFeedback = new CommandFeedback(deps.overlay, deps.world, deps.camera, deps.humanPlayer, text => deps.selection.ui.toast(text, 'good'));
     const { world, selection, markers } = deps;
     this.placement = new PlacementMode({
+      production: deps.production,
       world,
       player: deps.humanPlayer,
       buildings: deps.buildings,
@@ -1361,14 +1364,18 @@ export class InputController {
     if (at) this.deps.camera.focus(at.x, at.z);
   }
 
-  /** B: open or close the build menu while own citizens are selected. */
+  /** B opens the citizen palette or the selected Square Fort Town Hall's menu. */
   private toggleBuildMenu(): void {
     const ui = this.deps.selection.ui;
     if (ui.buildMenu) {
       ui.setBuildMenu(false);
       return;
     }
-    if (this.placement.citizens().length > 0) ui.setBuildMenu(true);
+    const { selection, world, humanPlayer } = this.deps;
+    const b = world.getBuilding(selection.building);
+    if (b?.type === 'town_hall' && b.owner === humanPlayer && b.state === 'done' && world.getCity(b.city)?.fortLayout === 'squareFort') {
+      ui.setBuildMenu(true, b.city);
+    } else if (this.placement.citizens().length > 0) ui.setBuildMenu(true);
   }
 
   /** Period, or the idle citizen button: select the next idle citizen (cycling through them) and jump the camera to it. */

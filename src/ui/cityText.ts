@@ -1,6 +1,8 @@
 // Text for the city panel, the Fortify and trap menus, wall piece and fort cards, and trap cards
 // (docs/TECH.md section 23.4, GDD 7 and 8). Plain functions over sim data, no DOM, so they are easy to test.
 
+import { SIGNATURES } from '../data/signatures';
+import { fromKits } from '../data/nations';
 import { eraOfAge } from '../data/ages';
 import { BUILDINGS, HOUSE_POP, type BuildingTypeId } from '../data/buildings';
 import { FORGE_NAMES } from '../data/forge';
@@ -57,11 +59,11 @@ export type FortType = 'watch_fort' | 'border_fort' | 'supply_fort' | 'siege_for
 
 /** What each nation calls its standalone forts (GDD 8.7). */
 export const FORT_NAMES: Record<FortType, Record<NationId, string>> = {
-  watch_fort: { japan: 'Beacon Tower', egypt: 'Signal Fort', england: 'Pele Tower', rome: 'Watchtower' },
-  border_fort: { japan: 'Branch Castle', egypt: 'Frontier Fort', england: 'Border Castle', rome: 'Limes Fort' },
-  supply_fort: { japan: 'Supply Depot', egypt: 'Road Waystation', england: 'Supply Depot', rome: 'Mansio' },
-  siege_fort: { japan: 'Tsukejiro', egypt: 'Siege Camp', england: 'Siege Castle', rome: 'Siege Castra' },
-  river_fort: { japan: 'Water Castle', egypt: 'Nile Fort', england: 'River Castle', rome: 'River Castellum' },
+  watch_fort: fromKits<string>({ japan: 'Beacon Tower', egypt: 'Signal Fort', england: 'Pele Tower', rome: 'Watchtower' }, () => 'Watchtower'),
+  border_fort: fromKits<string>({ japan: 'Branch Castle', egypt: 'Frontier Fort', england: 'Border Castle', rome: 'Limes Fort' }, () => 'Border Fort'),
+  supply_fort: fromKits<string>({ japan: 'Supply Depot', egypt: 'Road Waystation', england: 'Supply Depot', rome: 'Mansio' }, () => 'Supply Depot'),
+  siege_fort: fromKits<string>({ japan: 'Tsukejiro', egypt: 'Siege Camp', england: 'Siege Castle', rome: 'Siege Castra' }, () => 'Siege Camp'),
+  river_fort: fromKits<string>({ japan: 'Water Castle', egypt: 'Nile Fort', england: 'River Castle', rome: 'River Castellum' }, () => 'River Fort'),
 };
 
 /** One-line job of each fort type and wall piece, for tooltips and cards. */
@@ -109,6 +111,7 @@ export function ringName(nation: NationId, layout: FortLayout, era: number): str
 export function structureName(b: Building, nation: NationId): string {
   if (b.type === 'wonder') return (b.variant !== null ? getWonder(b.variant)?.name : undefined) ?? BUILDINGS.wonder.name;
   if (b.type === 'forge') return FORGE_NAMES[nation];
+  if (b.type === SIGNATURES[nation].id) return SIGNATURES[nation].name;
   return isFortType(b.type) ? FORT_NAMES[b.type][nation] : BUILDINGS[b.type].name;
 }
 

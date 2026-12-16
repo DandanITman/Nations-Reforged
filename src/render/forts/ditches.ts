@@ -639,13 +639,20 @@ export function lookOfDitch(world: World, b: Building, out: DitchLook): DitchLoo
   out.z = b.z;
   out.rot = b.rot;
   out.w = b.w;
+  // A drawbridge spans the gate's gap in the simulated ditch. Keep its water in the same
+  // continuous ribbon whether the deck is down, raised, broken or being rebuilt.
+  out.group = b.city >= 0 ? b.city : -1 - b.id;
+  if (b.type === 'drawbridge') {
+    out.d = DITCH.width;
+    out.filled = false;
+    out.dig = out.water = 1;
+    return out;
+  }
   out.d = b.d;
   out.filled = b.state === 'razed';
   const time = b.fort !== null && b.fort.buildTime > 0 ? b.fort.buildTime : 1;
   out.dig = b.state === 'done' ? 1 : b.state === 'site' ? Math.min(1, b.progress / time) : 0;
   out.water = b.state !== 'done' ? 0 : ditchFlooded(world, b) ? 1 : moatLevel(world, b.city);
-  // A city's pieces are one trench; a piece of no city stands alone.
-  out.group = b.city >= 0 ? b.city : -1 - b.id;
   return out;
 }
 
@@ -697,7 +704,7 @@ export class DitchView {
     let n = 0;
     for (let i = 0; i < list.length; i++) {
       const b = list[i]!;
-      if (b.type !== 'ditch' || !this.shown(b)) continue;
+      if ((b.type !== 'ditch' && b.type !== 'drawbridge') || !this.shown(b)) continue;
       lookOfDitch(this.world, b, look);
       h = Math.imul(h ^ b.id, 0x01000193);
       h = Math.imul(h ^ (look.filled ? 7 : Math.round(look.dig * 10)), 0x01000193);
@@ -711,7 +718,7 @@ export class DitchView {
     const looks: DitchLook[] = [];
     for (let i = 0; i < list.length; i++) {
       const b = list[i]!;
-      if (b.type === 'ditch' && this.shown(b)) looks.push(lookOfDitch(this.world, b, { ...look }));
+      if ((b.type === 'ditch' || b.type === 'drawbridge') && this.shown(b)) looks.push(lookOfDitch(this.world, b, { ...look }));
     }
     this.mesh.geometry.dispose();
     this.mesh.geometry = buildDitchGeometry(this.world.map, looks);

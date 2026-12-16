@@ -806,7 +806,7 @@ GDD sections 14, 15 and 17 are the game rules. Save and load, the tutorial and f
 
 ### 28.2 Time
 
-- **Active pause** (GDD 17): P or Pause pauses the sim; the player can still select, look around and give orders (they apply when the sim runs). A "Paused" banner shows.
+- **Active pause** (GDD 17). P or Pause freezes the simulation. The player can still select, look around and give orders. The HUD previews waiting training and research orders on copies of the queues and balances, including cancellations, repeat orders, trades and quoted construction costs. The pause banner lists pending placements and Shift orders. The first tick after resume validates and applies the original commands, then discards the preview. Saves keep the waiting commands.
 - **Game speed:** 0.5x, 1x, 1.5x, 2x (+ and - keys, top bar buttons). The sim runs more or fewer fixed ticks per frame (`MAX_STEPS_PER_FRAME` grows with speed); render interpolation is unchanged.
 
 ### 28.3 Music

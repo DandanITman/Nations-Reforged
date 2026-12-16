@@ -1,10 +1,10 @@
 // City names per nation (GDD 5): historically flavoured, the capital's name first. A name is never
 // used twice in one game; when a list runs out, names come round again with a numeral.
 
-import type { NationId } from '../../data/nations';
+import { HORIZON, fromKits, type NationId } from '../../data/nations';
 import type { World } from '../World';
 
-export const CITY_NAMES: Record<NationId, readonly string[]> = {
+export const CITY_NAMES = fromKits<readonly string[]>({
   japan: [
     'Kyo', 'Nara', 'Edo', 'Sakai', 'Hakata', 'Kamakura', 'Nagoya', 'Sendai', 'Kanazawa', 'Himeji', 'Hagi',
     'Kagoshima', 'Nagasaki', 'Kumamoto', 'Odawara', 'Sunpu', 'Izumo', 'Matsue', 'Hiroshima', 'Kokura', 'Okayama',
@@ -23,7 +23,7 @@ export const CITY_NAMES: Record<NationId, readonly string[]> = {
     'Thessalonica', 'Aquileia', 'Verona', 'Brundisium', 'Tarentum', 'Syracusae', 'Lugdunum', 'Massilia', 'Carthago Nova',
     'Londinium', 'Trapezus', 'Smyrna',
   ],
-};
+}, (_, id) => HORIZON[id].cities);
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const roman = (n: number): string => (n < ROMAN.length ? ROMAN[n]! : String(n));

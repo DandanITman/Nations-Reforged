@@ -17,7 +17,7 @@ import { mineDepositAt } from '../cities/placement';
 import { buildingFire, douseFire } from '../combat/torches';
 import { nileFood } from '../nations/egypt';
 import { isHeavy } from '../nav/heavy';
-import { inundationFoodMul, keepRepairMul } from '../signature/state';
+import { farmNearWater, inundationFoodMul, keepRepairMul } from '../signature/state';
 import { motionOf } from '../units/motion';
 import { orderStop } from '../units/orders';
 import { noteRepair, repairHoldLeft } from '../structures';
@@ -835,6 +835,11 @@ export function doWork(world: World, st: EconState, sq: Squad, c: CivState, b: B
     else if (r === 'food') rate *= pe.bonus.gather * pe.rare.foodGather * pe.fx.gatherMul * inundationFoodMul(world, sq.owner, b) * nileFood(world, sq.owner, b);
     else if (r === 'timber') rate *= pe.bonus.gather * pe.fx.gatherMul;
     else if (r === 'stone' || r === 'metal') rate *= pe.fx.mineMul;
+    if (r === 'food' && b.type === 'farm') {
+      if (sq.type.nation === 'inca') rate *= 1.12;
+      if (sq.type.nation === 'khmer' && farmNearWater(world, b)) rate *= 1.15;
+    }
+    if (r === 'timber' && sq.type.nation === 'haudenosaunee') rate *= 1.15;
     rate *= lineMulOf(pe.fx, b.type);
     // AIs gather by difficulty: Expert a little faster (GDD 14; the lobby says so), Easy and Normal slower (play-test round 11).
     const info = world.players[sq.owner];

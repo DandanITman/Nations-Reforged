@@ -11,6 +11,7 @@ import { onWall } from '../sim/combat/wallMen';
 import { isAllyRoute, routeById } from '../sim/economy/trade';
 import type { Squad, Stance } from '../sim/types';
 import type { World } from '../sim/World';
+import { unitRoleText } from './unitRoleText';
 
 export type SquadState = 'Retreating' | 'Charging' | 'Engaged' | 'On the wall' | 'Out of supply' | 'Guarded' | 'Ready';
 
@@ -225,7 +226,7 @@ export function tileTip(sq: Squad, nationName: string, enemy: boolean, job: stri
     stats.push(`${kills} ${kills === 1 ? 'kill' : 'kills'}`);
     stats.push(RANK_NAMES[rank]!);
   }
-  const lines = [head, stats.join(', ')];
+  const lines = [head, stats.join(', '), unitRoleText(sq.type)];
   if (job !== null) lines.push(job);
   else lines.push(`${squadState(sq)}, ${formationLabel(sq)} formation${testudoNeedsGeneral(sq) ? ' (testudo needs a general)' : ''}, ${STANCE_LABEL[sq.stance]}`);
   if (job === null && sq.supplyCut > 0) lines.push(OUT_OF_SUPPLY_TIP);

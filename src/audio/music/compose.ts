@@ -2,6 +2,7 @@
 // progression, and the victory and defeat cues. Every layer of an era shares tempo, length and harmony,
 // so the layers play in step and cross fade cleanly. Deterministic from a seed per loop.
 
+import { fromKits } from '../../data/nations';
 import type { NationId } from '../../data/nations';
 import {
   BEATS_PER_BAR,
@@ -27,7 +28,7 @@ export interface Score {
   targetRms: number;
 }
 
-const NATION_INDEX: Record<NationId, number> = { japan: 0, egypt: 1, england: 2, rome: 3 };
+const NATION_INDEX: Record<NationId, number> = fromKits<number>({ japan: 0, egypt: 1, england: 2, rome: 3 });
 
 /** Loudness per layer: calm stays well under the effects, battle a little louder. */
 export const LAYER_RMS: Record<MusicLayer, number> = { calm: 0.075, tension: 0.09, battle: 0.115 };

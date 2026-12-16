@@ -11,6 +11,7 @@
 // CORPSE_DECAY, sinks away to a pile of horse bones (bones.ts, one instanced draw), which lies a while
 // and fades out.
 
+import { fromKits } from '../../../data/nations';
 import * as THREE from 'three';
 import { clamp } from '../../../core/math';
 import { BonePiles } from '../bones';
@@ -20,6 +21,7 @@ import type { NationId } from '../../../data/nations';
 import { surfaceAt } from '../../../sim/map/heightfield';
 import type { MapData } from '../../../sim/map/types';
 import { buildHorse } from './horseModel';
+import { buildElephant } from './elephant';
 import { HorsePoser } from './horsePose';
 import { HorseState } from './horseState';
 import { HORSE_BONES } from './horseRig';
@@ -55,10 +57,10 @@ export interface MountRenderStats {
 }
 
 const NATIONS: readonly NationId[] = ['japan', 'egypt', 'england', 'rome'];
-const NATION_INDEX: Record<NationId, number> = { japan: 0, egypt: 1, england: 2, rome: 3 };
+const NATION_INDEX: Record<NationId, number> = fromKits<number>({ japan: 0, egypt: 1, england: 2, rome: 3 });
 
 /** Coats per nation: body colour, points (mane, tail, lower legs), weight. sRGB hex. */
-const COATS: Record<NationId, readonly (readonly [number, number, number])[]> = {
+const COATS: Record<NationId, readonly (readonly [number, number, number])[]> = fromKits<readonly (readonly [number, number, number])[]>({
   japan: [
     [0x7a4a2a, 0x1d1612, 0.35],
     [0x4e3020, 0x151110, 0.25],
@@ -84,7 +86,7 @@ const COATS: Record<NationId, readonly (readonly [number, number, number])[]> = 
     [0x5a3a24, 0x1a1410, 0.25],
     [0xc4c0b8, 0x6a6660, 0.2],
   ],
-};
+});
 
 /** A fallen horse settles this far (m) as it rots, then sinks SINK_DEPTH as its bones come. */
 const SETTLE_DEPTH = 0.15;
@@ -106,6 +108,7 @@ const LIGHT_CAPACITY = 8;
 export class MountRenderer {
   private readonly seat: Seat = { y: 1.5, pitch: 0, roll: 0, phase: 0, gallop: 0 };
   private readonly batches: RigidBatch[] = [];
+  private elephants?: RigidBatch;
   private readonly triangles: number[] = [];
   /** Living horses by rider soldier id (ids are small and dense). */
   private readonly states: (HorseState | undefined)[] = [];
@@ -132,7 +135,7 @@ export class MountRenderer {
   private readonly statsData: MountRenderStats = { horses: 0, corpses: 0, drawCalls: 0, triangles: 0, cpuMs: 0 };
 
   /** `map` (optional) lets horses pitch to slopes and fallen horses follow the ground. */
-  constructor(scene: THREE.Scene, map: MapData | null = null) {
+  constructor(private readonly scene: THREE.Scene, map: MapData | null = null) {
     this.map = map;
     this.piles = new BonePiles(scene, 'horse', 8);
     const c = new THREE.Color();
@@ -206,6 +209,7 @@ export class MountRenderer {
     nation: NationId,
     light = false,
     paw = 0,
+    elephant = false,
   ): Seat {
     // Time one frame in 8 (the clock call costs more than a horse's bookkeeping).
     const timed = (this.frame & 7) === 0;
@@ -217,6 +221,7 @@ export class MountRenderer {
       this.states[soldierId] = st;
     } else if (st.nation !== NATION_INDEX[nation]) this.paintNew(st, nation);
     st.light = light;
+    st.elephant = elephant;
     st.paw = paw;
     if (st.frame !== this.frame) {
       st.frame = this.frame;
@@ -282,6 +287,7 @@ export class MountRenderer {
       // Without the map, follow the slope the horse learned along its facing (the way it slid).
       const ground = this.map !== null ? surfaceAt(this.map, x, z) : c.y + c.gz * c.slide;
       if (view !== null) {
+        sphere.radius = c.elephant ? 4.5 : CORPSE_RADIUS;
         sphere.center.set(x, ground + 0.5, z);
         if (!view.intersectsSphere(sphere)) continue;
       }
@@ -293,7 +299,7 @@ export class MountRenderer {
       c.paint[PAINT_DECAY] = 1 - (1 - p) * (1 - p);
       const r = this.rootV;
       r[0] = x;
-      r[1] = ground - SETTLE_DEPTH * p - SINK_DEPTH * u * u;
+      r[1] = ground - SETTLE_DEPTH * p - (c.elephant ? 2 : SINK_DEPTH) * u * u;
       r[2] = z;
       r[3] = cf;
       r[4] = sf;
@@ -373,6 +379,7 @@ export class MountRenderer {
     dirZ: number,
     force: number,
     light = false,
+    elephant = false,
   ): void {
     let st = this.states[soldierId];
     if (st === undefined || !st.seen || st.frame < this.frame - 2) {
@@ -384,6 +391,7 @@ export class MountRenderer {
       }
       if (st.nation !== NATION_INDEX[nation]) this.paintNew(st, nation);
       // A fresh standing pose where the rider is.
+      st.elephant = elephant;
       st.seen = false;
       st.frame = this.frame;
       const v = this.poser.input;
@@ -423,9 +431,21 @@ export class MountRenderer {
     st.paint.set(this.coats[n]!.subarray(k * 6 + 3, k * 6 + 6), 8);
   }
 
-  /** Queue one horse: root from rootV (scale from the horse), its bones and paint. */
+  /** Allocate one shared elephant draw only in matches that need it. */
+  private elephantBatch(): RigidBatch {
+    if (!this.elephants) {
+      const built = buildElephant();
+      this.elephants = new RigidBatch(this.scene, 'elephants:khmer', built.geometry, HORSE_BONES, 8);
+      this.elephants.setOpacity(this.opacity);
+      this.batches.push(this.elephants);
+      this.triangles.push(built.triangles);
+    }
+    return this.elephants;
+  }
+
+  /** Queue one mount: its root, bones and paint. */
   private write(st: HorseState): void {
-    const b = this.batches[st.light ? st.nation + NATIONS.length : st.nation]!;
+    const b = st.elephant ? this.elephantBatch() : this.batches[st.light ? st.nation + NATIONS.length : st.nation]!;
     const i = b.next();
     this.rootV[5] = st.scale;
     b.rootFrom(i, this.rootV);

@@ -11,6 +11,7 @@ import { keyLabel, PANEL_KEYS } from '../../src/input/UiState';
 import type { Command } from '../../src/sim/types';
 import type { World } from '../../src/sim/World';
 import { trainList } from '../../src/ui/trainList';
+import { PausedProduction } from '../../src/ui/pausedProduction';
 import {
   agePips,
   ageTileSpec,
@@ -121,10 +122,11 @@ describe('train grid tile data', () => {
     const w = world();
     const ps = w.player(0);
     const spear = unit('jp_hoko_spear');
-    const tip = trainTip(spear, ps, 1, '', 5);
+    const tip = trainTip(spear, ps, 1, 5);
     expect(tip.split('\n')[0]).toMatch(new RegExp(`^${spear.name}: `));
     expect(tip).toContain(`${spear.pop} population. Ancient Age.`);
     expect(tip).toContain('Shift: 5');
+    expect(tip).toContain('cavalry');
   });
 });
 
@@ -184,6 +186,9 @@ describe('train grid in the building panel', () => {
     const { root } = panel(w, b.id);
     const tiles = root.find('rw-tbtn');
     const entries = trainList(w.player(0), 'japan', BUILDINGS.barracks);
+    expect(root.find('rw-binfo-head')[0]!.title).toMatch(/Train infantry.*\nRight click/);
+    expect(tiles[0]!.title).toContain('cavalry');
+    expect(tiles[1]!.title).toContain('spearmen and archers');
     expect(tiles).toHaveLength(entries.length);
     for (const t of tiles) {
       expect(has(t, 'bp-tile')).toBe(true);
@@ -204,6 +209,124 @@ describe('train grid in the building panel', () => {
     // The queue moved out of the side column.
     expect(root.find('rw-bside')[0]!.hidden).toBe(true);
     expect(root.find('bp-tqueue')).toHaveLength(1);
+  });
+
+  it('previews paused training, cancellation and repeat, then resumes exactly once', () => {
+    const { w, b } = barracks();
+    const root = new FakeEl('div');
+    const selection = new Selection();
+    const waiting: Command[] = [];
+    const production = new PausedProduction(w, 0);
+    const issue = (cmd: Command) => {
+      w.issue(cmd);
+      waiting.push(cmd);
+      production.update(waiting);
+    };
+    const p = new BuildingPanel(asHtml(root), { world: w, selection, humanPlayer: 0, production, issue, toast: () => {} });
+    w.recorder = [];
+    const before = { ...w.player(0).resources };
+    selection.selectBuilding(b.id);
+    p.refresh();
+    selection.ui.runHotkey(PANEL_KEYS[0]!, true);
+    p.refresh();
+    const spear = root.find('rw-tbtn')[0]!;
+    expect(spear.find('bp-count')[0]!.textContent).toBe('5');
+    expect(root.find('bp-qitem')).toHaveLength(5);
+    expect(root.find('bp-qbar')[0]!.find('rw-pbar-fill')[0]!.style.width).toBe('0%');
+    spear.dispatch('contextmenu');
+    root.find('bp-qitem')[1]!.dispatch('click');
+    p.refresh();
+    expect(has(spear, 'repeat')).toBe(true);
+    expect(spear.find('bp-count')[0]!.textContent).toBe('4');
+    spear.dispatch('contextmenu');
+    p.refresh();
+    expect(has(spear, 'repeat')).toBe(false);
+    expect(w.tick).toBe(0);
+    expect(w.recorder).toEqual([]);
+    expect(b.queue).toEqual([]);
+    expect(w.player(0).resources).toEqual(before);
+    const projected = production.queues.player(0).resources;
+    expect(projected.food).toBe(before.food - 4 * unit('jp_hoko_spear').cost.food!);
+
+    w.step();
+    production.clear();
+    p.refresh();
+    expect(w.recorder).toHaveLength(waiting.length);
+    expect(w.player(0).resources).toEqual(projected);
+    expect(b.queue).toHaveLength(4);
+    expect(b.queue[0]!.progress).toBeGreaterThan(0);
+    expect(root.find('bp-qitem')).toHaveLength(4);
+    expect(production.queues).toBe(w);
+  });
+
+  it('shares paused costs and line upgrades across buildings and refunds cancellations', () => {
+    const { w, b } = barracks();
+    const second = building(w, 'barracks', 0, b.city, 100, 80);
+    w.player(0).age = 2;
+    const before = { ...w.player(0).resources };
+    const production = new PausedProduction(w, 0);
+    const orders: Command[] = [];
+    const selection = new Selection();
+    const root = new FakeEl('div');
+    const issue = (cmd: Command) => {
+      orders.push(cmd);
+      production.update(orders);
+    };
+    const p = new BuildingPanel(asHtml(root), { world: w, selection, humanPlayer: 0, production, issue, toast: () => {} });
+    selection.selectBuilding(b.id);
+    p.refresh();
+    root.find('rw-upbtn')[0]!.dispatch('click');
+    p.refresh();
+    expect(root.find('bp-rqueue')[0]!.textContent).toContain('Sakimori');
+    expect(b.research).toBeNull();
+    expect(production.queues.player(0).resources.food).toBeLessThan(before.food);
+    selection.selectBuilding(second.id);
+    p.refresh();
+    expect(root.find('rw-upbtn')[0]!.title).toContain('Upgrade in progress at another Barracks');
+    selection.selectBuilding(b.id);
+    p.refresh();
+    root.find('bp-qbtn')[0]!.dispatch('click');
+    p.refresh();
+    expect(root.find('rw-research-now')).toHaveLength(0);
+    expect(production.queues.player(0).resources).toEqual(before);
+  });
+
+  it('limits a paused batch to the affordable units across all buildings', () => {
+    const { w, b } = barracks();
+    const second = building(w, 'barracks', 0, b.city, 100, 80);
+    const spear = unit('jp_hoko_spear');
+    w.player(0).resources.food = 2 * spear.cost.food!;
+    const production = new PausedProduction(w, 0);
+    production.update([{ kind: 'train', player: 0, building: b.id, typeId: spear.id, count: 5 }]);
+    expect(production.queues.getBuilding(b.id)!.queue).toHaveLength(2);
+    expect(trainBlockReason(w, second, spear, 0, QUEUE_MAX, production.queues)).toMatch(/more Food/);
+    expect(w.player(0).resources.food).toBe(2 * spear.cost.food!);
+    expect(b.queue).toHaveLength(0);
+  });
+
+  it('previews construction and market transactions before later training without changing live prices', () => {
+    const { w, b } = barracks();
+    const c = w.getCity(b.city)!;
+    c.farmSlots.push({ x: 50, z: 50, rot: 0, building: -1 });
+    const market = building(w, 'market', 0, c.id, 100, 80);
+    const ps = w.player(0);
+    ps.resources.timber = 100;
+    ps.resources.food = 200;
+    const production = new PausedProduction(w, 0);
+    const orders: Command[] = [
+      { kind: 'autoFarms', player: 0, city: c.id },
+      { kind: 'marketTrade', player: 0, building: market.id, resource: 'food', sell: true, lots: 1 },
+      { kind: 'train', player: 0, building: b.id, typeId: 'jp_hoko_spear', count: 5 },
+    ];
+    production.update(orders);
+    const projected = production.queues.player(0);
+    expect(production.freeFields(c)).toBe(0);
+    expect(production.queues.getBuilding(b.id)!.queue).toHaveLength(1);
+    expect(projected.resources).toMatchObject({ timber: 10, food: 40 });
+    expect(projected.market.food).toBeLessThan(ps.market.food);
+    expect(ps.resources).toMatchObject({ timber: 100, food: 200 });
+    production.clear();
+    expect(production.freeFields(c)).toBe(1);
   });
 
   it('counts queued units on their tile and shows a compact queue with one bar', () => {

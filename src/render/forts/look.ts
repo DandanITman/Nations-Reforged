@@ -2,6 +2,7 @@
 // forms a style uses, its nominal sizes (from data/forts FORT_STYLES) and its colours. Colours are
 // linear RGB like the building kit; most come from the building style of the same nation and era.
 
+import { fromKits } from '../../data/nations';
 import { FORT_STYLES, GATE_WIDTH, TOWER_SIZE, type WallMaterial } from '../../data/forts';
 import type { NationId } from '../../data/nations';
 import { COMMON, mix, styleOf, tone, type Style } from '../buildings/kit/style';
@@ -168,12 +169,12 @@ function make(nation: NationId, era: number): FortLook {
   return L;
 }
 
-const LOOKS: Record<NationId, FortLook[]> = {
+const LOOKS: Record<NationId, FortLook[]> = fromKits<FortLook[]>({
   japan: [1, 2, 3, 4].map((e) => make('japan', e)),
   egypt: [1, 2, 3, 4].map((e) => make('egypt', e)),
   england: [1, 2, 3, 4].map((e) => make('england', e)),
   rome: [1, 2, 3, 4].map((e) => make('rome', e)),
-};
+});
 
 /** The fort look of a nation in an art era (1 to 4, clamped). */
 export function lookOf(nation: NationId, era: number): FortLook {

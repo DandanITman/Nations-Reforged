@@ -5,6 +5,7 @@
 // straw and grain sacks (Rome). Roman carts roll on the solid wheels of a plaustrum. The player
 // colour shows on a pennant at the front corner, stripes round the tilt and the cloth over the goods.
 
+import { fromKits, nationKit } from '../../../data/nations';
 import type { NationId } from '../../../data/nations';
 import { tube } from '../mount/loft';
 import { buildRigid, RigidParts, type BuiltRigid } from '../mount/rigidBuild';
@@ -49,12 +50,12 @@ interface Style {
   spokes: number;
 }
 
-const STYLES: Record<NationId, Style> = {
+const STYLES: Record<NationId, Style> = fromKits<Style>({
   japan: { wood: 0x5a4030, trim: 0x1d1d1f, iron: 0x34363a, cover: 0xb09660, rope: 0x7a6640, spokes: 8 },
   egypt: { wood: 0xa07a4a, trim: 0x1f4e9c, iron: 0x5a5650, cover: 0xf2ead3, rope: 0x8a7046, spokes: 6 },
   england: { wood: 0x7a5a38, trim: 0x1b2a49, iron: 0x3a3c40, cover: 0xd8d0b8, rope: 0x6a5434, spokes: 8 },
   rome: { wood: 0x8a6440, trim: 0x7d1a1a, iron: 0x4a4440, cover: 0xa8865a, rope: 0x7a6440, spokes: 0 },
-};
+});
 
 const WHITE = 0xffffff;
 const STRAW = 0xc8b078;
@@ -278,6 +279,7 @@ function shadeOf(hex: number, k: number): number {
 
 /** The merged cart and animal model of a nation and kind. */
 export function buildCart(nation: NationId, kind: CartKind): CartModel {
+  const kit = nationKit(nation);
   const s = STYLES[nation];
   const d = draftFor(nation);
   const p = new RigidParts();
@@ -286,11 +288,11 @@ export function buildCart(nation: NationId, kind: CartKind): CartModel {
   wheel(p, CB.WheelR, -TRACK, s);
   pennant(p, s);
   if (kind === 'supply') tilt(p, s);
-  else if (nation === 'japan') jpGoods(p, s);
-  else if (nation === 'egypt') egGoods(p, s);
-  else if (nation === 'rome') roGoods(p, s);
+  else if (kit === 'japan') jpGoods(p, s);
+  else if (kit === 'egypt') egGoods(p, s);
+  else if (kit === 'rome') roGoods(p, s);
   else enGoods(p, s);
-  if (nation === 'england' || nation === 'rome') addOx(p);
+  if (kit === 'england' || kit === 'rome') addOx(p);
   else addMule(p);
   const built = buildRigid(p.list, cartJoints(d));
   const z0 = built.min[2];

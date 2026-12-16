@@ -8,7 +8,7 @@
 // icons, the nation's own where there is one (buildingIcons.ts).
 
 import { ageDef } from '../data/ages';
-import { BUILDINGS, HOUSE_POP, type BuildingTypeId } from '../data/buildings';
+import { BUILDINGS, type BuildingTypeId } from '../data/buildings';
 import { FORGE_NAMES } from '../data/forge';
 import type { NationId } from '../data/nations';
 import { SIGNATURES } from '../data/signatures';
@@ -18,10 +18,13 @@ import type { Selection } from '../input/Selection';
 import { keyLabel, PANEL_KEYS, type HotkeyAction } from '../input/UiState';
 import { wonderBlockReason, wonderOffer } from '../input/wonders';
 import { houseProblem, nationBuildingProblem } from '../sim/cities';
-import { WOOD_RADIUS, WOOD_TREES } from '../sim/cities/placement';
+import { buildingRole } from './buildingRoleText';
+import type { PausedProduction } from './pausedProduction';
 import { firstHallFree, TREE } from '../sim/economy';
 import type { World } from '../sim/World';
-import type { PlayerState } from '../sim/types';
+import { SQUARE_CIVIC, SQUARE_OUTSIDE, squareManaged, SQUARE_BUILD_HINT } from '../sim/cities/placement';
+import { squareSite } from '../sim/cities/squareBuild';
+import type { Command, PlayerState } from '../sim/types';
 import { borderHint } from './borderText';
 import { buildingIcon, wonderIcon } from './buildingIcons';
 import { ERA_NAMES, FORT_NAMES, nationOf, type FortType } from './cityText';
@@ -65,45 +68,10 @@ export const BUILD_KEYS: ReadonlyMap<BuildingTypeId, string> = new Map(
   [...BUILD_ORDER.filter((t) => t !== 'house' && !UNKEYED.has(t)), 'house' as const].map((t, i) => [t, PANEL_KEYS[i] ?? '']),
 );
 
-/** One-line hint per type for the tooltip. */
-const HINT: Record<BuildingTypeId, string> = {
-  town_hall: 'Founds a new city. Trains citizens and scouts, and researches the next age.',
-  farm: `${BUILDINGS.farm.workers} workers · Food. Uses one field in your city.`,
-  woodcutter: `${BUILDINGS.woodcutter.workers} workers · Needs ${WOOD_TREES} trees within ${WOOD_RADIUS} m. Closer trees mean shorter walks.`,
-  mine: `${BUILDINGS.mine.workers} workers · Place beside stone, metal or gold.`,
-  market: 'Trade routes, caravans, merchants and supply wagons.',
-  library: 'Research: tracks and upgrades.',
-  university: `${BUILDINGS.university.workers} scholars · Produces Knowledge.`,
-  temple: 'Trains priests.',
-  barracks: 'Trains foot soldiers.',
-  stable: 'Trains cavalry.',
-  siege_works: 'Trains siege engines and artillery.',
-  wall: 'A wall piece. Placed by Fortify.',
-  gate: 'A gate. Open to you, closed to enemies.',
-  tower: 'A tower. Shoots at enemies near the wall.',
-  watch_fort: 'Vision. Linked forts and towers pass the alarm along the chain.',
-  border_fort: 'Pushes your territory and shoots at enemies.',
-  supply_fort: 'Heals squads and keeps them in supply around it. Trains supply wagons.',
-  siege_fort: 'Goes near an enemy city: supply and a safe base for a siege.',
-  river_fort: 'Goes near a ford. Guards it and shoots at enemies crossing.',
-  wonder: 'A wonder: a lasting bonus. The Great Wonder can win the match.',
-  signal_tower: 'A signal tower on a high point. Hold it for wide vision.',
-  landmark: 'Changes with each age of its holder and gives that age\'s bonus.',
-  dam: 'Destroy it and the valley below floods.',
-  ditch: 'A ditch piece. Dug with Dig ditch round the walls.',
-  siege_camp: "A general's camp. Pitched with his Siege Camp skill.",
-  house: `+${HOUSE_POP} population. Small: fits between buildings. More per city as it grows.`,
-  forge: 'Weapon, armour and gear upgrades for the whole nation. One per city.',
-  // Play-test round 10b: signature buildings, one per player (data/signatures.ts).
-  royal_keep: `England's signature building. ${SIGNATURES.england.passive} Power: ${SIGNATURES.england.power.name}.`,
-  castra: `Rome's signature building. ${SIGNATURES.rome.passive} Power: ${SIGNATURES.rome.power.name}.`,
-  relay_station: `Japan's signature building. ${SIGNATURES.japan.passive} Power: ${SIGNATURES.japan.power.name}.`,
-  royal_stables: `Egypt's signature building. ${SIGNATURES.egypt.passive} Power: ${SIGNATURES.egypt.power.name}.`,
-};
-
 /** Button label: forts and the Forge take their nation's name ("Beacon Tower", "Kaji-ba"), other types their own. */
 export function buildLabel(type: BuildingTypeId, nation: NationId): string {
   if (type === 'forge') return FORGE_NAMES[nation];
+  if (type === SIGNATURES[nation].id) return SIGNATURES[nation].name;
   return BUILDINGS[type].kind === 'fort' ? FORT_NAMES[type as FortType][nation] : BUILDINGS[type].name;
 }
 
@@ -129,12 +97,16 @@ export interface BuildMenuDeps {
   world: World;
   selection: Selection;
   player: number;
+  production?: PausedProduction;
+  issue?: (cmd: Command) => void;
 }
 
 /** Why `type` cannot be built now ('' when it can). */
-export function buildBlockReason(world: World, player: number, ps: PlayerState, type: BuildingTypeId): string {
+export function buildBlockReason(world: World, player: number, ps: PlayerState, type: BuildingTypeId, production?: PausedProduction): string {
   const def = BUILDINGS[type];
   if (ps.age < def.minAge) return needsAgeText(def.minAge);
+  if (squareManaged(type) && world.cities.some(c => c.owner === player && !c.ruined && c.fortLayout === 'squareFort') &&
+      !world.cities.some(c => c.owner === player && !c.ruined && c.fortLayout !== 'squareFort')) return SQUARE_BUILD_HINT;
   // Play-test round 10b: a signature building is one per player, for its own nation only.
   if (def.nation !== undefined) {
     const why = nationBuildingProblem(world, player, type);
@@ -143,7 +115,7 @@ export function buildBlockReason(world: World, player: number, ps: PlayerState, 
   if (type === 'town_hall' && cityCount(world, player) >= ps.cityLimit) return `City limit reached (${ps.cityLimit})`;
   if (everyCityHas(world, player, type)) return `Only one ${buildLabel(type, nationOf(world, player))} per city`;
   if (type === 'farm') {
-    const why = farmSlotReason(world, player);
+    const why = farmSlotReason(world, player, production);
     if (why !== '') return why;
   }
   if (type === 'house') {
@@ -154,11 +126,11 @@ export function buildBlockReason(world: World, player: number, ps: PlayerState, 
 }
 
 /** Why no farm can go anywhere ('' when some own city has a free open farm slot). */
-function farmSlotReason(world: World, player: number): string {
+function farmSlotReason(world: World, player: number, production?: PausedProduction): string {
   let locked = false;
   for (const c of world.cities) {
     if (c.owner !== player) continue;
-    if (freeSlotCount(world, c) > 0) return '';
+    if ((production?.freeFields(c) ?? freeSlotCount(world, c)) > 0) return '';
     if (c.farmSlots.length > unlockedSlots(c)) locked = true;
   }
   return locked ? 'More farm slots open at the next city level' : 'No free farm slots';
@@ -181,6 +153,10 @@ export class BuildMenu {
   private readonly buttons: Button[] = [];
   private readonly hotkeys = new Map<string, HotkeyAction>();
   private shown = false;
+  private cityId = -1;
+  private siteKey = '';
+  private readonly siteProblems = new Map<BuildingTypeId, string>();
+  private readonly grid = el('div', 'rw-build-grid');
   private readonly summary = el('div', 'rw-build-summary');
   private readonly detail = el('div', 'rw-build-detail');
   private readonly price = el('span', 'rw-build-price');
@@ -192,7 +168,33 @@ export class BuildMenu {
     this.deps = deps;
     this.root = el('div', 'rw-panel rw-build');
     this.root.hidden = true;
-    const grid = el('div', 'rw-build-grid');
+    const grid = this.grid;
+    this.populate();
+    const footer = el('div', 'rw-build-foot');
+    const close = el('button', 'rw-x');
+    close.type = 'button';
+    close.tabIndex = -1;
+    close.title = 'Close (B or Esc)';
+    close.ariaLabel = 'Close build menu';
+    close.innerHTML = CLOSE_ICON;
+    close.addEventListener('click', () => deps.selection.ui.setBuildMenu(false));
+    this.detail.append(this.chosenName, this.price, this.hint);
+    this.detail.hidden = true;
+    footer.append(this.summary, this.detail, close);
+    grid.addEventListener('pointerleave', () => this.showDetail(null));
+    this.root.append(grid, footer);
+    isolatePointer(this.root);
+    parent.append(this.root);
+  }
+
+  /** Reuse the same palette and bindings, grouping city orders by which side of the moat they need. */
+  private populate(): void {
+    const { deps, grid } = this;
+    this.showDetail(null);
+    this.buttons.length = 0;
+    this.hotkeys.clear();
+    grid.replaceChildren();
+    this.summary.replaceChildren();
     const nation = nationOf(deps.world, deps.player);
     const group = (name: string): HTMLDivElement => {
       const section = el('div', 'rw-build-group');
@@ -201,13 +203,9 @@ export class BuildMenu {
       grid.append(section);
       return rows;
     };
-    // Two rows keep every choice one click away. Grouping is independent of the original key assignments.
-    const village = group('Village');
-    const civic = group('Civic');
-    const army = group('Military');
-    const forts = group('Forts');
     const add = (rows: HTMLElement, type: BuildingTypeId, wonder: WonderDef | null = null): void => {
-      const code = BUILD_KEYS.get(type) ?? '';
+      const key = BUILD_KEYS.get(type) ?? '';
+      const code = this.cityId >= 0 && deps.selection.ui.isMenuToggleKey(key) ? '' : key;
       const label = wonder?.name ?? buildLabel(type, nation);
       const cost = wonder?.cost ?? buildCost(deps.world, deps.player, type);
       const b = el('button', 'rw-bbtn');
@@ -231,6 +229,27 @@ export class BuildMenu {
       this.buttons.push(button);
       if (code) this.hotkeys.set(code, () => this.choose(button));
     };
+    if (this.cityId >= 0) {
+      const inside = group('Inside the fort');
+      const outside = group('Beyond the moat');
+      for (const type of SQUARE_CIVIC) add(inside, type);
+      for (const type of SQUARE_OUTSIDE) add(outside, type);
+      this.summary.append(
+        el('strong', 'rw-build-title', deps.world.getCity(this.cityId)?.name ?? 'Square Fort'),
+        el('span', '', 'Choose a building. Local citizens handle placement and construction.'),
+      );
+      return;
+    }
+    this.summary.append(
+      el('strong', 'rw-build-title', 'Build'),
+      el('kbd', '', 'Shift'), el('span', '', 'Queue'),
+      el('kbd', '', 'Q / E'), el('span', '', 'Rotate 15°'),
+    );
+    // Two rows keep every choice one click away. Grouping is independent of the original key assignments.
+    const village = group('Village');
+    const civic = group('Civic');
+    const army = group('Military');
+    const forts = group('Forts');
     for (const type of BUILD_ORDER) {
       if (BUILDINGS[type].kind === 'fort') add(forts, type);
       else if (['library', 'university', 'temple'].includes(type)) add(civic, type);
@@ -243,48 +262,64 @@ export class BuildMenu {
       const landmarks = group('Wonders');
       for (const w of wonders) add(landmarks, 'wonder', w);
     }
-    const footer = el('div', 'rw-build-foot');
-    const close = el('button', 'rw-x');
-    close.type = 'button';
-    close.tabIndex = -1;
-    close.title = 'Close (B or Esc)';
-    close.ariaLabel = 'Close build menu';
-    close.innerHTML = CLOSE_ICON;
-    close.addEventListener('click', () => deps.selection.ui.setBuildMenu(false));
-    this.summary.append(
-      el('strong', 'rw-build-title', 'Build'),
-      el('kbd', '', 'Shift'), el('span', '', 'Queue'),
-      el('kbd', '', 'Q / E'), el('span', '', 'Rotate 15°'),
-    );
-    this.detail.append(this.chosenName, this.price, this.hint);
-    this.detail.hidden = true;
-    footer.append(this.summary, this.detail, close);
-    grid.addEventListener('pointerleave', () => this.showDetail(null));
-    this.root.append(grid, footer);
-    isolatePointer(this.root);
-    parent.append(this.root);
   }
 
   /** Show or hide the menu, binding its hotkeys while shown. */
   setShown(shown: boolean): void {
-    if (shown === this.shown) return;
+    const next = this.deps.selection.ui.buildCity;
+    if (shown === this.shown && (!shown || this.cityId === next)) return;
+    if (shown && this.cityId !== next) {
+      this.cityId = next;
+      this.populate();
+    }
     this.shown = shown;
+    this.siteKey = '';
     this.root.hidden = !shown;
     this.deps.selection.ui.setHotkeys('build', shown ? this.hotkeys : null);
     if (shown) this.refresh();
     else this.showDetail(null);
   }
 
+  private reason(b: Button, ps: PlayerState): string {
+    const { world, player, production } = this.deps;
+    if (this.cityId >= 0) {
+      const def = BUILDINGS[b.type];
+      if (ps.age < def.minAge) return needsAgeText(def.minAge);
+      let problem = this.siteProblems.get(b.type);
+      if (problem === undefined) {
+        const spot = squareSite(world, player, this.cityId, b.type, production?.citySites);
+        problem = typeof spot === 'string' ? spot : '';
+        this.siteProblems.set(b.type, problem);
+      }
+      return problem || shortfallText(def.cost, ps.resources);
+    }
+    return b.wonder !== null ? wonderBlockReason(world, player, b.wonder, ps.resources) : buildBlockReason(world, player, ps, b.type, production);
+  }
+
   /** Grey buttons that cannot be used, with the reason in the tooltip (call at about 10 Hz). */
   refresh(): void {
     if (!this.shown) return;
     const { world, player } = this.deps;
-    const ps = world.player(player);
+    const ps = (this.deps.production?.queues ?? world).player(player);
     const ui = this.deps.selection.ui;
+    if (this.cityId >= 0) {
+      const city = world.getCity(this.cityId);
+      if (city?.owner !== player || city.ruined || city.fortLayout !== 'squareFort' || world.getBuilding(city.townHall)?.state !== 'done') {
+        ui.setBuildMenu(false);
+        return;
+      }
+      // Site searches can cover the full city. Reuse them through resource-only HUD updates.
+      const key = [world.map.nav.version, world.territory.version, world.buildings.length, this.deps.production?.citySites.length,
+        city.level, city.radius, ps.age, Math.floor(world.time)].join('/');
+      if (key !== this.siteKey) {
+        this.siteKey = key;
+        this.siteProblems.clear();
+      }
+    }
     const placing = ui.placing;
     for (const b of this.buttons) {
       const w = b.wonder;
-      const reason = w !== null ? wonderBlockReason(world, player, w) : buildBlockReason(world, player, ps, b.type);
+      const reason = this.reason(b, ps);
       // A padlock means a future age. Cost, capacity and placement restrictions only dim the tile.
       b.root.classList.toggle('rw-age-locked', ps.age < (w?.minAge ?? BUILDINGS[b.type].minAge));
       b.root.classList.toggle('on', placing === b.type && (w === null || ui.placingVariant === w.id));
@@ -310,9 +345,10 @@ export class BuildMenu {
         continue;
       }
       const def = BUILDINGS[b.type];
-      const head = b.label === def.name ? def.name : `${b.label} (${def.name})`;
+      const nation = nationOf(world, player);
+      const head = def.nation || b.label === def.name ? b.label : `${b.label} (${def.name})`;
       b.root.title =
-        `${head}: ${HINT[b.type]}${borderHint(def.borderBonus)}\n${costText(buildCost(world, player, b.type))}. Build time ${formatDuration(def.buildTime)} for one citizen.` +
+        `${head}: ${buildingRole(b.type, nation)}${borderHint(def.borderBonus)}\n${costText(buildCost(world, player, b.type))}. Build time ${formatDuration(def.buildTime)} for one citizen.` +
         (b.type === 'woodcutter' ? `\nWorkers look within ${TREE.reach} m first, then up to ${TREE.far} m. Tree density does not change capacity.` : '') +
         (b.type === 'town_hall' && firstHallFree(world, player) ? '\nYour first new city costs no Wealth.' : '') +
         (reason !== '' ? `\n${reason}` : '');
@@ -328,19 +364,28 @@ export class BuildMenu {
     setText(this.chosenName, b.label);
     this.price.replaceChildren(b.cost);
     this.hint.classList.toggle('blocked', !!b.reason);
-    setText(this.hint, b.reason || b.wonder?.help || HINT[b.type]);
+    setText(this.hint, b.reason || b.wonder?.help || buildingRole(b.type, nationOf(this.deps.world, this.deps.player)));
   }
 
   private choose(b: Button): void {
     // Re-check now: the 10 Hz state may be stale.
+    this.siteProblems.delete(b.type);
     const { world, player } = this.deps;
     const w = b.wonder;
-    const reason = w !== null ? wonderBlockReason(world, player, w) : buildBlockReason(world, player, world.player(player), b.type);
+    const ps = (this.deps.production?.queues ?? world).player(player);
+    const reason = this.reason(b, ps);
     if (reason !== '') {
       b.reason = '\u0000';
       this.refresh();
       this.showDetail(b);
       this.flash(b);
+      return;
+    }
+    if (this.cityId >= 0) {
+      const city = world.getCity(this.cityId);
+      if (!city || city.townHall !== this.deps.selection.building) return;
+      this.deps.issue?.({ kind: 'build', player, building: b.type, squadIds: [], autoCity: city.id, x: city.x, z: city.z, rot: 0 });
+      this.refresh();
       return;
     }
     this.deps.selection.ui.setPlacing(b.type, w !== null ? w.id : null);

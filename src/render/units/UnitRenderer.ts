@@ -72,6 +72,7 @@ import { ChariotRenderer, type Stand } from './chariot/ChariotRenderer';
 import { SEAT_HIP } from './cart/cartRig';
 import { Corpses } from './Corpses';
 import { MountRenderer, type Seat } from './mount/MountRenderer';
+import { ELEPHANT_SEAT } from './mount/elephant';
 import { deathPush, RagdollPool } from './ragdoll/Ragdoll';
 import { BONES_SIZE, GRIP } from './rig';
 import { VisualBatch } from './VisualBatch';
@@ -135,6 +136,7 @@ const STALE_FRAMES = 20;
 const VEL_RATE = 8;
 /** Seats used to pose a rider or a cart driver who was not drawn lately. */
 const DEFAULT_SEAT: Seat = { y: 1.35, pitch: 0, roll: 0, phase: 0, gallop: 0 };
+const GUARD_SEAT: Seat = { ...DEFAULT_SEAT, y: ELEPHANT_SEAT };
 const CART_SEAT: Seat = { y: SEAT_HIP, pitch: 0, roll: 0, phase: 0, gallop: 0 };
 /**
  * Chariots: a fighter in a duel keeps his car's heading until his foe is more than CAR_HOLD (rad) off
@@ -435,6 +437,7 @@ export class UnitRenderer {
       const set = this.setFor(type, b);
       const onCart = type.mount === 'cart';
       const mounted = type.mount === 'horse' || onCart;
+      const elephant = type.id === 'kh_elite';
       const chariot = type.mount === 'chariot';
       const light = type.role === 'scout' || type.line === 'lightCav';
       const cartKind: CartKind = type.role === 'caravan' ? 'caravan' : 'supply';
@@ -476,6 +479,7 @@ export class UnitRenderer {
           a.cart = onCart;
           a.chariot = chariot;
           a.light = light;
+          a.elephant = elephant;
           // A citizen starts out with one of his tools; his first job picks the right one. Other sets
           // show only their own thrown item (a line upgrade must not keep the old set's group).
           if (set.kind === 'tool') {
@@ -583,8 +587,8 @@ export class UnitRenderer {
           ahead = m.centerZ;
           grow = Math.max(0, m.radius - b.radius * k);
         } else if (mounted) {
-          grow = MOUNT_RADIUS;
-          rise += MOUNT_LIFT;
+          grow = elephant ? 3 : MOUNT_RADIUS;
+          rise += elephant ? 1.55 : MOUNT_LIFT;
         }
         const carFacing = chariot ? this.carHeading(a, so, facing, frozen ? 0 : step) : facing;
         // A sliding ragdoll can end up meters from its anchor: cull it around its pelvis.
@@ -599,7 +603,7 @@ export class UnitRenderer {
         if (mounted && a.down === Down.None) {
           seat = onCart
             ? this.carts.add(so.id, sx, sy, sz, facing, a.vel, a.stride, this.color, type.nation, cartKind)
-            : this.mount.add(so.id, sx, sy, sz, facing, a.vel, a.stride, this.color, type.nation, light, so.action === 'point' ? pawOf(this.now - so.actionStart) : 0);
+            : this.mount.add(so.id, sx, sy, sz, facing, a.vel, a.stride, this.color, type.nation, light, so.action === 'point' ? pawOf(this.now - so.actionStart) : 0, elephant);
           y = sy + seat.y - HIP_HEIGHT * k;
         } else if (chariot && a.down === Down.None) {
           // The fighter stands at the car's stand point, facing his own way (over the side in a duel).
@@ -643,7 +647,7 @@ export class UnitRenderer {
               break;
             }
             default:
-              if (seat !== null) animator.evaluateRider(a, set.carry, seat, onCart);
+              if (seat !== null) animator.evaluateRider(a, set.carry, seat, onCart || elephant);
               else if (stand !== null) animator.evaluateStanding(a, set.carry, stand, cos, sin);
               else {
                 let lock: FootLock = d2 < lockSq ? FootLock.Hold : d2 < nearSq ? FootLock.Release : FootLock.Off;
@@ -920,9 +924,9 @@ export class UnitRenderer {
     root.sin = Math.sin(so.facing);
     root.scale = a.scale;
     if (a.mounted) {
-      const seat = a.cart ? CART_SEAT : DEFAULT_SEAT;
+      const seat = a.cart ? CART_SEAT : a.elephant ? GUARD_SEAT : DEFAULT_SEAT;
       root.y += seat.y - HIP_HEIGHT * a.scale;
-      this.animator.evaluateRider(a, a.set!.carry, seat, a.cart);
+      this.animator.evaluateRider(a, a.set!.carry, seat, a.cart || a.elephant);
     } else if (a.chariot) {
       // On his car at its stand point, as the chariot stands now.
       const d = this.chariots.model(nationOf(a.batch!.visual)).dims;
@@ -977,7 +981,7 @@ export class UnitRenderer {
       const gy = surfaceAt(map, so.pos.x, so.pos.z);
       if (a.chariot) this.chariots.wreckAt(id, so.pos.x, gy, so.pos.z, a.carValid ? a.carFacing : so.facing, this.fallColor, nation, dirX, dirZ, force);
       else if (a.cart) this.carts.wreckAt(id, so.pos.x, gy, so.pos.z, so.facing, this.fallColor, nation, b.visual.endsWith('_caravan') ? 'caravan' : 'supply');
-      else this.mount.fallAt(id, so.pos.x, gy, so.pos.z, so.facing, this.fallColor, nation, dirX, dirZ, force, a.light);
+      else this.mount.fallAt(id, so.pos.x, gy, so.pos.z, so.facing, this.fallColor, nation, dirX, dirZ, force, a.light, a.elephant);
     }
     const set = a.set;
     if (so === null || b === null || set === null) return;

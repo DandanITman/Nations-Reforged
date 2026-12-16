@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { BUILDINGS, type BuildingTypeId } from '../../src/data/buildings';
+import { Selection } from '../../src/input/Selection';
+import { applyFortCommand } from '../../src/sim/forts';
+import { applyEconomyCommand } from '../../src/sim/economy';
+import type { Command } from '../../src/sim/types';
+import { PausedProduction } from '../../src/ui/pausedProduction';
+import { addCity, flat, makeWorld, rich } from '../sim/fortsHelpers';
+import { asHtml, FakeEl, installFakeDom } from './fakeDom';
+
+installFakeDom();
+const { BuildingPanel } = await import('../../src/ui/BuildingPanel');
+const { BuildMenu } = await import('../../src/ui/BuildMenu');
+
+describe('Square Fort city menu', () => {
+  it('appears after fortifying and queues intact city placements without opening a ghost', () => {
+    const world = makeWorld(flat());
+    const city = addCity(world, 1, 200, 200);
+    rich(world, 1, 4000);
+    const selection = new Selection();
+    const parent = new FakeEl('div');
+    const production = new PausedProduction(world, 1);
+    const orders: Command[] = [];
+    const issue = (cmd: Command) => {
+      orders.push(cmd);
+      production.update(orders);
+    };
+    const panel = new BuildingPanel(asHtml(parent), { world, selection, humanPlayer: 1, issue, production, toast: () => {} });
+    const menu = new BuildMenu(asHtml(parent), { world, selection, player: 1, issue, production });
+    selection.selectBuilding(city.townHall);
+    panel.sync();
+    panel.refresh();
+    expect(parent.find('rw-city-build')).toHaveLength(0);
+    applyFortCommand(world, { kind: 'fortify', player: 1, city: city.id, layout: 'squareFort' });
+    panel.refresh();
+    parent.find('rw-city-build')[0]!.dispatch('click');
+    expect(selection.ui.buildCity).toBe(city.id);
+    menu.setShown(selection.ui.buildMenu);
+    const tile = (type: BuildingTypeId) => parent.find('rw-bbtn').find(b => b.dataset.building === type);
+    expect(tile('mine')).toBeUndefined();
+    expect(tile('university')!.classList.contains('rw-age-locked')).toBe(true);
+    const before = { ...world.player(1).resources };
+    tile('market')!.dispatch('click');
+    expect(tile('market')!.title).toMatch(/already queued/);
+    tile('market')!.dispatch('click');
+    tile('house')!.dispatch('click');
+    tile('house')!.dispatch('click');
+    expect(orders).toHaveLength(3);
+    expect(selection.ui.placing).toBeNull();
+    expect(production.citySites).toHaveLength(3);
+    expect(production.citySites[1]).not.toEqual(production.citySites[2]);
+    expect(world.player(1).resources).toEqual(before);
+    expect(production.queues.player(1).resources.timber).toBe(before.timber - BUILDINGS.market.cost.timber! - 2 * BUILDINGS.house.cost.timber!);
+    for (const cmd of orders) applyEconomyCommand(world, cmd);
+    expect(world.player(1).resources).toEqual(production.queues.player(1).resources);
+    expect(world.buildings.filter(b => b.type === 'house')).toHaveLength(2);
+    production.clear();
+    expect(production.citySites).toHaveLength(0);
+    selection.ui.setBuildMenu(false);
+    menu.setShown(false);
+    selection.ui.setBuildMenu(true);
+    menu.setShown(true);
+    expect(tile('market')!.title).toMatch(/Town Hall/);
+    expect(tile('mine')).toBeDefined();
+    expect(tile('woodcutter')!.classList.contains('off')).toBe(false);
+  });
+});

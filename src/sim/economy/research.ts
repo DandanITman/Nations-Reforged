@@ -68,8 +68,8 @@ export function queuedAt(b: Building, id: string): boolean {
 }
 
 /** True while any own building has `id` in progress or queued. */
-export function researchPlanned(world: World, player: number, id: string): boolean {
-  for (const b of world.buildings) if (b.owner === player && queuedAt(b, id)) return true;
+export function researchPlanned(world: World, player: number, id: string, buildings = world.buildings): boolean {
+  for (const b of buildings) if (b.owner === player && queuedAt(b, id)) return true;
   return false;
 }
 
@@ -82,10 +82,10 @@ export const researchCount = (b: Building): number => (b.research === null ? 0 :
  * (play-test round 10); techs wait for the age itself (an age queued at an older save's Library still
  * opens that age's techs behind it there).
  */
-export function researchProblem(world: World, b: Building, tech: string): string {
-  if (tech === AGE_RESEARCH) return ageProblem(world, b);
+export function researchProblem(world: World, b: Building, tech: string, buildings = world.buildings): string {
+  if (tech === AGE_RESEARCH) return ageProblem(world, b, buildings);
   const line = lineOfResearch(tech);
-  if (line !== null) return lineProblem(world, b, line);
+  if (line !== null) return lineProblem(world, b, line, buildings);
   // A Town Hall researches its nation's own techs too (round 10b: England's and Rome's), besides the age.
   if (!BUILDINGS[b.type].research && getTech(tech)?.at !== b.type) return 'Research happens at a Library';
   if (b.state !== 'done') return 'Not built yet';
@@ -98,7 +98,7 @@ export function researchProblem(world: World, b: Building, tech: string): string
   if (def.nation !== undefined && def.nation !== nationOf(world, b.owner)) return 'Not for this nation';
   if (ps.techs.includes(tech)) return 'Already researched';
   if (queuedAt(b, tech)) return 'Already queued';
-  if (researchPlanned(world, b.owner, tech)) return `Being researched at another ${BUILDINGS[def.at].name}`;
+  if (researchPlanned(world, b.owner, tech, buildings)) return `Being researched at another ${BUILDINGS[def.at].name}`;
   const age = ps.age + (queuedAt(b, AGE_RESEARCH) ? 1 : 0);
   if (def.minAge > age) return `Needs the ${AGES[def.minAge - 1]!.name}`;
   if (def.requires !== null && !ps.techs.includes(def.requires) && !queuedAt(b, def.requires)) {
@@ -108,25 +108,25 @@ export function researchProblem(world: World, b: Building, tech: string): string
 }
 
 /** Why Town Hall `b` cannot start the next age now, or '' when it can (cost aside). */
-function ageProblem(world: World, b: Building): string {
+function ageProblem(world: World, b: Building, buildings: Building[]): string {
   if (b.type !== 'town_hall') return 'Ages are researched at a Town Hall';
   if (b.state !== 'done') return 'Not built yet';
   if (researchCount(b) >= RESEARCH_QUEUE_MAX) return 'Research queue is full';
   if (world.player(b.owner).age >= Math.min(LAST_AGE, world.rules.lastAge)) return 'Final age reached';
   if (queuedAt(b, AGE_RESEARCH)) return 'Already queued';
-  if (researchPlanned(world, b.owner, AGE_RESEARCH)) return 'Another Town Hall is researching it';
+  if (researchPlanned(world, b.owner, AGE_RESEARCH, buildings)) return 'Another Town Hall is researching it';
   return '';
 }
 
 /** Why `b` cannot start `line`'s upgrade now, or '' when it can (cost aside). One per line per player at a time. */
-function lineProblem(world: World, b: Building, line: UnitLine): string {
+function lineProblem(world: World, b: Building, line: UnitLine, buildings: Building[]): string {
   if (lineUpgradeFor(world, b.owner, line) === null) return 'Nothing to upgrade';
   if (b.type === 'siege_camp') return 'Upgrade siege engines at Siege Works';
   if (!BUILDINGS[b.type].trainsLines.includes(line)) return 'Upgraded where the line is trained';
   if (b.state !== 'done') return 'Not built yet';
   const id = lineResearchId(line);
   if (queuedAt(b, id)) return 'Upgrade in progress';
-  for (const o of world.buildings) {
+  for (const o of buildings) {
     if (o.owner === b.owner && queuedAt(o, id)) return `Upgrade in progress at another ${BUILDINGS[o.type].name}`;
   }
   if (researchCount(b) >= RESEARCH_QUEUE_MAX) return 'Research queue is full';
@@ -137,12 +137,12 @@ function lineProblem(world: World, b: Building, line: UnitLine): string {
  * Where `player` can research `line`'s upgrade now: the own building that trains the line with the fewest
  * research items (the first on a tie), or why none can (an upgrade order that names no building).
  */
-export function lineUpgradeSite(world: World, player: number, line: UnitLine): Building | string {
+export function lineUpgradeSite(world: World, player: number, line: UnitLine, buildings = world.buildings): Building | string {
   let best: Building | null = null;
   let why = '';
-  for (const b of world.buildings) {
+  for (const b of buildings) {
     if (b.owner !== player || b.state === 'razed' || !BUILDINGS[b.type].trainsLines.includes(line)) continue;
-    const problem = lineProblem(world, b, line);
+    const problem = lineProblem(world, b, line, buildings);
     if (problem !== '') {
       if (why === '') why = problem;
       continue;
@@ -155,8 +155,8 @@ export function lineUpgradeSite(world: World, player: number, line: UnitLine): B
 }
 
 /** Queue `tech` at `b` and pay for it (the caller checked researchProblem and the cost). */
-export function queueResearch(world: World, b: Building, tech: string, offer: ResearchOffer): void {
-  pay(world.player(b.owner), offer.cost);
+export function queueResearch(world: World, b: Building, tech: string, offer: ResearchOffer, ps = world.player(b.owner)): void {
+  pay(ps, offer.cost);
   const item: ResearchItem = { id: tech, progress: 0, time: offer.time, paid: offer.cost };
   // A line upgrade keeps the unit it was bought for (a later age-up does not change what it gives).
   const line = lineOfResearch(tech);
@@ -170,10 +170,9 @@ export function queueResearch(world: World, b: Building, tech: string, offer: Re
  * Cancel item `index` of `b` (0 = in progress) with a full refund. Items behind it that needed it (the
  * level after it, techs of a cancelled age) are cancelled and refunded too. False when there is none.
  */
-export function cancelResearch(world: World, b: Building, index: number): boolean {
+export function cancelResearch(world: World, b: Building, index: number, ps = world.player(b.owner)): boolean {
   const items = researchItems(b);
   if (!Number.isInteger(index) || index < 0 || index >= items.length) return false;
-  const ps = world.player(b.owner);
   refund(ps, items[index]!.paid);
   items.splice(index, 1);
   // Keep what still holds in order; refund the rest.

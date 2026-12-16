@@ -7,7 +7,7 @@
 
 import { eraOfAge } from '../../data/ages';
 import type { BuildingTypeId } from '../../data/buildings';
-import type { NationId } from '../../data/nations';
+import { nationKit, type NationId } from '../../data/nations';
 import type { Building } from '../../sim/types';
 import type { World } from '../../sim/World';
 import type { FortRenderer } from '../forts/FortRenderer';
@@ -81,7 +81,7 @@ export class BuildingLooks {
 
   constructor(private readonly world: World) {
     for (const p of world.players) {
-      this.ownerNation[p.id] = p.nation;
+      this.ownerNation[p.id] = nationKit(p.nation);
       this.ownerNeutral[p.id] = p.neutral === true;
     }
   }

@@ -1,5 +1,6 @@
 // AI opponents (GDD 14, docs/TECH.md section 25): difficulty and nation personalities.
 
+import { fromKits } from './nations';
 import type { Doctrine } from './armies';
 import type { NationId } from './nations';
 import type { Difficulty } from './players';
@@ -73,13 +74,13 @@ export interface PersonalityDef {
   wonders: boolean;
 }
 
-export const PERSONALITY: Record<NationId, PersonalityDef> = {
+export const PERSONALITY: Record<NationId, PersonalityDef> = fromKits<PersonalityDef>({
   japan: { nation: 'japan', name: 'Raider', style: 'raider', doctrine: 'bold', raidShare: 0.35, wallEagerness: 0.4, extraCities: 1, relics: false, wonders: false },
   egypt: { nation: 'egypt', name: 'Wonder Builder', style: 'builder', doctrine: 'methodical', raidShare: 0.1, wallEagerness: 0.5, extraCities: 1, relics: true, wonders: true },
   england: { nation: 'england', name: 'Trader', style: 'trader', doctrine: 'methodical', raidShare: 0.1, wallEagerness: 0.9, extraCities: 2, relics: false, wonders: false },
   // Play-test round 8: heavy infantry in shield blocks, siege engines, few riders and almost no raids.
   rome: { nation: 'rome', name: 'Legion', style: 'legion', doctrine: 'methodical', raidShare: 0.04, wallEagerness: 0.6, extraCities: 2, relics: false, wonders: false },
-};
+}, (base, nation) => ({ ...base, nation }));
 
 /** At most one AI message every this many seconds per AI (GDD 14). */
 export const AI_MESSAGE_GAP = 60;

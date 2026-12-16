@@ -38,6 +38,7 @@ import type { Command } from '../sim/types';
 import type { MapGeneration } from '../sim/map/types';
 import { SIM_DT, type World } from '../sim/World';
 import { Hud } from '../ui/Hud';
+import { PausedProduction } from '../ui/pausedProduction';
 import { Minimap } from '../ui/Minimap';
 import { ObjectiveHud } from '../ui/objectives/ObjectiveHud';
 import { MAX_FRAME_DT, SimClock } from './clock';
@@ -186,6 +187,7 @@ export class Game {
       buildings.setViewer(human);
       const markers = new Markers(scene, world);
       const issue = (cmd: Command): void => this.issueOrder(cmd);
+      const production = new PausedProduction(world, human);
       // The two that may hold an AudioContext.
       const audio = new GameAudio(world);
       made.push(audio);
@@ -211,6 +213,7 @@ export class Game {
         rares: new RareRenderer(scene, world, human),
         music,
         input: new InputController({
+          production,
           dom: canvas,
           overlay: uiRoot,
           world,
@@ -222,6 +225,7 @@ export class Game {
           buildings,
         }),
         hud: new Hud(uiRoot, {
+          production,
           world,
           selection: this.selection,
           camera,
@@ -394,6 +398,12 @@ export class Game {
   togglePause(): void {
     this.clock.togglePause();
     this.controls.sync(this.clock);
+    if (this.clock.paused) this.showWaiting();
+  }
+
+  private showWaiting(): void {
+    this.controls.showPending(this.waiting);
+    this.hud.previewOrders(this.waiting);
   }
 
   /** + and -: the next or previous game speed. */
@@ -500,6 +510,7 @@ export class Game {
   private issueOrder(cmd: Command): void {
     this.world.issue(cmd);
     this.waiting.push(cmd);
+    if (this.clock.paused) this.showWaiting();
     if (this.clock.paused && (cmd.kind === 'armyOrder' || cmd.kind === 'sendAllArmies' || cmd.kind === 'attackArea') && cmd.player === this.humanPlayer) {
       const kind = cmd.kind === 'attackArea' ? 'attackRegion' : cmd.order.kind;
       this.selection.ui.toast(`${ARMY_ORDERS[kind].name} queued until play resumes`, 'info');
@@ -567,7 +578,10 @@ export class Game {
       for (let i = 0; i < steps; i++) this.world.step(SIM_DT);
       this.simMs += ((performance.now() - t0) / steps - this.simMs) * 0.1;
       // The first tick applied every waiting order.
-      this.waiting.length = 0;
+      if (this.waiting.length > 0) {
+        this.waiting.length = 0;
+        this.hud.clearPreview();
+      }
       if (this.world.time >= this.nextAutosave) {
         this.nextAutosave = (Math.floor(this.world.time / AUTOSAVE_PERIOD) + 1) * AUTOSAVE_PERIOD;
         this.autosave();

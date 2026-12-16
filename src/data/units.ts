@@ -3,6 +3,7 @@
 // Milestone 1 had the Medieval infantry of each nation. Milestone 2 adds Medieval heavy cavalry,
 // Gunpowder infantry and Gunpowder artillery so every combat system has a unit that uses it.
 
+import { horizonUnits } from './horizonUnits';
 import type { NationId } from './nations';
 import type { Cost } from './resources';
 import type { ArmorClass, MeleeWeaponId, RangedWeaponId, ShieldSize } from './weapons';
@@ -263,6 +264,8 @@ export const GUN_MUZZLE: Record<GunId, { ahead: number; height: number }> = {
 
 export interface UnitTypeDef {
   id: string;
+  /** Shared portrait and war cry artwork when this unit uses an existing kit. */
+  artId?: string;
   name: string;
   nation: NationId;
   line: UnitLine;
@@ -531,7 +534,7 @@ const BEAST: Base = {
 const SPEAR: Partial<Base> = { squadSize: 16, files: 8, melee: 'spear', skill: 0.45 };
 const ARCHER: Partial<Base> = { armor: 'none', melee: 'sidearm', skill: 0.3, runSpeed: 3.3 };
 
-export const UNIT_TYPES: readonly UnitTypeDef[] = [
+const coreUnits: readonly UnitTypeDef[] = [
   // Medieval infantry (milestone 1).
   unit('jp_yari_ashigaru', 'Yari Ashigaru', 'japan', 'spear', 'spear', 'jp_yari_ashigaru', INFANTRY, { ...SPEAR, melee: 'yari' }),
   unit('jp_sohei', 'Sōhei', 'japan', 'shock', 'polearm', 'jp_sohei', INFANTRY, { unique: true, melee: 'naginata', skill: 0.6 }),
@@ -683,6 +686,8 @@ export const UNIT_TYPES: readonly UnitTypeDef[] = [
   unit('ro_praetorian', 'Praetorian Guard', 'rome', 'shock', 'sword', 'ro_praetorian', INFANTRY, { unique: true, age: 2, squadSize: 10, files: 5, melee: 'gladius', armor: 'heavy', shield: 'large', skill: 0.7, cost: { food: 90, metal: 60, wealth: 40 }, trainTime: 32, pop: 4 }),
   unit('ro_molossian', 'Molossian Hounds', 'rome', 'support', 'bite', 'en_mastiff', BEAST, { skill: 0.5, mass: 55 }),
 ];
+
+export const UNIT_TYPES: readonly UnitTypeDef[] = [...coreUnits, ...horizonUnits(coreUnits)];
 
 const byId = new Map(UNIT_TYPES.map((u) => [u.id, u]));
 

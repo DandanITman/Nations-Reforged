@@ -49,7 +49,7 @@ function town(w: World, owner: number, x: number, z: number): City {
 
 /** Twin worlds for the specials: [map maker, owner, city x, z]. Japan has Teikaku and Renkaku, Egypt Cataract, England Castle-and-Town. */
 const SCENES: { name: string; map: () => ReturnType<typeof flat>; owner: number; x: number; z: number; layouts: FortLayout[] }[] = [
-  { name: 'flat', map: () => flat(400), owner: 1, x: 150, z: 200, layouts: ['tight', 'roomy', 'castleTown'] },
+  { name: 'flat', map: () => flat(400), owner: 1, x: 150, z: 200, layouts: ['tight', 'roomy', 'squareFort', 'castleTown'] },
   { name: 'river', map: () => shapedMap(400, (x) => (x > 160 && x < 185 ? -1 : 5)), owner: 0, x: 120, z: 200, layouts: ['teikaku', 'roomy'] },
   { name: 'ridge', map: () => shapedMap(400, (_x, z) => 5 + 12 * Math.max(0, 1 - Math.abs(z - 200) / 40)), owner: 0, x: 200, z: 200, layouts: ['renkaku'] },
   {
@@ -133,7 +133,7 @@ describe('planning in slices', () => {
     const { w, c } = scene(0);
     rich(w, 1);
     const first = fortifyOffers(w, c.id);
-    expect(first.map((o) => o.layout)).toEqual(['tight', 'roomy', 'castleTown']);
+    expect(first.map((o) => o.layout)).toEqual(['tight', 'roomy', 'squareFort', 'castleTown']);
     for (const o of first) {
       expect(o.estimate, o.layout).not.toBeNull();
       if (o.plan === null) {

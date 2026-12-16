@@ -1,5 +1,8 @@
 // Building placement rules (docs/TECH.md sections 22.2 and 22.5, GDD 6 and 7).
 
+import { DITCH } from '../../data/forts';
+import type { City } from '../types';
+import { nationKit } from '../../data/nations';
 import { ageDef } from '../../data/ages';
 import { BUILDINGS, CITY_MIN_SPACING, FOUND_REACH, type BuildingTypeId } from '../../data/buildings';
 import { getWonder } from '../../data/wonders';
@@ -10,7 +13,41 @@ import { fortProblem } from './forts';
 import { houseProblem } from './houses';
 import { hostile } from './sides';
 import { circleHitsRect, footX, footZ, rectDistance, rectsOverlap } from './geometry';
-import { BUILD_CLEARANCE, buildingProblem, depositProblem, groundProblem, rareProblem, treesNear } from './site';
+import { BUILD_CLEARANCE, TIGHT_CLEARANCE, buildingProblem, depositProblem, groundProblem, rareProblem, treesNear } from './site';
+
+/** The Square Fort Town Hall manages ordinary buildings. Resource sites, forts and wonders still need a chosen location. */
+export const SQUARE_CIVIC: readonly BuildingTypeId[] = ['market', 'library', 'university', 'temple', 'forge'];
+export const SQUARE_OUTSIDE: readonly BuildingTypeId[] = ['house', 'farm', 'barracks', 'stable', 'siege_works'];
+export const squareManaged = (type: BuildingTypeId): boolean => SQUARE_CIVIC.includes(type) || SQUARE_OUTSIDE.includes(type);
+export const SQUARE_BUILD_HINT = 'Select the Square Fort Town Hall and choose Build';
+
+/** A planner can shift or turn the square to fit the terrain. Recover its actual axes from the
+ * ring, including foundations, even while individual towers are being repaired or rebuilt. */
+export function squareFrame(world: World, city: City) {
+  const ring = world.buildings.filter(b => b.city === city.id && b.fort?.layout === 'squareFort' &&
+    (b.type === 'wall' || b.type === 'gate' || b.type === 'tower'));
+  const face = ring.find(b => b.type === 'gate') ?? ring.find(b => b.type === 'wall');
+  if (!face) return null;
+  const rot = face.rot;
+  let left = Infinity, right = -Infinity, near = Infinity, far = -Infinity, depth = 0;
+  for (const b of ring) {
+    const u = footX(0, -rot, b.x, b.z);
+    const v = footZ(0, -rot, b.x, b.z);
+    left = Math.min(left, u);
+    right = Math.max(right, u);
+    near = Math.min(near, v);
+    far = Math.max(far, v);
+    if (b.type === 'wall') depth = Math.max(depth, b.d / 2);
+  }
+  const cx = (left + right) / 2, cz = (near + far) / 2;
+  const half = Math.max(right - left, far - near) / 2;
+  return {
+    x: footX(0, rot, cx, cz), z: footZ(0, rot, cx, cz), rot,
+    inside: half - depth - TIGHT_CLEARANCE,
+    // Reserve space even before the first tower has filled the moat.
+    outside: half + depth + DITCH.gap + DITCH.width + world.map.nav.cell,
+  };
+}
 
 export interface PlaceCheck {
   ok: boolean;
@@ -108,7 +145,7 @@ export function nationBuildingProblem(world: World, player: number, type: Buildi
   const need = BUILDINGS[type]?.nation;
   if (need === undefined) return '';
   const nation = world.players.find((p) => p.id === player)?.nation;
-  if (need !== nation) return 'Not your nation';
+  if (!nation || nationKit(nation) !== need) return 'Not your nation';
   for (const b of world.buildings) if (b.type === type && b.owner === player) return 'Already built';
   return '';
 }
@@ -141,6 +178,7 @@ export function checkPlacement(
   z: number,
   rot: number,
   variant?: string,
+  autoCity?: number,
 ): PlaceCheck {
   const def = BUILDINGS[type];
   if (def === undefined) return no('Unknown building');
@@ -163,11 +201,22 @@ export function checkPlacement(
   const hw = (wonder?.w ?? def.w) * 0.5;
   const hd = (wonder?.d ?? def.d) * 0.5;
 
+  const district = world.getCity(world.territory.cityAt(x, z));
+  if (district?.owner === owner && district.fortLayout === 'squareFort' && autoCity !== district.id) {
+    if (squareManaged(type)) return no(SQUARE_BUILD_HINT);
+    // Manually sited resource camps, forts and wonders cannot occupy the courtyard or moat.
+    const f = squareFrame(world, district);
+    if (f && rectsOverlap(x, z, hw, hd, rot, f.x, f.z, f.outside, f.outside, f.rot)) {
+      return no('Choose a site beyond the Square Fort moat');
+    }
+  }
+
   // Farms snap onto a free open slot near the order, judged where the slot puts them; anywhere else
   // in an own city they stand where ordered on ground that suits a field (play-test round 10).
   if (type === 'farm') {
     const site = farmSiteAt(world, owner, x, z, rot);
     if (typeof site === 'string') return no(site);
+    if (site.city.fortLayout === 'squareFort' && autoCity !== site.city.id) return no(SQUARE_BUILD_HINT);
     x = site.x;
     z = site.z;
     rot = site.rot;

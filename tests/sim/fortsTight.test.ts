@@ -101,7 +101,13 @@ export function ringReport(w: World, c: City, layout: FortLayout, label: string)
   const th = w.getBuilding(c.townHall)!;
   const door = { x: th.x + Math.sin(th.rot) * (th.d * 0.5 + DOOR), z: th.z + Math.cos(th.rot) * (th.d * 0.5 + DOOR) };
   const own = w.buildings.filter((b) => b.city === c.id && b.id !== th.id && BUILDINGS[b.type].kind === 'normal' && b.type !== 'farm');
-  const probes = own.map((b) => ({ x: b.x + Math.sin(b.rot) * (b.d * 0.5 + 1.5), z: b.z + Math.cos(b.rot) * (b.d * 0.5 + 1.5) }));
+  // A Square Fort deliberately leaves outlying buildings outside. Check access around the
+  // whole Town Hall instead, including the three sides away from its front door.
+  const probes = layout === 'squareFort' ? [0, 1, 2, 3].map((i) => {
+    const angle = th.rot + i * Math.PI / 2;
+    const radius = (i % 2 ? th.w : th.d) / 2 + DOOR;
+    return { x: th.x + Math.sin(angle) * radius, z: th.z + Math.cos(angle) * radius };
+  }) : own.map((b) => ({ x: b.x + Math.sin(b.rot) * (b.d * 0.5 + 1.5), z: b.z + Math.cos(b.rot) * (b.d * 0.5 + 1.5) }));
   // Far points widen the flood's box past free wall the ring rests on (a plateau's rim): its edge
   // must be the land outside, not more of the city's own ground.
   const far = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: Math.min(map.width, Math.max(0, th.x + sx * 110)), z: Math.min(map.depth, Math.max(0, th.z + sz * 110)) })));
@@ -441,7 +447,7 @@ describe.skipIf(!process.env.TIGHT)('tight ground report', () => {
 describe('rings on tight ground (round 16)', () => {
   const sites = new Map(SITES.map((site) => [site.name, siteReports(site)]));
 
-  it('every ring found seals the city, has a way out, keeps the buildings in and has no dead gate', () => {
+  it('every ring found seals its intended buildings, has a way out and has no dead gate', () => {
     const rs = [...sites.values()].flat().concat(mapReports('mountainPasses', 1, 2), mapReports('nileValley', 2, 2));
     expect(rs.filter((r) => r.ok).length).toBeGreaterThan(20);
     for (const r of rs) {

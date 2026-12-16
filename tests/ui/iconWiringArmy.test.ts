@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { FIELDWORKS, type FieldworkKind } from '../../src/data/fieldworks';
+import { getUnitType } from '../../src/data/units';
 import { HERO_OF } from '../../src/data/heroes';
 import { Selection } from '../../src/input/Selection';
 import { world } from './armyFixtures';
@@ -41,7 +42,7 @@ describe('painted army icons', () => {
   });
 
   it('each hero has his own war cry, an unknown one keeps the shared sword', () => {
-    for (const hero of Object.values(HERO_OF)) painted(C.heroCryIcon(hero), `cries/${hero}.webp`);
+    for (const hero of Object.values(HERO_OF)) painted(C.heroCryIcon(hero), `cries/${getUnitType(hero).artId ?? hero}.webp`);
     expect(C.heroCryIcon('no_such_hero')).toBe(C.HERO_CRY_ICON);
   });
 

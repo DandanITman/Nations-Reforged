@@ -540,6 +540,8 @@ export interface ResearchItem {
 export type BuildingState = 'site' | 'done' | 'razed';
 
 export interface Building {
+  /** English square gate crossing. Lift runs from 0 (down) to 1 (up). */
+  drawbridge?: { gate: number; lift: number; raised: boolean };
   id: number;
   type: BuildingTypeId;
   owner: number;
@@ -816,7 +818,7 @@ export type Command =
   // ---- Economy (milestone 3). `player` is who gives the order; the sim checks ownership. ----
   /** Place a construction site and send the listed citizens to build it. `variant`: the wonder id for a 'wonder'. */
   /** `queue`: Shift held, citizens busy building finish first and then go (economy/commands.ts). */
-  | { kind: 'build'; player: number; squadIds: number[]; building: BuildingTypeId; x: number; z: number; rot: number; variant?: string; queue?: true }
+  | { kind: 'build'; player: number; squadIds: number[]; building: BuildingTypeId; x: number; z: number; rot: number; variant?: string; autoCity?: number; queue?: true }
   /** Send civil units to work at a building (gather, build or repair). `queue`: as for 'build'. */
   | { kind: 'work'; player: number; squadIds: number[]; building: number; queue?: true }
   | { kind: 'train'; player: number; building: number; typeId: string; count: number }
@@ -850,6 +852,7 @@ export type Command =
   /** Turn every razed foundation of an own city back into a site at half price (GDD 7.2). */
   | { kind: 'rebuild'; player: number; city: number }
   /** Dig a ditch round a city's outermost wall ring, with causeways at its gates (play-test round 3). */
+  | { kind: 'setDrawbridge'; player: number; building: number; raised: boolean }
   | { kind: 'digDitch'; player: number; city: number }
   /** Flood a city's finished ditch near water into a moat (Medieval age and up). */
   | { kind: 'floodMoat'; player: number; city: number }

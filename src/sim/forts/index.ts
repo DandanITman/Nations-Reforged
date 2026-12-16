@@ -15,6 +15,7 @@ import type { Command } from '../types';
 import type { World } from '../World';
 import { refuse, validPlayer } from './common';
 import { digDitch, floodMoat, stepDitches } from './ditch';
+import { setDrawbridge, stepDrawbridges } from './drawbridge';
 import { estimateFor, type FortEstimate } from './estimate';
 import { stepPieces, stepUpkeep } from './pieces';
 import { borderPlan, borderWall, fortify, layoutsFor, lookAt, offerFor, offerProblem, upgradeOfferImpl, upgradeWalls, walledProblem } from './place';
@@ -98,6 +99,7 @@ export function stepForts(world: World, dt: number): void {
   if (!(dt > 0)) return;
   stepPieces(world);
   stepDitches(world);
+  stepDrawbridges(world, dt);
   stepTraps(world, dt);
   stepUpgrades(world, dt);
   stepSignals(world);
@@ -105,7 +107,7 @@ export function stepForts(world: World, dt: number): void {
   stepPlans(world, TICK_PLAN_MS);
 }
 
-/** Apply a fort command: fortify, upgradeWalls, borderWall, placeTrap, rearmTrap, digDitch, floodMoat, upgradePiece. */
+/** Apply a fort command: fortify, upgradeWalls, borderWall, placeTrap, rearmTrap, digDitch, floodMoat, setDrawbridge, upgradePiece. */
 export function applyFortCommand(world: World, cmd: Command): void {
   if (!('player' in cmd) || !validPlayer(world, cmd.player)) return;
   switch (cmd.kind) {
@@ -129,6 +131,9 @@ export function applyFortCommand(world: World, cmd: Command): void {
       break;
     case 'floodMoat':
       floodMoat(world, cmd);
+      break;
+    case 'setDrawbridge':
+      setDrawbridge(world, cmd);
       break;
     case 'upgradePiece':
       upgradePiece(world, cmd);

@@ -51,8 +51,8 @@ describe('painted building icons', () => {
   it('gives every wonder its own painted icon', () => {
     for (const w of WONDERS) {
       expect(iconFile('wonders', w.id)).not.toBeNull();
-      expect(wonderIcon(w.id)).toContain(`wonders/${w.id}.webp`);
-      expect(buildingIcon('wonder', w.nation, w.id)).toContain(`${w.id}.webp`);
+      expect(wonderIcon(w.id)).toContain(`wonders/${w.artId ?? w.id}.webp`);
+      expect(buildingIcon('wonder', w.nation, w.id)).toContain(`${w.artId ?? w.id}.webp`);
     }
     expect(wonderIcon(null)).toBe(BUILDING_ICONS.wonder);
   });
