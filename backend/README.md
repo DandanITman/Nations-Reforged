@@ -31,6 +31,8 @@ While the match is running, guests receive encrypted recovery points roughly eve
 
 ## Connect a hosted game
 
+For the itch.io ZIP, set `VITE_MULTIPLAYER_PAGE=https://dandanitman.github.io/Nations-Reforged/?multiplayer=1` when building with `--base=./`. Multiplayer opens the hosted lobby in a new tab so the Worker can keep its existing origin restriction. Leave that variable unset for Pages and local play.
+
 GitHub Pages serves the game files. The WebSocket endpoint runs independently on a Cloudflare Worker. The configured SQLite Durable Object keeps a shared directory, room settings and private reconnect and recovery credentials. The browsers exchange orders, world updates and encrypted migration checkpoints through WebRTC. The service never runs a game simulation.
 
 1. Set `ALLOWED_ORIGINS` in [wrangler.jsonc](wrangler.jsonc) to the exact browser origins that will host the game, separated by commas. The default is the project's GitHub Pages origin. Do not include paths or trailing slashes. To test a remote Worker from a local build, also allow that exact localhost origin.

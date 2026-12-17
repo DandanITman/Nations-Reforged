@@ -3803,6 +3803,11 @@ img.rw-picon {
   min-width: 0;
   flex-wrap: wrap;
 }
+.rw-bldpanel:has(.rw-projects) .rw-binfo-name { white-space: normal; }
+.rw-bldpanel .rw-sigsec:has(.rw-wardens) {
+  max-width: 245px;
+  gap: 4px;
+}
 @media (max-width: 1370px) {
   .rw-bldpanel .rw-bbody:has(.rw-trade) .bp-prod-row { flex-direction: column; }
   .rw-bldpanel .rw-bbody:has(.rw-trade) .bp-grid { flex-wrap: nowrap; }
@@ -3839,6 +3844,53 @@ img.rw-picon {
   border-color: var(--rw-accent);
   box-shadow: inset 0 0 0 1px var(--rw-accent);
 }
+.rw-bldpanel .rw-project-action:disabled {
+  background: #27292c;
+  border-color: #727579;
+  filter: grayscale(1);
+  opacity: .6;
+  cursor: default;
+  box-shadow: none;
+}
+.rw-project-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f5d493;
+}
+.rw-project-done .rw-project-status { color: #8ee888; }
+.rw-bldpanel .rw-levy {
+  width: 156px;
+  gap: 3px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.rw-levy-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 1px 5px;
+  color: #ffe5a7;
+  font: 700 13px/1.2 system-ui, sans-serif;
+  background: linear-gradient(#335a4f, #1a3632);
+  border: 1px solid #dcb75f;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.rw-levy-open img { width: 34px; height: 34px; object-fit: contain; }
+.rw-levy-open:enabled:hover { background: #397261; border-color: #ffeab4; }
+.rw-levy-open:disabled { cursor: default; }
+.rw-levy-open.off { filter: grayscale(1); opacity: .65; }
+.rw-levy-total { color: #a0e6ac; font-size: 12px; }
+.rw-levy-status { color: #f5d493; }
+.rw-levy-status.used { color: #8ee888; }
+.rw-levy-choices:not([hidden]) { display: flex; gap: 4px; }
+.rw-bldpanel .rw-levy-choices button { flex: 1; height: 24px; }
+.rw-bldpanel .rw-levy-confirm { background: #773719; border-color: #d98e5e; }
+.rw-bldpanel .rw-levy-confirm:hover { background: #a65227; }
+.rw-projects .rw-cost[hidden] { display: none; }
 .rw-district-tile .rw-cost {
   gap: 4px 8px;
   font-size: 13px;

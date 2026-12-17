@@ -1,4 +1,5 @@
 import { applyProject, stepProjects } from './nations/projects';
+import { applyLevy } from './nations/levy';
 // The sim world (docs/TECH.md section 3). Owns all gameplay state. No three.js, no DOM.
 // The public API below is the contract.
 
@@ -324,6 +325,7 @@ export class World {
 
   /** Register a new building (ids from newBuildingId). The economy module calls this. */
   addBuilding(b: Building): void {
+    if (b.type === 'castra' && this.players[b.owner]?.nation === 'haudenosaunee') b.council ??= { wardens: [] };
     this.buildings.push(b);
     this.buildingById.set(b.id, b);
   }
@@ -661,6 +663,9 @@ export class World {
         return;
       case 'districtProject':
         applyProject(this, cmd);
+        return;
+      case 'mexicaLevy':
+        applyLevy(this, cmd);
         return;
       case 'signaturePower':
         applySignatureCommand(this, cmd);

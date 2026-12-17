@@ -31,6 +31,7 @@ import { spawnTrained } from '../economy/training';
 import type { Building, Command } from '../types';
 import type { World } from '../World';
 import { fastOf, relayOn, slowOf, stateOf, type SigState } from './state';
+import { stepCouncil } from './council';
 
 export * from './state';
 
@@ -71,6 +72,7 @@ function refreshHolders(world: World, st: SigState): void {
     if (def.nation === undefined) continue;
     const ps = players[b.owner];
     if (ps === undefined || ps.nation !== def.nation) continue;
+    if (b.council) stepCouncil(world, b, b.council);
     if (!ps.has) {
       ps.has = true;
       ps.building = b.id;

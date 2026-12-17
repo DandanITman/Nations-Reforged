@@ -24,7 +24,7 @@ import { offGround } from '../combat/wallMen';
 import { isHeavy } from '../nav/heavy';
 import type { NavGrid } from '../nav/NavGrid';
 import type { Squad, SquadOrder } from '../types';
-import type { GroupSlot } from './formation';
+import { foldSlot, type GroupSlot } from './formation';
 import { motionOf, syncLayout, type SquadMotion } from './motion';
 import { assignSlots } from './slots';
 
@@ -308,14 +308,9 @@ export function startGroup(
     nav.heavy = isHeavy(sq.type);
     let tx = end.x + p.lx * ce + p.lz * se;
     let tz = end.z - p.lx * se + p.lz * ce;
-    if (!nav.isWalkable(tx, tz)) {
-      if (nav.nearestWalkableInto(tx, tz, SNAP, tmp)) {
-        tx = tmp.x;
-        tz = tmp.z;
-      } else {
-        tx = end.x;
-        tz = end.z;
-      }
+    if (foldSlot(nav, end.x, end.z, tx, tz, tmp)) {
+      tx = tmp.x;
+      tz = tmp.z;
     }
     m.settle = 0;
     m.group = g;
@@ -389,11 +384,12 @@ function slotOf(g: MarchGroup, i: number, out: Vec2): void {
 }
 
 /**
- * Where member i should stand now: its slot, moved onto walkable ground within SNAP when it lies on
- * blocked ground (a lake, a wood), else the leader's own spot. Uses nav.mover and nav.heavy as set.
+ * Where member i should stand now. If construction has covered the leader's
+ * own spot, fall back to the nearest walkable ground until it moves on.
  */
 function slotTarget(g: MarchGroup, i: number, nav: NavGrid, out: Vec2): void {
   slotOf(g, i, out);
+  if (foldSlot(nav, g.x, g.z, out.x, out.z, out)) return;
   if (nav.isWalkable(out.x, out.z)) return;
   if (nav.nearestWalkableInto(out.x, out.z, SNAP, snap)) {
     out.x = snap.x;
@@ -569,7 +565,7 @@ export function followGroup(sq: Squad, m: SquadMotion, nav: NavGrid, dt: number,
   // Straight to the slot when the way is open, else round the obstacle on a short path.
   let tx = sx;
   let tz = sz;
-  if (d > 0.5 && !nav.lineWalkableXZ(a.x, a.z, sx, sz)) {
+  if (!nav.lineWalkableXZ(a.x, a.z, sx, sz)) {
     let det = m.groupPath;
     if (det !== null) {
       m.groupPathAge += dt;
@@ -583,7 +579,11 @@ export function followGroup(sq: Squad, m: SquadMotion, nav: NavGrid, dt: number,
       budget -= 1 + nav.lastExpanded;
       m.groupPathAge = 0;
     }
-    while (det !== null && det.length > 0 && Math.hypot(det[0]!.x - a.x, det[0]!.z - a.z) < WAYPOINT_R) det.shift();
+    while (det !== null && det.length > 0 && Math.hypot(det[0]!.x - a.x, det[0]!.z - a.z) < WAYPOINT_R) {
+      // A short leg can still be the only way around a tower corner.
+      if (det[1] && !nav.lineWalkable(a, det[1])) break;
+      det.shift();
+    }
     m.groupPath = det;
     if (det !== null && det.length > 0) {
       tx = det[0]!.x;

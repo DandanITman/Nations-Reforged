@@ -33,6 +33,24 @@ const RELIEF = 2.2;
 /** The parts of a map the terrain painter reads (the skirmish setup's map preview sends only these). */
 export type TerrainSource = Pick<MapData, 'width' | 'depth' | 'hw' | 'hd' | 'heights' | 'kinds' | 'heightRes' | 'waterLevel' | 'trees' | 'rocks' | 'bridges'>;
 
+/** Paint a planting onto the existing terrain layer with the same canopy as natural trees. */
+export function paintMinimapTrees(ctx: CanvasRenderingContext2D, trees: MapData['trees'], kx: number, kz: number): void {
+  const k = Math.min(kx, kz);
+  for (const kind of [0, 1] as const) {
+    ctx.beginPath();
+    for (const t of trees) {
+      if (t.kind !== kind) continue;
+      const r = Math.max(0.7, (kind === 0 ? 1.5 : 2.0) * t.scale * k);
+      const x = t.x * kx;
+      const y = t.z * kz;
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
+    ctx.fillStyle = kind === 0 ? 'rgba(26, 50, 30, 0.72)' : 'rgba(38, 64, 28, 0.66)';
+    ctx.fill();
+  }
+}
+
 /**
  * Draw the terrain into a new canvas of `w` by `h` pixels.
  * Per-vertex colour and shade come from the height grid, then blend bilinearly per pixel.
@@ -133,20 +151,7 @@ export function renderMinimapTerrain(map: TerrainSource, w: number, h: number): 
   const kz = h / map.depth;
   const k = Math.min(kx, kz);
 
-  // Trees: darker dots, one path per tree kind.
-  for (const kind of [0, 1] as const) {
-    ctx.beginPath();
-    for (const t of map.trees) {
-      if (t.kind !== kind) continue;
-      const r = Math.max(0.7, (kind === 0 ? 1.5 : 2.0) * t.scale * k);
-      const x = t.x * kx;
-      const y = t.z * kz;
-      ctx.moveTo(x + r, y);
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-    }
-    ctx.fillStyle = kind === 0 ? 'rgba(26, 50, 30, 0.72)' : 'rgba(38, 64, 28, 0.66)';
-    ctx.fill();
-  }
+  paintMinimapTrees(ctx, map.trees, kx, kz);
 
   // Rocks: small light dots.
   ctx.beginPath();

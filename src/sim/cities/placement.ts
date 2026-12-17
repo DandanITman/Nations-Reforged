@@ -9,13 +9,14 @@ import { BUILDINGS, FOUND_REACH, type BuildingTypeId } from '../../data/building
 import { getWonder } from '../../data/wonders';
 import type { Deposit, MapData } from '../map/types';
 import type { World } from '../World';
+import { standingNear } from '../economy/trees';
 import { farmSiteAt, fieldProblem } from './farms';
 import { fortProblem } from './forts';
 import { houseProblem } from './houses';
 import { CITYFORT_HINT, cityfortOrder, districtProblem, isImperial, isRus, townSpacing } from './urban';
 import { hostile } from './sides';
-import { circleHitsRect, footX, footZ, rectDistance, rectsOverlap } from './geometry';
-import { BUILD_CLEARANCE, TIGHT_CLEARANCE, buildingProblem, depositProblem, groundProblem, rareProblem, treesNear } from './site';
+import { circleHitsRect, footX, footZ, pointInRect, rectDistance, rectsOverlap } from './geometry';
+import { BUILD_CLEARANCE, TIGHT_CLEARANCE, TREE_CLEARANCE, buildingProblem, depositProblem, groundProblem, rareProblem, treesNear } from './site';
 
 /** The Square Fort Town Hall manages ordinary buildings. Resource sites, forts and wonders still need a chosen location. */
 export const SQUARE_CIVIC: readonly BuildingTypeId[] = ['market', 'library', 'university', 'temple', 'forge'];
@@ -296,6 +297,10 @@ export function checkPlacement(
     }
   } else if (type === 'woodcutter') {
     if (treesNear(map, x, z, WOOD_RADIUS, WOOD_TREES) < WOOD_TREES) return no('Needs a forest nearby');
+  } else if (type === 'castra' && world.players[owner]?.nation === 'haudenosaunee') {
+    // The foundation clears its own footprint. Count only the forest that will remain.
+    const kept = standingNear(world, x, z, WOOD_RADIUS, t => !pointInRect(t.x, t.z, x, z, hw, hd, rot, TREE_CLEARANCE));
+    if (kept < WOOD_TREES) return no(`Needs a forest · ${kept}/${WOOD_TREES} mature trees within ${WOOD_RADIUS} m`);
   }
 
   // Play-test round 16 (tight cities): terraced slopes, trees cut, closer to other buildings (site.ts).

@@ -24,6 +24,8 @@ export type TerrainKind = (typeof TerrainKind)[keyof typeof TerrainKind];
 export interface TreeInstance {
   x: number;
   z: number;
+  /** Player who planted the tree during play. Map-generated trees have no planter. */
+  planter?: number;
   /** Height scale, about 0.7 to 1.4. */
   scale: number;
   /** 0 = pine, 1 = broadleaf. */

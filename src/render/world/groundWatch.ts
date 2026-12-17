@@ -1,8 +1,7 @@
 // Watches height-grid vertices that the sim may change during a match (the dam's flood zone, TECH 26.2:
 // after the dam breaks and the flood delay passes, those vertices sink below the water). Polled a few
 // times a second by TerrainView: a cheap compare of the watched heights and kinds, no sim events needed,
-// so it also catches a flood that sinks over several ticks. Trees and rocks the sim removes are noticed
-// by count.
+// so it also catches a flood that sinks over several ticks. TerrainView checks tree counts independently.
 
 import type { MapData } from '../../sim/map/types';
 
@@ -11,7 +10,6 @@ export class GroundWatch {
   private readonly vertices: Int32Array;
   private readonly heights: Float32Array;
   private readonly kinds: Uint8Array;
-  private trees: number;
   private rocks: number;
 
   constructor(map: MapData, vertices: readonly number[]) {
@@ -27,7 +25,6 @@ export class GroundWatch {
       this.heights[k] = map.heights[v]!;
       this.kinds[k] = map.kinds[v]!;
     }
-    this.trees = map.trees.length;
     this.rocks = map.rocks.length;
   }
 
@@ -53,12 +50,10 @@ export class GroundWatch {
     return out.length;
   }
 
-  /** True once when the map's tree or rock count changed since the last call. */
+  /** True once when the map's rock count changed since the last call. */
   propsChanged(): boolean {
-    const t = this.map.trees.length;
     const r = this.map.rocks.length;
-    if (t === this.trees && r === this.rocks) return false;
-    this.trees = t;
+    if (r === this.rocks) return false;
     this.rocks = r;
     return true;
   }

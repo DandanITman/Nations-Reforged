@@ -12,7 +12,7 @@ import { getWonder, WONDERS } from '../../../data/wonders';
 import { checkPlacementOffFields, WOOD_RADIUS, WOOD_TREES } from '../../cities';
 import { pointInRect } from '../../cities/geometry';
 import { TIGHT_CLEARANCE } from '../../cities/site';
-import { treeStanding } from '../../economy/trees';
+import { standingNear, treeStanding } from '../../economy/trees';
 import type { Deposit } from '../../map/types';
 import type { Building } from '../../types';
 import type { World } from '../../World';
@@ -77,6 +77,7 @@ class Search {
 
 /** Trees near one city (x, z pairs), for the cheap tree tests. */
 interface LocalTrees {
+  total: number;
   x: number;
   z: number;
   r: number;
@@ -135,6 +136,7 @@ export class Builder {
     const r0 = Math.max(hall.w, hall.d) * 0.5 + RING_START + big;
     const r1 = cv.city.radius - big - 2;
     const base = hall.rot + Math.PI;
+    const council = type === 'castra' && ctx.view.nation === 'haudenosaunee';
     while (this.scans > 0 && this.checks > 0) {
       const r = r0 + s.ring * RING_STEP;
       if (r > r1) {
@@ -153,6 +155,8 @@ export class Builder {
       this.scans--;
       const face = Math.atan2(hall.x - x, hall.z - z);
       if (!this.roughOk(ctx, cv, x, z, small)) continue;
+      // Save the limited placement checks for actual forest clearings.
+      if (council && standingNear(ctx.world, x, z, WOOD_RADIUS) < WOOD_TREES) continue;
       // Play-test round 16 (tight cities): trees in the way are cut, and a spot facing the hall that is
       // refused is tried turned a quarter (as the build cursor's snap does).
       const rot = this.fitTurned(ctx, type, x, z, face, variant);
@@ -432,13 +436,13 @@ export class Builder {
     return !blocked(world.buildings, x, z, small);
   }
 
-  /** The trees within reach of a city (cached; built again when its radius grows). */
+  /** Rebuild after the border grows or new woodland is planted. */
   private localTrees(world: World, cv: CityView): LocalTrees {
     const c = cv.city;
     const r = c.radius + WOOD_RADIUS + 4;
     let t = this.trees.get(c.id);
-    if (t !== undefined && t.r >= r && t.x === c.x && t.z === c.z) return t;
     const trees = world.map.trees;
+    if (t !== undefined && t.total === trees.length && t.r >= r && t.x === c.x && t.z === c.z) return t;
     let n = 0;
     const r2 = r * r;
     for (let k = 0; k < trees.length; k++) {
@@ -458,7 +462,7 @@ export class Builder {
       xz[i++] = tr.x;
       xz[i++] = tr.z;
     }
-    t = { x: c.x, z: c.z, r, xz, idx, n };
+    t = { x: c.x, z: c.z, r, xz, idx, n, total: trees.length };
     this.trees.set(c.id, t);
     return t;
   }

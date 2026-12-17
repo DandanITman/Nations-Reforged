@@ -27,6 +27,9 @@ import type { Selection } from '../input/Selection';
 import type { RTSCamera } from '../render/camera/RTSCamera';
 import type { Markers } from '../render/Markers';
 import { hostile } from '../sim/cities';
+import { allied } from '../sim/cities/sides';
+import { peekTrees } from '../sim/economy/trees';
+import type { TreeInstance } from '../sim/map/types';
 import { ditchFlooded } from '../sim/forts';
 import { greatWallOf } from '../sim/forts/greatWall';
 import { planGroupMove } from '../sim/units/formation';
@@ -36,7 +39,7 @@ import type { Army, Building, Command, SimEvent, Squad } from '../sim/types';
 import { cssColor, el, isolatePointer, playerColor, shade } from './dom';
 import { MinimapFog } from './minimapFog';
 import { drawSprite, HALO_DARK, HALO_WHITE, markerSprite } from './minimapIcons';
-import { renderMinimapTerrain } from './minimapTerrain';
+import { paintMinimapTrees, renderMinimapTerrain } from './minimapTerrain';
 import { renderTerritoryTint } from './minimapTerritory';
 import { drawObjectiveMarks, drawRaidWarnings } from './objectives/minimapMarks';
 import { drawRareMarks, rareMarkPad } from './rares/minimapRares';
@@ -111,6 +114,8 @@ export class Minimap {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D | null;
   private terrain: HTMLCanvasElement | null = null;
+  private treeCount = 0;
+  private readonly unscouted = new Set<TreeInstance>();
   /** Terrain with the territory tint on top, rebuilt when the territory changes. */
   private base: HTMLCanvasElement | null = null;
   private territoryVersion = -1;
@@ -186,6 +191,7 @@ export class Minimap {
       this.dirty = true;
     });
 
+    this.treeCount = peekTrees(deps.world)?.plantedFrom ?? deps.world.map.trees.length;
     this.layout();
   }
 
@@ -193,8 +199,9 @@ export class Minimap {
   update(): void {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (dpr !== this.dpr) this.layout();
-    if (this.deps.world.territory.version !== this.territoryVersion) this.composeBase();
-    if (this.fog.update(this.deps.world.vision, this.deps.humanPlayer)) this.dirty = true;
+    const fogChanged = this.fog.update(this.deps.world.vision, this.deps.humanPlayer);
+    if (fogChanged) this.dirty = true;
+    if (this.discoverTrees(fogChanged) || this.deps.world.territory.version !== this.territoryVersion) this.composeBase();
     const now = performance.now();
     const events = this.deps.world.events;
     if (events.lastSeq !== this.eventSeq) {
@@ -214,9 +221,32 @@ export class Minimap {
     const h = Math.max(1, Math.round(this.cssH * this.dpr));
     this.canvas.width = w;
     this.canvas.height = h;
-    this.terrain = renderMinimapTerrain(this.deps.world.map, w, h);
+    const map = this.deps.world.map;
+    const source = this.treeCount === map.trees.length && !this.unscouted.size ? map :
+      { ...map, trees: map.trees.filter((t, i) => i < this.treeCount && !this.unscouted.has(t)) };
+    this.terrain = renderMinimapTerrain(source, w, h);
     this.composeBase();
     this.dirty = true;
+  }
+
+  /** New trunks are appended. Only revisit unseen enemy plantings when vision changes. */
+  private discoverTrees(fogChanged: boolean): boolean {
+    const { world, humanPlayer } = this.deps;
+    const { trees, width, depth } = world.map;
+    if (this.treeCount === trees.length && !(fogChanged && this.unscouted.size)) return false;
+    while (this.treeCount < trees.length) this.unscouted.add(trees[this.treeCount++]!);
+    const canvas = this.terrain;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return false;
+    const found: TreeInstance[] = [];
+    for (const t of this.unscouted) {
+      if (t.planter !== undefined && !allied(world, humanPlayer, t.planter) && !world.vision.visible(humanPlayer, t.x, t.z)) continue;
+      found.push(t);
+      this.unscouted.delete(t);
+    }
+    if (!found.length) return false;
+    paintMinimapTrees(ctx, found, canvas.width / width, canvas.height / depth);
+    return true;
   }
 
   /** Terrain plus the territory tint, scaled up smoothly from one pixel per territory cell. */

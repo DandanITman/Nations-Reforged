@@ -6,10 +6,48 @@ import { RESOURCES } from '../../src/data/resources';
 import { worldHash } from '../../src/save/hash';
 import { peekShooter, shooterOf } from '../../src/sim/combat/siegeState';
 import { econOf, peekCityHeal, type CityHealRec } from '../../src/sim/economy/state';
+import { peekTrees, plantTrees, treesOf } from '../../src/sim/economy/trees';
 import { flatWorld } from './combatHelpers';
 import { addCity } from './fortsHelpers';
 
 describe('world hash', () => {
+  it('tracks local upgrade progress, specializations, planting cooldowns and Council reinforcements', () => {
+    const w = flatWorld(4, 300);
+    const hall = w.getBuilding(addCity(w, 0, 150, 150).townHall)!;
+    const hashes = new Set([worldHash(w).buildings]);
+    for (const change of [
+      { project: { id: 'sow', progress: 1, time: 30 } },
+      { project: { id: 'sow', progress: 2, time: 30 } },
+      { project: undefined, gardenSections: 2 },
+      { gardenSections: 3 },
+      { practice: 'fur' },
+      { plantReadyAt: 70 },
+      { council: { wardens: [], due: 80 } },
+      { council: { wardens: [42], due: 80 } },
+      { council: { wardens: [42], due: 90 } },
+    ]) {
+      Object.assign(hall, change);
+      const hash = worldHash(w).buildings;
+      expect(hashes.has(hash)).toBe(false);
+      hashes.add(hash);
+    }
+  });
+
+  it('sees where a grove was planted and when it will mature without creating tree state', () => {
+    const w = flatWorld(4, 300);
+    const before = worldHash(w).world;
+    expect(peekTrees(w)).toBeUndefined();
+    const tree = { x: 60, z: 60, scale: 1, kind: 1, rot: 0 } as const;
+    plantTrees(w, [tree], 35);
+    const planted = worldHash(w).world;
+    expect(planted).not.toBe(before);
+    const other = flatWorld(4, 300);
+    plantTrees(other, [{ ...tree, x: 62 }], 35);
+    expect(worldHash(other).world).not.toBe(planted);
+    treesOf(w).due[0] += 1;
+    expect(worldHash(w).world).not.toBe(planted);
+  });
+
   it('sees the attack move goal and its skip timer', () => {
     const w = flatWorld(4, 300);
     const sq = w.spawnSquad(0, 'jp_yari_ashigaru', { x: 100, z: 150 }, 0);

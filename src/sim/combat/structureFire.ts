@@ -23,6 +23,7 @@ import { TOWN_BELL } from '../../data/alerts';
 import { MOUNTS, WATCH_FIRE } from '../../data/castle';
 import { CAPTURE, STRUCTURE_FIRE, TOWER_FIRE, TOWER_WEAPONS } from '../../data/forts';
 import { SCHOLAR } from '../../data/scholars';
+import { COUNCIL } from '../../data/signatures';
 import { RANGED, type RangedWeaponDef } from '../../data/weapons';
 import { scholarsInside, shelterArrows, shelterHomes } from '../economy/scholarState';
 import { scatterHit } from '../abilities/hooks';
@@ -85,6 +86,7 @@ function fireOf(b: Building): { shots: number; period: number } | undefined {
   // Only towers have a built-in volley. Purchased engines use stepMountFire separately.
   if (b.type === 'wall' || b.type === 'gate') return undefined;
   if (b.type === 'tower') return TOWER_FIRE[b.fort?.weapon ?? 'arrows'];
+  if (b.council) return COUNCIL.fire;
   return STRUCTURE_FIRE[b.type as FireKind];
 }
 
@@ -123,6 +125,7 @@ function shootHeight(b: Building): number {
   if (b.type === 'tower' || b.type === 'wall') return structureTop(b);
   // Round 10b: the Royal Keep shoots from its battlements, well above a fort's.
   if (b.type === 'royal_keep') return KEEP_TOP;
+  if (b.council) return 5.1; // Timber lookout firing ports.
   return b.type === 'town_hall' ? TOWN_HALL_TOP : FORT_TOP;
 }
 

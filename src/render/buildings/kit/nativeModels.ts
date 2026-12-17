@@ -236,8 +236,8 @@ function corral(m: Mesher,w: number,d: number): void {
 export function nativeModel(m: Mesher,s: Style,n: NationId,t: BuildingTypeId,w: number,d: number,variant: number): boolean {
   if (!hasNative(n,t)) return false;
   const level=variant<0?3:variant%5+1;
-  if (t==='farm') nativeField(m,n,w,d);
-  else if (n==='haudenosaunee') woodland(m,s,t,w,d,level);
+  if (t==='farm') nativeField(m,n,w,d,Math.max(0,variant));
+  else if (n==='haudenosaunee') woodland(m,s,t,w,d,t==='town_hall'?level:Math.max(0,variant));
   else if (n==='inca'||n==='khmer'||n==='mexica') {
     const rich=s.era>=2 || variant>=5;
     pad(m,w,d,n==='mexica'?floor:clayPath);

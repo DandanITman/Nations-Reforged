@@ -173,7 +173,14 @@ export function localFieldStop(k: number, n: number, out: { x: number; z: number
 }
 
 function fieldRaw(b: Building, k: number, n: number, out: { x: number; z: number }): void {
-  localFieldStop(k, n, out);
+  if (b.gardenSections) {
+    // A pair tends two arcs in each planted third. Builders may use more than six spots.
+    const section = Math.floor(k / 2) % b.gardenSections;
+    const angle = (section + (n + .5) / TEND_STOPS) * 2 * Math.PI / 3;
+    const radius = k % 2 ? 4.6 : 2.75;
+    out.x = Math.cos(angle) * radius;
+    out.z = Math.sin(angle) * radius;
+  } else localFieldStop(k, n, out);
   const lx = out.x * (b.w / 14);
   const lz = out.z * (b.d / 14);
   const s = Math.sin(b.rot);
@@ -635,7 +642,7 @@ export function stepSquads(world: World, st: EconState, dt: number): void {
       dropDead(world, st, sq);
       continue;
     }
-    pe.pop += sq.type.pop;
+    pe.pop += sq.levyPop ?? sq.type.pop;
     if (role === 'military') continue;
     if (role === 'supply') pushWagon(pe, sq);
     const job = sq.job;
@@ -855,12 +862,14 @@ export function doWork(world: World, st: EconState, sq: Squad, c: CivState, b: B
     const city = world.getCity(b.city);
     if (city !== undefined && world.time < city.unrestUntil) rate *= CAPTURE.unrestOutput;
     // A woodcutter's timber comes out of his tree (the last cut fells it).
-    if (b.type==='woodcutter' && sq.type.nation==='haudenosaunee') {
-      if (b.practice==='regrow') return;
-      if (b.practice==='maple' || b.practice==='basket') {
-        if (c.tree>=0) pe.pending[b.practice==='maple'? RES_INDEX.food : RES_INDEX.wealth] += rate * dt * (b.practice==='maple' ? .82 : .47);
-        return;
-      }
+    if (b.type === 'woodcutter' && (b.practice === 'maple' || b.practice === 'basket')) {
+      if (c.tree < 0) return;
+      // Both outputs come from the same living tree. Prorate the last cut when it runs out.
+      const cut = chopTree(world, treesOf(world), c.tree, rate * dt * .2);
+      pe.pending[RES_INDEX.timber] += cut;
+      const maple = b.practice === 'maple';
+      pe.pending[maple ? RES_INDEX.food : RES_INDEX.wealth] += cut * (maple ? .82 : .47) / .2;
+      return;
     }
     const got = c.tree >= 0 ? chopTree(world, treesOf(world), c.tree, rate * dt)
       : b.type === 'farm' ? harvest(world, b, rate * dt) : rate * dt;

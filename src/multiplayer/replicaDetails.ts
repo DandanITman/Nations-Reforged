@@ -6,7 +6,7 @@ import { capOf, captureOf } from '../sim/capture/state';
 import { allied } from '../sim/cities/sides';
 import { computeFx } from '../sim/economy/fx';
 import { econOf } from '../sim/economy/state';
-import { fellTree, peekTrees, TREE_LOG, TREE_STANDING, TREE_STUMP, treesOf } from '../sim/economy/trees';
+import { fellTree, peekTrees, plantTrees, TREE_LOG, TREE_STANDING, TREE_STUMP, treesOf } from '../sim/economy/trees';
 import { moatLevel, setReplicaMoats } from '../sim/forts/ditch';
 import { greatWallOf, setReplicaWall } from '../sim/forts/greatWall';
 import { upgradeList, upgradesOf } from '../sim/forts/upgradeState';
@@ -20,7 +20,10 @@ import { stateOf as signatures } from '../sim/signature/state';
 import type { City } from '../sim/types';
 import type { World } from '../sim/World';
 
-export function detailRows(world: World, viewer: number, cities: City[]) {
+type TreeUpdate = [index: number, stage: number, at: number, due: number];
+export interface DiscoveredTree { index: number; pending?: TreeUpdate }
+
+export function detailRows(world: World, viewer: number, cities: City[], planted: Map<number, DiscoveredTree>) {
   const friendly = (owner: number) => allied(world, viewer, owner);
   const ownSquad = ([id]: [number, unknown]) => world.getSquad(id)?.owner === viewer;
   const econ = econOf(world);
@@ -30,6 +33,23 @@ export function detailRows(world: World, viewer: number, cities: City[]) {
   const hall = captureOf(world).cities;
   const trees = peekTrees(world);
   const visible = (p: { x: number; z: number }) => world.vision.visible(viewer, p.x, p.z);
+  // Map trees have shared indices. Give plantings dense indices in discovery order:
+  // a scout can see grove B before A, and hidden groves must leave no holes on the wire.
+  const updates: TreeUpdate[] = [];
+  if (trees) {
+    const first = trees.plantedFrom ?? trees.n;
+    for (const i of trees.pending) {
+      if (i < first && visible(world.map.trees[i])) updates.push([i, trees.stage[i], trees.at[i], trees.due[i]]);
+    }
+    for (let i = first; i < trees.n; i++) {
+      const t = world.map.trees[i];
+      if (!visible(t) && !(t.planter !== undefined && friendly(t.planter))) continue;
+      const index = planted.get(i)?.index ?? first + planted.size;
+      planted.set(i, { index, pending: trees.stage[i] === TREE_STANDING ? undefined : [index, trees.stage[i], trees.at[i], trees.due[i]] });
+    }
+    // Preserve the last observed stage behind fog, including stumps and their open cells.
+    for (const { pending } of planted.values()) if (pending) updates.push(pending);
+  }
   return {
     bonuses: [{ bonus, rare, signature: signatures(world).players[viewer] }],
     groups: armiesOf(world).groups.filter(a => a.owner === viewer),
@@ -53,8 +73,8 @@ export function detailRows(world: World, viewer: number, cities: City[]) {
       ...wall, pieces: wall.pieces.map(b => b.id), current: wall.current.map(b => b.id),
       sections: wall.sections.map(s => ({ cost: s.cost, pieces: s.pieces.map(({ seal, ...p }) => p) })),
     }] : [],
-    trees: trees ? trees.pending.filter(i => visible(world.map.trees[i])).map(i =>
-      [i, trees.stage[i], trees.at[i], trees.due[i]] as const) : [],
+    plantings: Array.from(planted.keys(), i => world.map.trees[i]),
+    trees: updates,
     bare: trees ? [...trees.bare].filter(id => world.getBuilding(id)?.owner === viewer) : [],
   };
 }
@@ -105,6 +125,11 @@ export function installDetails(world: World, viewer: number, rows: ReturnType<ty
     ...wall, pieces: wall.pieces.flatMap(building), current: wall.current.flatMap(building),
     sections: wall.sections.map(s => ({ cost: s.cost, pieces: s.pieces.map(p => ({ ...p, seal: new Int32Array(0) })) })),
   } : null);
+  // Deltas are relative to a full frame, so the same suffix can arrive repeatedly.
+  // Install new trunks in one batch before applying their current growth stages.
+  const first = peekTrees(world)?.plantedFrom ?? world.map.trees.length;
+  const known = world.map.trees.length - first;
+  if (rows.plantings.length > known) plantTrees(world, rows.plantings.slice(known), 0);
   installTrees(world, rows.trees);
   if (rows.bare.length || peekTrees(world)?.bare.size) treesOf(world).bare = new Set(rows.bare);
   const { flood, waterLevel, heights, kinds } = world.map;

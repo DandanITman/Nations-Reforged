@@ -10,7 +10,7 @@
 import { hash01 } from '../../core/rng';
 import { pointInRect } from '../cities/geometry';
 import { heightAt, terrainAt } from '../map/heightfield';
-import { TerrainKind, type MapData } from '../map/types';
+import { TerrainKind, type MapData, type TreeInstance } from '../map/types';
 import type { Building } from '../types';
 import type { World } from '../World';
 
@@ -55,6 +55,8 @@ export interface TreeState {
   map: MapData;
   /** Trees covered (map.trees.length when last checked). */
   n: number;
+  /** Only the trees planted during play need to be sent to joining players. */
+  plantedFrom?: number;
   /** Timber left in each standing tree. */
   wood: Float32Array;
   stage: Uint8Array;
@@ -144,7 +146,7 @@ function grow(ts: TreeState): void {
   ts.opened = opened;
   ts.n = n;
   if (n < old) ts.pending = ts.pending.filter((i) => i < n);
-  // The bucket grid, built again (trees are only added before a match, or by tests).
+  // Rebuild once per batch of new trees, preserving existing workers and regrowth.
   const cols = Math.max(1, Math.ceil(ts.map.width / BUCKET));
   const rows = Math.max(1, Math.ceil(ts.map.depth / BUCKET));
   const start = new Int32Array(cols * rows + 1);
@@ -182,6 +184,26 @@ function roll(ts: TreeState, i: number, salt: number): number {
 function noteChange(ts: TreeState, i: number): void {
   ts.log[ts.version % TREE_LOG] = i;
   ts.version++;
+}
+
+/** Append a whole planting in one batch. Each new trunk blocks a previously open cell. */
+export function plantTrees(world: World, trees: TreeInstance[], seconds: number): void {
+  if (!trees.length) return;
+  const { nav } = world.map;
+  const start = world.map.trees.length;
+  world.map.trees.push(...trees);
+  const ts = treesOf(world);
+  ts.plantedFrom ??= start;
+  for (let i = start; i < ts.n; i++) {
+    const t = world.map.trees[i]!;
+    ts.stage[i] = TREE_SAPLING;
+    ts.wood[i] = 0;
+    ts.at[i] = world.time;
+    ts.due[i] = world.time + seconds;
+    ts.pending.push(i);
+    nav.setTerrainSpeed(nav.index(nav.cellX(t.x), nav.cellZ(t.z)), 0);
+    noteChange(ts, i);
+  }
 }
 
 /** True when tree `i` stands full grown (it can be cut). */
@@ -356,7 +378,7 @@ function regrowProblem(world: World, ts: TreeState, i: number): string {
 }
 
 /** A living soldier standing on nav cell (cx, cz) (a sapling must not close a cell over him). */
-function unitInCell(world: World, cx: number, cz: number): boolean {
+export function unitInCell(world: World, cx: number, cz: number): boolean {
   const nav = world.map.nav;
   const cell = nav.cell;
   const mx = (cx + 0.5) * cell;
@@ -366,6 +388,7 @@ function unitInCell(world: World, cx: number, cz: number): boolean {
     const sq = squads[q]!;
     if (sq.destroyed) continue;
     const a = sq.anchor;
+    if (nav.cellX(a.x) === cx && nav.cellZ(a.z) === cz) return true;
     if (Math.abs(a.x - mx) > 60 || Math.abs(a.z - mz) > 60) continue;
     const s = sq.soldiers;
     for (let j = 0; j < s.length; j++) {
@@ -467,8 +490,13 @@ export function campHasTree(world: World, b: Building): boolean {
   return pickTree(treesOf(world), b, b.x, b.z, -1) >= 0;
 }
 
-/** Standing trees within `r` of (x, z) (tests and the AI). */
-export function standingNear(world: World, x: number, z: number, r: number): number {
+/** Count standing trees within `r`, optionally excluding trunks a foundation would clear. */
+export function standingNear(world: World, x: number, z: number, r: number, keep?: (tree: TreeInstance) => boolean): number {
+  return treeCountNear(world, x, z, r, true, keep);
+}
+
+/** Count every reserved trunk position, including stumps, unless only mature trees are wanted. */
+export function treeCountNear(world: World, x: number, z: number, r: number, mature = false, keep?: (tree: TreeInstance) => boolean): number {
   const ts = treesOf(world);
   const trees = ts.map.trees;
   let n = 0;
@@ -477,7 +505,8 @@ export function standingNear(world: World, x: number, z: number, r: number): num
       const k = bx + bz * ts.cols;
       for (let j = ts.start[k]!; j < ts.start[k + 1]!; j++) {
         const i = ts.items[j]!;
-        if (ts.stage[i] === TREE_STANDING && Math.hypot(trees[i]!.x - x, trees[i]!.z - z) <= r) n++;
+        const t = trees[i]!;
+        if ((!mature || ts.stage[i] === TREE_STANDING) && Math.hypot(t.x - x, t.z - z) <= r && (!keep || keep(t))) n++;
       }
     }
   }

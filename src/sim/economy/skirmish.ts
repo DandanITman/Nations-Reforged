@@ -66,6 +66,6 @@ export function setupSkirmishPlayer(world: World, player: number): void {
   const p = localToWorld(door, rot, 0, 9);
   if (nearestFor(world, player, p.x, p.z, 20, spot)) spawnFor(world, player, civilTypeId(nation, 'scout'), spot.x, spot.z, rot);
   let pop = 0;
-  for (const sq of world.squads) if (sq.owner === player && !sq.destroyed) pop += sq.type.pop;
+  for (const sq of world.squads) if (sq.owner === player && !sq.destroyed) pop += sq.levyPop ?? sq.type.pop;
   world.player(player).pop = pop;
 }

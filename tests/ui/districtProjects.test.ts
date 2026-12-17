@@ -50,6 +50,46 @@ function panel(nation: NationId, type: BuildingTypeId) {
 }
 
 describe('building projects', () => {
+  it('reserves a paused extension once and replaces its price with a disabled Extended state', () => {
+    const p = panel('haudenosaunee', 'house');
+    p.ps.resources.timber = 100;
+    p.refresh();
+    p.button().dispatch('click');
+    p.production.update(p.sent);
+    p.refresh();
+    p.button().dispatch('click');
+    expect(p.sent).toHaveLength(1);
+    expect(p.production.queues.player(0).resources.timber).toBe(45);
+    expect(p.b.project).toBeUndefined();
+    expect(p.tile().textContent).toContain('Queued');
+    p.production.clear();
+    p.b.project = {id:'extension', progress:7, time:20};
+    p.refresh();
+    expect(p.tile().textContent).toContain('13 s left');
+    delete p.b.project;
+    p.b.practice = 'extension';
+    p.refresh();
+    expect(p.tile().find('rw-project-status')[0]!.textContent).toBe('Extended');
+    expect(p.tile().find('rw-cost')[0]!.hidden).toBe(true);
+    expect(p.button().classList.contains('active')).toBe(false);
+    expect(p.button().classList.contains('off')).toBe(true);
+    expect(p.tile().classList.contains('rw-project-done')).toBe(true);
+  });
+
+  it('starts a map pick from the Town Hall or Lodge without immediately paying', () => {
+    for (const type of ['woodcutter', 'town_hall'] as const) {
+      const p = panel('haudenosaunee', type);
+      p.ps.resources.food = 60;
+      p.refresh();
+      const button = p.root.find('rw-project-action').at(-1)!;
+      button.dispatch('click');
+      expect(p.selection.ui.tool).toEqual({kind:'plantForest', building:p.b.id});
+      expect(p.sent).toHaveLength(0);
+      button.dispatch('click');
+      expect(p.selection.ui.tool).toBeNull();
+    }
+  });
+
   it('supplies a distinct painted icon for every district action and both Byzantine levels', () => {
     const projects = Object.values(PROJECTS).flatMap(nation => Object.values(nation).flat());
     const tiers = Object.keys(CITY_TIERS).flatMap(id => [id + '_1', id + '_2']);

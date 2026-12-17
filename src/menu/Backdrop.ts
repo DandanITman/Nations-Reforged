@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { MAP_SIDE } from '../data/maps';
 import { PLAYER_COLORS, type PlayerInfo } from '../data/players';
 import { disposeScene } from '../game/dispose';
+import { FramePacing } from '../game/framePacing';
 import { applyQuality } from '../game/graphics';
 import { ListenerScope } from '../game/listeners';
 import { BuildingRenderer } from '../render/buildings/BuildingRenderer';
@@ -148,10 +149,13 @@ export class Backdrop {
     if (this.running || this.disposed) return;
     this.running = true;
     this.last = performance.now();
+    const pacing = new FramePacing();
     const frame = (now: number): void => {
       if (!this.running) return;
-      this.frame(Math.min(0.1, Math.max(0, (now - this.last) / 1000)));
-      this.last = now;
+      if (!document.hidden && pacing.due(now, 30)) {
+        this.frame(Math.min(0.1, Math.max(0, (now - this.last) / 1000)));
+        this.last = now;
+      }
       if (this.running) this.raf = requestAnimationFrame(frame);
     };
     this.raf = requestAnimationFrame(frame);

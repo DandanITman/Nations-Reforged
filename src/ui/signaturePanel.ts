@@ -4,12 +4,13 @@
 // runs), and the passive in a line below. The click issues signaturePower; the action set greys it with the
 // sim's own reason (powerProblem). Plain DOM, patched by the building panel at about 10 Hz.
 
-import { SIGNATURES, signatureOfType, type SignatureDef } from '../data/signatures';
+import { COUNCIL, SIGNATURES, signatureOfType, type SignatureDef } from '../data/signatures';
 import { costText } from './econText';
-import { el } from './dom';
+import { el, setText } from './dom';
 import { iconOr } from './iconFiles';
 import { panelButton, svgSpan, type Action, type ActionSet } from './panelKit';
 import { powerCooldown, powerProblem, powerUntil } from '../sim/signature';
+import { wardenProblem } from '../sim/signature/council';
 import type { Building, Command } from '../sim/types';
 import type { World } from '../sim/World';
 
@@ -90,7 +91,10 @@ export function buildSignatureSection(
   words.append(name, state);
   row.append(btn, words);
   const passive = el('div', 'rw-sigpassive', def.passive);
-  box.append(row, passive);
+  const wardens = b.council ? el('div', 'rw-signame rw-wardens') : null;
+  box.append(row);
+  if (wardens) box.append(wardens);
+  box.append(passive);
   const id = b.id;
   const action = actions.add(
     btn,
@@ -101,6 +105,13 @@ export function buildSignatureSection(
   let shownShare = -1;
   let shownState = '';
   const patch = (): void => {
+    const current = wardens && world.getBuilding(id);
+    if (wardens && current?.council) {
+      const { wardens: squads, due } = current.council;
+      const left = due === undefined ? COUNCIL.interval : Math.ceil(due - world.time);
+      const status = squads.length >= COUNCIL.limit ? 'Full' : left > 0 ? `${left} s` : wardenProblem(world, current) || 'Ready';
+      setText(wardens, `Forest Wardens ${squads.length}/${COUNCIL.limit} · ${status}`);
+    }
     const share = Math.round(sweepShare(world, player, def) * 100) / 100;
     if (share !== shownShare) {
       shownShare = share;

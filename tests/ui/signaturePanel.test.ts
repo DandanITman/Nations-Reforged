@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { SIGNATURES } from '../../src/data/signatures';
 import { Selection } from '../../src/input/Selection';
+import { World } from '../../src/sim/World';
+import { FORT_PLAYERS, flat } from '../sim/fortsHelpers';
 import type { Command } from '../../src/sim/types';
 import { building, city, ev, world } from './armyFixtures';
 import { asHtml, FakeEl, installFakeDom } from './fakeDom';
@@ -29,6 +31,20 @@ function panel(w: ReturnType<typeof world>, id: number, sent: Command[]): FakeEl
 }
 
 describe('signature power section', () => {
+  it('shows the Grand Council guard count, its countdown and a missing forest', () => {
+    const w = new World(flat(), { seed: 5, players: [{ ...FORT_PLAYERS[0]!, nation: 'haudenosaunee' }] });
+    const c = city(w, 0, 'Onondaga', 100, 100, true);
+    const council = building(w, 'castra', 0, c.id, 100, 130);
+    const read = () => panel(w, council.id, []).find('rw-wardens')[0]!.textContent;
+    council.council!.due = 90;
+    w.time = 12;
+    expect(read()).toBe('Forest Wardens 0/2 · 78 s');
+    w.time = 90;
+    expect(read()).toContain('Need 4 mature trees within 25 m');
+    council.council!.wardens.push(2, 3);
+    expect(read()).toBe('Forest Wardens 2/2 · Full');
+  });
+
   it('shows the power, sends signaturePower on a click, and sweeps while it comes back', () => {
     const w = world();
     const c = city(w, 0, 'Edo', 100, 100, true);

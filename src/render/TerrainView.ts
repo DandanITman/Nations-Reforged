@@ -120,6 +120,13 @@ export class TerrainView {
   /** Animate water and vegetation, and follow ground changes. `time` is render seconds. */
   update(time: number, dt: number): void {
     this.water.update(time);
+    // A planting changes only tree instances, including on maps without a dam.
+    // Attach first so saplings are drawn at their actual size on the first frame.
+    if (this.trees.crown.length !== this.map.trees.length) {
+      this.visibleTrees.clear();
+      this.buildForest();
+      this.navOverlay?.refresh();
+    }
     if (dt > 0) this.forest?.update(dt);
     this.cover.update(time, dt);
     const watch = this.watch ?? this.watchFlood();
@@ -246,12 +253,15 @@ export class TerrainView {
     this.buildProps(resetTrees);
   }
 
+  private buildForest(): void {
+    this.trees = buildTrees(this.map, this.treeMat, this.treeShadowMat);
+    this.forest?.attach(this.trees);
+    for (const mesh of this.trees.meshes) this.add(this.visibleTrees.add(mesh));
+    if (!this.terrainMesh.receiveShadow) this.visibleTrees.receiveShadows(false);
+  }
+
   private buildProps(resetTrees = true): void {
-    if (resetTrees) {
-      this.trees = buildTrees(this.map, this.treeMat, this.treeShadowMat);
-      this.forest?.attach(this.trees);
-      for (const mesh of this.trees.meshes) this.add(this.visibleTrees.add(mesh));
-    }
+    if (resetTrees) this.buildForest();
     this.rocks = buildRocks(this.map, this.propMat);
     for (const mesh of this.rocks) this.add(mesh);
     if (!this.terrainMesh.receiveShadow) this.setPropShadows(false);

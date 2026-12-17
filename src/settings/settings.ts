@@ -16,6 +16,8 @@ export interface Settings {
   cameraSpeed: number;
   /** 'low' | 'medium' | 'high': shadow size, unit LOD distances, pixel ratio cap. */
   quality: 'low' | 'medium' | 'high';
+  /** Maximum frames drawn per second. Zero follows the display refresh rate. */
+  frameLimit: 30 | 60 | 0;
   showFps: boolean;
 }
 
@@ -37,6 +39,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   edgePan: true,
   cameraSpeed: 1,
   quality: 'high' as Quality,
+  frameLimit: 60,
   showFps: false,
 });
 
@@ -79,6 +82,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     edgePan: bool(o.edgePan, d.edgePan),
     cameraSpeed: Math.max(CAMERA_SPEED_MIN, Math.min(CAMERA_SPEED_MAX, speed)),
     quality: QUALITIES.includes(o.quality as Quality) ? (o.quality as Quality) : d.quality,
+    frameLimit: o.frameLimit === 30 || o.frameLimit === 0 ? o.frameLimit : d.frameLimit,
     showFps: bool(o.showFps, d.showFps),
   };
 }

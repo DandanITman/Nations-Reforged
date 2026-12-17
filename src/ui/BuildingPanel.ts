@@ -1,5 +1,6 @@
 import { districtName } from '../data/districts';
 import { districtProjects, districtTile } from './districtProjects';
+import { finalLevy } from './finalLevy';
 import { functionMark } from './functionMark';
 // Building panel (docs/TECH.md sections 22.5 and 23.4): what the selected building does. Train buttons (cost,
 // time, hotkey; right click toggles repeat; extra units such as rams after the line units), the queue with
@@ -31,7 +32,8 @@ import { buildingTrainMul } from '../sim/signature/state';
 import { trainTime, unitCost } from '../sim/economy/training';
 import { ageDef } from '../data/ages';
 import { TOWN_BELL } from '../data/alerts';
-import { BUILDINGS, type BuildingDef } from '../data/buildings';
+import { BUILDINGS, HOUSE_POP, type BuildingDef } from '../data/buildings';
+import { EXTENSION_POP } from '../data/districts';
 import { CAPTURE, DITCH, STRUCTURE_FIRE } from '../data/forts';
 import { TRADE_GOODS, type TradeGood } from '../data/market';
 import type { NationId } from '../data/nations';
@@ -492,6 +494,7 @@ export class BuildingPanel {
   private readonly border: BorderRow[] = [];
   private readonly market: MarketRow[] = [];
   private patchDistrict: (() => void) | null = null;
+  private patchLevy: (() => void) | null = null;
   private patchTradeDirectory: (() => void) | null = null;
   private patchCamp: (() => void) | null = null;
   private borderAt = -Infinity;
@@ -642,6 +645,7 @@ export class BuildingPanel {
     const def = BUILDINGS[b.type];
     let key = `${b.id}|${b.state}|${b.owner}|${ps.age}|${ps.techs.length}|${b.research ? b.research.id : '-'}`;
     if (b.floor) key += '|floor' + b.floor;
+    if (b.practice === 'extension') key += '|extended';
     if (b.floorProgress !== undefined) key += '|upgrading';
     if (b.type === 'university' && this.nation() === 'chinese') {
       const post = world.getCity(b.city)?.prefect;
@@ -714,6 +718,7 @@ export class BuildingPanel {
     this.market.length = 0;
     this.patchTradeDirectory = null;
     this.patchDistrict = null;
+    this.patchLevy = null;
     this.patchCamp = null;
     this.borderAt = -Infinity;
     this.shownProgress = -1;
@@ -762,6 +767,7 @@ export class BuildingPanel {
         if (age) this.lateKey(age);
         // Play-test round 10b: England's and Rome's own Town Hall techs (their queue is the age-up's strip).
         this.buildNationRow(b, ps, nation, (id) => queuedAt(b, id));
+        if (nation === 'mexica') this.patchLevy = finalLevy(this.body, this.deps, b);
       }
       if (b.type === 'gate' || b.type === 'tower') this.buildHostTraps(b);
       if (def.kind === 'fort') this.buildBorderWalls(b);
@@ -883,7 +889,8 @@ export class BuildingPanel {
     }
     const hint = b.fort?.greatWall !== undefined && b.type === 'wall'
       ? 'Right-click to post melee or ranged infantry. Right-click another section to march at 2× speed.'
-      : b.type === 'wonder' ? wonderHint(b.variant) : STRUCTURE_HINT[b.type];
+      : b.type === 'wonder' ? wonderHint(b.variant)
+      : b.practice === 'extension' ? `Population cap +${HOUSE_POP + EXTENSION_POP} while it stands.` : STRUCTURE_HINT[b.type];
     if (hint !== undefined) this.info.append(el('div', 'rw-binfo-hint', hint));
   }
 
@@ -1880,6 +1887,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     if (this.market.length > 0) this.patchMarket();
     this.patchTradeDirectory?.();
     this.patchDistrict?.();
+    this.patchLevy?.();
     this.patchCamp?.();
     for (const row of this.hostTraps) {
       setText(row.state, trapStateText(row.trap));

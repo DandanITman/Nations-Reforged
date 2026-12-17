@@ -138,6 +138,71 @@ describe('BuildingRenderer', () => {
     expect(r.drawnModels).toBe(2);
   });
 
+  it('sows the Three Sisters in three adjoining sectors, including the crop growing during work', () => {
+    const world = new World(flatMap(SIZE), { seed: 3, players: [{ ...PLAYERS[0]!, nation: 'haudenosaunee' }] });
+    const r = new BuildingRenderer(new THREE.Scene(), world);
+    const cam = overview();
+    const farm = addBuilding(world, 'farm', 0, 300, 300);
+    const planted = () => {
+      r.sync(0, .1, cam, 0);
+      // Count the individual corn tassels, above the squash and the broad leaves.
+      const p = r.displayedModel(farm.id)!.geometry.getAttribute('position');
+      const tips: THREE.Vector2[] = [];
+      for (let i = 0; i < p.count; ++i) if (p.getY(i) > 2.05) {
+        const point = new THREE.Vector2(p.getX(i), p.getZ(i));
+        if (!tips.some(t => t.distanceTo(point) < .3)) tips.push(point);
+      }
+      const counts = [0, 0, 0];
+      for (const t of tips) if (t.length() > .3) counts[Math.floor(t.angle() * 3 / (2 * Math.PI))]++;
+      return counts;
+    };
+    expect(planted()).toEqual([12, 0, 0]);
+    for (let i = 1; i <= 2; i++) {
+      farm.project = { id: 'sow', progress: 7.5, time: 15 };
+      const half = planted();
+      expect(half[i]).toBeGreaterThan(0);
+      expect(half[i]).toBeLessThan(12);
+      farm.project = undefined;
+      farm.gardenSections = i + 1;
+      expect(planted()).toEqual(i === 1 ? [12, 12, 0] : [12, 12, 12]);
+    }
+    r.dispose();
+  });
+
+  it('keeps lodge upgrades distinct through construction, specialization and changes of era', () => {
+    const world = new World(flatMap(SIZE), { seed: 3, players: [{ ...PLAYERS[0]!, nation: 'haudenosaunee' }] });
+    const r = new BuildingRenderer(new THREE.Scene(), world);
+    const cam = overview();
+    const house = addBuilding(world, 'house', 0, 300, 300);
+    const temple = addBuilding(world, 'temple', 0, 316, 300);
+    const lodge = addBuilding(world, 'woodcutter', 0, 330, 300);
+    const model = (b: Building) => {
+      r.sync(0, .1, cam, 0);
+      return r.displayedModel(b.id)!;
+    };
+    for (const [b, id] of [[house, 'extension'], [temple, 'herbs']] as const) {
+      const base = model(b);
+      b.project = { id, progress: 10, time: 20 };
+      const working = model(b);
+      b.project = undefined;
+      b.practice = id;
+      const done = model(b);
+      expect(working.triangles).toBeGreaterThan(base.triangles);
+      expect(done.triangles).toBeGreaterThan(working.triangles);
+      if (b === house) expect(done.bodies[2] - done.bodies[0]).toBeGreaterThan(base.bodies[2] - base.bodies[0]);
+      b.era++;
+      expect(model(b).variant).toBe(done.variant);
+    }
+    const logging = model(lodge);
+    lodge.practice = 'maple';
+    const maple = model(lodge);
+    lodge.practice = 'basket';
+    expect(new Set([logging.key, maple.key, model(lodge).key]).size).toBe(3);
+    lodge.practice = undefined;
+    expect(model(lodge)).toBe(logging);
+    r.dispose();
+  });
+
   it.each([...NATION_IDS, ...EXPANSION_IDS])('%s keeps its farm and regional models visible from preview to completion', (nation) => {
     const world = new World(flatMap(SIZE), { seed: 3, players: [{ ...PLAYERS[0]!, nation }] });
     const scene = new THREE.Scene();

@@ -18,6 +18,8 @@ import { Replay, REPLAY_BUDGET_MS } from '../src/save/replay';
 import { MemorySaveStore } from '../src/save/store';
 import { countIssued } from '../src/save/tap';
 import { checkPlacement } from '../src/sim/cities';
+import { PLANT_FOREST } from '../src/data/districts';
+import { TREE_SAPLING, TREE_STANDING, treesOf } from '../src/sim/economy/trees';
 import type { Command } from '../src/sim/types';
 import { SIM_DT, World } from '../src/sim/World';
 import { flatMap, PLAYERS } from './sim/helpers';
@@ -130,6 +132,30 @@ function load(save: SaveGame, budgetMs = REPLAY_BUDGET_MS): { world: World; repl
 }
 
 describe('save and load', () => {
+  it('replays targeted forest planting from a save while the grove is growing', () => {
+    const options: GameOptions = { ...OPTIONS, players: [{ ...LOBBY[0]!, nation: 'haudenosaunee' }, LOBBY[1]!] };
+    const world = createMatch(options).world;
+    const hall = world.getBuilding(townHall(world, 0))!;
+    const first = world.map.trees.length;
+    const target = { x: hall.x + 30, z: hall.z };
+    world.issue({ kind: 'districtProject', player: 0, building: hall.id, project: PLANT_FOREST.id, target });
+    while (world.tick < 100) world.step();
+    expect(world.map.trees.length - first).toBeGreaterThanOrEqual(8);
+    expect(treesOf(world).stage[first]).toBe(TREE_SAPLING);
+    const save = makeSave({ world, options, humanPlayer: 0 }, 'Growing forest');
+    const { world: loaded, replay } = load(JSON.parse(JSON.stringify(save)));
+    expect(replay.mismatches).toBe(0);
+    expect(worldHash(loaded)).toEqual(worldHash(world));
+    expect(loaded.map.trees.slice(first)).toEqual(world.map.trees.slice(first));
+    while (world.tick < 750) {
+      world.step();
+      loaded.step();
+    }
+    expect(treesOf(loaded).stage[first]).toBe(TREE_STANDING);
+    expect(loaded.getBuilding(hall.id)?.plantReadyAt).toBeUndefined();
+    expect(worldHash(loaded)).toEqual(worldHash(world));
+  });
+
   it('retains the opening balance of a pre-market save through a second save', async () => {
     setSaveStore(new MemorySaveStore());
     try {

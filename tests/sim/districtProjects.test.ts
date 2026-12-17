@@ -10,7 +10,9 @@ import { refreshPlayer, scaleCost } from '../../src/sim/economy/players';
 import { civilTypeId } from '../../src/sim/economy/skirmish';
 import { civOf, econOf, RES_INDEX } from '../../src/sim/economy/state';
 import { trainTime, unitCost } from '../../src/sim/economy/training';
-import { fellTree, treesOf } from '../../src/sim/economy/trees';
+import { fellTree, standingNear, stepTrees, treesOf, TREE_SAPLING } from '../../src/sim/economy/trees';
+import { checkPlacement } from '../../src/sim/cities';
+import { forestPlan, FOREST_GROWTH } from '../../src/sim/nations/woodland';
 import { assignJob, doWork, stepSquads } from '../../src/sim/economy/work';
 import { applyProject, harvest, program, projectsFor, stepProjects } from '../../src/sim/nations/projects';
 import type { Building } from '../../src/sim/types';
@@ -155,8 +157,8 @@ describe('District projects', () => {
     expect(ps.resources.wealth).toBeCloseTo(942);
   });
 
-  it('lets woodland workers gather food or wealth without depleting timber and restore nearby trees', () => {
-    const { w, city, act, tick, st } = setup('haudenosaunee');
+  it('keeps one fifth of normal logging while tapping maples or weaving baskets', () => {
+    const { w, city, act, st } = setup('haudenosaunee');
     const lodge = addBuilding(w, 'woodcutter', 0, city.id, 120, 90);
     for (const x of [129, 135, 185]) w.map.trees.push({ x, z: 90, rot: 0, kind: 1, scale: 1 });
     const trees = treesOf(w);
@@ -170,21 +172,88 @@ describe('District projects', () => {
     expect(civOf(st, worker).tree).toBe(0);
     work();
     expect(pending[RES_INDEX.food]).toBeGreaterThan(0);
+    const specialist = pending[RES_INDEX.timber];
+    expect(specialist).toBeGreaterThan(0);
     act(lodge, 'basket');
     work();
     expect(pending[RES_INDEX.wealth]).toBeGreaterThan(0);
-    expect(pending[RES_INDEX.timber]).toBe(0);
-    expect(trees.wood).toEqual(wood);
+    expect(pending[RES_INDEX.timber]).toBeCloseTo(2 * specialist);
+    expect(trees.wood[0]).toBeCloseTo(wood[0]! - 2 * specialist);
     act(lodge, 'logging');
     work();
-    expect(pending[RES_INDEX.timber]).toBeGreaterThan(0);
-    fellTree(w, trees, 1);
-    fellTree(w, trees, 2);
-    const near = trees.due[1]!, far = trees.due[2]!;
-    act(lodge, 'regrow');
+    expect(pending[RES_INDEX.timber]).toBeCloseTo(7 * specialist);
+  });
+
+  it('plants new harvestable forests from bare ground, without replacing a lodge specialty or charging rejected orders', () => {
+    const { w, ps, hall, city, act, tick } = setup('haudenosaunee');
+    const at = {x: 101, z: 135};
+    const plant = (b: Building, target: typeof at) => applyProject(w, {
+      kind: 'districtProject', player: 0, building: b.id, project: 'regrow', target,
+    });
+    const check = () => checkPlacement(w, 0, 'woodcutter', at.x, at.z, 0);
+    expect(check().ok).toBe(false);
+    act(hall, 'regrow');
+    plant(hall, { x: 320, z: 300 });
+    plant(hall, { x: NaN, z: 0 });
+    expect(ps.resources.food).toBe(1000);
+    expect(w.map.trees).toHaveLength(0);
+    const plan = forestPlan(w, 0, at);
+    if (typeof plan === 'string') throw new Error(plan);
+    const worker = w.spawnSquad(0, civilTypeId('haudenosaunee', 'citizen'), plan[0]!, 0);
+    const held = { ...worker.anchor };
+    plant(hall, at);
+    plant(hall, { x: 137, z: 105 });
+    expect(ps.resources.food).toBe(940);
+    expect(w.map.nav.isWalkable(held.x, held.z)).toBe(true);
+    const ts = treesOf(w);
+    expect(ts.n).toBeGreaterThanOrEqual(8);
+    expect(ts.stage.every(s => s === TREE_SAPLING)).toBe(true);
+    expect(w.map.trees.every(t => !w.map.nav.isWalkable(t.x, t.z))).toBe(true);
+    expect(standingNear(w, at.x, at.z, 25)).toBe(0);
+    w.time = FOREST_GROWTH;
+    stepTrees(w);
+    expect(standingNear(w, at.x, at.z, 25)).toBe(ts.n);
+    expect(check()).toMatchObject({ok: true});
+    const lodge = addBuilding(w, 'woodcutter', 0, city.id, at.x, at.z);
+    act(lodge, 'basket');
+    const first = ts.n;
+    plant(lodge, {x: 135, z: 105});
+    expect(ts.n).toBeGreaterThanOrEqual(first + 8);
+    expect(lodge.practice).toBe('basket');
+    const council = addBuilding(w, 'castra', 0, city.id, 122, 90);
+    act(council, 'renew');
+    tick();
+    expect(ps.resources.wealth).toBe(1000);
+    assignJob(w, econOf(w), worker, lodge, 'gather');
     tick(2);
-    expect(trees.due[1]).toBeCloseTo(near - 8);
-    expect(trees.due[2]).toBe(far);
+    expect(ps.resources.wealth).toBe(1001);
+    for (let i = 0; i < first; i++) fellTree(w, ts, i);
+    tick(2);
+    expect(ps.resources.wealth).toBe(1001);
+  });
+
+  it('finishes an extension once, grants the population on completion and cancels work on capture', () => {
+    const { w, ps, city, act } = setup('haudenosaunee');
+    const house = addBuilding(w, 'house', 0, city.id, 120, 120);
+    refreshPlayer(w, 0);
+    const cap = ps.popCap;
+    act(house, 'extension');
+    act(house, 'extension');
+    expect(ps.resources.timber).toBe(945);
+    for (let i = 0; i < 399; i++) w.step();
+    expect(house.project?.progress).toBeCloseTo(19.95);
+    expect(ps.popCap).toBe(cap);
+    w.step();
+    expect(house.project).toBeUndefined();
+    expect(house.practice).toBe('extension');
+    expect(ps.popCap).toBe(cap + 6);
+    act(house, 'extension');
+    expect(house.project).toBeUndefined();
+    const medicine = addBuilding(w, 'temple', 0, city.id, 120, 90);
+    act(medicine, 'herbs');
+    expect(medicine.project?.id).toBe('herbs');
+    transferBuilding(w, medicine, 1);
+    expect(medicine.project).toBeUndefined();
   });
 
   it('checks the owner, building type, construction state and price before taking resources', () => {

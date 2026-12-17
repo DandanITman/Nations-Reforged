@@ -30,14 +30,17 @@ describe('fort firing openings', () => {
     }
   });
 
-  it('uses clear openings on the near side of a rotated castle, with the release effect following the arrow', () => {
+  it.each([
+    ['border_fort', nations],
+    ['castra', ['haudenosaunee']],
+  ] as const)('uses clear openings on the near side of a rotated %s, with the release effect following the arrow', (type, owners) => {
     const world = flatWorld(33);
-    const b = addBuilding(world, 'border_fort', 0, -1, 100, 100);
+    const b = addBuilding(world, type, 0, -1, 100, 100);
     b.rot = Math.PI / 3;
     const cs = combatStateOf(world);
     const material = new MeshBasicMaterial({ side: DoubleSide });
-    for (const nation of nations) {
-      const model = buildModel('border_fort', nation, 2);
+    for (const nation of owners) {
+      const model = buildModel(type, nation, 2);
       const mesh = new Mesh(model.geometry, material);
       mesh.rotation.y = b.rot;
       mesh.position.set(b.x, 3, b.z);

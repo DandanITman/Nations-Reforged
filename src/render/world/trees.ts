@@ -779,7 +779,7 @@ export function buildTrees(map: MapData, material: THREE.Material, shadow: THREE
   const counts = [new Array<number>(PINES.length).fill(0), new Array<number>(BROADS.length).fill(0), new Array<number>(DEADS.length).fill(0)];
   for (let i = 0; i < trees.length; i++) {
     let ty = trees[i]!.kind === 0 && rnd(i, 8, seed) < biome.keepPines ? CONIFER : BROAD;
-    if (ty === BROAD && rnd(i, 9, seed) < biome.dead) ty = DEAD;
+    if (ty === BROAD && trees[i]!.planter === undefined && rnd(i, 9, seed) < biome.dead) ty = DEAD;
     const v = ty === CONIFER ? pickOdds(PINE_ODDS, rnd(i, 0, seed)) : ty === BROAD ? pickOdds(BROAD_ODDS, rnd(i, 0, seed)) : Math.floor(rnd(i, 0, seed) * DEADS.length);
     type[i] = ty;
     variant[i] = v;

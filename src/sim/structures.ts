@@ -47,8 +47,8 @@ export const isPiece = (b: Building): boolean => BUILDINGS[b.type].kind === 'pie
  */
 export const isStructure = (b: Building): boolean => {
   const kind = BUILDINGS[b.type].kind;
-  // Play-test round 10b: England's Royal Keep is a shooting structure too (data/signatures.ts).
-  return (kind !== 'normal' && kind !== 'earthwork') || b.type === 'town_hall' || b.type === 'royal_keep';
+  // Shooting signatures can be targeted by siege engines, including the Grand Council.
+  return (kind !== 'normal' && kind !== 'earthwork') || b.type === 'town_hall' || b.type === 'royal_keep' || !!b.council;
 };
 
 /**
@@ -151,6 +151,8 @@ export function razeBuilding(world: World, b: Building, quiet = false, cause?: S
   b.research = null;
   b.researchQueue.length = 0;
   delete b.floorProgress;
+  delete b.project;
+  if (b.council) delete b.council.due;
   b.concealed = false;
   setFootprint(world, b, false);
   setGate(world, b, false);

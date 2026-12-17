@@ -225,6 +225,8 @@ export interface Squad {
   // ---- Economy (milestone 3) ----
   /** What a civil unit is working at, or null (idle, or a military squad). */
   job: Job | null;
+  /** A Mexica levy keeps its two farmers' population slots, including after research. */
+  levyPop?: number;
   /** Sim time of the player's last direct move order; the Economy Governor leaves the unit alone for a while after. */
   manualAt: number;
   /** A packed settlement travels under its own orders until it lands. */
@@ -251,6 +253,8 @@ export type GovernorFocus = 'boom' | 'military' | 'balanced' | 'custom' | 'off';
 /** Per-player economy state (GDD 6). */
 export interface PlayerState {
   prestige?: number;
+  /** The Mexica final levy is spent for the whole empire, even if its hall falls. */
+  levyUsed?: boolean;
   id: number;
   resources: Record<Resource, number>;
   /** Gathered per minute over the last minute (UI). */
@@ -574,6 +578,9 @@ export type BuildingState = 'site' | 'done' | 'razed';
 
 export interface Building {
   gardenSections?: number;
+  /** A paid local expansion. Existing workers and bonuses stay in service until it finishes. */
+  project?: { id: string; progress: number; time: number };
+  plantReadyAt?: number;
   practice?: string;
   practiceUntil?: number;
   reserve?: number;
@@ -581,6 +588,8 @@ export interface Building {
   floor?: 1 | 2;
   /** Elapsed seconds on a paid Byzantine upgrade. The current floor stays in service. */
   floorProgress?: number;
+  /** Haudenosaunee Grand Council. Living free squads and when the next one is due. */
+  council?: { wardens: number[]; due?: number };
   /** Kievan Rus stable upgraded independently at the frontier. */
   sich?: boolean;
   /** A municipally staffed project. The mark is cleared on completion. */
@@ -958,7 +967,8 @@ export type Command =
   | { kind: 'manWall'; squadIds: number[]; building: number }
   // ---- Play-test round 10b: signature buildings ----
   /** Cast the power of an own signature building (sim/signature, data/signatures.ts). */
-  | { kind: 'districtProject'; player: number; building: number; project: string }
+  | { kind: 'districtProject'; player: number; building: number; project: string; target?: Vec2 }
+  | { kind: 'mexicaLevy'; player: number; building: number; eligible: number }
   | { kind: 'signaturePower'; player: number; building: number }
   // ---- Play-test round 10b: squad abilities ----
   /** Use a squad ability (data/abilities.ts, sim/abilities): cast it, switch a toggle on or off, or set its auto-cast. */
