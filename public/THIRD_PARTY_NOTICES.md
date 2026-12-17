@@ -8,6 +8,10 @@ The following third-party material retains its own licenses. The project MIT lic
 
 The game uses Three.js 0.186.1, licensed under MIT. Its full copyright and permission notice is included in [licenses/three-LICENSE.txt](licenses/three-LICENSE.txt).
 
+## Discord
+
+The [white Discord symbol](https://discord.com/branding) is a trademark of Discord Inc. The main menu uses the original, unmodified symbol to link to the game's community.
+
 ## Recorded sound effects
 
 The included recordings are CC0 or CC BY 4.0. Author credits, source links and changes are in [sfx/CREDITS.txt](sfx/CREDITS.txt); the detailed source record is [sound-sources.md](sound-sources.md).

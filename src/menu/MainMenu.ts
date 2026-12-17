@@ -68,11 +68,17 @@ export class MainMenu {
     );
     this.note = el('div', 'rw-menu-note');
     this.note.hidden = true;
+    const footer = el('footer', 'rw-menu-links');
+    const discord = el('a', 'rw-menu-discord', 'Join Our Discord');
+    discord.href = 'https://discord.gg/xBcv72CBAM';
+    discord.target = '_blank';
+    discord.rel = 'noopener noreferrer';
     const credits = el('a', 'rw-menu-foot', 'Credits and licenses');
     credits.href = `${import.meta.env.BASE_URL}credits.html`;
     credits.target = '_blank';
     credits.rel = 'noopener';
-    this.home.append(this.logo(), list, this.note, credits);
+    footer.append(discord, credits);
+    this.home.append(this.logo(), list, this.note, footer);
 
     this.title = el('div', 'rw-menu-title');
     this.title.append(this.logo(), el('div', 'rw-menu-prompt', 'Click or press any key'));
