@@ -1,6 +1,6 @@
 # Empires Beyond the Horizon art notes
 
-The reference atlas uses existing unit art from this project. Each civilization has one base sheet and one supplementary sheet. The game uses individually trimmed 128 × 128 WebP cutouts, with the original transparent background. The illustrated faction selector uses separate crops of the faction promotional art. The role badges are small vector overlays rendered by the UI.
+The reference atlas uses existing unit art from this project. Each civilization has one base sheet and one supplementary sheet. The game uses individually trimmed 128 × 128 WebP cutouts, with the original transparent background. The faction picker uses the same transparent national crests as the results screen. Japan, Egypt, England and Rome retain their original artwork. The nine expansion crests use gold outlines, the national colors and a distinct symbol for each faction. Their source PNGs are in `art/icons-png/nations/` and the game loads `src/assets/icons/nations/`. The role badges are small vector overlays rendered by the UI.
 
 ## Generation prompts
 
