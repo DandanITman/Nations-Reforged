@@ -36,7 +36,7 @@ function props(m: Mesher, fn: () => void): void {
   m.layer = l;
 }
 
-export function forge(m: Mesher, s: Style, w: number, d: number): void {
+export function forge(m: Mesher, s: Style, w: number, d: number, workshop = fabricaHall): void {
   const hw = w / 2;
   const hd = d / 2;
   const sp = FORGE_SPOTS[s.nation];
@@ -46,7 +46,10 @@ export function forge(m: Mesher, s: Style, w: number, d: number): void {
   if (s.nation === 'japan') kajiba(m, s, sp);
   else if (s.nation === 'egypt') armoury(m, s, sp, hw, hd);
   else if (s.nation === 'england') smithy(m, s, sp);
-  else fabrica(m, s, sp);
+  else {
+    workshop(m, s);
+    fabricaYard(m, s, sp);
+  }
   props(m, () => {
     anvil(m, s, sp);
     trough(m, s, sp.quench[0], sp.quench[2], 1.3, 0);
@@ -360,7 +363,7 @@ function waterWheel(m: Mesher, s: Style): void {
 // Rome: Fabrica.
 // ---------------------------------------------------------------------------------------------
 
-function fabrica(m: Mesher, s: Style, sp: ForgeSpots): void {
+function fabricaHall(m: Mesher, s: Style): void {
   const cx = -1.2;
   const cz = -2.5;
   const bw = 5.6;
@@ -376,11 +379,14 @@ function fabrica(m: Mesher, s: Style, sp: ForgeSpots): void {
     for (let k = 1; k <= 3; k++) band(m, cx, cz, bw, bd, y0 + k * 0.68, y0 + k * 0.68 + 0.14, 0.02);
     domeOnDrum(m, s, cx - 0.6, cz, 0.95, wallTopOf(s, h) + 0.18, 0.4, s.roof, 10);
   }
+}
+
+function fabricaYard(m: Mesher, s: Style, sp: ForgeSpots): void {
   // A short colonnade before the workshop, under a tiled lean-to.
   const zc = -0.75;
   const ch = 2.4;
   colonnade(m, s, -3.9, 1.3, zc, PAD_Y, ch, 4, 0.13, s.stone);
-  const zw = cz + bd / 2;
+  const zw = -1.4;
   m.set(s.roof).slab([-4.15, PAD_Y + ch + 0.35, zc + 0.3], [1.55, PAD_Y + ch + 0.35, zc + 0.3], [1.55, PAD_Y + ch + 0.75, zw], [-4.15, PAD_Y + ch + 0.75, zw], 0.1, [0, 1, 1]);
   m.set(s.roofEdge).box(-4.15, PAD_Y + ch + 0.22, zc + 0.24, 1.55, PAD_Y + ch + 0.36, zc + 0.36);
   props(m, () => {

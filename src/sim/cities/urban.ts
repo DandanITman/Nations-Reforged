@@ -118,4 +118,5 @@ export function tierEffect(type: BuildingTypeId): string {
 export const tierCost = (b: Building): Cost => b.floor
   ? { stone: 160, timber: 80, wealth: 100 }
   : { stone: 70, timber: 50, wealth: 40 };
+export const tierDuration = (b: Building): number => b.floor ? 60 : 30;
 export const CHARTER_COST: Cost = { stone: 80, wealth: 100 };

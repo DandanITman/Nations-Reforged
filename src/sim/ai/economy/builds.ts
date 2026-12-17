@@ -2,8 +2,8 @@
 // wanted first (the opening: farms, a woodcutter camp, the Library, mines on the start deposits, a
 // Barracks once the Classical age is on its way, then a Stable and Siege Works; growth: more farms as
 // levels open slots, markets with 2 cities, a University from the Medieval age, temples, new cities,
-// wonders by personality; rare resources, TECH 31: a Market for merchants right after the first
-// woodcutter camp and mine while free rare sites wait, and border forts that take explored sites just
+// wonders by personality; a Market for the first age-up or rare merchants right after the first
+// woodcutter camp and mine, and border forts that take explored sites just
 // outside its land), and places at most one of them. A want it cannot pay for holds its price
 // back (savings) when the shortfall comes in soon, so lesser spending waits for it. It also tops up the
 // builders of a new Town Hall (outside its land the governor sends nobody), keeps crews on its wall
@@ -14,7 +14,7 @@
 // pushes the border, so more sites come within founding reach), and when no site is in reach it puts a
 // border fort toward the best one just past it (StepReach).
 
-import { BUILDINGS, FARMS_PER_LEVEL, POP_MAX, type BuildingTypeId } from '../../../data/buildings';
+import { BUILDINGS, FARMS_PER_LEVEL, type BuildingTypeId } from '../../../data/buildings';
 import type { Cost } from '../../../data/resources';
 import { SIGNATURES } from '../../../data/signatures';
 import { getWonder, WONDERS } from '../../../data/wonders';
@@ -231,7 +231,7 @@ export class BuildPlanner {
     this.markMines(ctx);
     // Houses: one site at a time, in the first city with room, while the population nears its cap.
     const room = ps.popCap - ps.pop;
-    let house = room <= HOUSE_ROOM && ps.popCap < POP_MAX && view.placed[TI.house] === view.done[TI.house];
+    let house = room <= HOUSE_ROOM && view.placed[TI.house] === view.done[TI.house];
     // A new city (TECH 25.4): up to the city limit and the personality's extra cities.
     const cities = view.count + view.hallSites.length;
     const want = Math.min(ps.cityLimit, 1 + ctx.personality.extraCities);
@@ -272,9 +272,8 @@ export class BuildPlanner {
         const reserveQueue = view.simpleRoster && age >= 2 && view.trainers.some(b => b.type === 'barracks' && (b.repeat || b.queue.length));
         if (barracksDone && barracks < 2 && (war || reserveQueue) && ctx.bank.total > 1500) this.add('build', 'barracks', cv, 34, false);
       }
-      if (isCap && wood > 0 && cv.has('market') === 0 && MARKET_TRAINS_MERCHANTS && this.rares.wantTrainer) {
-        // Merchants for the free rare sites in its land: wealth gates ages, cities and caravans, so the
-        // Market comes right after the first woodcutter camp and mine.
+      if (isCap && wood > 0 && cv.has('market') === 0 && (ctx.needsOpeningWealth || (MARKET_TRAINS_MERCHANTS && this.rares.wantTrainer))) {
+        // With no local rare site, sales at the first Market can still fund the Classical age.
         const mined = this.ownMines.stone + this.ownMines.metal > 0;
         const site = this.rares.nearestFree(ctx.world.map, hall.x, hall.z);
         this.add('build', 'market', cv, mined ? MARKET_FOR_RARES : MARKET_FOR_RARES_EARLY, true, null, -1, site);

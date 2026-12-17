@@ -23,7 +23,7 @@ export const START_RESOURCES: Record<Resource, number> = {
   timber: 300,
   stone: 150,
   metal: 100,
-  wealth: 100,
+  wealth: 0,
   knowledge: 0,
   oil: 0,
 };

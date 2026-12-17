@@ -52,6 +52,11 @@ export function noteFor(world: World, e: SimEvent, player: number): NoteSpec | n
       const b = world.getBuilding(e.building);
       // A finished wonder gets its own card from wonderDone (its name and what it gives).
       if (b && b.type === 'wonder') return null;
+      if (b?.floor) {
+        const name = structureName(b, nationOf(world, b.owner));
+        const note = spec('built', `tier:${b.id}`, 'good', `${name} finished`, b.id, b.x, b.z, NOTE_LIFE);
+        return withIcon(note, `districts/${b.type}_${b.floor}`);
+      }
       const name = b ? BUILDINGS[b.type].name : 'Building';
       return spec('built', 'built', 'info', `${name} finished`, e.building, b ? b.x : NaN, b ? b.z : NaN, NOTE_LIFE);
     }

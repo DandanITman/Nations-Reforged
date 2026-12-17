@@ -82,17 +82,18 @@ describe('Add to army and Remove from army buttons', () => {
     expect(selection.ui.tool).toBeNull();
   });
 
-  it('Add takes the selected free squads and priests into the army; with only the army selected it starts a pick', () => {
+  it('adds free troops, priests and wagons together and starts a pick with only the army selected', () => {
     const w = world();
     const own = squads(w, 0, 'jp_yari_ashigaru', 3);
     const priest = w.spawnSquad(0, 'jp_priest', { x: 100, z: 80 }, 0);
+    const supply = w.spawnSquad(0, 'jp_supply', { x: 100, z: 90 }, 0);
     const citizen = w.spawnSquad(0, 'jp_citizen', { x: 110, z: 80 }, 0);
     const a = army(w, 0, own.slice(0, 2));
     const { selection, sent, p } = panel(w);
-    selection.select([own[0]!.id, own[2]!.id, priest.id, citizen.id]);
+    selection.select([own[0]!.id, own[2]!.id, priest.id, supply.id, citizen.id]);
     p.sync();
     expect(selection.ui.runHotkey(SQUAD_BUTTON_KEYS.addToArmy, false)).toBe(true);
-    expect(sent).toEqual([{ kind: 'armyAdd', player: 0, army: a.id, squadIds: [own[2]!.id, priest.id] }]);
+    expect(sent).toEqual([{ kind: 'armyAdd', player: 0, army: a.id, squadIds: [own[2]!.id, priest.id, supply.id] }]);
     selection.select(own.slice(0, 2).map((s) => s.id));
     p.sync();
     selection.ui.runHotkey(SQUAD_BUTTON_KEYS.addToArmy, false);
@@ -117,14 +118,16 @@ describe('Add to army and Remove from army buttons', () => {
   });
 });
 
-describe('Make Army with priests', () => {
-  it('takes priests along with troops but not alone', () => {
+describe('Make Army with support', () => {
+  it('takes priests and wagons along with troops and explains how to add them separately', () => {
     const w = world();
     const own = squads(w, 0, 'jp_yari_ashigaru', 1);
     const priest = w.spawnSquad(0, 'jp_priest', { x: 100, z: 80 }, 0);
-    expect(armyCandidates(w, [own[0]!.id, priest.id], 0)).toEqual([own[0]!.id, priest.id].sort((x, y) => x - y));
-    expect(makeArmyReason(w, [priest.id], 0)).toBe('Select military squads first');
-    expect(makeArmyReason(w, [own[0]!.id, priest.id], 0)).toBe('');
+    const supply = w.spawnSquad(0, 'jp_supply', { x: 100, z: 90 }, 0);
+    const ids = [own[0]!.id, priest.id, supply.id];
+    expect(armyCandidates(w, ids, 0)).toEqual(ids);
+    expect(makeArmyReason(w, [priest.id, supply.id], 0)).toContain('right-click an existing army');
+    expect(makeArmyReason(w, ids, 0)).toBe('');
   });
 });
 

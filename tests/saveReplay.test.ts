@@ -130,6 +130,24 @@ function load(save: SaveGame, budgetMs = REPLAY_BUDGET_MS): { world: World; repl
 }
 
 describe('save and load', () => {
+  it('retains the opening balance of a pre-market save through a second save', async () => {
+    setSaveStore(new MemorySaveStore());
+    try {
+      const world = createMatch(OPTIONS).world;
+      expect(world.player(0).resources.wealth).toBe(0);
+      const save = makeSave({ options: OPTIONS, world, humanPlayer: 0 }, 'Old start');
+      delete save.options.openingWealth;
+      const slot = await writeSave(save);
+      const loaded = (await readSave(slot.id))!;
+      const old = createMatch(loaded.options).world;
+      expect(old.player(0).resources.wealth).toBe(100);
+      expect(old.player(1).resources.wealth).toBe(100);
+      expect(makeSave({ world: old, options: loaded.options, humanPlayer: 0 }, 'Continued').options.openingWealth).toBe(100);
+    } finally {
+      setSaveStore(null);
+    }
+  });
+
   it('replays a stored save to the same world, and the loaded match records on', async () => {
     setSaveStore(new MemorySaveStore());
     try {
@@ -149,7 +167,7 @@ describe('save and load', () => {
       // A deep copy: the match going on never changes the save.
       expect(save.log).toEqual(a.recorder!.slice());
       expect(save.log[0]!.cmd).not.toBe(a.recorder![0]!.cmd);
-      expect(save.options).toEqual(OPTIONS);
+      expect(save.options).toEqual({ ...OPTIONS, openingWealth: 0 });
       expect(save.options).not.toBe(OPTIONS);
       expect(checkSave(save)).toBe('');
 

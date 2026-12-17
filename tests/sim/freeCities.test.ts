@@ -6,10 +6,12 @@ import { generateMap } from '../../src/sim/map/generate';
 import { DEFAULT_RULES, MAP_SIDE } from '../../src/data/maps';
 import { setupObjectives } from '../../src/sim/objectives';
 import { econOf, civOf } from '../../src/sim/economy/state';
-import { assignRoute, rebuildRoutes, stepCaravan } from '../../src/sim/economy/trade';
+import { assignRoute, autoAssignCaravan, rebuildRoutes, stepCaravan } from '../../src/sim/economy/trade';
 import { flipCity } from '../../src/sim/capture';
 import { civilTypeId } from '../../src/sim/economy/skirmish';
 import { stepFreeCities } from '../../src/sim/objectives/freeCities';
+import { stepHold } from '../../src/sim/objectives/hold';
+import { announceRaid, stepRaids } from '../../src/sim/objectives/raiders';
 import { objOf } from '../../src/sim/objectives/state';
 import { addBuilding, flat, FORT_PLAYERS } from './fortsHelpers';
 
@@ -22,6 +24,87 @@ function league(persians: number) {
 }
 
 describe('Persian Free Cities', () => {
+  function market() {
+    const w = league(1);
+    const home = w.getCity(w.player(0).capital)!;
+    const b = addBuilding(w, 'market', 0, home.id, home.x + 18, home.z);
+    rebuildRoutes(w, econOf(w));
+    const r = w.routes.filter(r => r.owner === 0).sort((a,b) => a.length - b.length)[0]!;
+    const typeId = civilTypeId('persians', 'caravan');
+    const order = { kind: 'train' as const, building: b.id, typeId, count: 1, player: 0, tradeTo: r.to };
+    return { w, b, r, order, stock: w.player(0).resources };
+  }
+
+  it('sends an idle caravan to the selected town without paying or training', () => {
+    const { w, b, r, order, stock } = market();
+    const sq = w.spawnSquad(0, order.typeId, {x: b.x + 8, z: b.z}, 0);
+    expect(stock.wealth).toBe(0);
+    w.issue(order);
+    w.step();
+    expect(r.caravan).toBe(sq.id);
+    expect(sq.job).toEqual({ kind: 'trade', route: r.id });
+    expect(b.queue).toHaveLength(0);
+    expect(stock.timber).toBe(300);
+  });
+
+  it('reserves just the chosen route while training, even when another trader becomes available', () => {
+    const { w, b, r, order, stock } = market();
+    stock.wealth = 200;
+    w.issue(order);
+    w.issue(order);
+    w.step();
+    expect(b.queue).toHaveLength(1);
+    expect(b.queue[0]!.tradeTo).toBe(r.to);
+    expect(stock.wealth).toBe(176); // One caravan with the Persian 20% discount.
+    const other = w.spawnSquad(0, order.typeId, {x: b.x + 8, z: b.z}, 0);
+    expect(autoAssignCaravan(w, econOf(w), other)).toBe(true);
+    expect(r.caravan).toBe(-1);
+    for (let i = 0; i < 420 && r.caravan < 0; i++) w.step();
+    expect(r.caravan).toBeGreaterThanOrEqual(0);
+    expect(r.caravan).not.toBe(other.id);
+    expect(w.getSquad(r.caravan)?.job).toEqual({ kind: 'trade', route: r.id });
+  });
+
+  it('rejects a forged destination and releases the reservation on cancel', () => {
+    const { w, b, r, order, stock } = market();
+    stock.wealth = 200;
+    w.issue({ ...order, tradeTo: b.city });
+    w.issue({ ...order, typeId: civilTypeId('persians', 'merchant') });
+    w.issue({ ...order, count: 2 });
+    w.step();
+    expect(b.queue).toHaveLength(0);
+    w.issue(order);
+    w.issue({ kind: 'cancelTrain', building: b.id, player: 0, index: 0 });
+    w.step();
+    expect(stock.wealth).toBe(200);
+    w.issue(order);
+    w.step();
+    expect(b.queue.map(q => q.tradeTo)).toEqual([r.to]);
+  });
+
+  it('keeps independent towns out of defense quests and ends player raids on liberation', () => {
+    const w = league(1);
+    const st = objOf(w);
+    const towns = w.objectives.filter(o => w.getCity(o.city)?.freeCity);
+    expect(towns.length).toBeGreaterThan(0);
+    stepHold(w, st, 3600);
+    expect(st.raids.some(r => towns.some(o => r.quest === o.id))).toBe(false);
+    const o = towns[0]!;
+    const city = w.getCity(o.city)!;
+    flipCity(w, city, 0, true);
+    stepHold(w, st, 1);
+    const raid = announceRaid(w, st, 0, -1, o, 1, 2)!;
+    expect(raid.event.state).toBe('announced');
+    w.issue({ kind: 'freeCity', player: 0, objective: o.id, policy: 'liberate' });
+    w.step();
+    expect(city.owner).toBe(st.neutral);
+    stepRaids(w, st);
+    expect(raid.event.state).toBe('over');
+    expect(raid.squads).toHaveLength(0);
+    stepHold(w, st, 3600);
+    expect(st.raids.some(r => r.quest === o.id)).toBe(false);
+  });
+
   it('adds one shared deterministic league only in matches with Persia', () => {
     const positions = (w: World) => w.cities.filter(c => c.freeCity).map(c => [c.x, c.z, c.name, c.freeCity!.specialty]);
     expect(positions(league(0))).toEqual([]);

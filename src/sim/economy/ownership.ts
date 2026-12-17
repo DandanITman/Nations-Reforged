@@ -61,6 +61,7 @@ export function transferBuilding(world: World, b: Building, to: number): void {
   delete b.practiceUntil;
   delete b.reserve;
   delete b.floor;
+  delete b.floorProgress;
   delete b.sich;
   b.owner = to;
   if (gate) setGate(world, b, true);

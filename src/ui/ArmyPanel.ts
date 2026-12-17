@@ -105,7 +105,7 @@ export class ArmyPanel {
     const reinforce = iconButton('rw-ibtn-sm rw-reinforce-btn', REINFORCE_ICON, 'Reinforce');
     setKeyCap(reinforce.kbd, ARMY_PANEL_KEYS.reinforce);
     this.reinforce = reinforce.root;
-    this.reinforce.title = 'Reinforce: new military squads join this army and march to it. Click to switch on or off.';
+    this.reinforce.title = 'Reinforce\nNew troops, priests and supply wagons join this army and march to it. Click to switch on or off.';
     const toggleReinforce = (): void => {
       const a = this.currentArmy();
       if (a) this.settings({ reinforce: !a.reinforce });

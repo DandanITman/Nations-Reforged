@@ -92,6 +92,12 @@ export class BuildingLooks {
     return this.ownerNation[owner] ?? 'england';
   }
 
+  /** Use the same regional kit for a placement preview, a construction site and its finished model. */
+  modelNation(owner: number, type: BuildingTypeId): NationId {
+    const native = this.world.players[owner]?.nation;
+    return native && hasDistrictModel(native, type) ? native : this.nationOf(owner);
+  }
+
   /** True for the neutral side. */
   neutral(owner: number): boolean {
     return this.ownerNeutral[owner] === true;
@@ -149,11 +155,9 @@ export class BuildingLooks {
   }
 
   /** The nation, era and variant building `b`'s model has in the sim now, its place's flavour given. */
-  lookOf(b: Building, flavour: NationId, out: Look): Look {
+  lookOf(b: Building, flavour: NationId, out: Look, age = this.world.playerStates[b.owner]?.age ?? 1): Look {
     const neutral = this.neutral(b.owner);
-    out.nation = siteFlavoured(b.type) || neutral ? flavour : this.nationOf(b.owner);
-    const native = this.world.players[b.owner]?.nation;
-    if (!neutral && native && hasDistrictModel(native, b.type)) out.nation = native;
+    out.nation = siteFlavoured(b.type) || neutral ? flavour : this.modelNation(b.owner, b.type);
     if (neutral && b.type === 'market' && this.world.getCity(b.city)?.freeCity) out.nation = 'persians';
     out.era = this.targetEra(b);
     if (b.type === 'wonder') {
@@ -161,11 +165,11 @@ export class BuildingLooks {
       out.variant = v >= 0 ? v : wonderIndex(wonderOf(out.nation, out.era, -1).id);
     } else if (b.type === 'landmark') {
       // The holder's age; the neutral side (or nobody) shows the stone circle.
-      out.variant = neutral ? 1 : clampAge(this.world.playerStates[b.owner]?.age ?? 1);
+      out.variant = neutral ? 1 : clampAge(age);
     } else if (b.type === 'town_hall') {
       // Its city's level (a new city's site: 1) and whether the owner is in the later age of the era.
       const city = b.city >= 0 ? this.world.getCity(b.city) : undefined;
-      out.variant = hallVariant(city?.level ?? 1, ornateAge(this.world.playerStates[b.owner]?.age ?? 1));
+      out.variant = hallVariant(city?.level ?? 1, ornateAge(age));
       if (out.nation === 'byzantines' && b.palace) out.variant += 2 * HALL_LEVELS;
     } else if (out.nation === 'byzantines' && b.floor) {
       out.variant = b.floor;

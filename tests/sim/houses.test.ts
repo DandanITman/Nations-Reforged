@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { DIFFICULTY, PERSONALITY } from '../../src/data/ai';
 import { BUILDINGS, HOUSE_POP, HOUSES_PER_LEVEL, POP_PER_CITY_LEVEL } from '../../src/data/buildings';
 import { NEUTRAL_COLOR, type PlayerInfo } from '../../src/data/players';
+import { getUnitType } from '../../src/data/units';
 import { hash32, Rng } from '../../src/core/rng';
 import { newBlackboard } from '../../src/sim/ai/blackboard';
 import { AiEconomy } from '../../src/sim/ai/economy';
@@ -14,6 +15,7 @@ import { checkPlacement, cityLevelFor, houseLimit } from '../../src/sim/cities';
 import { setupSkirmishPlayer } from '../../src/sim/economy';
 import { finishBuilding, placeBuilding } from '../../src/sim/economy/construction';
 import { econOf } from '../../src/sim/economy/state';
+import { enqueue, stepTraining } from '../../src/sim/economy/training';
 import { razeBuilding } from '../../src/sim/structures';
 import type { Building, City } from '../../src/sim/types';
 import { SIM_DT, World } from '../../src/sim/World';
@@ -82,6 +84,33 @@ describe('houses', () => {
     expect(ps.popCap).toBe(base + 3 * HOUSE_POP);
     expect(cityLevelFor(world, city)).toBe(1);
     expect(city.level).toBe(1);
+  });
+
+  it('a completed house releases waiting recruits even beyond 250 population', () => {
+    const world = houseWorld();
+    const st = econOf(world);
+    const ps = world.player(0);
+    const capital = capitalOf(world, 0);
+    const hall = world.getBuilding(capital.townHall)!;
+    // Eight level-one cities and two houses provide exactly 250 spaces.
+    for (const [x, z] of [[230, 60], [390, 60], [65, 210], [230, 210], [390, 210], [65, 390], [230, 390]] as const) {
+      finishBuilding(world, st, placeBuilding(world, 0, 'town_hall', x, z, 0, -1, false));
+    }
+    house(world, 0, capital);
+    house(world, 0, capital);
+    const site = house(world, 0, capital, false);
+    expect(ps.popCap).toBe(250);
+    ps.pop = ps.popCap;
+    enqueue(world, st, hall, getUnitType('jp_citizen'));
+    stepTraining(world, st, hall, 60);
+    expect(hall.queue).toHaveLength(1);
+    finishBuilding(world, st, site);
+    expect(ps.popCap).toBe(250 + HOUSE_POP);
+    stepTraining(world, st, hall, SIM_DT);
+    expect(hall.queue).toHaveLength(0);
+    expect(ps.pop).toBe(251);
+    house(world, 0, capital);
+    expect(ps.popCap).toBe(250 + 2 * HOUSE_POP);
   });
 
   it('a city takes HOUSES_PER_LEVEL houses (sites count) and the build menu says why when full', () => {

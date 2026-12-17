@@ -53,7 +53,7 @@ import { attacksSquads, engineStandRange, siegeRole } from '../../combat/siege';
 import { batteryOf, dropMantlets, HELP_REACH, helpEngine, MANTLET_COVER, setLadderMaking, setMantlets, stopVolley, TOWER_AIM, TOWER_SLOW, towerSuppression, volleyAt } from '../../combat/siegeCover';
 import { raiseLadder } from '../../combat/ladders';
 import { siegeOf, siegeStateOf } from '../../combat/siegeState';
-import { shotGap } from '../../combat/targeting';
+import { shotGap, shotRange } from '../../combat/targeting';
 import { squadCombatOf } from '../../combat/state';
 import { SAP, throwsTorches, torchMaterial } from '../../combat/torches';
 import { footprintDistance, nearestOnFootprint, segmentEntry, type RectPoint } from '../../combat/structureHits';
@@ -82,7 +82,7 @@ import { armiesOf, clearMarch, recOf, setPhase, type Brain } from '../state';
 import { addClose, addThreats, CLOSE, fightBack, holdFight, keepTargets, SELF_LEASH, stanceFor, stances } from './common';
 import type { Contact } from '../state';
 import { marchOpts, meetInLine, meetThreat } from './field';
-import { razeAfterEntry, torchGate } from './assaultParty';
+import { razeAfterEntry, torchGate, torchHall } from './assaultParty';
 
 import { aliveMen, isHurt, poolHp } from '../../combat/health';
 /** Broken Town Hall state of the city being taken (scratch). */
@@ -372,7 +372,10 @@ function coverSquare(c: Ctx, o: CityInfo, sq: Squad): void {
  */
 function engines(c: Ctx, o: CityInfo, fallback: number, probe = false): number {
   let n = 0;
-  const capital = o.city.capital && !hallBreached(c.world, o.city);
+  // An AI column waiting for covering towers to fall needs the battery on those towers.
+  // Aiming past them at the hall exposed the crews while the infantry waited outside.
+  const clearTowers = probe && o.city.capital && !c.b.storm && !committed(c);
+  const capital = !clearTowers && o.city.capital && !hallBreached(c.world, o.city);
   const gap = gapOf(c, o);
   const open = gap !== null || o.pieces.length === 0 || c.b.storm || c.b.phase === 'capture';
   if (!capital) stormTowers(c, o, gap ?? standingPiece(c, o, c.b.breachId));
@@ -400,7 +403,7 @@ function engines(c: Ctx, o: CityInfo, fallback: number, probe = false): number {
       const t = towerFor(c, o, sq, probe);
       // Don't walk all the way around town for a distant tower while the
       // storm group is fighting in the square.
-      if (open && (t === null || (approachTowers === 0 && !towerInReach(sq, t))) && supportAssault(c, o, sq)) {
+      if (open && (t === null || (!clearTowers && approachTowers === 0 && !towerInReach(sq, t))) && supportAssault(c, o, sq)) {
         n++;
         continue;
       }
@@ -1219,12 +1222,50 @@ function atWork(c: Ctx, o: CityInfo, sq: Squad): boolean {
   return t !== undefined && t.state !== 'razed' && t.city === o.city.id;
 }
 
+/** An opening can lead only into the space between two rings. If the square is still
+ * disconnected, shoot through that opening at the next visible wall across the approach.
+ * Use the actual footprints, since an inner wall can be part of the same fortification.
+ */
+function nextBarrier(c: Ctx, o: CityInfo, gap: Building): Building | null {
+  const nav = c.world.map.nav;
+  nav.mover = c.owner;
+  const start = nav.cellAt(c.b.stageX, c.b.stageZ);
+  const square = nav.cellAt(o.sqX, o.sqZ);
+  if (nav.connected(start, square)) {
+    nav.mover = -1;
+    return null;
+  }
+  let best: Building | null = null;
+  let first = Infinity;
+  for (const p of o.pieces) {
+    if (p === gap || (p.type !== 'wall' && p.type !== 'gate')) continue;
+    const t = segmentEntry(p, 0, gap.x, 0, gap.z, o.cx, 0, o.cz);
+    let score = t;
+    if (t <= 0) {
+      // A tower or joint can lie on the exact line. Prefer the nearest span separating
+      // the approach from the square over a second hole in the already opened ring.
+      const d = p.d * 0.5 + nav.cell * 2;
+      const dx = Math.sin(p.rot) * d, dz = Math.cos(p.rot) * d;
+      const a = nav.cellAt(p.x - dx, p.z - dz), b = nav.cellAt(p.x + dx, p.z + dz);
+      if (!(nav.connected(start, a) && nav.connected(square, b)) && !(nav.connected(start, b) && nav.connected(square, a))) continue;
+      score = 1 + dist(gap.x, gap.z, p.x, p.z);
+    }
+    if (score < first) {
+      first = score;
+      best = p;
+    }
+  }
+  nav.mover = -1;
+  return best;
+}
+
 /**
  * Round 13: the way in the army has opened, or null: its breach piece razed, else a razed piece of the
  * city it has seen on its side (nearest the stage; a razed gate is open to all), else a piece its ladders stand
  * against. A breach counts even before the square's reachability search has caught up with it.
  */
 function gapOf(c: Ctx, o: CityInfo): Building | null {
+  if (o.innerBreach !== null) return null;
   const b = c.b;
   const world = c.world;
   const cur = world.getBuilding(b.breachId);
@@ -1434,11 +1475,6 @@ export function conquerCity(c: Ctx, city: City | undefined, step: string): boole
     else c.squads[i - held] = sq;
   }
   c.squads.length -= held;
-  const b = c.b;
-  if (city && city.id === b.city && !city.ruined && !allied(c.world, c.owner, city.owner) && c.army.order.kind === 'siege' && committed(c) &&
-      (b.phase === 'assault' || b.phase === 'capture') && gapOf(c, cityInfo(c.world, c.owner, city))?.state === 'razed') {
-    razeAfterEntry(c, city, detached);
-  }
   const done = conquerThink(c, city, step);
   if (held > 0 || detached.length > 0) {
     c.squads.length = 0;
@@ -1479,6 +1515,16 @@ function conquerThink(c: Ctx, city: City | undefined, step: string): boolean {
     return true;
   }
   if (allied(world, c.owner, city.owner) && (attacking(b.phase) || b.phase === 'capture')) setPhase(b, city.owner === c.owner ? 'garrison' : 'done', c.time);
+  if (committed(c) && o.pieces.length && (b.phase === 'stage' || b.phase === 'breach' || b.phase === 'assault' || b.phase === 'capture')) {
+    const gap = gapOf(c, o);
+    if (gap) o.innerBreach = nextBarrier(c, o, gap);
+    // Fog can hide the second ring until the column has already started through the first.
+    if (o.innerBreach && (b.phase === 'assault' || b.phase === 'capture') && !holdsFoothold(c, o)) {
+      setPhase(b, 'breach', c.time);
+      b.storm = false;
+      b.openingAt = b.stormAt = Number.NaN;
+    }
+  }
   // Defenders that come out onto the field (and enemies on top of the army) are met in the open
   // first, in every phase before the square (a storm under way fights on: storm()).
   if (b.phase === 'stage' || b.phase === 'breach' || b.phase === 'assault') {
@@ -1690,6 +1736,9 @@ function conquerThink(c: Ctx, city: City | undefined, step: string): boolean {
     case 'capture': {
       if (o.pieces.length > 0) mantlets(c, o);
       capturePosition(c, o);
+      beginFight();
+      const enemy = addDefenders(c, o, CAPTURE.squareRadius + 30, false);
+      const party = assaultParty(c, o, enemy > 0);
       // Our broken Town Hall countdown runs (play-test round 2): hold by the hall, whatever the towers do.
       const ours = hallInfo(world, city, hall) && hall.by === c.owner;
       // Round 13b (siegetune): no backing out to wait for towers once in the square (that walked the
@@ -1697,7 +1746,7 @@ function conquerThink(c: Ctx, city: City | undefined, step: string): boolean {
       // on the towers from where they stand.
       // A capital needs its hall breached first. Keep a committed assault moving through the gap
       // alongside the engines. Sending the foot back to the staging line here undoes the advance.
-      if (city.capital && !hallBreached(world, city)) {
+      if (city.capital && !hallBreached(world, city) && !party) {
         const n = engines(c, o, -1);
         const press = committed(c);
         const burners = press || n === 0 || !c.doc.waitForBreach ? burnAt(c, city.townHall) : 0;
@@ -1707,14 +1756,13 @@ function conquerThink(c: Ctx, city: City | undefined, step: string): boolean {
           press && !c.members.some(isInfantry) ? 'Needs infantry to capture' : 'Needs siege to breach the hall';
         return false;
       }
-      beginFight();
-      addDefenders(c, o, CAPTURE.squareRadius + 30, false);
       engines(c, o, -1);
       placesSupport();
       const fighting = targetCount() > 0 && fight(c, Number.NaN, Number.NaN, Infinity, true) > 0;
       const inf = takeSquare(c, o, fighting);
       writeLine(c.army, b, c.cx, c.cz, o.cx, o.cz);
-      if (inf === 0) c.army.label = 'Needs infantry to capture';
+      if (party) c.army.label = 'Burning the hall';
+      else if (inf === 0) c.army.label = 'Needs infantry to capture';
       else if (targetCount() > 0) c.army.label = 'Clearing the square';
       else if (city.capturer === c.owner && city.capture > 0) c.army.label = `Capturing ${Math.round(city.capture * 100)}%`;
       else c.army.label = `Taking ${name}`;
@@ -3004,6 +3052,10 @@ function blocksColumn(c: Ctx, o: CityInfo): boolean {
 /** Keep working a damaged piece. Prefer the wall beside a gate so the engines and rams break in together. */
 function breachTarget(c: Ctx, o: CityInfo): Building | null {
   const b = c.b;
+  if (o.innerBreach !== null) {
+    b.breachId = o.innerBreach.id;
+    return o.innerBreach;
+  }
   const cur = c.world.getBuilding(b.breachId);
   const held = cur !== undefined && cur.state !== 'razed' && cur.city === o.city.id && o.pieces.includes(cur) ? cur : null;
   // Round 13 verify: a piece already hit is finished first; an untouched one gives way to the rule's
@@ -3035,6 +3087,7 @@ function breachTarget(c: Ctx, o: CityInfo): Building | null {
  * on the army's side (no nearer the city's centre than the stage is): a ram never crosses the city.
  */
 function gateOf(c: Ctx, o: CityInfo): Building | null {
+  if (o.innerBreach !== null) return o.innerBreach.type === 'gate' ? o.innerBreach : null;
   let best: Building | null = null;
   let bestD = dist(o.cx, o.cz, c.b.stageX, c.b.stageZ);
   for (let i = 0; i < o.gates.length; i++) {
@@ -3204,7 +3257,7 @@ function bombard(c: Ctx, o: CityInfo, piece: Building | null, gate: Building | n
       // A guard weaving in and out of melee range used to alternate an
       // attack and a long retreat every think. Keep rolling on the same
       // piece. Nearby foot handle the guard while the crew works.
-      if (press && ram && atWork(c, o, sq)) {
+      if (press && ram && atWork(c, o, sq) && (!o.innerBreach || sq.targetBuilding === o.innerBreach.id)) {
         attackStructure(c.world, c.st, sq, sq.targetBuilding);
         bombSiege++;
         if (sq.targetBuilding === gate?.id) bombRams++;
@@ -3700,6 +3753,8 @@ const LADDER_SAP = 0.1;
  * breach piece itself will not do: beside a gate it is often a short end piece, or the gate.
  */
 function ladderWall(c: Ctx, o: CityInfo): Building | null {
+  const inner = o.innerBreach;
+  if (inner !== null) return inner.type === 'wall' && inner.w >= GAP_MIN && SAP[torchMaterial(inner)] <= LADDER_SAP ? inner : null;
   const b = c.b;
   const side = dist(o.cx, o.cz, b.stageX, b.stageZ);
   let best: Building | null = null;
@@ -3926,6 +3981,8 @@ function cover(c: Ctx, o: CityInfo, p: Building | null, open = false): Squad[] |
     // the way in, to suppress it (siegeCover.ts); the others shoot the men on the walls.
     const tower = up ? volleyPick(c, sq, k) : null;
     if (tower === null) stopVolley(c.world, sq);
+    // Keep a shot on the wall even under a tower. Never chase a defender out of range.
+    if (up && !tower && rec.kind === 'attack' && shootWall(c, o, sq)) continue;
     // Shooting a defender in range: keep at it (round 13b: on the line up only).
     if (tower === null && up && rec.kind === 'attack' && sq.order.kind === 'attack' && inRange(c, sq, rec.target) && towersReaching(o, spotX[k]!, spotZ[k]!, TOWER_PAD) === 0) continue;
     stanceFor(sq, 'square');
@@ -3939,7 +3996,7 @@ function cover(c: Ctx, o: CityInfo, p: Building | null, open = false): Squad[] |
     // Round 16 (siege pass 2): in a tower's reach the squad holds its spot and shoots what its stand ground
     // stance picks (an attack order walked it on to the foot of the wall, into every tower's fire).
     if (tower !== null) volleyAt(c.world, sq, tower);
-    else if (up && towersReaching(o, spotX[k]!, spotZ[k]!, TOWER_PAD) === 0) shootBack(c, o, sq);
+    else if (up && !shootWall(c, o, sq) && towersReaching(o, spotX[k]!, spotZ[k]!, TOWER_PAD) === 0) shootBack(c, sq);
   }
   return shooterList;
 }
@@ -4264,28 +4321,50 @@ function inRange(c: Ctx, sq: Squad, id: number): boolean {
   return false;
 }
 
-/**
- * A support squad at its spot shoots back: the nearest seen defender on the walls within range, else
- * the nearest seen enemy shooter within range, else what its stand ground stance picks by itself.
+/** Give a ranged squad a real shot at the target city's wall walk. The closest living defender
+ * counts for range, and a squad keeps its current mark while it can still hit it.
  */
-function shootBack(c: Ctx, o: CityInfo, sq: Squad): void {
+function shootWall(c: Ctx, o: CityInfo, sq: Squad): boolean {
+  if (sq.type.ranged === null || sq.engaged || usesOwnTargets(sq)) return false;
+  const sc = squadCombatOf(sq);
+  const range = shotRange(sq, sc);
+  let target = -1;
+  let best = Infinity;
+  for (const e of c.contacts) {
+    if (!e.visible || !e.military || !onWall(e.sq) || wallCity(e.sq) !== o.city.id || screened(e.sq)) continue;
+    const gap = shotGap(sq, sc, e.sq);
+    if (gap > range) continue;
+    if (e.id === sq.target) {
+      target = e.id;
+      break;
+    }
+    if (gap < best) {
+      best = gap;
+      target = e.id;
+    }
+  }
+  if (target < 0 || !attackSquad(c.world, c.st, sq, target)) return false;
+  stopVolley(c.world, sq);
+  return true;
+}
+
+/** Without a wall target, the support line returns fire on the nearest enemy shooter. */
+function shootBack(c: Ctx, sq: Squad): void {
   if (sq.type.ranged === null) return;
   const r = RANGED[sq.type.ranged].range * SHOOT_SHARE;
   let best = -1;
-  let bestS = Infinity;
+  let bestS = r;
   for (let k = 0; k < c.contacts.length; k++) {
     const e = c.contacts[k]!;
     // Not a general his guard screens (round 10b, combat/screen.ts).
-    if (!e.visible || !e.military || screened(e.sq)) continue;
+    if (!e.visible || !e.military || !e.ranged || onWall(e.sq) || screened(e.sq)) continue;
     const d = dist(e.x, e.z, sq.anchor.x, sq.anchor.z);
-    if (d > r) continue;
-    const s = d - (onWall(e.sq) ? 1000 : e.ranged ? 500 : 0);
-    if (s < bestS) {
-      bestS = s;
+    if (d <= bestS) {
+      bestS = d;
       best = e.id;
     }
   }
-  if (best >= 0 && bestS < 0) attackSquad(c.world, c.st, sq, best);
+  if (best >= 0) attackSquad(c.world, c.st, sq, best);
 }
 
 /** The army's squads but those in `list` (a scratch list). */
@@ -4331,6 +4410,31 @@ function footInside(c: Ctx, o: CityInfo): boolean {
   return n === 0 || d / n < Math.max(o.wallR, 10);
 }
 
+/** Reserve the hall party before the fight assigns every squad a defender. Once the way is
+ * clear, Siege can resume demolishing other buildings with spare troops inside the square.
+ */
+function assaultParty(c: Ctx, o: CityInfo, contested: boolean): boolean {
+  if (!committed(c)) return false;
+  // The ground fight excludes wall posts. Keep up to half the archers covering the
+  // entry so the column and the capture orders don't pull every shooter off the wall.
+  if (o.pieces.length > 0 && c.contacts.some(e => e.visible && onWall(e.sq) && wallCity(e.sq) === o.city.id)) {
+    const archers = c.squads.filter(sq => sq.type.ranged !== null && (roleOf(sq) === 'ranged' || roleOf(sq) === 'cavalry'));
+    let slots = Math.ceil(archers.length / 2);
+    for (const sq of archers) {
+      if (!shootWall(c, o, sq)) continue;
+      c.squads.splice(c.squads.indexOf(sq), 1);
+      detached.push(sq);
+      if (--slots === 0) break;
+    }
+    contested = true;
+  }
+  if (contested && torchHall(c, o, detached)) return true;
+  if (c.army.order.kind === 'siege' && (!o.city.capital || hallBreached(c.world, o.city)) && gapOf(c, o)?.state === 'razed') {
+    razeAfterEntry(c, o.city, detached);
+  }
+  return false;
+}
+
 /**
  * The storm: the melee and spears (and the engines on the towers) go at the defenders within `reach`;
  * the archers shoot over them from the support line and follow once the foot are inside (or after
@@ -4342,6 +4446,7 @@ function storm(c: Ctx, o: CityInfo, reach: number): void {
   const b = c.b;
   // Round 16 (siege pass 2): mantlets until inside the ring.
   mantlets(c, o);
+  assaultParty(c, o, true);
   const p = coverPoint(c, o);
   const hostileWall = c.contacts.some((e) => e.visible && e.ranged && onWall(e.sq) && dist(e.x, e.z, o.cx, o.cz) < reach);
   const follow = (!hostileWall && footInside(c, o)) || c.time - b.stormAt >= ARCHER_FOLLOW;

@@ -542,8 +542,33 @@ export function orderNone(c: Ctx): void {
     haltMarch(c);
     setPhase(c.b, 'idle', c.time);
   }
+  if (c.b.joining.size) rallyRecruits(c);
   c.army.label = 'Idle';
   c.army.path.length = 0;
+}
+
+/** New recruits walk to the standing army. Other recruits still on the way must not pull the rally point home. */
+function rallyRecruits(c: Ctx): void {
+  const { joining } = c.b;
+  let x = 0;
+  let z = 0;
+  let n = 0;
+  for (const sq of c.members) {
+    if (joining.has(sq.id)) continue;
+    x += sq.anchor.x;
+    z += sq.anchor.z;
+    n++;
+  }
+  if (n === 0) {
+    joining.clear();
+    return;
+  }
+  x /= n;
+  z /= n;
+  for (const sq of c.squads) {
+    if (!joining.has(sq.id)) continue;
+    if (moveTo(c.world, c.st, sq, x, z, Number.NaN) && dist(sq.anchor.x, sq.anchor.z, x, z) <= STAND_ON) joining.delete(sq.id);
+  }
 }
 
 // ---- Attack Area ----

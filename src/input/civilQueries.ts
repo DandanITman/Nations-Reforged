@@ -6,11 +6,12 @@ import { gatherLimit } from '../data/buildings';
 import { BUILDINGS } from '../data/buildings';
 import type { NationId } from '../data/nations';
 import { UNIT_TYPES, type UnitRole, type UnitTypeDef } from '../data/units';
+import { joinsArmies } from '../sim/armies';
 import type { Building, Squad } from '../sim/types';
 import type { World } from '../sim/World';
 
 /** True for civil units (citizens, scouts, caravans, ...), false for military squads. */
-export const isCivil = (sq: Squad): boolean => sq.type.role !== 'military' && sq.type.role !== 'supply';
+export const isCivil = (sq: Squad): boolean => !joinsArmies(sq);
 
 /** True when a squad still has a living soldier. */
 function alive(sq: Squad): boolean {

@@ -42,6 +42,9 @@ export function createMatch(options: GameOptions): Match {
   const setupQueued = countIssued(world, () => {
     if (options.mode === 'battle') setupSandbox(world);
     else {
+      if (options.openingWealth === 100) {
+        for (const p of lobby) if (!p.neutral) world.player(p.id).resources.wealth = 100;
+      }
       setupSkirmish(world);
       setupObjectives(world);
       if (options.tutorial !== undefined) setupTutorial(world, options.tutorial);

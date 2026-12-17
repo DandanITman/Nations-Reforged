@@ -1,5 +1,5 @@
-// The AI at the Market (docs/TECH.md section 32): Normal and up, it sells a big surplus when wealth is
-// short and buys a good gatherers would take long to bring in when wealth is plenty. One lot per look,
+// The AI at the Market (docs/TECH.md section 32): every difficulty can sell to fund the first age-up.
+// Normal and up also sell large surpluses and buy slow-to-gather goods. One lot per look,
 // and the price is checked first so the sim never refuses the order.
 
 import { MARKET, TRADE_GOODS, type TradeGood } from '../../../data/market';
@@ -23,21 +23,23 @@ export class Trading {
   lots = 0;
 
   run(ctx: EconCtx): void {
-    // Easy never rebalances gatherers, and never trades either.
-    if (ctx.rebalanceEvery === 0 || !ctx.canIssue || ctx.time < this.next) return;
-    this.next = ctx.time + TRADE_LOOK;
+    const opening = ctx.needsOpeningWealth;
+    const easy = ctx.difficulty.id === 'easy';
+    if ((!opening && easy) || !ctx.canIssue || ctx.time < this.next) return;
+    this.next = ctx.time + TRADE_LOOK * (easy ? 2 : 1);
     const market = firstMarket(ctx.view.markets);
     if (market === null) return;
     const ps = ctx.ps;
     const bank = ctx.bank;
     const res = bank.res;
     // Sell: wealth savings and wishes are more than the stock, and some good has plenty to spare.
-    if (bank.keep.wealth + bank.wish.wealth > res.wealth) {
+    if (opening || bank.keep.wealth + bank.wish.wealth > res.wealth) {
       let best: TradeGood | null = null;
       let bestFree = 0;
       for (const g of TRADE_GOODS) {
         const free = res[g] - bank.keep[g] - bank.wish[g];
-        const over = free > TRADE_SELL_SURPLUS || (ps.capped[g] && free > TRADE_SELL_CAPPED);
+        // In the opening any spare lot will do. Keep the price of planned purchases and research.
+        const over = opening ? free >= MARKET.lot : free > TRADE_SELL_SURPLUS || (ps.capped[g] && free > TRADE_SELL_CAPPED);
         if (!over || res[g] < MARKET.lot || ps.resources[g] < MARKET.lot || ps.market[g] < TRADE_SELL_LEVEL) continue;
         if (free > bestFree) {
           best = g;

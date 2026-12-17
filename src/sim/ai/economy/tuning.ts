@@ -218,7 +218,7 @@ export const SCOUT_IDLE = 25;
 export const WONDER_RICH = 1.2;
 
 // ---- Market trading (TECH 32) ----
-/** The AI looks at the Market once per this many seconds (never on Easy) and trades one lot at most. */
+/** Seconds per Market check. Easy checks half as often and only to fund the first age-up. */
 export const TRADE_LOOK = 10;
 /** Sell a good only while its free stock (stock less savings and wishes) is over this... */
 export const TRADE_SELL_SURPLUS = 600;

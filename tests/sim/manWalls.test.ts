@@ -1,6 +1,6 @@
 // Man the walls (docs/TECH.md section 33.x, play-test round 3): Defend City puts archers on the city's
 // wall pieces and keeps melee at the gates and square; the manual manWall order, the right click and their
-// refusals; the range grown by the wall's height; cover for men on the wall; a razed piece drops its men; a new
+// refusals; the range grown by the wall's height; health for men on the wall; a razed piece drops its men; a new
 // order (by hand or a changed army order) takes them down; enemies outside cannot reach them in melee.
 
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,8 @@ import { manWallOrder } from '../../src/input/combatOrders';
 import { RANGED } from '../../src/data/weapons';
 import { planFarmSlots } from '../../src/sim/cities';
 import { pointInRect } from '../../src/sim/cities/geometry';
-import { isHurt } from '../../src/sim/combat/health';
+import { takeHp } from '../../src/sim/combat/damage';
+import { healSquad, isHurt, squadHealth } from '../../src/sim/combat/health';
 import { squadCombatOf } from '../../src/sim/combat/state';
 import { onWall, wallLift, wallPhase, wallRangeMult, wallRefusal, wallWalk } from '../../src/sim/combat/wallMen';
 import { coverAt, squadCover } from '../../src/sim/fieldworks/cover';
@@ -306,21 +307,28 @@ describe('fighting from the wall', () => {
     expect(hits.length).toBeGreaterThan(0);
   });
 
-  it('cover turns half the ranged hits on a man on the wall into misses, from any side', () => {
+  it('gives 10% extra HP while posted, exposes both sides and preserves the injury when leaving', () => {
     const s = walled(10);
     const { world } = s;
     const sq = postArchers(s, s.walls[0]!);
     const so = alive(sq)[0]!;
-    // From inside the ring the wall would give no cover; the crenellations still do.
-    expect(coverAt(world, so, s.hall.x, s.hall.z)).toBe(WALL_MEN.cover);
+    expect(coverAt(world, so, s.hall.x, s.hall.z)).toBe(0);
     const out = outsideOf(s, s.walls[0]!, 60);
-    expect(coverAt(world, so, out.x, out.z)).toBe(WALL_MEN.cover);
-    expect(squadCover(world, sq, s.hall.x, s.hall.z)).toBeCloseTo(WALL_MEN.cover, 6);
-    // Down on the ground inside, a shot from the Town Hall's side finds him in the open.
+    expect(coverAt(world, so, out.x, out.z)).toBe(0);
+    expect(squadCover(world, sq, s.hall.x, s.hall.z)).toBe(0);
+    const hp = hpPerMan(sq.type);
+    const base = sq.type.squadSize * hp;
+    expect(squadHealth(sq).max).toBeCloseTo(1.1 * base);
+    expect(takeHp(world, sq, hp, true)).toBe(0);
+    expect(squadHealth(sq).hp).toBeCloseTo(1.1 * base - hp);
+    expect(healSquad(sq, 5)).toBeCloseTo(5);
+    expect(squadHealth(sq).hp).toBeCloseTo(1.1 * base - hp + 5);
+    const share = squadHealth(sq).share;
     world.issue({ kind: 'stop', squadIds: [sq.id] });
-    run(world, 3);
+    world.step();
     expect(onWall(sq)).toBe(false);
-    expect(squadCover(world, sq, s.hall.x, s.hall.z)).toBeLessThan(0.2);
+    expect(squadHealth(sq).max).toBe(base);
+    expect(squadHealth(sq).share).toBeCloseTo(share);
   });
 
   it('enemies on the ground outside cannot fight the men on the wall', () => {

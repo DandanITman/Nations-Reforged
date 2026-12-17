@@ -20,6 +20,7 @@ import { angleDiff } from '../../core/math';
 import { GUN_MUZZLE } from '../../data/units';
 import { MELEE, RANGED, TORCH } from '../../data/weapons';
 import { hostile } from '../cities/sides';
+import { hiddenFrom } from '../heroes/buffs';
 import { isHeavy } from '../nav/heavy';
 import { isTarget } from '../structures';
 import type { Building, Squad, Sweep } from '../types';
@@ -56,7 +57,8 @@ import { footprintDistance, hitStructure, nearestOnFootprint, type RectPoint } f
 import { surroundIntents } from './surround';
 import { stepTorches, stepTorchSquad, throwsTorches, torchesNow } from './torches';
 import { stepBattery } from './siegeCover';
-import { offGround } from './wallMen';
+import { shotGap, shotRange } from './targeting';
+import { offGround, onWall, wallCity } from './wallMen';
 
 export { prepareSiege };
 
@@ -234,8 +236,8 @@ export function endSiege(world: World, sq: Squad, sc: SquadCombat): void {
 }
 
 /**
- * The squad a squad with a structure target shoots: ranged squads take the nearest enemy squad in
- * range that stands within SIEGE_GUARD of the structure, or one that attacks them. Field guns (round 12)
+ * Ranged squads answer attackers, then shoot exposed wall defenders of the besieged city,
+ * then nearby defenders within SIEGE_GUARD of the structure. Field guns (round 12)
  * take the nearest enemy squad on the ground within canister range (artillery.ts fires canister at it,
  * else keeps on the structure). Everything else (engines shoot the structure; rams, ladders and melee
  * squads fight only what reaches them) gets -1.
@@ -245,7 +247,7 @@ function siegeAcquire(world: World, cs: CombatState, sq: Squad, sc: SquadCombat,
   const role = siegeRole(sq);
   if (role === 'engine') return closeFoe(world, cs, sq);
   if (role !== 'ranged') return -1;
-  const range = RANGED[sq.type.ranged!].range;
+  const range = shotRange(sq, sc);
   const squads = world.squads;
   let best = -1;
   let bestScore = Infinity;
@@ -253,12 +255,20 @@ function siegeAcquire(world: World, cs: CombatState, sq: Squad, sc: SquadCombat,
     const e = squads[q]!;
     if (e.destroyed || e.garrison >= 0 || !foe(cs, e.owner, sq.owner)) continue;
     const ec = cs.scs[q]!;
-    if (ec.alive === 0) continue;
-    const gap = len(ec.cx - sc.cx, ec.cz - sc.cz) - ec.radius;
+    if (ec.alive === 0 || ec.screened || hiddenFrom(e, sq.owner)) continue;
+    let gap = len(ec.cx - sc.cx, ec.cz - sc.cz) - ec.radius;
     if (gap > range) continue;
+    const wall = onWall(e);
+    if (wall) {
+      if (!world.vision.visible(sq.owner, ec.cx, ec.cz)) continue;
+      // A line of men spread along the wall can have a much larger radius than the actual targets.
+      gap = shotGap(sq, sc, e);
+      if (gap > range) continue;
+    }
     const attacker = e.target === sq.id || (sc.attackedBy === e.id && world.time - sc.attackedAt < ATTACKED_MEMORY);
-    if (!attacker && footprintDistance(b, ec.cx, ec.cz) - ec.radius > SIEGE_GUARD) continue;
-    const score = (attacker ? 0 : 1e6) + gap - (e.id === sq.target ? 3 : 0);
+    const postedHere = wall && b.city >= 0 && wallCity(e) === b.city;
+    if (!attacker && !postedHere && footprintDistance(b, ec.cx, ec.cz) - ec.radius > SIEGE_GUARD) continue;
+    const score = (attacker ? 0 : wall ? 1e6 : 2e6) + gap - (e.id === sq.target ? 3 : 0);
     if (score < bestScore) {
       bestScore = score;
       best = e.id;
@@ -501,7 +511,10 @@ export function siegeIntents(world: World, cs: CombatState): void {
       const d = nearestOnFootprint(b, px, pz, pt);
       const fx = pt.x;
       const fz = pt.z;
-      if (d > (role === 'engine' ? engineStandRange(sq, range) : range * SIEGE_APPROACH)) {
+      // Stop to shoot the wall even when the ordered structure is much farther into the city.
+      const t = sq.target !== -1 ? world.getSquad(sq.target) : undefined;
+      const shootingWall = role === 'ranged' && t !== undefined && onWall(t);
+      if (!shootingWall && d > (role === 'engine' ? engineStandRange(sq, range) : range * SIEGE_APPROACH)) {
         if (!ordered) continue;
         if (st.goalFor !== b.id || st.goalTorch) standOffGoal(world, sq, st, b, fx, fz, px, pz, range * (role === 'engine' ? SIEGE_APPROACH : SIEGE_APPROACH * 0.9));
         siegeMove(world, cs, sq, sc, st);
@@ -527,7 +540,6 @@ export function siegeIntents(world: World, cs: CombatState): void {
       if (role === 'ranged' && st.goalTorch && sc.combatPath) st.goalVersion = -1;
       stopPath(sq, sc);
       // Face the squad being shot at, else what a gun lays on (round 12, artillery.ts), else the structure.
-      const t = sq.target !== -1 ? world.getSquad(sq.target) : undefined;
       const shot = role === 'engine' ? liveShot(world, sq) : null;
       if (t !== undefined && !t.destroyed) {
         const tc = squadCombatOf(t);

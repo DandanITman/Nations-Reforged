@@ -6,7 +6,7 @@
 // resources merchants work and wall builders that move along their ring (section 31).
 // The parts live beside this file; this one runs the tick and exports the public API.
 
-import { stepMunicipal, districtIncome, districtSpeed } from './urban';
+import { stepMunicipal, stepTier, districtIncome, districtSpeed } from './urban';
 import { ageKey, borderKey } from '../cities/borders';
 import type { SimEvent, Squad } from '../types';
 import type { World } from '../World';
@@ -112,6 +112,7 @@ function stepBuildings(world: World, st: EconState, dt: number): void {
     if (b.owner >= 0 && b.owner < players) borderSig[b.owner] = (borderSig[b.owner]! + borderKey(b)) | 0;
     if (b.queue.length > 0 || b.repeat !== null) stepTraining(world, st, b, dt * districtSpeed(world, b, 'training'));
     if (b.research !== null) stepResearch(world, st, b, dt * districtSpeed(world, b, 'research'));
+    if (b.floorProgress !== undefined) stepTier(world, b, dt);
   }
   for (let p = 0; p < players; p++) {
     const ps = world.playerStates[p];

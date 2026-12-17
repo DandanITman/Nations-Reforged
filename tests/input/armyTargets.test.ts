@@ -203,11 +203,12 @@ describe('picking math', () => {
     const engineer = w.spawnSquad(0, 'jp_kanahori', { x: 90, z: 90 }, 0);
     const scout = w.spawnSquad(0, 'jp_scout', { x: 90, z: 100 }, 0);
     const supply = w.spawnSquad(0, 'jp_supply', { x: 90, z: 110 }, 0);
+    const priest = w.spawnSquad(0, 'jp_priest', { x: 90, z: 120 }, 0);
     army(w, 0, [b]);
     c.moving = true;
     expect(isIdleMilitary(a)).toBe(true);
-    expect(idleMilitaryIds(w, 0, [])).toEqual([a.id, engineer.id, supply.id]);
-    expect(militaryIds(w, 0, [])).toEqual([a.id, b.id, c.id, engineer.id, supply.id]);
+    expect(idleMilitaryIds(w, 0, [])).toEqual([a.id, engineer.id, supply.id, priest.id]);
+    expect(militaryIds(w, 0, [])).toEqual([a.id, b.id, c.id, engineer.id, supply.id, priest.id]);
     expect(canDisarm(engineer)).toBe(true);
     expect(canDisarm(scout)).toBe(true);
     expect(canDisarm(a)).toBe(false);

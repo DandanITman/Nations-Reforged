@@ -70,7 +70,7 @@ const HALL_BASE = LANDMARK_BASE + LANDMARK_AGES * NATION_IDS.length;
 /** Expansion districts share the regular kit's keys except for their custom meshes. */
 const districtKeys = new Map<NationId, Map<BuildingTypeId, number>>();
 function variations(nation: NationId, type: BuildingTypeId): number {
-  if (nation === 'byzantines') return type === 'town_hall' ? HALL_LEVELS * 4 : 3;
+  if (nation === 'byzantines' && type !== 'farm') return type === 'town_hall' ? HALL_LEVELS * 4 : 3;
   if (nation === 'kievan_rus' && type === 'stable') return 2;
   if (type === 'town_hall') return 2 * HALL_LEVELS;
   return nation === 'mongols' && type === 'farm' ? 3 : 1;
@@ -86,6 +86,8 @@ for (const n of EXPANSION_IDS) {
   }
 }
 export const hasDistrictModel = (n: NationId, t: BuildingTypeId): boolean => districtKeys.get(n)?.has(t) ?? false;
+/** Pastures, terraces and native gardens already include their vegetation in the main mesh. */
+export const hasCropRows = (n: NationId): boolean => !hasNative(n, 'farm') && !hasSteppe(n, 'farm');
 /** Every model key (plain and variant). */
 export const KEY_COUNT = nextKey;
 
@@ -314,10 +316,11 @@ export function generateRaw(type: BuildingTypeId, nation: NationId, era: number,
     } else {
       // Keep the projecting cornice inside the original lot. The slab above
       // must sit behind the arcade faces, without rescaling the smith's yard.
-      const inset = variant >= 1 ? .6 : 0;
-      const lift = inset ? arcades(m, w - inset, d - inset, grassVariant(variant)) : 0;
+      const floor = type === 'farm' ? 0 : grassVariant(variant);
+      const inset = floor ? .6 : 0;
+      const lift = floor ? arcades(m, type, w - inset, d - inset, floor) : 0;
       m.push().move(0, lift, 0);
-      imperialDistrict(m, s, type, w - inset, d - inset);
+      imperialDistrict(m, s, type, w - inset, d - inset, floor);
       m.pop();
     }
     return m;
@@ -418,19 +421,27 @@ export function buildSiteModel(type: BuildingTypeId, nation: NationId, era: numb
     // Frame the shed from the moment the plot is ordered. Leave the field open for the crew.
     const [x0, z0, x1, z1, top] = m.bodies;
     if (m.bodies.length) scaffold(m, s, x0, z0, x1, z1, top, hw, hd, 2.55);
-    if (!hasDistrictModel(nation, type)) farmWorkRails(m, s);
+    else {
+      // A temporary timber frame marks the crew's workplace on beds with no permanent shed.
+      scaffold(m, s, -5.8, 3.6, -3.3, 5.6, 1.5, hw, hd, 2.55);
+      // The round garden's raised soil is above the clip plane at the start of construction.
+      if (nation === 'haudenosaunee') m.set(COMMON.soil).cyl(0, 0, 0, PAD_Y, 6.9, 6.9, 36);
+    }
+    if (hasCropRows(nation)) {
+      farmWorkRails(m, s);
+      // Mark the rows above the soil. The pasture and round garden don't have rectangular furrows.
+      const y = PAD_Y + 0.022;
+      m.set(mix(COMMON.soilLight, COMMON.dirt, 0.5));
+      for (const [z, a, b] of fieldRows(sn)) {
+        m.quad([a, y, z - 0.19], [b, y, z - 0.19], [b, y, z + 0.19], [a, y, z + 0.19], [0, 1, 0]);
+      }
+    }
     // Stacked boards on two bearers beside the frame, clear of the row lanes.
     m.set(s.timber);
     for (const x of [-1.58, -0.18]) m.block(x, PAD_Y, hd - 0.75, 0.18, 0.2, 0.96);
     for (let i = 0; i < 4; i++) {
       m.set(i % 2 === 0 ? s.fresh : tone(s.fresh, 0.8));
       m.block(-0.9 + i * 0.045, PAD_Y + 0.2 + i * 0.16, hd - 0.75, 2.08, 0.15, 0.83 - i * 0.04);
-    }
-    // The marks sit above the bare soil, under the finished furrows or flood water.
-    const y = PAD_Y + 0.022;
-    m.set(mix(COMMON.soilLight, COMMON.dirt, 0.5));
-    for (const [z, a, b] of fieldRows(sn)) {
-      m.quad([a, y, z - 0.19], [b, y, z - 0.19], [b, y, z + 0.19], [a, y, z + 0.19], [0, 1, 0]);
     }
     // Stakes and lines marking out the field.
     m.set(s.fresh);

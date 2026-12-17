@@ -3,6 +3,7 @@
 // the queue with a cancel button on each item.
 
 import { describe, expect, it } from 'vitest';
+import { ageDef } from '../../src/data/ages';
 import { LIBRARY_UPGRADES, TEMPLE_TECHS } from '../../src/data/techs';
 import { Selection } from '../../src/input/Selection';
 import { econOf } from '../../src/sim/economy/state';
@@ -61,6 +62,10 @@ describe('research panel', () => {
     const c = city(w, 0, 'Edo', 60, 60, true);
     const sent: Command[] = [];
     let root = panel(w, c.townHall, sent);
+    root.find('rw-agebtn')[0]!.dispatch('click');
+    expect(sent).toHaveLength(0);
+    w.player(0).resources.wealth = ageDef(2).cost.wealth!;
+    root = panel(w, c.townHall, sent);
     const age = root.find('rw-agebtn');
     expect(age).toHaveLength(1);
     expect(age[0]!.textContent).toContain('Advance to the Classical Age');

@@ -54,6 +54,7 @@ import {
 } from './objectiveText';
 
 export interface ObjectiveCardDeps {
+  production?: import('../pausedProduction').PausedProduction;
   world: World;
   selection: Selection;
   camera: RTSCamera;
@@ -75,6 +76,7 @@ const isHeldKind = (o: Objective): boolean =>
 export class ObjectiveCard {
   readonly root: HTMLDivElement;
   private readonly deps: ObjectiveCardDeps;
+  private patchTrade?: () => void;
   private readonly actions: ActionSet;
   private readonly hotkeys = new Map<string, HotkeyAction>();
   private builtId = -1;
@@ -228,7 +230,7 @@ export class ObjectiveCard {
     this.root.append(this.buildInfo(o));
     const body = el('div', 'rw-bbody');
     body.append(this.buildGives(o));
-    freeCityTreaties(body, this.deps, this.actions, o);
+    this.patchTrade = freeCityTreaties(body, this.deps, this.actions, o);
     this.buildKindRows(o, body);
     this.root.append(body);
     const kind = actionKindOf(world, o);
@@ -287,7 +289,7 @@ export class ObjectiveCard {
       info.append(box);
       this.capture = { box, key, text, fill: p.fill };
     }
-    const rule = holdRule(o);
+    const rule = free ? 'Besiege it and hold its square, or bribe it' : holdRule(o);
     if (rule !== '') info.append(el('div', 'rw-binfo-hint', `${rule}.`));
     info.append(el('div', 'rw-binfo-hint', free
       ? 'Independent cities trade with caravans. Annexation ends foreign trade and pays 40 wealth per minute after unrest.'
@@ -336,7 +338,7 @@ export class ObjectiveCard {
           row.append(img, text);
           gives.append(row);
         }
-        if (!heldByPlayer(world, o.owner)) {
+        if (!heldByPlayer(world, o.owner) && !world.getCity(o.city)?.freeCity) {
           const box = el('div', 'rw-bsection rw-obj-quest');
           box.append(el('div', 'rw-bsection-head', 'Quest'));
           this.quest = el('span', 'rw-obj-quest-text');
@@ -544,6 +546,7 @@ export class ObjectiveCard {
         this.price.box.replaceChildren(costRow(cost));
       }
     }
+    this.patchTrade?.();
     this.actions.patch();
     if (this.reason && this.action) {
       const r = this.action.reason;

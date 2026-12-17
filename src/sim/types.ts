@@ -551,6 +551,8 @@ export interface Trap {
 
 export interface TrainItem {
   typeId: string;
+  /** Requested Free City. Route IDs may change while a caravan is training. */
+  tradeTo?: number;
   /** Seconds done of `time`. */
   progress: number;
   time: number;
@@ -577,6 +579,8 @@ export interface Building {
   reserve?: number;
   palace?: boolean;
   floor?: 1 | 2;
+  /** Elapsed seconds on a paid Byzantine upgrade. The current floor stays in service. */
+  floorProgress?: number;
   /** Kievan Rus stable upgraded independently at the frontier. */
   sich?: boolean;
   /** A municipally staffed project. The mark is cleared on completion. */
@@ -862,7 +866,7 @@ export type Command =
   | { kind: 'build'; player: number; squadIds: number[]; building: BuildingTypeId; x: number; z: number; rot: number; variant?: string; autoCity?: number; queue?: true }
   /** Send civil units to work at a building (gather, build or repair). `queue`: as for 'build'. */
   | { kind: 'work'; player: number; squadIds: number[]; building: number; queue?: true }
-  | { kind: 'train'; player: number; building: number; typeId: string; count: number }
+  | { kind: 'train'; player: number; building: number; typeId: string; count: number; tradeTo?: number }
   | { kind: 'cancelTrain'; player: number; building: number; index: number }
   | { kind: 'setRepeat'; player: number; building: number; typeId: string | null }
   /** Research a tech id, or 'age' for the next age, at a library. */
@@ -885,7 +889,7 @@ export type Command =
   | { kind: 'fortify'; player: number; city: number; layout: FortLayout }
   /** Convert a city's walls to the current era's style for half price (GDD 8.1), or England's extra step. */
   | { kind: 'upgradeWalls'; player: number; city: number }
-  | { kind: 'improveDistrict'; player: number; building: number; charter?: keyof typeof import('./cities/urban').CHARTERS; sich?: true }
+  | { kind: 'improveDistrict'; player: number; building: number; charter?: keyof typeof import('./cities/urban').CHARTERS; sich?: true; timed?: true }
   /** A border wall between 2 of the player's standalone forts (GDD 8.7). */
   | { kind: 'borderWall'; player: number; from: number; to: number }
   | { kind: 'greatWall'; player: number; route: Vec2[] }

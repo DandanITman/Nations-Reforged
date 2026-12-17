@@ -580,7 +580,11 @@ export class World {
   private applyCommand(cmd: Command): void {
     // A record from before 2026-10-24 may hold the removed walk/run toggle: drop it, unrecorded.
     if ((cmd as { kind: string }).kind === 'setMoveMode') return;
-    if (this.recorder !== null) this.recorder.push({ tick: this.tick, cmd });
+    if (this.recorder !== null) {
+      // Older saves must replay their instant Byzantine upgrades before accepting new timed ones.
+      if (cmd.kind === 'improveDistrict' && !cmd.charter && !cmd.sich) cmd = { ...cmd, timed: true };
+      this.recorder.push({ tick: this.tick, cmd });
+    }
     if (clearsAutoScout(cmd)) clearAutoScout(this, cmd.squadIds);
     switch (cmd.kind) {
       case 'setAutoScout':

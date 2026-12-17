@@ -66,6 +66,7 @@ export function* freeCitySites(world: World, st: ObjState): Generator<MapSite> {
 
 export function makeFreeCity(world: World, o: Objective, index: number): void {
   const city = world.getCity(o.city)!;
+  o.timer = 0; // Independent trading towns have no defense quest.
   city.name = NAMES[index % NAMES.length]!;
   city.freeCity = {
     specialty: SPECIALTIES[index % SPECIALTIES.length]!, level: 1, protector: -1,

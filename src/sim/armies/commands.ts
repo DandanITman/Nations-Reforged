@@ -98,7 +98,7 @@ export function createArmy(world: World, player: number, ids: readonly number[])
   world.addArmy(army);
   for (let i = 0; i < squads.length; i++) {
     clearSquadManual(world, squads[i]!.id);
-    joinArmy(world, army, squads[i]!);
+    joinArmy(world, army, squads[i]!, true);
   }
   // Named once the squads joined: an army they emptied is gone and its name is free again.
   army.name = armyName(world, player);

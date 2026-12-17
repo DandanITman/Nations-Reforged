@@ -15,6 +15,7 @@ import { ObjectiveCard } from './ObjectiveCard';
 import { RelicStrip } from './RelicStrip';
 
 export interface ObjectiveHudDeps {
+  production?: import('../pausedProduction').PausedProduction;
   world: World;
   selection: Selection;
   camera: RTSCamera;

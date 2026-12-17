@@ -727,7 +727,7 @@ describe('cities', () => {
     const log = run(world, 0.05);
     expect(ps.resources.timber).toBe(300 - BUILDINGS.town_hall.cost.timber!);
     // The first city a player founds costs no wealth; the stone is still paid.
-    expect(ps.resources.wealth).toBe(100);
+    expect(ps.resources.wealth).toBe(0);
     expect(ps.resources.stone).toBe(150 - BUILDINGS.town_hall.cost.stone!);
     const site = world.buildings.find((b) => b.type === 'town_hall' && b.owner === 0 && b.state === 'site')!;
     expect(site.city).toBe(-1);

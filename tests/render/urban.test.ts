@@ -4,6 +4,9 @@ import { World } from '../../src/sim/World';
 import { foundCity } from '../../src/sim/economy/growth';
 import { placeBuilding } from '../../src/sim/economy/construction';
 import { econOf } from '../../src/sim/economy/state';
+import { CITY_TIERS } from '../../src/sim/cities/urban';
+import type { BuildingTypeId } from '../../src/data/buildings';
+import { BYZANTINE_FLOOR_Y } from '../../src/render/forgeWork';
 import { TerritoryView } from '../../src/render/territory/TerritoryView';
 import { FORT_PLAYERS, flat } from '../sim/fortsHelpers';
 import { buildModel, hallVariant, HALL_LEVELS, KEY_COUNT } from '../../src/render/buildings/models';
@@ -16,6 +19,29 @@ function start(nation: 'byzantines' | 'kievan_rus') {
 }
 
 describe('City building visuals', () => {
+  it('gives every final Byzantine upgrade a distinct skyline within its original lot', () => {
+    const skylines = new Set<string>();
+    const types = Object.keys(CITY_TIERS) as BuildingTypeId[];
+    for (const type of types) {
+      const profiles = [1, 2].map(floor => {
+        const model = buildModel(type, 'byzantines', 2, floor);
+        expect(model.fit, type).toBe(1);
+        // Project the roofs onto eight columns, discounting the extra storey.
+        const peaks = Array<number>(8).fill(0);
+        const pos = model.geometry.getAttribute('position');
+        for (let i = 0; i < pos.count; i++) {
+          const bin = Math.floor(8 * (pos.getX(i) / model.w + .5));
+          peaks[bin] = Math.max(peaks[bin]!, pos.getY(i) - floor * BYZANTINE_FLOOR_Y);
+        }
+        model.geometry.dispose();
+        return peaks.map(y => Math.round(y * 2)).join(',');
+      });
+      expect(profiles[1], type).not.toEqual(profiles[0]);
+      skylines.add(profiles[1]!);
+    }
+    expect(skylines.size).toBe(types.length);
+  });
+
   it('looks different at every floor and keeps the palace, plaza and Sich distinct', () => {
     const hall = hallVariant(1, false);
     const models = [

@@ -1,9 +1,8 @@
 # Icon list and image prompts for Nations Reforged
 
-Every icon the game needs, and ready-to-paste prompts to make them with ChatGPT image generation.
-Made in play-test round 8 (2026-10-28) from the UI code (`src/ui`, `src/menu`, `src/game/TimeControls.ts`) and the data files in `src/data`. No game code was changed.
+The subject lists and counts below come from play-test round 8 (2026-10-28). Use the [current style guide](#style-guide) for all new or replacement icons.
 
-**467 icons** on **30 sheets** of up to 16: 411 painted tiles and 56 MONO silhouettes (flat white, the game tints them).
+**467 icons** on **30 sheets** of up to 16: 411 painted icons and 56 MONO silhouettes (flat white, the game tints them).
 
 ## Totals
 
@@ -63,7 +62,7 @@ By folder (the folder is also the category the file goes in):
 | `markers/` | 12 | ui/Minimap.ts and mark files |
 | `states/` | 17 | ui/icons.ts, SelectionPanel |
 
-What the game shows today for these icons:
+### Original play-test inventory
 
 | Today | Icons | Meaning |
 |---|---|---|
@@ -73,7 +72,7 @@ What the game shows today for these icons:
 | Placeholder | 18 | Marked as a placeholder in the code (a triangle, a chevron). |
 | None | 88 | No icon: text only, or nothing at all. |
 
-Biggest gaps found:
+### Gaps recorded in that play-test
 
 - **Units.** None of the 107 unit types has its own picture. Train tiles and selection tiles show one glyph per line (`src/ui/badge.ts`), so Yari Ashigaru, Billmen and every other spear unit look the same. Generals and engineers fall back to a plain diamond.
 - **Wonders.** All 12 wonders show the same placeholder triangle (`BUILDING_ICONS.wonder`). The map sites `signal_tower`, `landmark` and `dam` are placeholders too.
@@ -83,105 +82,57 @@ Biggest gaps found:
 
 ## Style guide
 
-### Recommended look: painted bronze tile
+### Match the icons in the game
 
-One look for every painted icon, so 467 icons made over many chats still read as one set.
+Inspect several related source PNGs in `art/icons-png/` and their use in the HUD before drawing. Attach those PNGs or a sheet made from them to **every** generation request. Use the closest family and match its silhouette scale, colour, perspective, lighting and line weight. For an upgrade, include the building or action it changes. The player should be able to tell related upgrades apart at a glance.
 
-- **Shape:** a square tile with softly rounded corners. A thin aged-bronze rim, slightly embossed. Inside the rim, a dark field in the category colour (table below) with a soft lighter glow behind the subject.
-- **Painting:** hand-painted digital art, like a painted miniature or the icons of a classic historical strategy game. Visible soft brush texture, warm and slightly muted colours. Not flat vector, not cartoon, not anime, not photo, not a 3D render, not pixel art.
-- **Subject:** one subject, centred, about 70 percent of the tile. A strong silhouette that still reads at 32 px. Show what tells units apart, big: headgear, weapon, shield, mount (GDD 3, "Unit look"). People and buildings in 3/4 view. No scenery, at most a hint of ground.
-- **Light:** soft light from the top left, soft shadow to the bottom right, a thin dark outline round the subject.
-- **Nation colours** (GDD 3): Japan red and black lacquer with cream, Egypt gold and lapis blue with white linen, England red and navy with off-white.
-- **Never:** text, letters, numbers, labels, watermarks, a frame round the whole sheet, grid lines.
+| Family | Example references under `art/icons-png/` |
+|---|---|
+| Buildings | `buildings/house.png`, `buildings/farm.png`, `buildings/market.png` |
+| Abilities | `abilities/arrowStorm.png`, `abilities/charge.png` |
+| Technologies | `techs/architecture.png`, `techs/farm_1.png`, `techs/theodosian_walls.png` |
 
-Two other looks, if you prefer one. All prompts below use the recommended look, so swap the master prompt's "Look" lines if you pick one of these:
-
-- **Engraved medallion:** two-tone copper-engraving line art on a round parchment medallion, like an old map legend. Easiest to keep the same across chats, less colour.
-- **Heraldic enamel:** bold flat enamel colours inside gold outlines on a shield-shaped plaque, like heraldry. Very readable, more stylised.
-
-### Field colour per category
-
-The rim is aged bronze everywhere. The field inside the rim tells the category:
-
-| Field | Colour | Hex | Used for |
-|---|---|---|---|
-| Economy | deep olive green | #3E4A2A | Resources, rare goods, civil units (citizens, scouts, supply, merchants, caravans, scholars, priests), market and farm buttons, governor foci |
-| Military | oxblood red | #5A2420 | Military units, generals, engineers, heroes, elite squads, guard animals |
-| Buildings | warm umber brown | #4E3B28 | Buildings, forts, map sites, kennels |
-| Defense | cold slate grey | #3A3F45 | Traps, field works, castle upgrades, fort layouts, Fortify, Traps, ditch, moat and wall buttons |
-| Orders | steel blue | #253A52 | Army orders, stances, formations, doctrines, general skills, hero war cries, squad commands |
-| Research | deep indigo violet | #352B55 | Techs, track badges, age-up, line upgrade, ages |
-| Map and wonders | deep teal | #1F4A48 | Map objectives, landmark stages, relics, wonders, victory types |
-| Alerts | ember red-orange | #6E2E12 | The six alerts (attack, city lost, objective lost, route missing, idle, low income) |
-| Notices | dark ochre | #5C4A1E | Notice cards (research done, city captured, gold rush and the rest) |
-| System | charcoal | #26282C | HUD and menu buttons |
-| Nation | the nation's own primary colour | per nation | Nation crests only |
-
-**Gilded rim** instead of bronze marks the special things: unique units (the * names of GDD 5.5 to 5.7), elite squads, heroes, wonders, relics and nation crests. The three Great Wonders also get a small laurel wreath at the bottom of the rim. The tables mark these with *.
-
-**MONO icons** are the exception. They are flat pure white silhouettes with no tile, no rim and no shading. The game tints them: unit line badges sit on a player-colour shield over squads, role tokens on civil units, map markers on the minimap, and squad tile states are 12 px marks in the text colour. They must read at 12 px, so keep them very bold and simple.
+- **Painted icons** use one large, isolated subject in 3/4 view, vibrant colours, clean dark contours, warm highlights and broad, crisp shading. Emphasise the feature that identifies it at 32 px. Use the building family's slightly elevated view for architecture. Keep the whole silhouette, including weapons, roof peaks and flags.
+- **Transparency** must be real PNG alpha around the subject. Leave clear space on all four sides. Never paint the button, a frame, backplate, coloured background, halo, scene, lettering, price, level or badge into the asset. The HUD draws those interface elements.
+- **Existing families** keep their own composition. Use the original national crests for heraldry and follow [the expansion art notes](HORIZON_ICONS.md) for unit poses and framing. Keep gold outlines on the crest itself and preserve the nation's colours.
+- **MONO icons** in `badges/`, `roles/`, `markers/` and `states/` use solid white silhouettes on transparent alpha. The game supplies the tint. Keep shapes bold enough to read at 12 px, without outlines, shading or gradients.
 
 ### Sizes and export
 
-- ChatGPT makes one **1024 x 1024** sheet per batch: an exact **4 x 4 grid of 256 x 256 cells**, one icon per cell, transparent background.
-- Cut each sheet into 16 files of **256 x 256 PNG, 32-bit with alpha (sRGB)**. Keep them at 256: the game downscales (64 px for 32 css px buttons on a 2x screen, down to 24 px).
-- Painted tiles fill about 232 px of the 256 cell (a 12 px clear margin). MONO silhouettes fill about 200 px.
-- No detail finer than about 8 px at 256: it becomes less than 1 px in game.
-- One way to cut a sheet (ImageMagick): `magick sheet_05.png -crop 4x4@ +repage +adjoin cell_%02d.png`. Cells come out 00 to 15 in reading order, which is the order of the rows in each table. Rename them to the file names in the table.
-
-### File names
-
-- Path: `src/assets/icons/<folder>/<id>.png`. The tables show `<folder>/<id>.png`.
-- The game ships WebP (play-test round 15). Drop the new PNG in `src/assets/icons/<folder>/` or in `art/icons-png/<folder>/`, then run `python .claude/icons-webp.py`. A PNG dropped in `src/assets/icons/` shows at once only for a new icon id. For a repaint of an icon that already has a WebP, the old WebP still shows until you run the script. It moves the PNG to `art/icons-png/<folder>/<id>.png` (the source art, not bundled), writes `src/assets/icons/<folder>/<id>.webp` at 128 by 128 (lossy quality 90; lossless for MONO icons and fine detail) and prints the sizes.
-- `<id>` is the id exactly as the code spells it, case kept (`jp_yari_ashigaru`, `attackRegion`, `military_1`). Vite serves `public/` as is and a deployed server is case sensitive, so do not change case.
-- Ids marked `UI:` in the tables do not exist in the data files: they name a button or a mark. Use them as given.
-- Keep the raw sheets out of `public/` (it is copied into the build): save them as `art/icon-sheets/sheet_NN.png`.
-
-### How to run a session in ChatGPT
-
-1. Open a new chat. Paste the master prompt below. Wait for "Ready".
-2. Paste one sheet prompt at a time. Check the sheet: 16 cells, nothing touching the cell edges, no text, transparent background. If one cell is wrong, ask for that cell again ("Redo cell 7 only, same sheet, same style").
-3. When sheet 01 looks right, keep it. In every later chat, upload sheet 01 first with "Match the style of this sheet exactly", then paste the master prompt. This keeps the set the same across chats.
-4. ChatGPT sometimes adds a white or checker background. Say "the background must be truly transparent (alpha), not white and not a checker pattern".
-5. Do units in order (sheets 02 to 08) in the same chat if you can: the soldiers then share one painting hand.
+1. Use a square source for a single icon. For a sheet, keep each subject centred in its own equal cell with clear margins. Check the actual grid before slicing.
+2. Crop each sprite separately. Preserve its aspect ratio, centre the visible art on a transparent square and match the apparent size of neighbouring icons. Keep a small clear margin around the complete silhouette. Remove stray pixels from adjacent cells.
+3. Save each transparent source as `art/icons-png/<folder>/<id>.png` in sRGB, at least 128 × 128. The tables give the relative file names. Match the exact case used in code. IDs marked `UI:` identify a button or mark. Keep raw sheets outside `public/`.
+4. Run `python .claude/icons-webp.py` to produce `src/assets/icons/<folder>/<id>.webp`. The game prefers the WebP over a PNG with the same ID.
+5. Verify each source and its **128 × 128 WebP**. Check the alpha channel and inspect the edges over light and dark backgrounds. Reject opaque or checkerboard backgrounds, halos, clipping, stray fragments and excessive padding. Compare each export beside its references at actual HUD size in game, including greyed buttons where applicable. Redo any mismatch before accepting it.
 
 ## Master prompt
 
-Paste this once at the start of each chat.
+Attach the selected references and send this prompt with the relevant sheet below. For a single icon request one square image and omit the grid instructions.
 
 ```text
-You are making game icons for Nations Reforged, a historical real-time strategy game with three nations (Japan, Egypt and England) from the Ancient age to the Gunpowder age: cities, castles, armies, generals, heroes, siege engines, rare goods and wonders. I will ask for many icon sheets in this chat. Every icon on every sheet must follow these rules exactly, so all icons look like one set.
+Create icons for Nations Reforged, a historical real-time strategy game. Match the attached in-game PNGs for style, scale, perspective, colour, outline weight and lighting. Use the listed subjects in order.
 
 SHEET FORMAT
-- One square 1024x1024 image with a truly transparent background (PNG alpha, not white, not a checker pattern).
-- An exact 4x4 grid of equal 256x256 cells. One icon centred in each cell, in reading order: left to right, then top to bottom. Each icon stays inside its own cell with a clear margin; nothing touches or crosses a cell edge.
-- If I list fewer than 16 icons, leave the remaining cells empty and transparent.
-- No text anywhere: no letters, numbers, labels, captions, watermarks or signatures. No grid lines, no frame around the sheet.
+- Make one square 1024x1024 PNG with true transparent alpha. Leave empty space transparent, with no white fill or painted checkerboard.
+- Use a 4x4 grid of equal 256x256 cells in reading order. Centre one complete, isolated subject in each cell. Leave a clear margin on all four sides, with nothing touching or crossing an edge.
+- Leave unused cells transparent. No grid lines, frames, button backgrounds, backplates, scenery, glow behind the subject, labels, text, numbers or watermarks.
 
-PAINTED TILES (every sheet unless I say MONO)
-- Look: hand-painted digital icon, like a painted miniature or the icons of a classic historical strategy game. Soft visible brush texture, warm and slightly muted colours. Not flat vector, not cartoon, not anime, not photo, not 3D render, not pixel art.
-- Shape: a square tile with softly rounded corners filling about 90 percent of the cell. A thin aged-bronze rim, slightly embossed with a faint bevel. When I write [gilded], the rim is bright gold instead. Inside the rim: a dark field in the colour I give, with a soft lighter glow behind the subject.
-- Subject: one subject per tile, centred, about 70 percent of the tile, with a strong clear silhouette that still reads when the icon is shrunk to 32 pixels. Show the telling parts big: headgear, weapon, shield, mount. People and buildings in 3/4 view. No background scenery, at most a hint of ground.
-- Light: soft light from the top left, soft shadow to the bottom right, a thin dark outline around the subject.
-- Nation colours when a nation is named: Japan red and black lacquer with cream; Egypt gold and lapis blue with white linen; England red and navy with off-white.
-- Historical and grounded: real arms, armour and buildings of the age named. No fantasy, no magic glow except where I ask for a soft light.
+PAINTED ICONS
+- Make large, vibrant, clean painted cutouts with crisp dark outlines, broad shading and warm highlights. Show people and buildings in 3/4 view. Match the attached family's composition for symbols and crests.
+- Keep each silhouette distinctive at 32 pixels. Make identifying details prominent, including the weapon, mount, tool or roofline. Use historically grounded clothing and architecture in the nation's colours.
 
-MONO SHEETS (only when the sheet says MONO)
-- No tile, no rim, no field. Each icon is one flat pure white (#FFFFFF) silhouette on the transparent background: no shading, no outline, no gradient, no colour.
-- Very bold and simple, readable at 12 pixels, filling about 80 percent of the cell.
-
-Reply "Ready" and wait for the first sheet.
+MONO ICONS
+- For MONO sheets draw only flat pure white silhouettes on transparent alpha, with no outline, shading or gradient. Use bold, simple shapes that read at 12 pixels.
 ```
 
 ## Sheets
 
-Each sheet has a prompt to paste and a table. The table rows are in cell order. "Today" says what the game shows now.
+Each table follows the prompt's cell order. The “Today” column records the original play-test inventory.
 
 ### Sheet 01: Economy: resources, rare goods, trade (16 icons)
 
 ```text
-Sheet 01 of 30. Follow the rules from my first message exactly.
-Field colour: deep olive green (#3E4A2A) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 01 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 1. a golden wheat sheaf tied with twine
 2. three stacked cut logs showing pale end grain
@@ -224,8 +175,7 @@ No text, letters or numbers anywhere.
 ### Sheet 02: Units 1: spear line and gunpowder infantry (15 icons)
 
 ```text
-Sheet 02 of 30. Follow the rules from my first message exactly.
-Field colour: oxblood red (#5A2420) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 02 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 Row 1 Japan, row 2 Egypt, row 3 England, row 4 gunpowder infantry. Knees-up figure, 3/4 view, weapon held clearly.
 1. Japan, Ancient age: a Yayoi spearman, hair tied in loops at the ears, plain hemp tunic, bronze-headed hoko spear, no armour
@@ -238,9 +188,9 @@ Row 1 Japan, row 2 Egypt, row 3 England, row 4 gunpowder infantry. Knees-up figu
 8. Egypt, Gunpowder age: an azab infantryman with a tall red felt cap, long pike held upright, quilted coat
 9. England, Ancient age: a Celtic Briton with blue woad marks, checked trousers, small oval shield, ash spear
 10. England, Classical age: an Anglo-Saxon fyrd spearman, leather cap, wool tunic, painted round shield, spear
-11. England, Medieval age: a billman with a long English bill (hooked polearm), kettle hat, padded jack with a red cross [gilded]
+11. England, Medieval age: a billman with a long English bill (hooked polearm), kettle hat, padded jack with a red cross
 12. England, Gunpowder age: a pikeman in a steel morion helmet and breastplate, long pike held upright, navy coat
-13. Japan, Gunpowder age: an ashigaru aiming a tanegashima matchlock, black jingasa hat, glowing match cord, red cuirass [gilded]
+13. Japan, Gunpowder age: an ashigaru aiming a tanegashima matchlock, black jingasa hat, glowing match cord, red cuirass
 14. Egypt, Gunpowder age: a tufekci musketeer with a tall white felt cap and a long musket, blue coat with gold sash
 15. England, Gunpowder age: a musketeer with a wide-brimmed hat, matchlock musket on his shoulder, bandolier of powder flasks, red coat
 Cells 16 to 16: leave empty and transparent.
@@ -268,24 +218,23 @@ No text, letters or numbers anywhere.
 ### Sheet 03: Units 2: shock line and field artillery (16 icons)
 
 ```text
-Sheet 03 of 30. Follow the rules from my first message exactly.
-Field colour: oxblood red (#5A2420) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 03 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 Japan first, then Egypt, then England, then the three field guns.
 1. Japan, Ancient age: a Yayoi warrior with a bronze straight sword and small wooden shield, hair in ear loops, hemp clothes
 2. Japan, Classical age: a Kofun-era warrior in iron lamellar armour and a peaked iron helmet, straight tachi sword
-3. Japan, Medieval age: a warrior monk, white cloth hood covering all but the eyes, dark robes over armour, naginata glaive [gilded]
-4. Japan, Gunpowder age: a samurai in full red and black lacquered armour, kabuto helmet with a large gold crest, katana raised [gilded]
-5. Japan, elite squad: an Iga shinobi crouching, dark indigo clothes, face wrapped, short straight sword held low [gilded]
-6. Egypt, Ancient age: a warrior with a bronze khopesh sickle-sword, gold and blue striped headcloth, linen kilt, small shield [gilded]
-7. Egypt, Classical age: a Medjay desert warrior, leather harness, small hide shield, bronze battle axe raised [gilded]
+3. Japan, Medieval age: a warrior monk, white cloth hood covering all but the eyes, dark robes over armour, naginata glaive
+4. Japan, Gunpowder age: a samurai in full red and black lacquered armour, kabuto helmet with a large gold crest, katana raised
+5. Japan, elite squad: an Iga shinobi crouching, dark indigo clothes, face wrapped, short straight sword held low
+6. Egypt, Ancient age: a warrior with a bronze khopesh sickle-sword, gold and blue striped headcloth, linen kilt, small shield
+7. Egypt, Classical age: a Medjay desert warrior, leather harness, small hide shield, bronze battle axe raised
 8. Egypt, Medieval age: a Fatimid guardsman in mail and lamellar, turban over a pointed helmet, curved scimitar, large round shield
 9. Egypt, Gunpowder age: a Mamluk foot guard in heavy mail and plates, tall turbaned helmet, scimitar, small round shield
 10. England, Ancient age: a Celtic warrior with limed spiky hair, gold torc, long iron sword, small shield, blue woad
 11. England, Classical age: a huscarl in mail and a nasal helmet swinging a two-handed Dane axe
 12. England, Medieval age: a man-at-arms in plate armour and a visored bascinet, sword and heater shield in red and navy
-13. England, Gunpowder age: a Yeoman of the Guard in a red Tudor tunic with gold trim, flat Tudor bonnet, partisan polearm [gilded]
-14. Japan, Gunpowder age: a breech-loading Kunikuzushi swivel cannon on a black wooden carriage, small crewman with a rammer [gilded]
+13. England, Gunpowder age: a Yeoman of the Guard in a red Tudor tunic with gold trim, flat Tudor bonnet, partisan polearm
+14. Japan, Gunpowder age: a breech-loading Kunikuzushi swivel cannon on a black wooden carriage, small crewman with a rammer
 15. Egypt, Gunpowder age: a long bronze culverin on a two-wheeled carriage, gold and blue fittings, crewman with a rammer
 16. England, Gunpowder age: a bronze saker cannon on a red two-wheeled carriage, crewman with a rammer
 No text, letters or numbers anywhere.
@@ -313,22 +262,21 @@ No text, letters or numbers anywhere.
 ### Sheet 04: Units 3: archer line and engineers (15 icons)
 
 ```text
-Sheet 04 of 30. Follow the rules from my first message exactly.
-Field colour: oxblood red (#5A2420) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 04 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 1. Japan, Ancient age: a hunter with a simple wooden bow, fur vest, bare head, quiver of reed arrows
 2. Japan, Classical age: an archer with a tall asymmetric yumi bow, iron lamellar vest, quiver at the hip
 3. Japan, Medieval age: a bushi archer in red and black o-yoroi armour and kabuto, drawing a very tall yumi bow
 4. Egypt, Ancient age: a Nubian bowman with a simple bow, feather in a headband, leopard-skin sash
 5. Egypt, Classical age: an archer drawing a recurved composite bow, linen corselet, gold and blue striped headcloth
-6. Egypt, elite squad: a Kushite archer with arrows tucked into his headband, great bow, gold armlets [gilded]
+6. Egypt, elite squad: a Kushite archer with arrows tucked into his headband, great bow, gold armlets
 7. Egypt, Medieval age: a Fatimid archer with a composite bow, turban, quilted blue coat
-8. Egypt, Gunpowder age: a naffatun about to throw a flaming clay fire pot, thick felt coat, turban [gilded]
-9. England, Ancient age: a Celtic slinger whirling a sling over his head, blue woad, bare head [gilded]
+8. Egypt, Gunpowder age: a naffatun about to throw a flaming clay fire pot, thick felt coat, turban
+9. England, Ancient age: a Celtic slinger whirling a sling over his head, blue woad, bare head
 10. England, Classical age: a Saxon archer with a short bow, wool tunic and hood
-11. England, Medieval age: an English longbowman drawing a tall yew longbow, padded jack with a red cross, cap [gilded]
-12. England, Gunpowder age: a Tudor longbowman in red and white livery and a brigandine, longbow drawn [gilded]
-13. Japan, engineer: a kanahori miner with a pick and a paper lantern, headband, sleeves tied back [gilded]
+11. England, Medieval age: an English longbowman drawing a tall yew longbow, padded jack with a red cross, cap
+12. England, Gunpowder age: a Tudor longbowman in red and white livery and a brigandine, longbow drawn
+13. Japan, engineer: a kanahori miner with a pick and a paper lantern, headband, sleeves tied back
 14. Egypt, engineer: an engineer with a surveying rod and a pick, linen headcloth, rolled plan under the arm
 15. England, engineer: a sapper with a spade over his shoulder and a fascine bundle of sticks, leather cap
 Cells 16 to 16: leave empty and transparent.
@@ -356,26 +304,25 @@ No text, letters or numbers anywhere.
 ### Sheet 05: Units 4: light cavalry, generals and heroes (16 icons)
 
 ```text
-Sheet 05 of 30. Follow the rules from my first message exactly.
-Field colour: oxblood red (#5A2420) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 05 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 Mounted units: show the rider and the front half of the horse (or the chariot), 3/4 view.
 1. Japan, Classical age: a Kofun-era rider on a small stocky horse, iron armour, straight sword
-2. Japan, Medieval age: a mounted samurai archer drawing a tall yumi from the saddle, red and black o-yoroi, billowing horo cloak [gilded]
+2. Japan, Medieval age: a mounted samurai archer drawing a tall yumi from the saddle, red and black o-yoroi, billowing horo cloak
 3. Japan, Gunpowder age: a light horseman galloping with a yari, jingasa hat, light armour
-4. Egypt, Classical age: a light two-horse war chariot with an archer and a driver, gold fittings, plumed horses [gilded]
+4. Egypt, Classical age: a light two-horse war chariot with an archer and a driver, gold fittings, plumed horses
 5. Egypt, Medieval age: a Bedouin rider with a flowing headcloth and a curved sword, galloping
 6. Egypt, Gunpowder age: a Bedouin lancer with a long lance, headcloth and blue robe, galloping
-7. England, Ancient age: a Celtic war chariot pulled by two ponies, a warrior with a spear and a driver [gilded]
+7. England, Ancient age: a Celtic war chariot pulled by two ponies, a warrior with a spear and a driver
 8. England, Classical age: a Saxon rider with a simple helmet, round shield and sword
 9. England, Medieval age: a hobelar on a small hardy horse, light mail, spear
-10. England, Gunpowder age: a border reiver on a shaggy nag, steel bonnet helmet, padded jack, lance [gilded]
+10. England, Gunpowder age: a border reiver on a shaggy nag, steel bonnet helmet, padded jack, lance
 11. Japan, general: a mounted taisho with a gilded crested kabuto, raising a gunbai war fan, horo cloak
 12. Egypt, general: a mounted commander with a gilded turbaned helmet, raised scimitar, gold and blue banner behind
 13. England, general: a mounted general with a plumed helmet, red sash and a baton raised, navy saddle cloth
-14. Japan, hero: Minamoto no Yoshitsune on a rearing horse, ornate red and gold o-yoroi, tachi sword raised [gilded]
-15. Egypt, hero: Saladin on a white horse, mail with a yellow surcoat, turbaned helmet, scimitar raised [gilded]
-16. England, hero: Richard the Lionheart on a horse, crowned great helm, red surcoat with three gold lions, sword raised [gilded]
+14. Japan, hero: Minamoto no Yoshitsune on a rearing horse, ornate red and gold o-yoroi, tachi sword raised
+15. Egypt, hero: Saladin on a white horse, mail with a yellow surcoat, turbaned helmet, scimitar raised
+16. England, hero: Richard the Lionheart on a horse, crowned great helm, red surcoat with three gold lions, sword raised
 No text, letters or numbers anywhere.
 ```
 
@@ -401,8 +348,7 @@ No text, letters or numbers anywhere.
 ### Sheet 06: Units 5: siege engines and guard animals (16 icons)
 
 ```text
-Sheet 06 of 30. Follow the rules from my first message exactly.
-Field colour: oxblood red (#5A2420) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 06 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 Engines: show the machine big with one small crewman for scale.
 1. Japan, Classical age: an oyumi great crossbow on a wooden frame, loaded with a heavy bolt
@@ -415,7 +361,7 @@ Engines: show the machine big with one small crewman for scale.
 8. Egypt: a battering ram under a hide-covered roof on wheels, gold and blue trim
 9. England, Classical age: a ballista bolt thrower with torsion arms on a wooden stand
 10. England, Medieval age: a counterweight trebuchet with a sling hanging from its arm
-11. England, Medieval age: the Warwolf, a giant trebuchet towering over a tiny crewman, red and navy banner on top [gilded]
+11. England, Medieval age: the Warwolf, a giant trebuchet towering over a tiny crewman, red and navy banner on top
 12. England, Gunpowder age: a wrought-iron hooped bombard on a wooden bed, big stone ball beside it
 13. England: a battering ram under a timber roof on wheels, iron-capped ram head
 14. Japan, guard animal: an Akita-type hunting dog with a curled tail, ears up, red cord collar
@@ -446,24 +392,22 @@ No text, letters or numbers anywhere.
 ### Sheet 07: Units 6: heavy cavalry, citizens and scouts (14 icons)
 
 ```text
-Sheet 07 of 30. Follow the rules from my first message exactly.
-Field colour: oxblood red (#5A2420) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 07 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
-Citizens and scouts use the Economy field: they are civil units.
 1. Japan, Medieval age: a mounted samurai with a horned kuwagata kabuto, lowered yari, red and black armour
-2. Japan, Gunpowder age: a heavy rider in all-red lacquered armour and red horse tack, tall horn crest, yari [gilded]
-3. Egypt, Classical age: a heavy chariot with a spearman, horses in quilted armour coats, gold fittings [gilded]
-4. Egypt, Medieval age: a Mamluk horse archer in lamellar and a turbaned helmet, drawing a composite bow at the gallop [gilded]
-5. Egypt, Gunpowder age: a Burji Mamluk heavy rider in mail and plates, tall helmet, lance, caparisoned horse [gilded]
+2. Japan, Gunpowder age: a heavy rider in all-red lacquered armour and red horse tack, tall horn crest, yari
+3. Egypt, Classical age: a heavy chariot with a spearman, horses in quilted armour coats, gold fittings
+4. Egypt, Medieval age: a Mamluk horse archer in lamellar and a turbaned helmet, drawing a composite bow at the gallop
+5. Egypt, Gunpowder age: a Burji Mamluk heavy rider in mail and plates, tall helmet, lance, caparisoned horse
 6. England, Medieval age: a knight in a great helm and a red and navy heraldic surcoat, couched lance, caparisoned horse
-7. England, Gunpowder age: an Ironside cuirassier in a lobster-tail pot helmet and breastplate, sword drawn [gilded]
-8. England, elite squad: a Knight Templar in a white surcoat with a red cross, great helm, lance [gilded]
-9. Japan, citizen: a peasant with a straw kasa hat and a hoe over his shoulder [field: deep olive green #3E4A2A]
-10. Egypt, citizen: a fellah farmer in a white linen tunic and headcloth with a short hoe [field: deep olive green #3E4A2A]
-11. England, citizen: a villager in a brown tunic and hood with a wood axe [field: deep olive green #3E4A2A]
-12. Japan, scout: a light-footed scout in a straw hat, shading his eyes with one hand [field: deep olive green #3E4A2A]
-13. Egypt, scout: a desert guide with a veiled headcloth and a long staff, looking far [field: deep olive green #3E4A2A]
-14. England, scout: an outrider in a hooded green cloak holding a brass spyglass [field: deep olive green #3E4A2A]
+7. England, Gunpowder age: an Ironside cuirassier in a lobster-tail pot helmet and breastplate, sword drawn
+8. England, elite squad: a Knight Templar in a white surcoat with a red cross, great helm, lance
+9. Japan, citizen: a peasant with a straw kasa hat and a hoe over his shoulder
+10. Egypt, citizen: a fellah farmer in a white linen tunic and headcloth with a short hoe
+11. England, citizen: a villager in a brown tunic and hood with a wood axe
+12. Japan, scout: a light-footed scout in a straw hat, shading his eyes with one hand
+13. Egypt, scout: a desert guide with a veiled headcloth and a long staff, looking far
+14. England, scout: an outrider in a hooded green cloak holding a brass spyglass
 Cells 15 to 16: leave empty and transparent.
 No text, letters or numbers anywhere.
 ```
@@ -488,8 +432,7 @@ No text, letters or numbers anywhere.
 ### Sheet 08: Units 7: supply, merchants, caravans, scholars, priests (15 icons)
 
 ```text
-Sheet 08 of 30. Follow the rules from my first message exactly.
-Field colour: deep olive green (#3E4A2A) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 08 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 All civil units. Carts: show the cart and the animal pulling it, 3/4 view.
 1. Japan, supply: a konidaba packhorse loaded with rice bales and a red banner, led by a porter
@@ -532,10 +475,9 @@ No text, letters or numbers anywhere.
 ### Sheet 09: Buildings 1: city buildings and wall pieces (16 icons)
 
 ```text
-Sheet 09 of 30. Follow the rules from my first message exactly.
-Field colour: warm umber brown (#4E3B28) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 09 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
-Nation-neutral buildings in 3/4 view from above, on a small patch of ground.
+Nation-neutral buildings in a slightly elevated 3/4 view, isolated on transparent alpha.
 1. a town hall: a large timber and stone hall with a tall roof and a flag on top
 2. a small cottage with a chimney, one door and one window
 3. a farm field with rows of golden crops and a small barn
@@ -577,10 +519,8 @@ No text, letters or numbers anywhere.
 ### Sheet 10: Buildings 2: forts, map sites, kennels, defense menu (16 icons)
 
 ```text
-Sheet 10 of 30. Follow the rules from my first message exactly.
-Field colour: warm umber brown (#4E3B28) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 10 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
-The last three use the Defense field.
 1. a tall wooden watch tower with a fire basket on top
 2. a square stone border fort with corner towers and a flag
 3. a walled storehouse fort with crates and sacks inside the gate
@@ -594,9 +534,9 @@ The last three use the Defense field.
 11. Japan: a wooden dog kennel with a red roof and a rope leash at the door
 12. Egypt: a mudbrick lion pen with a barred gate and a gold lion head carving
 13. England: a stone and timber kennel with an iron dog collar hanging by the door
-14. a stone wall with a trowel and a plan of a wall ring above it [field: cold slate grey #3A3F45]
-15. a hidden pit of sharpened stakes half covered with branches [field: cold slate grey #3A3F45]
-16. a stone wall with a bright upward arrow over it [field: cold slate grey #3A3F45]
+14. a stone wall with a trowel and a plan of a wall ring above it
+15. a hidden pit of sharpened stakes half covered with branches
+16. a stone wall with a bright upward arrow over it
 No text, letters or numbers anywhere.
 ```
 
@@ -622,22 +562,20 @@ No text, letters or numbers anywhere.
 ### Sheet 11: Wonders and victory (16 icons)
 
 ```text
-Sheet 11 of 30. Follow the rules from my first message exactly.
-Field colour: deep teal (#1F4A48) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 11 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
-Wonders: gilded rim. The three Great Wonders: gilded rim with a small laurel wreath at the bottom of the rim.
-1. Japan wonder: a great Shinto shrine with a huge red torii gate in front [gilded]
-2. Japan wonder: the Great Buddha Hall, a vast wooden temple with sweeping double roofs and gold ridge ornaments [gilded]
-3. Japan wonder: the fan-shaped island trade post of Dejima with warehouses and a Dutch ship [gilded]
-4. Japan Great Wonder: White Heron Castle (Himeji), a tall white castle keep with many layered roofs [gilded]
-5. Egypt wonder: the Lighthouse of Alexandria, a tall three-stage stone tower with a fire at the top [gilded]
-6. Egypt wonder: Karnak Temple, a great pylon gate with an obelisk and painted columns [gilded]
-7. Egypt wonder: the Suez Canal works, a straight canal through sand with a stone lock and a sailing ship [gilded]
-8. Egypt Great Wonder: the Great Pyramid with a gold capstone shining in the sun [gilded]
-9. England wonder: Stonehenge, a ring of great standing stones with lintels [gilded]
-10. England wonder: the White Tower of the Tower of London, square keep with four corner turrets [gilded]
-11. England wonder: the Crystal Palace, a huge glass and iron hall with an arched roof [gilded]
-12. England Great Wonder: the Palace of Westminster with its tall clock tower [gilded]
+1. Japan wonder: a great Shinto shrine with a huge red torii gate in front
+2. Japan wonder: the Great Buddha Hall, a vast wooden temple with sweeping double roofs and gold ridge ornaments
+3. Japan wonder: the fan-shaped island trade post of Dejima with warehouses and a Dutch ship
+4. Japan Great Wonder: White Heron Castle (Himeji), a tall white castle keep with many layered roofs
+5. Egypt wonder: the Lighthouse of Alexandria, a tall three-stage stone tower with a fire at the top
+6. Egypt wonder: Karnak Temple, a great pylon gate with an obelisk and painted columns
+7. Egypt wonder: the Suez Canal works, a straight canal through sand with a stone lock and a sailing ship
+8. Egypt Great Wonder: the Great Pyramid with a gold capstone shining in the sun
+9. England wonder: Stonehenge, a ring of great standing stones with lintels
+10. England wonder: the White Tower of the Tower of London, square keep with four corner turrets
+11. England wonder: the Crystal Palace, a huge glass and iron hall with an arched roof
+12. England Great Wonder: the Palace of Westminster with its tall clock tower
 13. a burning enemy capital town hall with a victorious banner planted in front
 14. a golden relic casket on a temple altar with a soft glow
 15. a golden pyramid-shaped monument under a laurel wreath
@@ -667,8 +605,7 @@ No text, letters or numbers anywhere.
 ### Sheet 12: Research 1: Library tracks (4 levels each) (16 icons)
 
 ```text
-Sheet 12 of 30. Follow the rules from my first message exactly.
-Field colour: deep indigo violet (#352B55) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 12 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 Row 1 Military, row 2 Civic, row 3 Commerce, row 4 Science.
 1. Drill: three spears held upright in a perfect row
@@ -712,8 +649,7 @@ No text, letters or numbers anywhere.
 ### Sheet 13: Research 2: Library upgrades and Temple techs (16 icons)
 
 ```text
-Sheet 13 of 30. Follow the rules from my first message exactly.
-Field colour: deep indigo violet (#352B55) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 13 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 1. Wheelbarrow: a wooden wheelbarrow full of logs and grain
 2. Masonry: a trowel and a mallet on dressed stone blocks
@@ -756,10 +692,8 @@ No text, letters or numbers anywhere.
 ### Sheet 14: Research 3: gather upgrades, track badges, age-up (16 icons)
 
 ```text
-Sheet 14 of 30. Follow the rules from my first message exactly.
-Field colour: deep indigo violet (#352B55) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 14 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
-The last cell (Auto Farms) uses the Economy field.
 1. Iron Axes: a bright new iron axe head on a log
 2. Crosscut Saws: a long two-man crosscut saw across a log
 3. Sawmill: a water wheel driving a big saw blade through a log
@@ -775,7 +709,7 @@ The last cell (Auto Farms) uses the Economy field.
 13. Science track: an open book with a small star above it
 14. Age up: three stone steps with a golden upward arrow
 15. Line upgrade: a helmet with a golden upward chevron above it
-16. Auto Farms: a farm field with a looping arrow around it [field: deep olive green #3E4A2A]
+16. Auto Farms: a farm field with a looping arrow around it
 No text, letters or numbers anywhere.
 ```
 
@@ -801,10 +735,9 @@ No text, letters or numbers anywhere.
 ### Sheet 15: Empire: ages, nation crests, economy governor (16 icons)
 
 ```text
-Sheet 15 of 30. Follow the rules from my first message exactly.
-Field colour: deep indigo violet (#352B55) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 15 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
-Ages 6 to 8 come after the MVP: make them now so the set is whole. Crests use the Nation field (the nation's own colour). Governor foci use the Economy field.
+Ages 6 to 8 come after the MVP: make them now so the set is whole. Match the attached national crests with gold outlines and national colours.
 1. Ancient Age: a bronze spearhead and a clay pot
 2. Classical Age: a marble column capital with a laurel sprig
 3. Medieval Age: a castle keep with a pennant
@@ -813,14 +746,14 @@ Ages 6 to 8 come after the MVP: make them now so the set is whole. Crests use th
 6. Industrial Age: a steam engine wheel with a smoking chimney
 7. Modern Age: a steel helmet and a radio aerial
 8. Information Age: a satellite dish under a small orbiting satellite
-9. Japan crest: a red rising sun disc behind a black and gold kamon flower crest [gilded] [field: the nation's own colour]
-10. Egypt crest: a gold winged sun disc with a lapis-blue Eye of Horus [gilded] [field: the nation's own colour]
-11. England crest: a navy shield with three gold lions and a red St George cross border [gilded] [field: the nation's own colour]
-12. Boom: a sprouting sapling growing out of a pile of coins [field: deep olive green #3E4A2A]
-13. Military: an iron ingot and a sheaf of wheat with a spear across them [field: deep olive green #3E4A2A]
-14. Balanced: level brass scales with wheat on one side and a log on the other [field: deep olive green #3E4A2A]
-15. Custom: three slider knobs on wooden rails [field: deep olive green #3E4A2A]
-16. Governor off: the same three slider knobs, greyed, with a small red bar across [field: deep olive green #3E4A2A]
+9. Japan crest: a red rising sun disc behind a black and gold kamon flower crest
+10. Egypt crest: a gold winged sun disc with a lapis-blue Eye of Horus
+11. England crest: a navy shield with three gold lions and a red St George cross border
+12. Boom: a sprouting sapling growing out of a pile of coins
+13. Military: an iron ingot and a sheaf of wheat with a spear across them
+14. Balanced: level brass scales with wheat on one side and a log on the other
+15. Custom: three slider knobs on wooden rails
+16. Governor off: the same three slider knobs, greyed, with a small red bar across
 No text, letters or numbers anywhere.
 ```
 
@@ -846,8 +779,7 @@ No text, letters or numbers anywhere.
 ### Sheet 16: Orders 1: army orders (16 icons)
 
 ```text
-Sheet 16 of 30. Follow the rules from my first message exactly.
-Field colour: steel blue (#253A52) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 16 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 Order symbols: a bold emblem, no people needed. Keep one shared language: banners mean armies, towers mean cities, dotted outlines mean regions.
 1. Attack Region: a sword thrust into a dotted square map region
@@ -891,8 +823,7 @@ No text, letters or numbers anywhere.
 ### Sheet 17: Orders 2: idle order, stances, formations, doctrines, general skills (16 icons)
 
 ```text
-Sheet 17 of 30. Follow the rules from my first message exactly.
-Field colour: steel blue (#253A52) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 17 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 1. Idle order: a lowered banner leaning on a resting spear
 2. Aggressive stance: a sword thrust forward with speed lines
@@ -935,8 +866,7 @@ No text, letters or numbers anywhere.
 ### Sheet 18: Commands: squad, army and building panel buttons (16 icons)
 
 ```text
-Sheet 18 of 30. Follow the rules from my first message exactly.
-Field colour: steel blue (#253A52) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 18 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 1. Build: a hammer over a brick
 2. Stop: an open raised palm on a red octagon plate
@@ -979,8 +909,7 @@ No text, letters or numbers anywhere.
 ### Sheet 19: Defense 1: traps (all nations), Japan traps, dig ditch (16 icons)
 
 ```text
-Sheet 19 of 30. Follow the rules from my first message exactly.
-Field colour: cold slate grey (#3A3F45) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 19 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 Show each trap at the moment it springs, so the danger reads at a glance.
 1. Spike Pit: a pit of sharpened wooden stakes
@@ -1024,8 +953,7 @@ No text, letters or numbers anywhere.
 ### Sheet 20: Defense 2: Egypt and England traps, field works (16 icons)
 
 ```text
-Sheet 20 of 30. Follow the rules from my first message exactly.
-Field colour: cold slate grey (#3A3F45) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 20 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 Field works are what Dig In builds: show each as a short stretch of the work on bare ground.
 1. Egypt trap: a sand pit collapsing inward, spikes at the bottom
@@ -1069,10 +997,9 @@ No text, letters or numbers anywhere.
 ### Sheet 21: Defense 3: last field works, castle upgrades, fort layouts (16 icons)
 
 ```text
-Sheet 21 of 30. Follow the rules from my first message exactly.
-Field colour: cold slate grey (#3A3F45) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 21 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
-Fort layouts: a plan seen from above, like a map drawing on parchment, in the defense tile.
+Show fort layouts from above at an angle, matching the existing fortress cutouts.
 1. Tank Traps: three steel hedgehog tank traps
 2. Deployable Cover: a folding armoured barrier panel
 3. Make gate: a stretch of wall with an arched gate opening appearing, small up arrow
@@ -1114,8 +1041,7 @@ No text, letters or numbers anywhere.
 ### Sheet 22: Map 1: objectives and the evolving landmark (16 icons)
 
 ```text
-Sheet 22 of 30. Follow the rules from my first message exactly.
-Field colour: deep teal (#1F4A48) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 22 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 Landmark stages: the same hill site, one building per age.
 1. City-State: a small walled town with a neutral white and grey banner
@@ -1159,26 +1085,24 @@ No text, letters or numbers anywhere.
 ### Sheet 23: Map 2: relics, game menu (16 icons)
 
 ```text
-Sheet 23 of 30. Follow the rules from my first message exactly.
-Field colour: deep teal (#1F4A48) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 23 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
-Relics: gilded rim. The ten menu icons use the System field.
-1. Sun Disk relic: a golden sun disk with rays [gilded]
-2. Ancient War Banner relic: a tattered ancient war banner on a bronze pole [gilded]
-3. Star Chart relic: a round star chart with gold constellations [gilded]
-4. Healing Spring Stone relic: a smooth blue-green stone with water welling from it [gilded]
-5. Golden Scale relic: a small ornate golden balance scale [gilded]
-6. Iron Crown relic: an old iron crown set with red stones [gilded]
-7. Skirmish: two crossed banners over a small map [field: charcoal #26282C]
-8. Tutorial: an open book with a pointing hand [field: charcoal #26282C]
-9. Load Game: a scroll case with an arrow coming out of it [field: charcoal #26282C]
-10. Save Game: a scroll case with an arrow going into it and a wax seal [field: charcoal #26282C]
-11. Resume: a forward-pointing triangle carved in bronze [field: charcoal #26282C]
-12. Post-match: a parchment with a rising line chart [field: charcoal #26282C]
-13. Surrender: a white flag on a broken spear [field: charcoal #26282C]
-14. Quit: an open wooden door with an arrow walking out [field: charcoal #26282C]
-15. Rematch: two crossed swords inside a circular arrow [field: charcoal #26282C]
-16. Main Menu: a castle gate with a home banner [field: charcoal #26282C]
+1. Sun Disk relic: a golden sun disk with rays
+2. Ancient War Banner relic: a tattered ancient war banner on a bronze pole
+3. Star Chart relic: a round star chart with gold constellations
+4. Healing Spring Stone relic: a smooth blue-green stone with water welling from it
+5. Golden Scale relic: a small ornate golden balance scale
+6. Iron Crown relic: an old iron crown set with red stones
+7. Skirmish: two crossed banners over a small map
+8. Tutorial: an open book with a pointing hand
+9. Load Game: a scroll case with an arrow coming out of it
+10. Save Game: a scroll case with an arrow going into it and a wax seal
+11. Resume: a forward-pointing triangle carved in bronze
+12. Post-match: a parchment with a rising line chart
+13. Surrender: a white flag on a broken spear
+14. Quit: an open wooden door with an arrow walking out
+15. Rematch: two crossed swords inside a circular arrow
+16. Main Menu: a castle gate with a home banner
 No text, letters or numbers anywhere.
 ```
 
@@ -1204,8 +1128,7 @@ No text, letters or numbers anywhere.
 ### Sheet 24: HUD: top bar, time controls, small panel buttons (16 icons)
 
 ```text
-Sheet 24 of 30. Follow the rules from my first message exactly.
-Field colour: charcoal (#26282C) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 24 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 Simple, bold symbols: these sit at 20 to 24 px.
 1. Population: two figures side by side
@@ -1249,26 +1172,25 @@ No text, letters or numbers anywhere.
 ### Sheet 25: Alerts and notices 1 (16 icons)
 
 ```text
-Sheet 25 of 30. Follow the rules from my first message exactly.
-Field colour: ember red-orange (#6E2E12) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 25 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
-The first three are the hero war cries (Orders field). The six alerts use the Alerts field. The rest use the Notices field.
-1. Hiyodori Charge: a horse leaping down a steep cliff with a red banner [field: steel blue #253A52]
-2. Horns of Hattin: twin hill peaks under a blazing sun, a scimitar raised before them [field: steel blue #253A52]
-3. Lionheart: a roaring gold lion head over a raised sword [field: steel blue #253A52]
+The first three are hero war cries, followed by six alerts and seven notices.
+1. Hiyodori Charge: a horse leaping down a steep cliff with a red banner
+2. Horns of Hattin: twin hill peaks under a blazing sun, a scimitar raised before them
+3. Lionheart: a roaring gold lion head over a raised sword
 4. Under attack: crossed swords over a red burst
 5. City lost: a city tower with its banner torn down
 6. Objective lost: a falling flag over a cracked gold star
 7. Route missing: a broken road with an empty cart wheel
 8. Idle units: a soldier asleep leaning on his spear under a small crescent moon
 9. Low income: an empty coin purse with a downward arrow
-10. Research done: a scroll with a wax seal and a small check [field: dark ochre #5C4A1E]
-11. Building done: scaffolding coming down from a finished building [field: dark ochre #5C4A1E]
-12. City founded: a new banner planted in fresh ground beside a foundation stone [field: dark ochre #5C4A1E]
-13. City level up: a town hall with a gold upward chevron above it [field: dark ochre #5C4A1E]
-14. Capture started: a flag half raised on a pole with a ring around its foot [field: dark ochre #5C4A1E]
-15. City captured: a banner flying high on a city tower [field: dark ochre #5C4A1E]
-16. City destroyed: a town hall in flames and smoke [field: dark ochre #5C4A1E]
+10. Research done: a scroll with a wax seal and a small check
+11. Building done: scaffolding coming down from a finished building
+12. City founded: a new banner planted in fresh ground beside a foundation stone
+13. City level up: a town hall with a gold upward chevron above it
+14. Capture started: a flag half raised on a pole with a ring around its foot
+15. City captured: a banner flying high on a city tower
+16. City destroyed: a town hall in flames and smoke
 No text, letters or numbers anywhere.
 ```
 
@@ -1294,8 +1216,7 @@ No text, letters or numbers anywhere.
 ### Sheet 26: Notices 2 (16 icons)
 
 ```text
-Sheet 26 of 30. Follow the rules from my first message exactly.
-Field colour: dark ochre (#5C4A1E) unless a line says otherwise. Bronze rim unless a line says [gilded].
+Sheet 26 of 30. Match the attached game icons. Isolated painted cutouts only, no frames, backplates or text.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 1. Building razed: a heap of rubble with small flames
 2. Player defeated: a broken banner pole lying on the ground
@@ -1338,7 +1259,7 @@ No text, letters or numbers anywhere.
 ### Sheet 27: MONO 1: unit line badges (16 icons)
 
 ```text
-Sheet 27 of 30: MONO. Follow the rules from my first message exactly.
+Sheet 27 of 30. Match the attached MONO icons.
 MONO sheet: flat pure white silhouettes on a transparent background, no tile, no rim, no shading.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 MONO: no tile, flat pure white silhouette. Drawn on a player-colour shield badge over squads and on the strategic map.
@@ -1383,7 +1304,7 @@ No text, letters or numbers anywhere.
 ### Sheet 28: MONO 2: badges and civil role tokens, first map markers (16 icons)
 
 ```text
-Sheet 28 of 30: MONO. Follow the rules from my first message exactly.
+Sheet 28 of 30. Match the attached MONO icons.
 MONO sheet: flat pure white silhouettes on a transparent background, no tile, no rim, no shading.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 1. a crown
@@ -1427,7 +1348,7 @@ No text, letters or numbers anywhere.
 ### Sheet 29: MONO 3: map markers and squad tile states (16 icons)
 
 ```text
-Sheet 29 of 30: MONO. Follow the rules from my first message exactly.
+Sheet 29 of 30. Match the attached MONO icons.
 MONO sheet: flat pure white silhouettes on a transparent background, no tile, no rim, no shading.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 1. a town hall with a crown above it
@@ -1471,7 +1392,7 @@ No text, letters or numbers anywhere.
 ### Sheet 30: MONO 4: last squad tile states (8 icons)
 
 ```text
-Sheet 30 of 30: MONO. Follow the rules from my first message exactly.
+Sheet 30 of 30. Match the attached MONO icons.
 MONO sheet: flat pure white silhouettes on a transparent background, no tile, no rim, no shading.
 One 1024x1024 image, transparent background, exact 4x4 grid of 256x256 cells, reading order.
 1. two stacked upward chevrons
@@ -1499,13 +1420,13 @@ No text, letters or numbers anywhere.
 
 ## Round 10 additions (2026-10-29)
 
-New icon slots from play-test round 10. Each one already has a fallback in the game, so drop files in one at a time. Make them like the October 29 refinement (art/icon-refinement-20261029): one icon per image, broad clean cel shading, crisp dark contours, quiet smooth surfaces, a painted tile with a bronze rim (or gold where it says [gilded]), steel blue field (#253A52) for orders and commands, dark brown (#3B2A1E) for castle upgrades. Transparent background, no text. Export 128 x 128 with the art in a 112 px box.
+For these additional subjects, follow the [style guide](#style-guide) with references from the matching family. Use a flat white MONO mask for `states/noSupply.png`.
 
 | File | Used in | Subject |
 |---|---|---|
-| `commands/generalOrders.png` | Head of the gold-edged general orders group in the army panel (shown only when the army has a general) | [gilded] a commander's baton crossed over a furled marshal's banner |
-| `commands/generalSkills.png` | Head of the general's skill grid | [gilded] a plumed commander's helmet over a small laurel |
-| `commands/heroSkills.png` | Head of the skill grid when a hero is selected | [gilded] a raised sword inside a laurel wreath with a soft light behind it |
+| `commands/generalOrders.png` | Head of the gold-edged general orders group in the army panel (shown only when the army has a general) | a commander's baton crossed over a furled marshal's banner |
+| `commands/generalSkills.png` | Head of the general's skill grid | a plumed commander's helmet over a small laurel |
+| `commands/heroSkills.png` | Head of the skill grid when a hero is selected | a raised sword inside a laurel wreath |
 | `commands/joinArmy.png` | Add to army button (right of Retreat) | a blue army banner with a soldier stepping in toward it and a small green plus |
 | `castle/arrowSlits.png` | Watch Fort upgrade: Arrow Slits | a stone tower face with two narrow arrow slits, one arrow flying out |
 | `castle/fireArrows.png` | Watch Fort upgrade: Fire Arrows | a burning arrow with a bright flame head over a small stone tower |
@@ -1517,14 +1438,14 @@ New icon slots from play-test round 10. Each one already has a fallback in the g
 | `abilities/scatter.png` | Squad ability Scatter (light cavalry, 40 s cooldown, round 10b) | three small riders fanning out apart from one point, an arrow falling between them |
 | `abilities/wheelAway.png` | Squad ability Wheel Away (heavy cavalry, 30 s cooldown, round 10b) | an armoured horseman turning in a curved arc, a curved arrow sweeping round behind him |
 | `abilities/incendiary.png` | Squad ability Incendiary Shot (stone throwers and trebuchets, toggle, round 10b) | a round stone wrapped in burning pitch with a bright flame trail behind it |
-| `buildings/royal_keep.png` | Build menu, building card and notices: England's signature building, the Royal Keep (round 10b) | [gilded] a tall square stone keep with four corner turrets and battlements, a red and gold royal banner on top and a beacon brazier burning on the roof |
-| `buildings/castra.png` | Build menu, building card and notices: Rome's signature building, the Castra Praetoria (round 10b) | [gilded] a square walled legion camp seen from above at a slant, a gate in the front wall, rows of tents inside, a golden eagle standard rising over the gate |
-| `buildings/relay_station.png` | Build menu, building card and notices: Japan's signature building, the Hayauma Relay Station (round 10b) | [gilded] a Japanese post station: a tiled-roof hall beside a long stable, a lookout tower with a lit signal fire basket, a red nobori banner |
-| `buildings/royal_stables.png` | Build menu, building card and notices: Egypt's signature building, the Pi-Ramesses Royal Stables (round 10b) | [gilded] a mudbrick pylon gate between two white beehive granaries, a light war chariot in front, a palm behind |
-| `powers/beaconFires.png` | Royal Keep power button Beacon Fires (180 s cooldown, round 10b) | [gilded] a stone tower top with a big beacon fire blazing in an iron brazier, two more beacons glowing far behind in a chain |
-| `powers/legionMuster.png` | Castra Praetoria power button Legion Muster (240 s cooldown, round 10b) | [gilded] a golden Roman eagle standard held high over a row of red legion shields and raised helmets |
-| `powers/swiftRelay.png` | Relay Station power button Swift Relay (180 s cooldown, round 10b) | [gilded] a Japanese courier on a galloping horse with a message tube, wind streaks behind, a small signal fire on a hill |
-| `powers/nileInundation.png` | Royal Stables power button Nile Inundation (300 s cooldown, round 10b) | [gilded] a blue river rising over green fields with golden wheat ears and small gold sparkles above the water |
+| `buildings/royal_keep.png` | Build menu, building card and notices: England's signature building, the Royal Keep (round 10b) | a tall square stone keep with four corner turrets and battlements, a red and gold royal banner on top and a beacon brazier burning on the roof |
+| `buildings/castra.png` | Build menu, building card and notices: Rome's signature building, the Castra Praetoria (round 10b) | a square walled legion camp seen from above at a slant, a gate in the front wall, rows of tents inside, a golden eagle standard rising over the gate |
+| `buildings/relay_station.png` | Build menu, building card and notices: Japan's signature building, the Hayauma Relay Station (round 10b) | a Japanese post station: a tiled-roof hall beside a long stable, a lookout tower with a lit signal fire basket, a red nobori banner |
+| `buildings/royal_stables.png` | Build menu, building card and notices: Egypt's signature building, the Pi-Ramesses Royal Stables (round 10b) | a mudbrick pylon gate between two white beehive granaries, a light war chariot in front, a palm behind |
+| `powers/beaconFires.png` | Royal Keep power button Beacon Fires (180 s cooldown, round 10b) | a stone tower top with a big beacon fire blazing in an iron brazier, two more beacons glowing far behind in a chain |
+| `powers/legionMuster.png` | Castra Praetoria power button Legion Muster (240 s cooldown, round 10b) | a golden Roman eagle standard held high over a row of red legion shields and raised helmets |
+| `powers/swiftRelay.png` | Relay Station power button Swift Relay (180 s cooldown, round 10b) | a Japanese courier on a galloping horse with a message tube, wind streaks behind, a small signal fire on a hill |
+| `powers/nileInundation.png` | Royal Stables power button Nile Inundation (300 s cooldown, round 10b) | a blue river rising over green fields with golden wheat ears and small gold sparkles above the water |
 | `buildings/forge.png` | Build menu, building card and notices: the Forge, all nations (round 10b; the nation files below win where they exist) | an anvil on a wooden block before a glowing forge hearth, a hammer resting on the anvil, a few orange sparks |
 | `buildings/forge_japan.png` | The Kaji-ba (Japan's Forge) | a small timber sword smithy with a dark tiled roof and a raised smoke louver, a straw shimenawa rope with white paper strips over a glowing hearth |
 | `buildings/forge_egypt.png` | The Armoury (Egypt's Forge) | an open mudbrick yard under a reed awning, a copper oxhide ingot, clay crucibles in a fire and a pair of foot bellows |
@@ -1549,44 +1470,38 @@ New icon slots from play-test round 10. Each one already has a fallback in the g
 | `techs/metsubushi.png` | Japan tech Metsubushi (Barracks, age 3: the Iga Shinobi's smoke bombs) | a small black round smoke bomb with a lit fuse, a grey cloud of smoke rising from it |
 | `techs/yabusame.png` | Japan tech Yabusame (Stable, age 3: horse archers shoot at a trot) | a mounted archer in red and black armour drawing a long yumi bow from a trotting horse |
 | `techs/umadome.png` | Japan tech Umadome Fences (Barracks, age 4: teppo gunners plant bamboo fences) | a section of lashed bamboo fence with two thick posts, a matchlock leaning on it |
-| `techs/nagashino.png` | Japan tech Nagashino Volley (Forge, age 5: the general's signal volley) | [gilded] a war fan raised over three matchlock muzzles firing together in one line of smoke |
+| `techs/nagashino.png` | Japan tech Nagashino Volley (Forge, age 5: the general's signal volley) | a war fan raised over three matchlock muzzles firing together in one line of smoke |
 | `techs/nile_granaries.png` | Egypt tech Nile Granaries (Farm, age 2: farms by water make more food, watered cities heal faster) | two white beehive granaries beside a blue river channel, golden wheat ears in front |
 | `techs/chariot_runners.png` | Egypt tech Chariot Runners (Stable, age 2: chariot charges kill more) | a running Egyptian foot soldier with a small shield and a short spear beside a chariot wheel |
 | `techs/ta_seti.png` | Egypt tech Ta-Seti Bowmen (Forge, age 3: the Arrow Storm button) | a Nubian bowman drawing a recurved bow, three arrows already in the air above |
 | `techs/furusiyya.png` | Egypt tech Furusiyya (Stable, age 3: Mamluk horse archers shoot at any pace) | a Mamluk horseman at a gallop turning in the saddle to shoot a short bow backwards |
 | `techs/naft_fire.png` | Egypt tech Naft Fire (Forge, age 4: fire pots reach farther and set men alight) | a round clay naft grenade bursting in green-orange flame, a few burning drops flying |
-| `techs/desert_heat.png` | Egypt tech Desert Heat (Temple, age 5: enemies out of supply in Egyptian land tire faster) | [gilded] a blazing sun over dunes, heat waves rising and a dropped helmet on the sand |
+| `techs/desert_heat.png` | Egypt tech Desert Heat (Temple, age 5: enemies out of supply in Egyptian land tire faster) | a blazing sun over dunes, heat waves rising and a dropped helmet on the sand |
 | `abilities/metsubushi.png` | Squad ability Metsubushi (Iga Shinobi, 60 s cooldown, round 10b) | a grey smoke cloud spreading from a small black bomb, a dark figure fading into it |
 | `abilities/umadome.png` | Squad ability Umadome Fences (Teppo Ashigaru, 60 s cooldown, round 10b) | a lashed bamboo fence frame with a mallet beside it |
 | `abilities/arrowStorm.png` | Squad ability Arrow Storm (Egyptian bowmen, 60 s cooldown, round 10b) | a dense flight of arrows in a fan, speed lines behind them |
-| `skills/nagashino.png` | General skill Nagashino Volley (Japan, 75 s cooldown, round 10b) | [gilded] a raised war fan over three matchlock muzzles, one bright flash between them |
+| `skills/nagashino.png` | General skill Nagashino Volley (Japan, 75 s cooldown, round 10b) | a raised war fan over three matchlock muzzles, one bright flash between them |
 | `fieldworks/umadome.png` | Field work Bamboo Fences (Japan's Umadome, planted by the Teppo Ashigaru Fence button, round 10b) | a lashed bamboo fence frame with two thick posts and slanted braces behind |
 | `techs/murder_holes.png` | England tech Murder Holes (Town Hall, age 3: gates and towers drop stones and hot oil on men at their foot) | a stone gate arch seen from below, dark square holes in its vault with stones and a stream of smoking oil falling |
 | `techs/longbow_palings.png` | England tech Longbow Palings (Barracks, age 3: the Palings button) | an English longbow lying across a row of sharpened stakes slanted toward the viewer |
 | `techs/network_of_castles.png` | England tech Network of Castles (Town Hall, age 3: squads near a castle in a fight shoot faster and fight better) | two small stone towers on hills joined by a dotted line, a red cross banner on each |
 | `techs/bill_hooks.png` | England tech Bill Hooks (Forge, age 3: billmen drag riders from the saddle) | the head of an English bill: a broad hooked blade with a back spike, the hook catching a horseman's red cloak |
 | `techs/warwolf_train.png` | England tech Warwolf Siege Train (Siege Works, age 4: the Warwolf moves and sets up faster) | a huge timber trebuchet on a wheeled wagon bed pulled forward, wheel dust behind |
-| `techs/hollow_square.png` | England tech Hollow Square (Forge, age 5: the Square button for gun squads) | [gilded] a square of red-coated musketeers seen from above, bayonets pointing out on all four sides |
+| `techs/hollow_square.png` | England tech Hollow Square (Forge, age 5: the Square button for gun squads) | a square of red-coated musketeers seen from above, bayonets pointing out on all four sides |
 | `techs/viae.png` | Rome tech Viae (Town Hall, age 2: faster on roads and at home) | a paved Roman road of fitted stones running straight to the horizon past a milestone |
 | `techs/pila.png` | Rome tech Pila (Forge, age 2: one pilum throw before contact strips shields) | a Roman pilum with its long thin iron shank, bent where it stuck in a red legion shield |
 | `techs/marching_camps.png` | Rome tech Castra Aestiva (Town Hall, age 2: a fast, free siege camp with a ring of stakes) | a square Roman marching camp of leather tents behind a low bank and a row of sharpened stakes |
 | `techs/cohort_drill.png` | Rome tech Cohort Drill (Forge, age 3: a faster, steadier testudo) | a centurion's vine staff over a small block of locked red shields |
 | `techs/marian_reforms.png` | Rome tech Marian Reforms (Barracks, age 3: bigger foot squads that carry their rations) | a legionary's furca: a pole over the shoulder hung with a pack, a pot and a pick |
-| `techs/theodosian_walls.png` | Rome tech Theodosian Walls (Town Hall, age 4: tougher walls, a free ditch) | [gilded] a double line of stone walls with brick bands and square towers behind a water-filled ditch |
+| `techs/theodosian_walls.png` | Rome tech Theodosian Walls (Town Hall, age 4: tougher walls, a free ditch) | a double line of stone walls with brick bands and square towers behind a water-filled ditch |
 | `abilities/palings.png` | Squad ability Longbow Palings (English longbowmen, 45 s cooldown, round 10b) | three sharpened stakes driven in at a slant with a longbow leaning on them |
 | `abilities/hollowSquare.png` | Squad ability Hollow Square (English gun squads, toggle, round 10b) | a square of small musketeers seen from above, kneeling front ranks facing out on all four sides, the middle empty |
 | `abilities/pila.png` | Squad ability Pila (Roman legion foot, 40 s cooldown, auto-cast on, round 10b) | two heavy javelins with long iron shanks in flight in a low arc, one bent in a shield |
 
-## How to drop them in
+## Integration notes
 
-1. Cut each sheet into 256 x 256 PNGs and name them as the tables say.
-2. Put them in `src/assets/icons/<folder>/<id>.png` (for example `src/assets/icons/units/jp_yari_ashigaru.png`, `src/assets/icons/orders/attackRegion.png`). Keep the raw sheets in `art/icon-sheets/`.
-3. You do not need to change any code. The lead wires them: painted tiles replace the inline SVG strings and canvas glyphs as `<img>` tiles; MONO icons go in as CSS masks (or canvas tints) so the game can colour them per player and per state. Missing files fall back to the icons the game has today, so you can drop sheets in one at a time.
-4. If a picture comes out wrong in game (too busy at 32 px, wrong era), note the file name and redo that one cell.
+Follow [Sizes and export](#sizes-and-export). The HUD uses `iconOr` for painted icons and `monoOr` for tinted masks in `src/ui/iconFiles.ts`.
 
-Notes for the lead:
-
-- One `iconUrl(folder, id)` helper with a fallback to the current SVG would let sheets land one by one.
 - Units: one image per unit type id. The three battering rams (`jp_ram`, `eg_ram`, `en_ram`) are separate files so each can carry its nation colours.
 - Ages 6 to 8, oil, the Industrial to Information traps and field works (`barbed_wire`, `tripwire_mine`, `minefield`, `drone_mine`, `trench`, `wire`, `sandbags`, `tankTrap`, `deployable`) are post-MVP, but they are in the data files, so they are in the list.
 - Some notice cards can reuse other icons instead of a notice icon: unit trained (unit portrait), research done (the tech), age up (the age), objective captured or lost (the objective), relic taken, housed or dropped (the relic), ruin explored (`objectives/ruins`), trap fired, revealed or disarmed (the trap), field work done (the field work), wonder done (the wonder), skill used and hero ability (the skill or war cry), bell rung (`commands/ringBell`), army created (`markers/army`), camp struck (`skills/strikeCamp`), walls upgraded (`commands/upgradeWalls`), piece upgraded (the castle upgrade), fortify placed (the layout), ditch placed (`buildings/ditch`), moat flooded (`commands/floodMoat`), castle revealed (`buildings/tower`), signal (`objectives/signalTower`), line upgraded (`commands/lineUpgrade`), victory (`victory/conquest`).

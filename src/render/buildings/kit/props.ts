@@ -277,7 +277,7 @@ export function target(m: Mesher, s: Style, x: number, z: number, rot: number): 
  * A market stall facing local +z: counter, posts and a sloping striped awning. Every other stripe is in
  * the owner's colour, so markets read as theirs.
  */
-export function stall(m: Mesher, s: Style, x: number, z: number, w: number, d: number, rot: number, goods: readonly RGB[]): void {
+export function stall(m: Mesher, s: Style, x: number, z: number, w: number, d: number, rot: number, goods: readonly RGB[], awning?: readonly [RGB, RGB]): void {
   at(m, x, z, rot, () => {
     const hw = w / 2;
     const hd = d / 2;
@@ -297,12 +297,13 @@ export function stall(m: Mesher, s: Style, x: number, z: number, w: number, d: n
     for (let i = 0; i < n; i++) {
       const u0 = -hw - 0.1 + ((w + 0.2) * i) / n;
       const u1 = -hw - 0.1 + ((w + 0.2) * (i + 1)) / n;
-      if (i % 2 === 0) m.player(1);
+      if (awning) m.set(awning[i % 2]!);
+      else if (i % 2 === 0) m.player(1);
       else m.set(COMMON.canvas);
       m.slab([u0, PAD_Y + 2.15, hd + 0.35], [u1, PAD_Y + 2.15, hd + 0.35], [u1, PAD_Y + 2.7, -hd], [u0, PAD_Y + 2.7, -hd], 0.04, [0, 1, 0.3]);
     }
     // Valance along the front edge.
-    m.player(0.8).box(-hw - 0.1, PAD_Y + 1.95, hd + 0.3, hw + 0.1, PAD_Y + 2.15, hd + 0.36);
+    (awning ? m.set(awning[0]) : m.player(0.8)).box(-hw - 0.1, PAD_Y + 1.95, hd + 0.3, hw + 0.1, PAD_Y + 2.15, hd + 0.36);
   });
 }
 

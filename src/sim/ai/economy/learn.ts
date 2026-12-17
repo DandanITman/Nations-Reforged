@@ -114,6 +114,7 @@ export class Learning {
     if (view.aging) return;
     const offer = researchOffer(ctx.world, ctx.player, AGE_RESEARCH);
     if (offer === null) return;
+    ctx.needsOpeningWealth = ctx.ps.age === 1 && ctx.bank.res.wealth + 1e-6 < (offer.cost.wealth ?? 0);
     // The opening still places its Library before the first age (the order TECH 25.4 tuned), though the
     // age itself is researched at a Town Hall.
     if (view.libraries.length === 0 && view.placed[TI.library]! === 0) {

@@ -6,7 +6,7 @@
 // ring. Up there it is out of movement and the nav grid: this module places its men each tick (the
 // anchor stays on the walkable foot point, so any new order plans from there). They shoot farther and
 // a little better from the height (ranged.ts, targeting.ts), launch from the wall top, have
-// WALL_MEN.cover of the ranged hits on them turned into misses (fieldworks/cover.ts), and fight in
+// WALL_MEN.health times their usual HP (health.ts), and fight in
 // melee or take a charge only from enemies who came over by ladder or stand inside the ring. Any new
 // order takes the squad down; a razed piece drops its men to the ground, some hurt. Play-test round 6:
 // the men stand on the wall walk of their piece's form (data/wallWalk.ts: its height and stand line, as

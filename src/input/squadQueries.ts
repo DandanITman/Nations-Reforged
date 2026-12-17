@@ -4,6 +4,7 @@
 // Town Hall; milestone 5). Play-test round: the box select priority (army kinds before civil units).
 
 import type { Vec2 } from '../core/math';
+import { joinsArmies } from '../sim/armies';
 import { surfaceAt } from '../sim/map/heightfield';
 import type { Soldier, Squad } from '../sim/types';
 import type { World } from '../sim/World';
@@ -210,17 +211,12 @@ export function squadsOfTypeOnScreen(
   return out;
 }
 
-/**
- * Kinds a box drag prefers over civil units: military squads (generals, engineers, siege engines and field
- * guns too) and supply wagons, the squads an army takes (sim/armies/commands.ts eligible), and priests in an
- * army (play-test round 10), so a box over an army keeps its priests.
- */
-export const isArmyKind = (sq: Squad): boolean =>
-  sq.type.role === 'military' || sq.type.role === 'supply' || (sq.type.role === 'priest' && sq.army >= 0);
+/** A box keeps all potential army members, including priests and wagons still waiting to join. */
+export const isArmyKind = joinsArmies;
 
 /**
  * Box select priority: when any of `ids` is an army kind that is not retreating, only the army kinds stay
- * (retreating ones too; citizens, merchants, priests, scouts, scholars and caravans drop out). With only
+ * (retreating ones too; citizens, merchants, scouts, scholars and caravans drop out). With only
  * retreating troops beside civil units, the civil units stay. Otherwise every id stays. Filters in place,
  * returns `ids`.
  */

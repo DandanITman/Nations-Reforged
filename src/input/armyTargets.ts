@@ -5,6 +5,7 @@
 
 import type { Vec2 } from '../core/math';
 import { ARMY, attackAreaRadius, type ArmyOrderKind } from '../data/armies';
+import { joinsArmies } from '../sim/armies';
 import { hostile } from '../sim/cities';
 import { objectiveAt } from '../sim/objectives';
 import type { ArmyOrder, City, Relic, Squad, Trap } from '../sim/types';
@@ -366,7 +367,7 @@ export function carriesRelic(world: World, sq: Squad): boolean {
 
 /** A military squad standing idle outside any army: not moving, not fighting, not retreating, not sheltered. */
 export function isIdleMilitary(sq: Squad): boolean {
-  if ((sq.type.role !== 'military' && sq.type.role !== 'supply') || sq.destroyed || sq.army >= 0 || sq.garrison >= 0) return false;
+  if (!joinsArmies(sq) || sq.destroyed || sq.army >= 0 || sq.garrison >= 0) return false;
   if (sq.moving || sq.engaged || sq.target >= 0 || sq.targetBuilding >= 0 || sq.retreating) return false;
   if (sq.order.kind !== 'hold') return false;
   for (const so of sq.soldiers) if (so.alive) return true;
@@ -385,7 +386,7 @@ export function idleMilitaryIds(world: World, player: number, out: number[]): nu
 export function militaryIds(world: World, player: number, out: number[]): number[] {
   out.length = 0;
   for (const sq of world.squads) {
-    if (sq.owner !== player || (sq.type.role !== 'military' && sq.type.role !== 'supply') || sq.destroyed || sq.garrison >= 0) continue;
+    if (sq.owner !== player || !joinsArmies(sq) || sq.destroyed || sq.garrison >= 0) continue;
     for (const so of sq.soldiers) {
       if (so.alive) {
         out.push(sq.id);

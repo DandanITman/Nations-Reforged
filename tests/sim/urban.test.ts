@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RULES } from '../../src/data/maps';
 import { createMatch } from '../../src/game/match';
+import { worldHash } from '../../src/save/hash';
+import { Replay } from '../../src/save/replay';
 import { trainProblem } from '../../src/sim/economy/training';
 import { FORT_PLAYERS, flat } from './fortsHelpers';
-import { World } from '../../src/sim/World';
+import { SIM_DT, World } from '../../src/sim/World';
 import { placeBuilding, finishBuilding } from '../../src/sim/economy/construction';
 import { foundCity } from '../../src/sim/economy/growth';
 import { econOf } from '../../src/sim/economy/state';
-import { applyEconomyCommand, stepEconomy } from '../../src/sim/economy';
+import { applyEconomyCommand, stepEconomy, transferBuilding } from '../../src/sim/economy';
+import { razeBuilding } from '../../src/sim/structures';
 import { checkPlacement } from '../../src/sim/cities';
 import { squareSite } from '../../src/sim/cities/squareBuild';
 import { imperialNetwork } from '../../src/sim/cities/urban';
@@ -18,7 +21,7 @@ import { applyFortCommand } from '../../src/sim/forts';
 import { rectsOverlap } from '../../src/sim/cities/geometry';
 
 const make = (nation: 'kievan_rus' | 'byzantines') => {
-  const w = new World(flat(512), { seed: 9, players: [{ ...FORT_PLAYERS[0]!, nation }] });
+  const w = new World(flat(512), { seed: 9, players: [{ ...FORT_PLAYERS[0]!, nation }, { ...FORT_PLAYERS[1]!, isHuman: true }] });
   const p = w.player(0);
   p.age = 3;
   Object.assign(p.resources, { timber: 12000, stone: 12000, wealth: 12000 });
@@ -134,18 +137,93 @@ describe('Imperial metropolis', () => {
     expect(imperialNetwork(w, 0)).toHaveLength(2);
     expect(checkPlacement(w, 0, 'house', 430, 270, 0).ok).toBe(false);
   });
-  it('charges for charters and floors, respects the maximum and increases population', () => {
-    const {w,p,city,hall}=make('byzantines');
-    const house=placeBuilding(w,0,'house',195,250,0,city.id,false);
-    finishBuilding(w,econOf(w),house);
-    const cap=p.popCap, wealth=p.resources.wealth;
-    const charter={kind:'improveDistrict', player:0, building:hall.id, charter:'housing'} as const;
-    w.issue(charter);w.issue(charter);
-    for(let i=0;i<3;i++) w.issue({kind:'improveDistrict',player:0,building:house.id});
+  it('charges once at the start of each tier and grants its bonuses after 30 and 60 seconds', () => {
+    const { w, p, city, hall } = make('byzantines');
+    const house = placeBuilding(w, 0, 'house', 195, 250, 0, city.id, false);
+    finishBuilding(w, econOf(w), house);
+    const cap = p.popCap, wealth = p.resources.wealth, hp = house.maxIntegrity;
+    const charter = { kind: 'improveDistrict', player: 0, building: hall.id, charter: 'housing' } as const;
+    const upgrade = { kind: 'improveDistrict', player: 0, building: house.id } as const;
+    w.issue(charter);
+    w.issue(charter);
+    w.issue(upgrade);
+    w.issue(upgrade);
     w.step();
     expect(city.charter).toBe('housing');
-    expect(p.resources.wealth).toBe(wealth-240);
+    expect(p.resources.wealth).toBe(wealth - 140);
+    expect(house.floorProgress).toBe(SIM_DT);
+    stepEconomy(w, 30 - 2 * SIM_DT);
+    expect(house.floor).toBeUndefined();
+    expect(p.popCap).toBe(cap + 12);
+    expect(house.maxIntegrity).toBe(hp);
+    house.integrity -= 100;
+    stepEconomy(w, SIM_DT);
+    expect(house.floor).toBe(1);
+    expect(house.maxIntegrity).toBe(hp * 1.2);
+    expect(house.integrity).toBe(house.maxIntegrity - 100);
+    expect(p.popCap).toBe(cap + 17);
+
+    applyEconomyCommand(w, upgrade);
+    stepEconomy(w, 59);
+    expect(house.floor).toBe(1);
+    stepEconomy(w, 1);
+    applyEconomyCommand(w, upgrade);
+    expect(p.resources.wealth).toBe(wealth - 240);
+    expect(house.floorProgress).toBeUndefined();
     expect(house.floor).toBe(2);
-    expect(p.popCap).toBe(cap+22);
+    expect(p.popCap).toBe(cap + 22);
+  });
+
+  it('drops paid work when the building is razed or captured', () => {
+    const { w, city } = make('byzantines');
+    const market = placeBuilding(w, 0, 'market', 195, 250, 0, city.id, true);
+    const temple = placeBuilding(w, 0, 'temple', 195, 270, 0, city.id, true);
+    for (const b of [market, temple]) {
+      applyEconomyCommand(w, { kind: 'improveDistrict', player: 0, building: b.id });
+      expect(b.floorProgress).toBe(0);
+    }
+    stepEconomy(w, 15);
+    razeBuilding(w, market);
+    transferBuilding(w, temple, 1);
+    stepEconomy(w, 30);
+    for (const b of [market, temple]) {
+      expect(b.floorProgress).toBeUndefined();
+      expect(b.floor).toBeUndefined();
+    }
+  });
+
+  it('keeps research running, restores upgrade progress on replay and respects older instant orders', () => {
+    function setup() {
+      const { w, city } = make('byzantines');
+      const b = placeBuilding(w, 0, 'library', 195, 250, 0, city.id, true);
+      b.research = { id: 'civic_1', time: 120, progress: 0, paid: {} };
+      w.recorder = [];
+      return { w, b };
+    }
+    const { w, b } = setup();
+    const order = { kind: 'improveDistrict', player: 0, building: b.id } as const;
+    w.issue(order);
+    while (w.tick < 20) w.step();
+    const loaded = setup();
+    const replay = new Replay(loaded.w, { tick: w.tick, log: w.recorder! });
+    replay.runAll();
+    replay.finish();
+    expect(worldHash(loaded.w)).toEqual(worldHash(w));
+    expect(loaded.b.floorProgress).toBeCloseTo(1);
+    expect(loaded.b.research!.progress).toBeCloseTo(1);
+    stepEconomy(loaded.w, 29);
+    expect(loaded.b.floor).toBe(1);
+    expect(loaded.b.research!.progress).toBeCloseTo(30);
+    stepEconomy(loaded.w, 1);
+    expect(loaded.b.research!.progress).toBeCloseTo(31.2);
+
+    const old = setup();
+    const legacy = new Replay(old.w, { tick: 1, log: [{ tick: 0, cmd: order }] });
+    legacy.runAll();
+    legacy.finish();
+    expect(old.b.floor).toBe(1);
+    old.w.issue(order);
+    old.w.step();
+    expect(old.b.floorProgress).toBe(SIM_DT);
   });
 });

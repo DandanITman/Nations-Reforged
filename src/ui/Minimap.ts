@@ -20,6 +20,7 @@
 import { ATTACK_GLOW } from '../data/alerts';
 import { BUILDINGS } from '../data/buildings';
 import { CAPTURE } from '../data/forts';
+import { isCivil } from '../input/civilQueries';
 import { rareAt, splitMerchants, workRareCommand } from '../input/rarePick';
 import { trapVisible } from '../input/trapPick';
 import type { Selection } from '../input/Selection';
@@ -303,7 +304,7 @@ export class Minimap {
       const wantSelected = pass === 1;
       for (let i = 0; i < squads.length; i++) {
         const sq = squads[i]!;
-        if ((sq.type.role !== 'military' && sq.type.role !== 'supply') || selection.has(sq.id) !== wantSelected || !this.seen(sq)) continue;
+        if (isCivil(sq) || selection.has(sq.id) !== wantSelected || !this.seen(sq)) continue;
         this.drawSquad(ctx, sq, wantSelected, d, kx, kz);
       }
     }
@@ -600,7 +601,7 @@ export class Minimap {
       ctx.beginPath();
       for (let i = 0; i < squads.length; i++) {
         const sq = squads[i]!;
-        if (sq.owner !== owner || sq.type.role === 'military' || sq.type.role === 'supply' || selection.has(sq.id) !== selected) continue;
+        if (sq.owner !== owner || !isCivil(sq) || selection.has(sq.id) !== selected) continue;
         if (!this.seen(sq) || !this.centreOf(sq)) continue;
         const last = this.lastPos.get(sq.id);
         if (last) {

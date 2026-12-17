@@ -19,11 +19,12 @@ import { siegeStateOf } from '../../src/sim/combat/siegeState';
 import { combatStateOf } from '../../src/sim/combat/state';
 import { onWall } from '../../src/sim/combat/wallMen';
 import { REPAIR_AFTER_HIT } from '../../src/sim/economy/tuning';
+import { applyFortCommand } from '../../src/sim/forts';
 import { razeBuilding, setGate, structureDefaults } from '../../src/sim/structures';
 import type { Army, Building, City, Squad } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
 import { ofKind, run, type Logged } from './combatHelpers';
-import { addBuilding, addCity, flat, FORT_PLAYERS, makeWorld } from './fortsHelpers';
+import { addBuilding, addCity, flat, FORT_PLAYERS, makeWorld, rich } from './fortsHelpers';
 
 /** Stone of a Motte and Stone Keep: 125 a meter, gate 1400, tower 1600 (data/forts.ts). */
 const PER_M = 125;
@@ -134,10 +135,10 @@ describe('siege damage (round 13)', () => {
     // Two balls break a 10 m stone piece; four ram blows a 1400 gate.
     expect(2 * RANGED.cannon.structure).toBeGreaterThanOrEqual(PER_M * 10);
     expect(4 * MELEE.ram.structure).toBeGreaterThanOrEqual(GATE_HP);
-    // Builders keep off a structure hit in the last 90 s; wall men get +10 % range and 30 % cover.
+    // Builders keep off a structure hit for 90 s. Wall defenders get 10% more range and health.
     expect(REPAIR_AFTER_HIT).toBe(90);
     expect(WALL_MEN.rangeMax).toBeCloseTo(0.1, 6);
-    expect(WALL_MEN.cover).toBeCloseTo(0.3, 6);
+    expect(WALL_MEN.health).toBeCloseTo(1.1, 6);
   });
 
   it('an engine shot at a building hits by a roll on range: 85 percent where engines stand', () => {
@@ -212,6 +213,117 @@ describe('siege damage (round 13)', () => {
 const ARMY = ['jp_taisho', 'jp_yari_ashigaru', 'jp_yari_ashigaru', 'jp_yari_ashigaru', 'jp_samurai', 'jp_samurai', 'jp_bushi_archer', 'jp_bushi_archer', 'jp_kunikuzushi', 'jp_kunikuzushi', 'jp_ram'];
 
 describe('Conquer City takes a walled city (round 13)', () => {
+  it.each(['siege', 'conquer'] as const)('%s retargets the battery through a breach in the outer ring', (kind) => {
+    const w = makeWorld(flat(600), 13);
+    // One army can see both rings. The other must discover the inner wall as it closes.
+    w.vision.revealAll = kind === 'siege';
+    addCity(w, 0, 40, 40);
+    addCity(w, 1, 560, 560);
+    const city = addCity(w, 1, 380, 300, 0, false);
+    addBuilding(w, 'barracks', 1, city.id, 398, 296);
+    addBuilding(w, 'market', 1, city.id, 364, 294);
+    city.level = 5;
+    city.patriotAge = w.player(1).age = 2;
+    w.player(0).age = 4;
+    rich(w, 1);
+    const fortify = (layout: 'tight' | 'roomy') => {
+      applyFortCommand(w, { kind: 'fortify', player: 1, city: city.id, layout });
+      const pieces = w.buildings.filter(b => b.city === city.id && b.fort?.layout === layout);
+      for (const p of pieces) {
+        p.state = 'done';
+        p.progress = p.fort!.buildTime;
+        p.integrity = p.maxIntegrity;
+      }
+      expect(pieces.length).toBeGreaterThan(0);
+      return pieces.filter(p => p.type === 'wall' || p.type === 'gate');
+    };
+    const inner = fortify('tight');
+    const outer = fortify('roomy');
+    const types = ['jp_taisho', 'jp_samurai', 'jp_samurai', 'jp_samurai', 'jp_kunikuzushi', 'jp_kunikuzushi'];
+    if (kind === 'siege') types.push('jp_ram');
+    const { a, s } = army(w, types, 215, city.z);
+    w.issue({ kind: 'armyOrder', player: 0, army: a.id, order: { kind, city: city.id } });
+    let innerTargeted = false;
+    const log = run(w, 380, () => {
+      if (outer.some(p => p.state === 'razed') && s.some(q => q.gun && inner.some(p => p.id === q.targetBuilding))) innerTargeted = true;
+      return city.owner === 0;
+    });
+    const hits = ofKind(log, 'structureHit');
+    expect(outer.some(p => p.state === 'razed')).toBe(true);
+    expect(innerTargeted).toBe(true);
+    expect(hits.some(e => (e.cause === 'roundshot' || e.cause === 'ram') && inner.some(p => p.id === e.building))).toBe(true);
+    expect(inner.some(p => p.state === 'razed')).toBe(true);
+    expect(city.owner).toBe(0);
+  });
+
+  it.each(['siege', 'conquer'] as const)('%s orders archers to shoot wall defenders through the assault', (kind) => {
+    const { w, city, pieces } = scene(13);
+    const west = pieces.find(p => p.type === 'wall' && p.x < city.x && p.z === city.z - 8)!;
+    const post = w.spawnSquad(1, 'en_longbowman', { x: city.x - 20, z: west.z }, -Math.PI / 2);
+    w.issue({ kind: 'manWall', squadIds: [post.id], building: west.id });
+    run(w, 20);
+    expect(onWall(post)).toBe(true);
+    const gate = pieces.find(p => p.type === 'gate' && p.x < city.x)!;
+    // Check supporting fire both while the foot break in and once the gap is open.
+    if (kind === 'conquer') razeBuilding(w, gate);
+    w.spawnSquad(1, 'en_man_at_arms', { x: city.x + 12, z: city.z }, -Math.PI / 2).stance = 'standGround';
+    const { a, s } = army(w, ['jp_taisho', ...Array(4).fill('jp_samurai'), 'jp_bushi_archer', 'jp_bushi_archer'], 230, city.z);
+    const archers = s.filter(sq => sq.type.ranged !== null);
+    w.issue({ kind: 'armyOrder', player: 0, army: a.id, order: { kind, city: city.id } });
+    let ordered = false;
+    const log = run(w, 160, () => {
+      if (!onWall(post) || city.owner === 0) return true;
+      if (kind === 'siege' && pieces.some(p => p.state === 'razed')) return true;
+      if (archers.some(sq => sq.order.kind === 'attack' && sq.order.target === post.id)) ordered = true;
+      return false;
+    });
+    expect(ordered).toBe(true);
+    const arrows = new Set(ofKind(log, 'shot').filter(e => archers.some(sq => sq.id === e.squad)).map(e => e.projectile));
+    expect(ofKind(log, 'impact').some(e => arrows.has(e.projectile) && post.soldiers.some(so => so.id === e.target))).toBe(true);
+  });
+
+  it.each(['siege', 'conquer'] as const)('%s keeps a party on the capital hall while defenders are still fighting', (kind) => {
+    const w = makeWorld(flat(600), 13);
+    w.vision.revealAll = true;
+    addCity(w, 0, 40, 40);
+    const city = addCity(w, 1, 380, 300, 0, false);
+    const hall = w.getBuilding(city.townHall)!;
+    const pieces = ring(w, city, 0);
+    for (const p of pieces) p.fort!.material = 'wood';
+    const guards = [-10, 10].map(dz => w.spawnSquad(1, 'en_man_at_arms', { x: city.x + 14, z: city.z + dz }, -Math.PI / 2));
+    for (const sq of guards) sq.stance = 'standGround';
+    const { a, s } = army(w, ['jp_taisho', ...Array(6).fill('jp_samurai'), 'jp_priest', 'jp_supply'], 215, city.z);
+    w.issue({ kind: 'armyOrder', player: 0, army: a.id, order: { kind, city: city.id } });
+    const party = () => s.filter(q => !q.destroyed && q.order.kind === 'attackBuilding' && q.targetBuilding === hall.id);
+    let first: number[] = [];
+    let stable = 0;
+    let contestedHit = false;
+    let joinedFight = false;
+    const log = run(w, 400, () => {
+      if (city.owner === 0) return true;
+      if (guards.every(q => q.destroyed)) return false;
+      const attackers = party();
+      if (attackers.length > 0) {
+        if (first.length === 0) first = attackers.map(q => q.id);
+        if (attackers.length > 2 || attackers.some(q => q.type.id !== 'jp_samurai')) throw new Error('Invalid hall party');
+        if (!pieces.some(p => p.state === 'razed')) throw new Error('The gate is still closed');
+        if (first.every(id => attackers.some(q => q.id === id))) stable++;
+        if (s.some(q => q.order.kind === 'attack' && guards.some(g => g.id === q.target))) joinedFight = true;
+      }
+      if (hall.integrity < hall.maxIntegrity) contestedHit = true;
+      return false;
+    });
+    expect(first).toHaveLength(2);
+    expect(stable).toBeGreaterThan(3 * 20);
+    expect(joinedFight).toBe(true);
+    expect(contestedHit).toBe(true);
+    expect(hitsOn(log, hall).some(e => e.cause === 'torch')).toBe(true);
+    expect(city.owner).toBe(0);
+    expect(hall.owner).toBe(0);
+    expect(hall.integrity).toBeCloseTo(CAPTURE.hallBreakShare * hall.maxIntegrity, 6);
+    expect(a.order).toEqual({ kind, city: city.id });
+  });
+
   it('gives a ram time to reach the gate, then sends help if the gate is still untouched', () => {
     const { w, city, pieces } = scene(13);
     const gate = pieces.find(p => p.type === 'gate' && p.x < city.x)!;

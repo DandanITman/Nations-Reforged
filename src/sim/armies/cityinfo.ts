@@ -35,6 +35,8 @@ export interface CityInfo {
   /** Seen standing wall pieces, and the gates among them. */
   pieces: Building[];
   gates: Building[];
+  /** The next visible span blocking the assault through a gap in an outer ring. */
+  innerBreach: Building | null;
   /** A walkable point in the city square, in front of the Town Hall's door. */
   sqX: number;
   sqZ: number;
@@ -50,6 +52,7 @@ const info: CityInfo = {
   hallRange: 0,
   pieces: [],
   gates: [],
+  innerBreach: null,
   sqX: 0,
   sqZ: 0,
 };
@@ -70,6 +73,7 @@ export function cityInfo(world: World, owner: number, city: City): CityInfo {
   o.cz = hall !== null ? hall.z : city.z;
   o.pieces.length = 0;
   o.gates.length = 0;
+  o.innerBreach = null;
   o.wallR = 0;
   o.towerRange = 0;
   o.hallRange = hall !== null && hall.state === 'done' ? RANGED.tower_bow.range : 0;

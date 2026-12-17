@@ -51,6 +51,8 @@ import { TimeControls } from './TimeControls';
 
 export interface GameOptions {
   seed: number;
+  /** Unscaled opening balance retained when continuing a recorded skirmish. */
+  openingWealth?: 0 | 100;
   /** Omitted in existing saves: preserve their original map and replay. */
   mapGeneration?: MapGeneration;
   debug: boolean;
@@ -237,7 +239,7 @@ export class Game {
           // The idle citizen button shares the period key's cycle (play-test round 4).
           nextIdleCitizen: () => this.input.nextIdle(),
         }),
-        objectiveHud: new ObjectiveHud(uiRoot, { world, selection: this.selection, camera, humanPlayer: human, issue }),
+        objectiveHud: new ObjectiveHud(uiRoot, { world, selection: this.selection, camera, humanPlayer: human, issue, production }),
         tutorialHud:
           options.tutorial !== undefined
             ? new TutorialHud(uiRoot, options.tutorial, { world, selection: this.selection, camera, humanPlayer: human, issue, onExit: () => this.exit('menu') })

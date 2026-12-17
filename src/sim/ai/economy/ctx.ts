@@ -32,6 +32,8 @@ export class EconCtx {
   changed = false;
   /** A merchant for a free rare site waits on its price this think: citizens' repeat leaves it alone. */
   merchantWaits = false;
+  /** The first age-up is available but short of wealth, with the player's actual cost modifiers. */
+  needsOpeningWealth = false;
 
   constructor(
     readonly world: World,
@@ -67,6 +69,7 @@ export class EconCtx {
     this.issued = 0;
     this.changed = false;
     this.merchantWaits = false;
+    this.needsOpeningWealth = false;
   }
 
   /** True while the command budget has room for another command. */

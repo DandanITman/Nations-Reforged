@@ -14,10 +14,10 @@ function spawn(w: World, typeId: string, i: number): number {
 }
 
 describe('box select priority', () => {
-  it('counts troops, generals, engineers, siege, field guns and supply as army kinds', () => {
+  it('counts troops, generals, engineers, siege, field guns, priests and wagons as army kinds', () => {
     const w = world();
-    const army = ['jp_yari_ashigaru', 'jp_taisho', 'jp_kanahori', 'jp_ram', 'jp_oyumi', 'jp_kunikuzushi', 'jp_supply'];
-    const civil = ['jp_citizen', 'jp_merchant', 'jp_priest', 'jp_scout', 'jp_scholar', 'jp_caravan'];
+    const army = ['jp_yari_ashigaru', 'jp_taisho', 'jp_kanahori', 'jp_ram', 'jp_oyumi', 'jp_kunikuzushi', 'jp_priest', 'jp_supply'];
+    const civil = ['jp_citizen', 'jp_merchant', 'jp_scout', 'jp_scholar', 'jp_caravan'];
     let i = 0;
     for (const t of army) expect(isArmyKind(w.getSquad(spawn(w, t, i++))!), t).toBe(true);
     for (const t of civil) expect(isArmyKind(w.getSquad(spawn(w, t, i++))!), t).toBe(false);
@@ -30,12 +30,12 @@ describe('box select priority', () => {
     const list = ids.slice();
     const out = armyFirst(w, list);
     expect(out).toBe(list);
-    expect(out).toEqual([ids[0], ids[4], ids[6], ids[7]]);
+    expect(out).toEqual([ids[0], ids[3], ids[4], ids[6], ids[7]]);
   });
 
   it('keeps a civil-only box as it is', () => {
     const w = world();
-    const ids = ['jp_citizen', 'jp_merchant', 'jp_priest', 'jp_scout'].map((t, i) => spawn(w, t, i));
+    const ids = ['jp_citizen', 'jp_merchant', 'jp_scholar', 'jp_scout'].map((t, i) => spawn(w, t, i));
     expect(armyFirst(w, ids.slice())).toEqual(ids);
   });
 

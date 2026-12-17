@@ -30,6 +30,7 @@ describe('gather upgrade panel', () => {
     for (const [type, line] of [['woodcutter', 'Woodcutting'], ['mine', 'Mining'], ['farm', 'Farming']] as const) {
       const w = world();
       w.player(0).age = 2;
+      w.player(0).resources.wealth = GATHER_UPGRADES[type][0]!.cost.wealth ?? 0;
       const c = city(w, 0, 'Edo', 60, 60, true);
       const b = building(w, type, 0, c.id, 80, 80);
       const sent: Command[] = [];

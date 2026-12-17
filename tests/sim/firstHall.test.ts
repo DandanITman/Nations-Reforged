@@ -87,10 +87,10 @@ describe('first Town Hall', () => {
     const ps = world.player(0);
     const capital = world.getCity(ps.capital)!;
     const site = placeHall(world, capital.x, capital.z - 170);
-    expect(ps.resources.wealth).toBe(100);
+    expect(ps.resources.wealth).toBe(0);
     world.issue({ kind: 'cancelSite', player: 0, building: site.id });
     run(world, 0.05);
-    expect(ps.resources.wealth).toBe(100);
+    expect(ps.resources.wealth).toBe(0);
     expect(ps.resources.timber).toBe(300);
     expect(firstHallFree(world, 0)).toBe(true);
   });

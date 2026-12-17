@@ -290,8 +290,7 @@ function fireBolt(world: World, cs: CombatState, sq: Squad, gunner: Soldier, w: 
   if (tgt === null) return false;
   const big = mounted(tsq.type);
   const sg = world.groundY(mx, mz);
-  // A man on a wall stands on its walk.
-  const tg = world.surfaceY(tgt.pos.x, tgt.pos.z) + wallLift(tsq);
+  const tg = world.surfaceY(tgt.pos.x, tgt.pos.z);
   const dist = len(tgt.pos.x - mx, tgt.pos.z - mz);
   const base =
     rangedHitChance({
@@ -321,7 +320,7 @@ function fireBolt(world: World, cs: CombatState, sq: Squad, gunner: Soldier, w: 
     tz += Math.cos(ang) * r;
     ty = world.groundY(tx, tz);
   } else {
-    ty = tg + (big ? TARGET_Y_MOUNTED : TARGET_Y_FOOT);
+    ty = tg + wallLift(tsq) + (big ? TARGET_Y_MOUNTED : TARGET_Y_FOOT);
   }
   const T = flightTime('bolt', len(tx - mx, tz - mz), w.speed);
   launch(world, cs, 'bolt', w, gunner, sq, mx, sy, mz, tx, ty, tz, T, result === 'miss' ? null : tgt, tsq, result);

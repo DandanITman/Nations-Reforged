@@ -1,10 +1,9 @@
 // Men on a wall can be fought (play-test round 6): enemy archers pick them, aim at the wall walk and hit
-// them (half the hits still lost to the crenellations); enemy foot that come over by ladder fight them on
+// them. Enemy foot that come over by ladder fight them on
 // the wall top; ground melee outside still cannot reach them. The men stand on the wall walk (wallWalk);
 // tests/render/wallWalk.test.ts checks the walk against the drawn wall models.
 
 import { describe, expect, it } from 'vitest';
-import { WALL_MEN } from '../../src/data/armies';
 import { planFarmSlots } from '../../src/sim/cities';
 import { onWall, wallLift, wallWalk } from '../../src/sim/combat/wallMen';
 import { applyFortCommand } from '../../src/sim/forts';
@@ -90,7 +89,7 @@ describe('the wall walk', () => {
 });
 
 describe('fighting men on a wall', () => {
-  it('enemy archers pick them, aim at the walk and hit them; half the hits are lost to the crenellations', () => {
+  it('enemy archers aim at the walk and can kill the whole squad without breaking the wall', () => {
     const s = walled(22);
     const { world } = s;
     const b = s.walls[0]!;
@@ -98,7 +97,7 @@ describe('fighting men on a wall', () => {
     const o = outward(s, b);
     const foe = world.spawnSquad(1, 'en_longbowman', { x: b.x + o.x * 45, z: b.z + o.z * 45 }, Math.atan2(-o.x, -o.z));
     world.issue({ kind: 'attack', squadIds: [foe.id], target: sq.id });
-    const log = run(world, 40);
+    const log = run(world, 120, () => sq.destroyed);
     const mine = ids(sq);
     const shots = ofKind(log, 'shot').filter((e) => e.squad === foe.id);
     expect(shots.length).toBeGreaterThan(5);
@@ -108,8 +107,42 @@ describe('fighting men on a wall', () => {
     const walk = wallWalk(world, b);
     for (const h of hits) expect(h.y - world.surfaceY(h.x, h.z)).toBeGreaterThan(walk.y);
     const dead = ofKind(log, 'death').filter((e) => mine.has(e.soldier));
-    expect(dead.length).toBeGreaterThan(0);
+    expect(dead.length).toBe(mine.size);
+    expect(sq.destroyed).toBe(true);
+    expect(b.integrity).toBe(b.maxIntegrity);
+  });
+
+  it.each(['en_longbowman', 'en_musketeer', 'eg_mamluk_horse_archer'] as const)('%s shoots down wall defenders while ordered to attack a distant city structure', (type) => {
+    const s = walled(25);
+    const { world } = s;
+    const b = s.walls[0]!;
+    const sq = postArchers(s, b);
+    const o = outward(s, b);
+    const foe = world.spawnSquad(1, type, { x: b.x + o.x * 23, z: b.z + o.z * 23 }, Math.atan2(-o.x, -o.z));
+    const far = s.walls.reduce((p, q) => Math.hypot(p.x - b.x, p.z - b.z) > Math.hypot(q.x - b.x, q.z - b.z) ? p : q);
+    world.issue({ kind: 'attackBuilding', squadIds: [foe.id], target: far.id });
+    expect(until(world, 2, () => foe.target === sq.id)).toBe(true);
+    const log = run(world, 40, () => sq.soldiers.some((so) => !so.alive));
+    expect(foe.targetBuilding).toBe(far.id);
+    expect(ofKind(log, 'shot').some((e) => e.squad === foe.id)).toBe(true);
+    const mine = ids(sq);
+    expect(ofKind(log, 'death').some((e) => mine.has(e.soldier))).toBe(true);
     expect(onWall(sq)).toBe(true);
+  });
+
+  it('a ballista can hit an exposed man above the solid part of his own wall', () => {
+    const s = walled(27);
+    const { world } = s;
+    const b = s.walls[0]!;
+    const sq = postArchers(s, b);
+    const o = outward(s, b);
+    const foe = world.spawnSquad(1, 'en_ballista', { x: b.x + o.x * 30, z: b.z + o.z * 30 }, Math.atan2(-o.x, -o.z));
+    world.issue({ kind: 'attack', squadIds: [foe.id], target: sq.id });
+    const mine = ids(sq);
+    const log = run(world, 150, (events) => events.some(({ e }) => e.kind === 'impact' && mine.has(e.target)));
+    const hits = ofKind(log, 'impact').filter((e) => mine.has(e.target));
+    expect(hits.length).toBeGreaterThan(0);
+    for (const h of hits) expect(h.y - world.surfaceY(h.x, h.z)).toBeGreaterThan(wallWalk(world, b).y);
   });
 
   it('enemy foot that come over by ladder fight them on the wall top', () => {
@@ -149,7 +182,5 @@ describe('fighting men on a wall', () => {
     });
     const mine = ids(sq);
     expect(ofKind(log, 'death').filter((e) => mine.has(e.soldier) && e.cause === 'melee')).toHaveLength(0);
-    // Play-test round 13 (conquer): 30 percent cover on a wall (was 50).
-    expect(WALL_MEN.cover).toBe(0.3);
   });
 });

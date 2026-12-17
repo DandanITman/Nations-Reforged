@@ -72,7 +72,7 @@ const STEPS: readonly StepDef[] = [
   },
   {
     title: 'The next age',
-    text: 'Click your Town Hall and click Advance to the next age. A new age brings new units, buildings and bonuses, and your Town Hall grows grander with each one.',
+    text: 'You need 250 food and 100 wealth. Build a Market and sell spare stone or metal to earn wealth. Then select the Town Hall and click Advance to the next age.',
     done: ageStarted,
     highlight: (c, out) => hallFlow(c, out, '.rw-agebtn'),
   },
