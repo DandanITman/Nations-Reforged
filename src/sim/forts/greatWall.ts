@@ -64,6 +64,12 @@ export function greatWallOf(world: World, owner: number): WallProject | undefine
   return projects.get(world)?.get(owner);
 }
 
+/** On a guest the funded pieces and project menu belong to the local seat. */
+export function setReplicaWall(world: World, owner: number, project: WallProject | null): void {
+  if (project === null) projects.delete(world);
+  else projects.set(world, new Map([[owner, project]]));
+}
+
 export function greatWallProblem(world: World, owner: number): string {
   if (nationOf(world, owner) !== 'chinese') return 'Only China can commission the Great Wall';
   if (world.player(owner).age < GREAT_WALL.minAge) return 'Needs the Medieval Age';

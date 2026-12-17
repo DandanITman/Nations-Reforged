@@ -1,3 +1,4 @@
+import { viewerOf } from '../../game/viewer';
 // Field defenses (docs/TECH.md section 24.7): stakes, shield walls, palisades, pavises, gabions and the
 // later kinds, drawn as rows of low poly pieces (pieces.ts) with one instanced draw per piece model in
 // use, so 120 works cost a handful of draws. Each work keeps its pieces' matrices and only poses them
@@ -237,7 +238,7 @@ export class FieldworkRenderer {
       this.ownerNation[p.id] = p.nation;
       this.ownerColor[p.id] = p.color;
     }
-    this.viewer = world.players.find((p) => p.isHuman)?.id ?? -1;
+    this.viewer = viewerOf(world, -1);
     this.lastSeq = world.events.lastSeq;
     this.simTime = world.time;
   }

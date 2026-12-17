@@ -3,6 +3,9 @@ node_modules/
 dist/
 coverage/
 .vite/
+.wrangler/
+.dev.vars
+.dev.vars.*
 .cache/
 .tmp/
 .backups/

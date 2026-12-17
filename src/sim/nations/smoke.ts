@@ -42,6 +42,11 @@ export function smokeClouds(world: World): readonly SmokeCloud[] {
   return states.get(world)?.list ?? EMPTY;
 }
 
+/** Fog-filtered clouds for rendering on a guest. */
+export function setReplicaSmoke(world: World, clouds: SmokeCloud[]): void {
+  stateOf(world).list = clouds;
+}
+
 /** Throw a cloud at (x, z) for `owner`. */
 export function addSmoke(world: World, owner: number, x: number, z: number): SmokeCloud {
   const st = stateOf(world);

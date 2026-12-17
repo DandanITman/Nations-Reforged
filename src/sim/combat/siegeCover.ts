@@ -101,6 +101,13 @@ function stateOf(world: World): CoverState {
   return s;
 }
 
+/** Install visible tower suppression without replaying projectile hits. */
+export function setReplicaSuppression(world: World, rows: [number, number][]): void {
+  const towers = stateOf(world).towers;
+  towers.clear();
+  for (const [id, s] of rows) towers.set(id, { s, at: world.time });
+}
+
 // ---- Mantlets ----
 
 /** Give squad `sq` mantlets facing (x, z) for MANTLET_HOLD seconds (the brain renews them). */

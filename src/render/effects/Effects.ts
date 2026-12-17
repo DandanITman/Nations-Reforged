@@ -1,3 +1,4 @@
+import { viewerOf } from '../../game/viewer';
 // Combat effects (docs/TECH.md section 15.8). Projectiles in flight, stuck arrows, muzzle smoke and
 // flash, dust from charges and round shot, splinters and sparks. Economy effects (section 22.4) come
 // from EconomyEffects: site dust, chimney smoke, wood chips, trade sparkles and the age-up burst.
@@ -89,8 +90,7 @@ const SKIP_SHAKE = 0.16;
 
 /** The human player (effects are drawn for them), or player 0. */
 function humanOf(world: World): number {
-  for (const p of world.players) if (p.isHuman) return p.id;
-  return 0;
+  return viewerOf(world);
 }
 
 export class Effects {

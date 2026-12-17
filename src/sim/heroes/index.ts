@@ -55,6 +55,11 @@ function stateOf(world: World): HeroesState {
   return st;
 }
 
+/** Cooldowns used by the hero and training panels on a remote player's client. */
+export function heroTimers(world: World): Pick<HeroesState, 'ready' | 'fell'> {
+  return stateOf(world);
+}
+
 /** A hero: one famous mounted leader (`special: 'hero'`). */
 export const isHero = (sq: Squad): boolean => sq.type.special === 'hero';
 

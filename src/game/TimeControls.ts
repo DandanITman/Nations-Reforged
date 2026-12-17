@@ -55,6 +55,7 @@ export function pendingOrderText(orders: readonly Command[]): string {
 }
 
 export interface TimeControlsDeps {
+  guest?: boolean;
   togglePause(): void;
   stepSpeed(dir: 1 | -1): void;
   openMenu(): void;
@@ -85,7 +86,7 @@ export class TimeControls {
   private shownPaused: boolean | null = null;
   private shownSpeed = -1;
 
-  constructor(parent: HTMLElement, deps: TimeControlsDeps) {
+  constructor(parent: HTMLElement, private readonly deps: TimeControlsDeps) {
     this.root = el('div', 'rw-panel rw-time');
     const menu = iconButton(MENU_ICON, 'Game menu (Escape)', () => deps.openMenu());
     this.pauseBtn = iconButton(PAUSE_ICON, 'Pause (P)', () => deps.togglePause());
@@ -93,6 +94,10 @@ export class TimeControls {
     this.faster = iconButton(FASTER_ICON, 'Faster (+)', () => deps.stepSpeed(1));
     this.speed = el('span', 'rw-time-speed', '1x');
     this.speed.title = 'Game speed';
+    if (deps.guest) {
+      this.pauseBtn.disabled = true;
+      this.slower.title = this.faster.title = 'Only the host can change speed';
+    }
     this.mouseLock.setAttribute('aria-label', 'Keep mouse inside game');
     this.mouseLock.setAttribute('aria-pressed', 'false');
     this.root.append(menu, this.mouseLock, el('span', 'rw-time-sep'), this.pauseBtn, this.slower, this.speed, this.faster);
@@ -129,7 +134,7 @@ export class TimeControls {
     if (clock.paused !== this.shownPaused) {
       this.shownPaused = clock.paused;
       this.pauseBtn.innerHTML = clock.paused ? PLAY_ICON : PAUSE_ICON;
-      this.pauseBtn.title = clock.paused ? 'Resume (P)' : 'Pause (P)';
+      this.pauseBtn.title = this.deps.guest ? 'Only the host can pause' : clock.paused ? 'Resume (P)' : 'Pause (P)';
       this.pauseBtn.classList.toggle('on', clock.paused);
       this.banner.hidden = !clock.paused;
     }
@@ -138,8 +143,8 @@ export class TimeControls {
       setText(this.speed, speedLabel(clock.speed));
       this.speed.classList.toggle('fast', clock.speed > 1);
       this.speed.classList.toggle('slow', clock.speed < 1);
-      this.slower.disabled = clock.speed <= SPEEDS[0]!;
-      this.faster.disabled = clock.speed >= SPEEDS[SPEEDS.length - 1]!;
+      this.slower.disabled = !!this.deps.guest || clock.speed <= SPEEDS[0]!;
+      this.faster.disabled = !!this.deps.guest || clock.speed >= SPEEDS[SPEEDS.length - 1]!;
     }
   }
 

@@ -7,6 +7,7 @@ import { Music } from '../audio/music/Music';
 import { MAPS } from '../data/maps';
 import { Backdrop } from '../menu/Backdrop';
 import { MainMenu } from '../menu/MainMenu';
+import { Multiplayer } from '../multiplayer/Multiplayer';
 import { PostMatch } from '../menu/PostMatch';
 import { ReplayOverlay } from '../menu/ReplayOverlay';
 import { checkSave, readSave, type SaveGame, type SaveSlot } from '../save';
@@ -40,6 +41,8 @@ export interface AppDev {
 export class App {
   private readonly hosts: AppHosts;
   private readonly mainMenu: MainMenu;
+  private readonly multiplayer: Multiplayer;
+  private firstVisit = true;
   private readonly debug: boolean;
   private readonly devCheck: DevReplayCheck | null;
   private game_: Game | null = null;
@@ -56,6 +59,24 @@ export class App {
     this.debug = debug;
     this.mainMenu = new MainMenu(hosts.menu, (options) => this.requestStart(options), (slot) => this.loadSlot(slot), dev.initialSeed);
     this.mainMenu.debug = debug;
+    this.multiplayer = new Multiplayer({
+      ui: hosts.ui,
+      start: (options, play, loaded) => {
+        this.endGame();
+        this.mainMenu.hide();
+        this.dropBackdrop();
+        const game = new Game(this.freshCanvas(), hosts.ui, options, loaded, play);
+        this.adopt(game);
+        game.start();
+        return game;
+      },
+      fail: message => {
+        this.multiplayer.leave();
+        this.showMenu();
+        this.mainMenu.notice(message);
+      },
+    });
+    this.mainMenu.onMultiplayer = (card,back) => this.multiplayer.open(card,back);
     this.devCheck = dev.replayCheck === true ? new DevReplayCheck(() => this.game_) : null;
   }
 
@@ -71,6 +92,10 @@ export class App {
     this.closePost();
     this.ensureBackdrop();
     this.mainMenu.show();
+    if (this.firstVisit) {
+      this.firstVisit = false;
+      if (this.multiplayer.autoOpen()) this.mainMenu.openMultiplayer();
+    }
   }
 
   /**
@@ -198,26 +223,32 @@ export class App {
   /** Make `game` the match being played. */
   private adopt(game: Game): void {
     game.onExit = (how) => this.leave(game, how);
-    game.onLoad = (slot) => this.loadSlot(slot);
+    if (!game.online) game.onLoad = (slot) => this.loadSlot(slot);
     this.game_ = game;
     expose(game);
   }
 
   /** The post-match screen for a summary (over the backdrop). */
-  showPostMatch(summary: MatchSummary): void {
+  showPostMatch(summary: MatchSummary, online = false): void {
     this.endGame();
     this.mainMenu.hide();
     this.closePost();
     this.ensureBackdrop();
     this.post = new PostMatch(this.hosts.menu, summary, {
       onMenu: () => this.showMenu(),
-      onRematch: () => this.requestStart({ ...summary.options, openingWealth: 0 }),
+      online,
+      onRematch: () => {
+        if (!online) return this.requestStart({ ...summary.options, openingWealth: 0 });
+        this.showMenu();
+        this.mainMenu.openMultiplayer();
+      },
     });
   }
 
   private leave(game: Game, how: GameExit): void {
     if (game !== this.game_) return;
-    if (how === 'postMatch') this.showPostMatch(summarize(game.world, game.options, game.humanPlayer));
+    if (game.online) this.multiplayer.leave();
+    if (how === 'postMatch') this.showPostMatch(summarize(game.world, game.options, game.humanPlayer), !!game.online);
     else {
       // Quit to Menu keeps the match as an autosave (none once it is over, or in a tutorial).
       game.autosave();

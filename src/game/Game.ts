@@ -48,6 +48,16 @@ import { ListenerScope } from './listeners';
 import type { LoadedMatch } from './load';
 import { createMatch } from './match';
 import { TimeControls } from './TimeControls';
+import { setViewer } from './viewer';
+import { replicaAlpha } from '../multiplayer/replica';
+
+export interface OnlinePlay {
+  seat: number;
+  host: boolean;
+  waiting: boolean;
+  order(command: Command): void;
+  surrender(): void;
+}
 
 export interface GameOptions {
   seed: number;
@@ -79,7 +89,7 @@ export class Game {
   readonly renderer: GameRenderer;
   readonly camera: RTSCamera;
   readonly selection = new Selection();
-  readonly humanPlayer = 0;
+  readonly humanPlayer: number;
   readonly options: GameOptions;
   /** Pause and speed (TECH 28.2). */
   readonly clock = new SimClock(SIM_DT);
@@ -135,6 +145,7 @@ export class Game {
   private fps = 60;
   private simMs = 0;
   private raf = 0;
+  private backgroundTimer?: number;
   private running = false;
   private disposed = false;
   private shellAcc = SHELL_REFRESH;
@@ -156,13 +167,15 @@ export class Game {
    * A new match from `options`, or a loaded one (TECH 17): `loaded` is the match already replayed to its
    * save tick (./load), so every part below starts from the loaded state.
    */
-  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, options: GameOptions, loaded: LoadedMatch | null = null) {
+  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, options: GameOptions, loaded: LoadedMatch | null = null, readonly online?: OnlinePlay) {
     this.options = options;
     this.uiRoot = uiRoot;
     this.uiBefore = new Set(Array.from(uiRoot.children));
     // The map, players and start; every applied command is recorded from the first tick (TECH 17).
     const match = loaded ?? createMatch(options);
     this.world = match.world;
+    this.humanPlayer = online?.seat ?? 0;
+    setViewer(this.world, this.humanPlayer);
     this.setupQueued = match.setupQueued;
     const map = this.world.map;
     const tutorial = options.tutorial !== undefined ? TUTORIALS.find((t) => t.id === options.tutorial) : undefined;
@@ -177,7 +190,7 @@ export class Game {
       const renderer = new GameRenderer(canvas);
       made.push(renderer);
       const camera = new RTSCamera(canvas, map);
-      const home = map.starts[0]!;
+      const home = map.starts[this.humanPlayer]!;
       camera.focus(home.x, home.z, true);
 
       const scene = renderer.scene;
@@ -284,12 +297,14 @@ export class Game {
     this.minimap = built.minimap;
 
     this.controls = new TimeControls(uiRoot, {
+      guest: online && !online.host,
       togglePause: () => this.togglePause(),
       stepSpeed: (dir) => this.stepSpeed(dir),
       openMenu: () => this.openMenu(),
     });
     this.cursor = new MatchCursor(uiRoot, this.controls.mouseLock, message => this.controls.flash(message));
     this.menu = new GameMenu(uiRoot, {
+      online: !!online,
       onClose: () => {
         this.clock.held = false;
       },
@@ -354,8 +369,7 @@ export class Game {
     try {
       return make();
     } catch (err) {
-      this.cursor.dispose();
-    this.listeners.release();
+      this.listeners.release();
       for (const off of this.settingsSubs) off();
       this.settingsSubs.length = 0;
       for (const c of Array.from(this.uiRoot.children)) if (!this.uiBefore.has(c)) c.remove();
@@ -394,10 +408,25 @@ export class Game {
       if (this.running) this.raf = requestAnimationFrame(frame);
     };
     this.raf = requestAnimationFrame(frame);
+    if (this.online?.host) {
+      // Browsers stop drawing a hidden tab. Keep the host clock moving while a player
+      // checks another window. Cap catch-up after sleep so there is no burst of orders.
+      this.backgroundTimer = window.setInterval(() => {
+        if (!document.hidden || !this.running) return;
+        const now = performance.now();
+        let elapsed = Math.min(1.25, (now - this.last) / 1000);
+        this.last = now;
+        while (elapsed > 0) {
+          this.advanceSimulation(Math.min(MAX_FRAME_DT, elapsed));
+          elapsed -= MAX_FRAME_DT;
+        }
+      }, 100);
+    }
   }
 
   /** P or Pause: the sim stops; camera, selection and orders still work (orders apply on resume). */
   togglePause(): void {
+    if (this.online && !this.online.host) return;
     this.clock.togglePause();
     this.controls.sync(this.clock);
     if (this.clock.paused) this.showWaiting();
@@ -410,6 +439,7 @@ export class Game {
 
   /** + and -: the next or previous game speed. */
   stepSpeed(dir: 1 | -1): void {
+    if (this.online && !this.online.host) return;
     this.clock.stepSpeed(dir);
     this.controls.sync(this.clock);
   }
@@ -418,7 +448,7 @@ export class Game {
   openMenu(): void {
     if (this.disposed) return;
     this.cursor.release();
-    this.clock.held = true;
+    this.clock.held = !this.online;
     this.menu.open();
   }
 
@@ -432,6 +462,7 @@ export class Game {
   /** The human gives up: defeated at once, through the capture module's defeat (TECH 28.1). */
   surrender(): void {
     if (this.surrenderBlock() !== '') return;
+    if (this.online) return this.online.surrender();
     const world = this.world;
     let by = -1;
     for (const p of world.players) {
@@ -450,6 +481,7 @@ export class Game {
    * changes the World outside the command record, so a save after it would not replay true.
    */
   saveBlock(): string {
+    if (this.online) return 'Online matches cannot be saved locally';
     if (this.options.tutorial !== undefined) return 'Tutorials cannot be saved';
     if (this.world.replaying) return 'The match is still loading';
     if (this.world.recorder === null) return 'This match cannot be saved';
@@ -510,7 +542,10 @@ export class Game {
 
   /** Every order from the game's UI goes through here: the World, and the waiting list for saves. */
   private issueOrder(cmd: Command): void {
-    this.world.issue(cmd);
+    if (this.online) {
+      if (this.online.waiting || this.matchOver) return;
+      this.online.order(cmd);
+    } else this.world.issue(cmd);
     this.waiting.push(cmd);
     if (this.clock.paused) this.showWaiting();
     if (this.clock.paused && (cmd.kind === 'armyOrder' || cmd.kind === 'sendAllArmies' || cmd.kind === 'attackArea') && cmd.player === this.humanPlayer) {
@@ -525,6 +560,8 @@ export class Game {
     this.disposed = true;
     this.running = false;
     cancelAnimationFrame(this.raf);
+    clearInterval(this.backgroundTimer);
+    this.cursor.dispose();
     this.listeners.release();
     this.resizer?.disconnect();
     for (const off of this.settingsSubs) off();
@@ -569,12 +606,13 @@ export class Game {
     if (cb !== null) cb(how);
   }
 
-  private frame(dt: number): void {
-    this.time += dt;
-    if (dt > 0) this.fps += (1 / dt - this.fps) * 0.05;
-
-    // Sim: fixed ticks, scaled by the game speed; none while paused or a menu is open.
-    const steps = this.clock.advance(dt);
+  private advanceSimulation(dt: number): void {
+    const guest = this.online && !this.online.host;
+    const steps = guest || this.online?.waiting ? 0 : this.clock.advance(dt);
+    if (guest && !this.clock.paused && this.waiting.length) {
+      this.waiting.length = 0;
+      this.hud.clearPreview();
+    }
     if (steps > 0) {
       const t0 = performance.now();
       for (let i = 0; i < steps; i++) this.world.step(SIM_DT);
@@ -584,12 +622,18 @@ export class Game {
         this.waiting.length = 0;
         this.hud.clearPreview();
       }
-      if (this.world.time >= this.nextAutosave) {
+      if (!this.online && this.world.time >= this.nextAutosave) {
         this.nextAutosave = (Math.floor(this.world.time / AUTOSAVE_PERIOD) + 1) * AUTOSAVE_PERIOD;
         this.autosave();
       }
     }
-    const alpha = this.clock.alpha;
+  }
+
+  private frame(dt: number): void {
+    this.time += dt;
+    if (dt > 0) this.fps += (1 / dt - this.fps) * 0.05;
+    this.advanceSimulation(dt);
+    const alpha = this.online && !this.online.host ? replicaAlpha(this.world) : this.clock.alpha;
 
     const block = Math.floor(this.world.tick / PRUNE_TICKS);
     if (block !== this.pruneBlock) {

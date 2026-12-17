@@ -1,3 +1,4 @@
+import { viewerOf } from '../game/viewer';
 // Sound effects from sim events (docs/TECH.md sections 15.8 and 22). The sounds are synthesised: they
 // render in a short-lived worker once audio starts. Recorded files (play-test round 8,
 // samples.ts) listed in public/sfx/manifest.json replace a sound's synth variants once decoded, and
@@ -279,13 +280,7 @@ export class GameAudio {
     this.finder = new SoldierFinder(world);
     // Play-test round 15: farmers' hoes are heard too (the work effects still leave farms quiet).
     this.work = new WorkScan(world, true);
-    let human = 0;
-    for (const p of world.players) {
-      if (p.isHuman) {
-        human = p.id;
-        break;
-      }
-    }
+    const human = viewerOf(world);
     this.human = human;
     this.fog = new FogFilter(world, human);
     this.campaign = new CampaignAudio(world, human, this.fog, this.sink);

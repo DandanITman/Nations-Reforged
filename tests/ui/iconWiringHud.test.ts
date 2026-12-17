@@ -138,6 +138,7 @@ describe('menu painted icons', () => {
     new MainMenu(asHtml(root), () => undefined);
     for (const [label, cat, id] of [
       ['Skirmish', 'menu', 'skirmish'],
+      ['Multiplayer', 'hud', 'pop'],
       ['Tutorial', 'menu', 'tutorial'],
       ['Load Game', 'menu', 'loadGame'],
       ['Settings', 'hud', 'settings'],

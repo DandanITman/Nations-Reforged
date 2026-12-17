@@ -166,6 +166,20 @@ export class Vision {
     return (this.ver[player] ?? 0) + this.epoch;
   }
 
+  /** Install the host's fog for this seat. The replica contains only known buildings. */
+  setReplica(world: World, player: number, cells: Uint8Array): void {
+    if (!this.started) this.start(world);
+    this.revealAll = cells.length === 0;
+    if (this.all) return;
+    const vis = this.vis[player]!, exp = this.exp[player]!;
+    for (let i = 0; i < cells.length; i++) {
+      vis[i] = cells[i] === 2 ? 1 : 0;
+      exp[i] = cells[i] ? 1 : 0;
+    }
+    this.markSeen(world, player, true);
+    this.ver[player]!++;
+  }
+
   /**
    * Let `player` (and its allies) see `radius` m around (x, z) for `seconds` (ruin rewards, alarms).
    * It shows from the player's next rebuild and marks the ground explored.
@@ -377,7 +391,7 @@ export class Vision {
   }
 
   /** Remember every building `player` sees now (and every allied one): they stay drawn as last seen. */
-  private markSeen(world: World, player: number): void {
+  private markSeen(world: World, player: number, known = false): void {
     const bit = 1 << player;
     const grid = this.vis[player]!;
     const list = world.buildings;
@@ -393,7 +407,7 @@ export class Vision {
         this.seen = grown;
       }
       if ((this.seen[id]! & bit) !== 0) continue;
-      if (this.alliedTo(player, b.owner) || (!b.concealed && this.footprintIn(grid, b))) this.seen[id]! |= bit;
+      if (known || this.alliedTo(player, b.owner) || (!b.concealed && this.footprintIn(grid, b))) this.seen[id]! |= bit;
     }
   }
 }

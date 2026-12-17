@@ -1,0 +1,379 @@
+import { MAPS } from '../data/maps';
+import { NAME_MAX } from '../menu/lobby';
+import { el, withIcon } from '../ui/dom';
+import { ACCESS_NAME, button, field, input, select } from './controls';
+import { onlineState, parseInvitation, waitingFor } from './onlineLobby';
+import type { Access, ClientMessage, Listing, Room, ServerMessage } from './protocol';
+import { RoomSetup } from './RoomSetup';
+import './lobby.css';
+
+export { onlineOptions } from './onlineLobby';
+
+const NAME_KEY = 'nations-reforged.multiplayer.name';
+const ACCESS_INFO: Record<Access, string> = {
+  open: 'Anyone can join from the room list or with the code.',
+  password: 'The room is listed. An invite link lets friends skip the password.',
+  invite: 'Hidden from the room list. Only people with your invite link can join.',
+};
+
+/** Owns only the visible menu. Starting the match hands the live connection to the game. */
+export class LobbyView {
+  private readonly root = el('div', 'rw-menu-page rw-setup rw-online');
+  private readonly header = el('header', 'rw-setup-header');
+  private readonly body = el('div', 'rw-setup-cols');
+  private readonly footer = el('footer', 'rw-menu-actions rw-setup-footer');
+  private readonly message = el('div', 'rw-online-message');
+  private readonly network = el('span', 'rw-online-network');
+  private readonly listings = el('div', 'rw-online-list');
+  private readonly count = el('span', 'rw-setup-count');
+  private readonly name = input('Your name', NAME_MAX);
+  private readonly code = input('Room code or invite link', 2048);
+  private readonly password = input('Room password', 128, 'password');
+  private readonly title = input('Room name', 48);
+  private readonly createPassword = input('Set password', 128, 'password');
+  private readonly form = el('form', 'rw-setup-battlefield rw-online-form');
+  private readonly joinButton = button('Join game', () => this.submit(), 'rw-menu-btn rw-menu-btn-primary');
+  private readonly back = button('Back', () => this.onBack(), 'rw-menu-btn');
+  private readonly help = el('span', 'rw-online-help');
+  private readonly modeHost = button('Host game', () => this.switchMode(false), 'rw-setup-format');
+  private readonly modeJoin = button('Join by code', () => this.switchMode(true), 'rw-setup-format');
+  private readonly hostFields = el('div', 'rw-online-fields');
+  private readonly joinFields = el('div', 'rw-online-fields');
+  private readonly passwordRow = field('Room password', this.password);
+  private readonly inviteHint = el('div', 'rw-online-help');
+  private readonly access = select<Access>('Access', ['open', 'password', 'invite'], 'open', key => ACCESS_NAME[key]);
+  private readonly capacity = select('Human players', [2, 3, 4], 2, n => `${n} players`);
+  private invitation?: { code: string; invite?: string };
+  private joinedInvite?: string;
+  private joining = false;
+  private seat = -1;
+  private setup: RoomSetup | null = null;
+  private room?: Room;
+  private online?: number;
+  private latency?: number;
+
+  constructor(
+    parent: HTMLElement, private readonly onBack: () => void, private readonly send: (m: ClientMessage) => void,
+    invitation?: { code: string; invite?: string },
+  ) {
+    this.message.setAttribute('role', 'status');
+    this.root.append(this.header, this.body, this.footer);
+    parent.append(this.root);
+    try { this.name.value = localStorage.getItem(NAME_KEY) ?? ''; } catch { /* Browser storage is optional. */ }
+    this.name.placeholder = 'Commander name';
+    const suggestTitle = () => { this.title.placeholder = this.defaultTitle(); };
+    this.name.addEventListener('input', suggestTitle);
+    suggestTitle();
+    this.invitation = invitation;
+    this.code.value = invitation?.code ?? '';
+    this.code.placeholder = '6-character code or invite link';
+    this.code.autocapitalize = 'characters';
+    this.code.addEventListener('input', () => {
+      this.invitation = undefined;
+      this.updateInvitation();
+    });
+    this.password.placeholder = 'Only for locked rooms';
+    this.createPassword.autocomplete = 'new-password';
+    const lockRow = field('Set password', this.createPassword);
+    const syncLock = () => {
+      lockRow.hidden = this.access.value !== 'password';
+      this.help.textContent = ACCESS_INFO[this.access.value as Access];
+    };
+    this.access.addEventListener('change', syncLock);
+    syncLock();
+    this.hostFields.append(field('Room name', this.title), field('Human players', this.capacity),
+      field('Access', this.access), lockRow, this.help);
+    this.joinFields.append(field('Room code or invite link', this.code), this.passwordRow, this.inviteHint);
+    const modes = el('div', 'rw-setup-formats');
+    modes.append(this.modeHost, this.modeJoin);
+    const submit = el('button');
+    submit.type = 'submit';
+    submit.hidden = true;
+    this.form.append(field('Your name', this.name), modes, this.hostFields, this.joinFields, submit);
+    this.form.addEventListener('submit', event => { event.preventDefault(); this.submit(); });
+    this.directory(Boolean(invitation));
+    this.showListings([]);
+    this.name.focus();
+  }
+
+  status(message: string): void {
+    this.message.textContent = message;
+    this.message.classList.toggle('rw-online-error', Boolean(message));
+  }
+
+  update(msg: ServerMessage): void {
+    switch (msg.type) {
+      case 'list':
+        this.online = msg.online;
+        this.connectionInfo();
+        if (!this.room) this.showListings(msg.rooms);
+        break;
+      case 'joined':
+        this.seat = msg.seat;
+        this.joinedInvite = msg.invite;
+        this.invitation = undefined;
+        this.code.value = this.password.value = this.createPassword.value = '';
+        break;
+      case 'invite':
+        this.joinedInvite = msg.invite;
+        if (this.room) {
+          this.showRoom(this.room);
+          this.message.textContent = 'New invite link created. Copy it to invite more players.';
+        }
+        break;
+      case 'room':
+        this.showRoom(msg.room);
+        break;
+      case 'chat':
+        this.setup?.chat(msg.name, msg.text);
+        break;
+      case 'pong':
+        this.latency = Math.max(0, Math.round((msg.time > 1e12 ? Date.now() : performance.now()) - msg.time));
+        this.connectionInfo();
+        break;
+      case 'closed':
+        this.setup?.dispose();
+        this.setup = null;
+        this.room = this.joinedInvite = undefined;
+        this.directory(false);
+        this.showListings([]);
+        this.status(msg.message);
+        break;
+      case 'error':
+        if (!this.room && this.joining && this.passwordRow.hidden && /password/i.test(msg.message)) {
+          // An expired link can still identify a listed room for an ordinary password join.
+          this.code.value = this.invitation?.code ?? parseInvitation(this.code.value)?.code ?? '';
+          this.invitation = undefined;
+          this.updateInvitation();
+          this.password.focus();
+          this.status('This link no longer works. Enter the match password or ask for a new link.');
+          return;
+        }
+        this.status(msg.message);
+    }
+  }
+
+  escape(): void {
+    if (this.root.querySelector('dialog[open]')) return; // Native Escape closes the top dialog.
+    if (!this.room) this.onBack();
+    else this.confirmLeave();
+  }
+
+  dispose(): void {
+    this.setup?.dispose();
+    this.root.remove();
+  }
+
+  private connectionInfo(): void {
+    const parts = [];
+    if (this.online !== undefined && !this.room) parts.push(`${this.online} online`);
+    if (this.latency !== undefined) parts.push(`${this.latency} ms to lobby`);
+    this.network.textContent = parts.join(' · ');
+  }
+
+  private directory(joining: boolean): void {
+    this.root.classList.add('rw-online-directory');
+    this.header.replaceChildren(withIcon(el('h2', 'rw-menu-heading', 'Multiplayer'), 'hud', 'pop'),
+      el('div', 'rw-setup-engraving'), this.network);
+    const right = el('section', 'rw-setup-right');
+    const rooms = el('div', 'rw-setup-section-heading');
+    rooms.append(el('h3', 'rw-settings-title', 'Available games'), this.count,
+      button('Refresh', () => this.send({ type: 'list' })));
+    right.append(rooms, this.listings,
+      el('div', 'rw-online-help', 'Direct peer connections can share your IP address with other players.'));
+    this.body.replaceChildren(this.form, right);
+    this.footer.replaceChildren(this.back, this.message, this.joinButton);
+    this.switchMode(joining);
+    this.connectionInfo();
+  }
+
+  private switchMode(joining: boolean): void {
+    this.joining = joining;
+    this.modeHost.setAttribute('aria-pressed', String(!joining));
+    this.modeJoin.setAttribute('aria-pressed', String(joining));
+    this.hostFields.hidden = joining;
+    this.joinFields.hidden = !joining;
+    this.joinButton.textContent = joining ? 'Join game' : 'Create room';
+    this.status('');
+    this.updateInvitation();
+  }
+
+  private updateInvitation(): void {
+    const invited = Boolean(this.invitation?.invite ?? parseInvitation(this.code.value)?.invite);
+    this.passwordRow.hidden = invited;
+    this.inviteHint.textContent = invited ? 'Joining with an invite link. No password needed.' :
+      'Ask the host for a room code or a private invite link.';
+  }
+
+  private defaultTitle(): string {
+    return this.name.value.trim() ? `${this.name.value.trim()}’s game` : 'My game';
+  }
+
+  private submit(): void {
+    const name = this.name.value.trim();
+    if (!name) {
+      this.status('Enter your name to play.');
+      this.name.focus();
+      return;
+    }
+    const invalid = (message: string, field: HTMLInputElement) => { this.status(message); field.focus(); };
+    let request: ClientMessage;
+    if (this.joining) {
+      const entry = this.invitation ?? parseInvitation(this.code.value);
+      if (!entry) return invalid('Enter a six-character code or a full invite link.', this.code);
+      request = { type: 'join', ...entry, name };
+      if (!entry.invite && this.password.value) request.password = this.password.value;
+    } else {
+      const access = this.access.value as Access;
+      const capacity = Number(this.capacity.value);
+      request = { type: 'create', title: this.title.value.trim() || this.defaultTitle(), name, access, capacity,
+        state: onlineState(name, capacity) };
+      if (access === 'password') {
+        if (!this.createPassword.value.trim()) return invalid('Choose a password for this room.', this.createPassword);
+        request.password = this.createPassword.value;
+      }
+    }
+    try { localStorage.setItem(NAME_KEY, name); } catch { /* No persistence in restricted storage. */ }
+    this.status('');
+    this.send(request);
+  }
+
+  private showListings(rooms: Listing[]): void {
+    this.listings.replaceChildren();
+    this.count.textContent = String(rooms.length);
+    if (!rooms.length) {
+      const empty = withIcon(el('div', 'rw-online-empty'), 'menu', 'skirmish');
+      empty.append(el('strong', '', 'No rooms yet'), el('span', '', 'Host a game or join with an invite link.'));
+      this.listings.append(empty);
+    }
+    for (const room of rooms) {
+      const row = el('div', 'rw-online-listing');
+      const info = el('div');
+      const map = room.map === 'random' ? 'Random map' : MAPS[room.map].name;
+      info.append(el('strong', '', room.title), el('div', 'rw-online-help', `${map} · ${room.code} · ${ACCESS_NAME[room.access]}`));
+      const locked = room.access === 'password';
+      const full = room.humans >= room.capacity;
+      const action = button(full ? 'Full' : locked ? 'Unlock' : 'Join', () => {
+        this.invitation = undefined;
+        this.code.value = room.code;
+        this.password.value = '';
+        this.switchMode(true);
+        if (!this.name.value.trim()) this.name.focus();
+        else if (locked) this.password.focus();
+        else this.submit();
+      });
+      action.disabled = full;
+      action.setAttribute('aria-label', `${action.textContent} ${room.title}`);
+      row.append(info, el('span', '', `${room.humans} / ${room.capacity}`), action);
+      this.listings.append(row);
+    }
+  }
+
+  private showRoom(room: Room): void {
+    this.room = room;
+    const host = room.host === this.seat;
+    if (!this.setup) {
+      this.root.classList.remove('rw-online-directory');
+      this.setup = new RoomSetup(this.body, this.seat, this.send);
+    }
+    this.connectionInfo();
+    const title = el('h2', 'rw-menu-heading', room.title);
+    title.title = room.title;
+    const key = el('strong', 'rw-online-code', room.code);
+    key.title = 'Room code';
+    const lock = host ? button(ACCESS_NAME[room.access] + ' ▾', () => this.changeAccess(room.access)) :
+      el('span', 'rw-online-access', ACCESS_NAME[room.access]);
+    if (host) {
+      lock.setAttribute('aria-label', 'Change room access');
+      lock.title = 'Change the lock or reset your invite link';
+    }
+    this.header.replaceChildren(title, el('div', 'rw-setup-engraving'), this.network,
+      lock, key);
+    if (host && this.joinedInvite) {
+      const link = `${location.origin}${location.pathname}#join=${room.code}.${this.joinedInvite}`;
+      this.header.append(button('Copy invite link', () => this.copyInvite(link)));
+    }
+    this.setup.update(room);
+    const ready = room.members.find(m => m.seat === this.seat)?.ready ?? false;
+    const action = button(host ? 'Start match' : ready ? 'Unready' : 'Ready',
+      () => this.send(host ? { type: 'start' } : { type: 'ready', ready: !ready }), 'rw-menu-btn rw-menu-btn-primary');
+    const wait = waitingFor(room);
+    action.disabled = room.started || (host && Boolean(wait));
+    this.status('');
+    this.message.textContent = wait || (host ? 'Everyone is ready.' : 'Waiting for the host to start.');
+    this.footer.replaceChildren(button('Leave', () => this.confirmLeave(), 'rw-menu-btn'), this.message, action);
+  }
+
+  private dialog(title: string): HTMLDialogElement {
+    const dialog = el('dialog', 'rw-mapprev-dialog rw-online-dialog');
+    dialog.setAttribute('aria-label', title);
+    dialog.append(el('h3', 'rw-menu-heading', title));
+    dialog.addEventListener('close', () => dialog.remove());
+    this.root.append(dialog);
+    return dialog;
+  }
+
+  private confirmLeave(): void {
+    const dialog = this.dialog('Leave this room?');
+    const actions = el('div', 'rw-menu-actions');
+    actions.append(button('Stay', () => dialog.close()), button('Leave room', this.onBack, 'rw-menu-btn rw-menu-btn-danger'));
+    dialog.append(actions);
+    dialog.showModal();
+  }
+
+  private changeAccess(current: Access): void {
+    const dialog = this.dialog('Room access');
+    const options = select<Access>('New access', ['open', 'password', 'invite'], current, key => ACCESS_NAME[key]);
+    const password = input('New password', 128, 'password');
+    password.autocomplete = 'new-password';
+    const lock = field('New password', password);
+    const hint = el('span', 'rw-online-help');
+    const refresh = () => {
+      lock.hidden = options.value !== 'password';
+      hint.textContent = ACCESS_INFO[options.value as Access];
+    };
+    options.addEventListener('change', refresh);
+    refresh();
+    const actions = el('div', 'rw-menu-actions');
+    const apply = () => {
+      const access = options.value as Access;
+      if (access === 'password' && !password.value.trim()) {
+        hint.textContent = 'Enter a new password or reset just the invite link below.';
+        password.focus();
+        return;
+      }
+      this.send({ type: 'access', access, password: access === 'password' ? password.value : undefined });
+      dialog.close();
+    };
+    password.addEventListener('keydown', e => { if (e.key === 'Enter') apply(); });
+    actions.append(button('Cancel', () => dialog.close()), button('Apply', apply, 'rw-menu-btn rw-menu-btn-primary'));
+    dialog.append(field('Access', options), lock, hint,
+      el('span', 'rw-online-help', 'Applying changes resets the invite link. Players already in the room keep their seats.'));
+    if (current !== 'open') {
+      dialog.append(button('Reset invite link only', () => {
+        this.send({ type: 'rotate' });
+        dialog.close();
+      }));
+    }
+    dialog.append(actions);
+    dialog.showModal();
+  }
+
+  private async copyInvite(url: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(url);
+      this.status('');
+      this.message.textContent = 'Invite link copied. Share it only with players you trust.';
+    } catch {
+      if (!this.root.isConnected || !this.room) return;
+      const dialog = this.dialog('Copy invite link');
+      const copy = input('Invite link', url.length);
+      copy.value = url;
+      copy.readOnly = true;
+      dialog.append(copy, el('span', 'rw-online-help', 'Copy this link and share it only with players you trust.'),
+        button('Done', () => dialog.close()));
+      dialog.showModal();
+      copy.select();
+    }
+  }
+}

@@ -1,7 +1,13 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import type { Plugin } from 'vite';
+import { runnerImport, type Plugin, type PreviewServer, type ViteDevServer } from 'vite';
 import { defineConfig } from 'vitest/config';
+
+// Keep game data and the WebSocket server out of the build/config loader. Only live servers need them.
+async function attachLobby(server: ViteDevServer | PreviewServer): Promise<void> {
+  const { module } = await runnerImport<typeof import('./backend/vite')>(join(server.config.root, 'backend/vite.ts'));
+  module.attach(server);
+}
 
 /**
  * Dev only (play-test round 15): the icon glob of src/ui/iconFiles.ts made one module request per icon file
@@ -79,7 +85,9 @@ const devShots = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [devShots(), devIconFiles()],
+  plugins: [devShots(), devIconFiles(), {
+    name: 'local-multiplayer', configureServer: attachLobby, configurePreviewServer: attachLobby,
+  }],
   // The watcher skips the backups (about 42,000 files) and the source art; watching them kept the dev server
   // busy for tens of seconds on start, so the first page load stayed white.
   server: {

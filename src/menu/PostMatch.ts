@@ -12,6 +12,7 @@ import { formatClock } from '../ui/TopBar';
 import { drawChart, METRICS, sampleAt, type ChartSeries, type ChartSpec, type ChartTheme, type MetricDef } from './charts';
 
 export interface PostMatchDeps {
+  online?: boolean;
   onMenu(): void;
   onRematch(): void;
 }
@@ -101,7 +102,7 @@ export class PostMatch {
     const menu = withIcon(el('button', 'rw-menu-btn', 'Main Menu'), 'menu', 'mainMenu');
     menu.type = 'button';
     menu.addEventListener('click', () => deps.onMenu());
-    const again = withIcon(el('button', 'rw-menu-btn rw-menu-btn-primary', 'Rematch'), 'menu', 'rematch');
+    const again = withIcon(el('button', 'rw-menu-btn rw-menu-btn-primary', deps.online ? 'Multiplayer' : 'Rematch'), 'menu', 'rematch');
     again.type = 'button';
     again.title = 'Play again with the same options';
     again.addEventListener('click', () => deps.onRematch());

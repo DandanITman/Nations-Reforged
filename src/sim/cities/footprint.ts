@@ -84,7 +84,7 @@ export function heldCells(world: World, buildingId: number): Int32Array | undefi
  * re-plan. Idempotent: blocking a building twice holds its cells once, and freeing releases exactly
  * the cells it holds. Farms and other open buildings never block.
  */
-export function setFootprint(world: World, b: Building, blocked: boolean): void {
+export function setFootprint(world: World, b: Building, blocked: boolean, evictUnits = true): void {
   const def = BUILDINGS[b.type];
   if (def === undefined || !def.solid) return;
   const nav = world.map.nav;
@@ -108,6 +108,8 @@ export function setFootprint(world: World, b: Building, blocked: boolean): void 
   const z1 = (m.cz0 + m.h - 1) * nav.cell;
   nav.addObstacle(cells);
   byId.set(b.id, cells);
+  // A guest needs placement checks, but unit positions and paths come from the host.
+  if (!evictUnits) return;
   if (deferBlock(world, x0, z0, x1, z1)) return;
   evict(world, nav, x0, z0, x1, z1);
   repathAround(world, x0, z0, x1, z1);
