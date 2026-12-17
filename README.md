@@ -4,6 +4,8 @@
 
 ## [▶ Play free in your browser](https://dandanitman.github.io/Nations-Reforged/)
 
+[Join our Discord](https://discord.gg/xBcv72CBAM) to find a match, share strategies, or give feedback.
+
 No download, installer or account needed. Use a desktop browser with a keyboard and mouse. Start with **Tutorial** or jump into **Skirmish**.
 
 Nations Reforged is a free, open-source 3D historical real-time strategy game. Build thriving cities, establish trade routes and lead armies from the Ancient Age to the Enlightenment. Choose from **13 nations**.
