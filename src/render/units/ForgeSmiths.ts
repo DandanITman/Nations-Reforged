@@ -19,7 +19,7 @@ import type { World } from '../../sim/World';
 import type { SquadVisibility } from '../fog/visibility';
 import { BuildingLooks, type Look } from '../buildings/looks';
 import { standLevel } from '../buildings/placement';
-import { FORGE_SPOTS, FORGE_STAND_Y, forgeBusy, forgeKey, forgePoint } from '../forgeWork';
+import { FORGE_SPOTS, FORGE_STAND_Y, forgeBusy, forgeKey, forgePoint, forgeYardRise } from '../forgeWork';
 import { Animator, FootLock, type Root } from './anim/Animator';
 import { carryFor, type Carry } from './anim/carry';
 import { Work } from './anim/clipsWork';
@@ -74,6 +74,7 @@ interface ForgeAnim {
   sz: number;
   hx: number;
   hz: number;
+  rise: number;
   y: number;
   workS: number;
   workH: number;
@@ -299,12 +300,13 @@ export class ForgeSmithsRenderer {
   private stateFor(b: Building): ForgeAnim {
     let st = this.states.get(b.id);
     const nation = this.looks.shownLook(b, this.look).nation;
-    if (st !== undefined && st.owner === b.owner && st.nation === nation) return st;
-    // New, or taken by another side (its smiths change clothes): place both at their spots.
+    const rise = forgeYardRise(b, nation);
+    if (st !== undefined && st.owner === b.owner && st.nation === nation && st.rise === rise) return st;
+    // A new floor lifts the whole yard. Capture can lower it and change the smiths' clothes.
     const sp = FORGE_SPOTS[nation];
     const sb = this.batchesFor(nation);
     const at = this.at;
-    const y = standLevel(this.world.map, b) + FORGE_STAND_Y;
+    const y = standLevel(this.world.map, b) + rise + FORGE_STAND_Y;
     forgePoint(b, sp.smith[0], sp.smith[1], at);
     const sx = at.x;
     const sz = at.z;
@@ -324,12 +326,14 @@ export class ForgeSmithsRenderer {
       const ph = standing();
       ps.id = b.id;
       ph.id = b.id;
-      st = { owner: b.owner, nation, sb, smith, helper, ps, ph, sx, sz, hx, hz, y, workS, workH, talkS: b.rot + toH, talkH: b.rot + toH + Math.PI, faceS: workS, faceH: workH, frame: this.frame };
+      st = { owner: b.owner, nation, sb, smith, helper, ps, ph, sx, sz, hx, hz, rise, y, workS, workH, talkS: b.rot + toH, talkH: b.rot + toH + Math.PI, faceS: workS, faceH: workH, frame: this.frame };
       this.states.set(b.id, st);
     } else {
       st.owner = b.owner;
       st.nation = nation;
       st.sb = sb;
+      st.rise = rise;
+      st.y = y;
     }
     st.smith.batch = sb.smith;
     st.smith.set = sb.smithSet;

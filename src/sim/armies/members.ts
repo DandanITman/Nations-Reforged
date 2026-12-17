@@ -90,7 +90,8 @@ export function soldiersOf(world: World, army: Army): number {
 export function joinArmy(world: World, army: Army, sq: Squad): void {
   if (sq.army === army.id && army.squads.includes(sq.id)) return;
   if (sq.army >= 0) leaveArmy(world, sq);
-  if (army.order.kind !== 'none' && world.players[army.owner]?.isHuman) {
+  // A late battery must catch up without pulling the assault's centre home.
+  if (army.order.kind !== 'none' && (world.players[army.owner]?.isHuman || sq.gun !== null)) {
     brainOf(armiesOf(world), army.id, THINK_TICKS).joining.add(sq.id);
   }
   army.squads.push(sq.id);

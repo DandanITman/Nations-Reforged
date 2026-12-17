@@ -127,6 +127,7 @@ export function orderAttackBuilding(world: World, squads: readonly Squad[], targ
     const sc = squadCombatOf(sq);
     // A new order drops the Shift queue (units/queue.ts); a queued start and an attack move's fight keep it.
     if (!keepQueue && sweep === undefined) sq.queue.length = 0;
+    if (sq.gun !== null && sq.targetBuilding !== b.id) sc.lofBlocked = 0;
     sq.order = sweep === undefined ? { kind: 'attackBuilding', target: b.id } : { kind: 'attackBuilding', target: b.id, sweep };
     sq.targetBuilding = b.id;
     sq.target = -1;
@@ -486,6 +487,9 @@ export function siegeIntents(world: World, cs: CombatState): void {
       st.goalVersion = -1;
       continue;
     }
+    // A clear lane was found after repeated friendly obstructions. Let the
+    // piece finish that short move before applying the normal in-range stop.
+    if (role === 'engine' && sc.stepping && sq.path.length > 0) continue;
     const ordered = sq.order.kind === 'attackBuilding';
     const g = sq.gun;
     const px = g !== null ? g.pos.x : sq.anchor.x;

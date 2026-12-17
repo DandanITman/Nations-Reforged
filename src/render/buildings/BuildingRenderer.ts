@@ -793,7 +793,8 @@ export class BuildingRenderer {
     // Touching farm plots share a boundary. Pop upwards only so the fields never overlap.
     const width = s.type === 'farm' ? 1 : k;
     batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, width * s.kx, k, width * s.kz, s.gx, s.gz, col.r, col.g, col.b, fire);
-    if (s.type === 'farm' && !hasDistrictModel(s.nation, s.type) && this.uniforms.uPropFade.value > 0) this.drawCrop(s, k);
+    // Rus farmsteads have custom outbuildings around the standard growing crop rows.
+    if (s.type === 'farm' && (s.nation === 'kievan_rus' || !hasDistrictModel(s.nation, s.type)) && this.uniforms.uPropFade.value > 0) this.drawCrop(s, k);
   }
 
   /** A deleted building coming down (render/effects/collapse.ts); nothing once the collapse is over. */

@@ -649,6 +649,7 @@ export function drawBadge(
   line: BadgeGlyph,
   selected: boolean,
   mark: BadgeMark = 'none',
+  generalId?: string,
 ): void {
   const s = size;
   ctx.save();
@@ -685,11 +686,15 @@ export function drawBadge(
   ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
   ctx.shadowBlur = s * 0.03;
   ctx.shadowOffsetY = s * 0.012;
-  const painted = drawArt(ctx, badgeArt(line, false), u, '#ffffff');
+  // Retain the army colour, selection halo and combat marks under a full-colour head.
+  const art = generalId ? { category: 'generals', id: generalId } : badgeArt(line, false);
+  const portrait = generalId ? iconImage(art.category, art.id) : null;
+  const painted = generalId ? portrait !== null : drawArt(ctx, art, u, '#ffffff');
+  if (portrait) ctx.drawImage(portrait, -1.53, -1.53, 3.06, 3.06);
   if (!painted) drawGlyph(ctx, line);
   ctx.restore();
   drawMark(ctx, s, mark);
-  if (!painted) redrawWhenLoaded(ctx.canvas, badgeArt(line, false), () => drawBadge(ctx, size, color, line, selected, mark));
+  if (!painted) redrawWhenLoaded(ctx.canvas, art, () => drawBadge(ctx, size, color, line, selected, mark, generalId));
 }
 
 /** A new canvas holding one badge. */
@@ -699,12 +704,13 @@ export function badgeCanvas(
   line: BadgeGlyph,
   selected: boolean,
   mark: BadgeMark = 'none',
+  generalId?: string,
 ): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
   const ctx = c.getContext('2d');
-  if (ctx) drawBadge(ctx, size, color, line, selected, mark);
+  if (ctx) drawBadge(ctx, size, color, line, selected, mark, generalId);
   return c;
 }
 
@@ -956,7 +962,8 @@ export function unitIconUrl(color: number, line: BadgeGlyph, role: UnitRole): st
 /** HUD image for a unit type: its painted icon when there is one, else its badge glyph (siege engines by
  *  kind) or its civil role token. */
 export function unitTypeIconUrl(color: number, type: UnitTypeDef): string {
-  return iconFile('units', type.id) ?? unitIconUrl(color, glyphOf(type), type.role);
+  const portrait = type.special === 'general' ? iconFile('generals', type.id) : null;
+  return portrait ?? iconFile('units', type.id) ?? unitIconUrl(color, glyphOf(type), type.role);
 }
 
 preloadArt();

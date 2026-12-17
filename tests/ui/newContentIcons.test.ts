@@ -12,7 +12,7 @@ installFakeDom();
 const { abilityIcon } = await import('../../src/ui/AbilityBar');
 const { buildingIcon } = await import('../../src/ui/buildingIcons');
 const { powerIcon } = await import('../../src/ui/signaturePanel');
-const { techIcon, NO_SUPPLY_ICON, JOIN_ICON } = await import('../../src/ui/commandIcons');
+const { techIcon, NO_SUPPLY_ICON } = await import('../../src/ui/commandIcons');
 const { DELETE_ICON } = await import('../../src/ui/deleteButton');
 
 function painted(html: string, key: string): void {
@@ -41,7 +41,6 @@ describe('new content artwork coverage', () => {
 
   it('covers new command and castle slots and uses a tintable supply mask', () => {
     for (const id of ['generalOrders', 'generalSkills', 'heroSkills']) painted(iconOr('commands', id, ''), `commands/${id}`);
-    painted(JOIN_ICON, 'commands/joinArmy');
     painted(DELETE_ICON, 'commands/delete');
     for (const id of ['arrowSlits', 'fireArrows']) painted(iconOr('castle', id, ''), `castle/${id}`);
     expect(NO_SUPPLY_ICON).toContain('rw-micon');

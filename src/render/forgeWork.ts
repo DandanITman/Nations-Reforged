@@ -34,6 +34,14 @@ export interface ForgeSpots {
 
 /** The figures stand on the yard pad (buildings/kit/parts.ts PAD_Y). */
 export const FORGE_STAND_Y = 0.08;
+/** Height of one vaulted storey under a Byzantine district (buildings/kit/urban.ts). */
+export const BYZANTINE_FLOOR_Y = 2.45;
+
+/** Only the Byzantine model puts its work yard above ground. Use the current look after capture. */
+export function forgeYardRise(b: Building, nation: NationId): number {
+  return nation === 'byzantines' ? (b.floor ?? 0) * BYZANTINE_FLOOR_Y : 0;
+}
+
 /** Every this many hammer beats the smith quenches the work: a steam puff at the trough. */
 export const QUENCH_EVERY = 6;
 

@@ -47,6 +47,7 @@ interface Icon {
   color: number;
   /** Badge glyph (a line upgrade can change it in place). */
   glyph: BadgeGlyph;
+  generalId?: string;
   isSelected: boolean;
   mark: BadgeMark;
   /** Sync pass that last saw this squad (for removing icons of squads that are gone). */
@@ -290,12 +291,14 @@ export class StrategicView {
         military++;
         icon = this.icons.get(sq.id);
         const glyph = glyphOf(sq.type);
+        const generalId = glyph === 'general' ? sq.type.id : undefined;
         if (!icon) {
-          icon = this.createIcon(sq.owner, glyph);
+          icon = this.createIcon(sq.owner, glyph, generalId);
           this.icons.set(sq.id, icon);
-        } else if (icon.glyph !== glyph) {
+        } else if (icon.glyph !== glyph || icon.generalId !== generalId) {
           icon.glyph = glyph;
-          icon.sprite.material = this.material(icon.color, glyph, icon.isSelected, icon.mark);
+          icon.generalId = generalId;
+          icon.sprite.material = this.material(icon.color, glyph, icon.isSelected, icon.mark, generalId);
         }
         icon.seen = pass;
       }
@@ -357,7 +360,7 @@ export class StrategicView {
       if (sel !== ic.isSelected || mark !== ic.mark) {
         ic.isSelected = sel;
         ic.mark = mark;
-        sprite.material = this.material(ic.color, ic.glyph, sel, mark);
+        sprite.material = this.material(ic.color, ic.glyph, sel, mark, ic.generalId);
         sprite.renderOrder = sel ? RENDER_ORDER + 1 : RENDER_ORDER;
       }
       const s = (sel ? base * SELECTED_SCALE : base) * presence;
@@ -444,9 +447,9 @@ export class StrategicView {
     }
   }
 
-  private createIcon(owner: number, glyph: BadgeGlyph): Icon {
+  private createIcon(owner: number, glyph: BadgeGlyph, generalId?: string): Icon {
     const color = playerColor(this.world.players, owner);
-    const sprite = new THREE.Sprite(this.material(color, glyph, false, 'none'));
+    const sprite = new THREE.Sprite(this.material(color, glyph, false, 'none', generalId));
     sprite.name = 'squad-icon';
     sprite.renderOrder = RENDER_ORDER;
     // We cull by hand with a margin; the built-in sprite test uses the tiny world scale.
@@ -455,15 +458,15 @@ export class StrategicView {
     sprite.onBeforeRender = this.captureSize;
     sprite.visible = false;
     this.group.add(sprite);
-    return { sprite, color, glyph, isSelected: false, mark: 'none', seen: 0 };
+    return { sprite, color, glyph, generalId, isSelected: false, mark: 'none', seen: 0 };
   }
 
   /** Shared material per (player colour, glyph, selected, mark). Textures are drawn once, on first use. */
-  private material(color: number, glyph: BadgeGlyph, selected: boolean, mark: BadgeMark): THREE.SpriteMaterial {
-    const key = `${color}:${glyph}:${selected ? 1 : 0}:${mark}`;
+  private material(color: number, glyph: BadgeGlyph, selected: boolean, mark: BadgeMark, generalId?: string): THREE.SpriteMaterial {
+    const key = `${color}:${generalId ?? glyph}:${selected ? 1 : 0}:${mark}`;
     let m = this.materials.get(key);
     if (m) return m;
-    const tex = new THREE.CanvasTexture(badgeCanvas(TEX_SIZE, color, glyph, selected, mark));
+    const tex = new THREE.CanvasTexture(badgeCanvas(TEX_SIZE, color, glyph, selected, mark, generalId));
     tex.colorSpace = THREE.SRGBColorSpace;
     m = new THREE.SpriteMaterial({
       map: tex,

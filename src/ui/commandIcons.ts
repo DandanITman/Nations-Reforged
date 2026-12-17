@@ -224,10 +224,9 @@ const RELIC_ICON = svg(`<path d="M8 1.2 11.6 5.4 8 10.2 4.4 5.4Z M6.6 10.8H9.4V1
 
 /** Army flag with a plus: Reinforce. */
 export const REINFORCE_ICON = iconOr('commands', 'reinforce', svg(FLAG + `<path d="M11.6 9.4v5.2M9 12h5.2" ${S} stroke-width="1.7"/>`));
-/** Army flag with an arrow leaving it: Leave Army. */
-export const LEAVE_ICON = iconOr('commands', 'leaveArmy', svg(FLAG + `<path d="M7.6 12h5.4" ${S} stroke-width="1.6"/><path d="M12.2 9.6l2.8 2.4-2.8 2.4z" ${F}/>`));
-/** Army flag with an arrow coming in to the pole: Add to army (play-test round 10; painted file commands/joinArmy.png when there is one). */
-export const JOIN_ICON = iconOr('commands', 'joinArmy', svg(FLAG + `<path d="M8.4 12h6.2" ${S} stroke-width="1.6"/><path d="M8.2 9.6l-2.8 2.4 2.8 2.4z" ${F}/>`));
+// Keep the membership actions distinct from Reinforce and Disband at small sizes.
+export const JOIN_ICON = svg('<path d="M2 8h12M8 2v12" stroke="#60ed85" stroke-width="3" stroke-linecap="round"/>');
+export const LEAVE_ICON = svg('<path d="M2 8h12" stroke="#ff6262" stroke-width="3" stroke-linecap="round"/>');
 /** Army flag struck through: Disband. */
 export const DISBAND_ICON = iconOr('commands', 'disband', svg(FLAG + `<path d="M9.2 9.6l4.6 4.6M13.8 9.6l-4.6 4.6" ${S} stroke-width="1.7"/>`));
 export const STOP_ICON = iconOr('commands', 'stop', svg(`<rect x="3.4" y="3.4" width="9.2" height="9.2" rx="1.6" ${F}/>`));

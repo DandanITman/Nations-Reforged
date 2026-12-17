@@ -282,6 +282,9 @@ function stepAnchor(world: World, q: number, sq: Squad, m: SquadMotion, sc: Squa
   m.prevFacing = sq.facing;
   const type = sq.type;
   const gun = sq.gun;
+  // Movement precedes the first attack-move scan. Let a deployed piece see
+  // a target it can already hit before a single tick of travel packs it up.
+  if (gun?.deployed && type.ranged !== null && sq.order.kind === 'move' && sq.order.sweep && sc.retargetT <= 0 && sq.stance !== 'holdFire') return;
   let speed = type.runSpeed * sq.speedMult;
   // Charge! (abilities/hooks.ts, round 10b) adds to the burst.
   if (sq.charging && sc.burst) speed = type.chargeSpeed + chargeBoost(sq);

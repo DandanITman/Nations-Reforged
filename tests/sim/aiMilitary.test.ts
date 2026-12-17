@@ -232,6 +232,45 @@ describe('AI military: scouting and the home army', () => {
     expect(fresh.board.phase).toBe('attack');
   });
 
+  it('sends newly trained guns after a healthy siege and keeps the home guard in place', () => {
+    const s = setup(flatMap(480), 'england', 'hard');
+    const w = s.world;
+    w.vision.revealAll = true;
+    const target = w.getCity(w.player(HUMAN).capital)!;
+    const wave = ['en_general', 'en_briton_spear', 'en_briton_warband', 'en_briton_spear']
+      .map((type, i) => w.spawnSquad(AI, type, { x: 234 + i * 8, z: 246 }, 0).id);
+    const guard = spawnAi(s, ['en_briton_slinger', 'en_briton_spear'], -28);
+    w.issue({ kind: 'createArmy', player: AI, squadIds: wave });
+    w.issue({ kind: 'createArmy', player: AI, squadIds: guard });
+    w.step();
+    const assault = w.getSquad(wave[0]!)!.army;
+    const home = w.getSquad(guard[0]!)!.army;
+    w.issue({ kind: 'armyOrder', player: AI, army: assault, order: { kind: 'siege', city: target.id } });
+    run(s, 5);
+    expect(s.mil.armies.wave.id).toBe(assault);
+    expect(w.getArmy(assault)!.order.kind).toBe('siege');
+    const guns = spawnAi(s, ['en_bombard', 'en_saker'], -10);
+    const distance = (id: number): number => {
+      const at = w.getSquad(id)!.anchor;
+      return Math.hypot(at.x - target.x, at.z - target.z);
+    };
+    const start = guns.map(distance);
+    run(s, 12);
+    // Two more guns finish while the first pair is still travelling. The train
+    // only needs a third. The last gun remains available for the next wave.
+    const more = spawnAi(s, ['en_bombard', 'en_saker'], -35);
+    run(s, 23);
+    expect(w.getSquad(more[0]!)!.army).toBe(assault);
+    expect(w.getSquad(more[1]!)!.army).toBe(home);
+    for (const id of guard) expect(w.getSquad(id)!.army).toBe(home);
+    for (const [i, id] of guns.entries()) {
+      expect(w.getSquad(id)!.army).toBe(assault);
+      expect(distance(id)).toBeLessThan(start[i]! - 10);
+    }
+    expect(w.getArmy(assault)!.order.kind).toBe('conquer');
+    expect(ordersOf(w, 'conquer')).toHaveLength(1);
+  });
+
   it('calls a wave home once it lost its doctrine share (players have no retreat rule; the AI General decides)', () => {
     const s = setup(flatMap(480), 'england', 'hard');
     const wave = spawnAi(s, ['en_general', 'en_briton_spear', 'en_briton_warband', 'en_briton_spear']);

@@ -9,7 +9,9 @@ import type { RGB } from '../../world/palette';
 import { faceDepth } from './faceDepth';
 
 /** What a vertex belongs to: the building, a small prop (hidden early in strategic zoom), or a site extra. */
-export const Layer = { Core: 0, Prop: 1, Site: 2 } as const;
+// Animated details share the prop fade and construction clipping. Exact
+// binary fractions distinguish them from solid props (1) and cloth (1.25).
+export const Layer = { Core: 0, Rotor: 0.75, Flame: 0.875, Prop: 1, Site: 2 } as const;
 export type Layer = (typeof Layer)[keyof typeof Layer];
 
 /**

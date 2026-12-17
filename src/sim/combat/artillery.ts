@@ -17,6 +17,7 @@ import { networkReload } from '../nations/network';
 import { coverAt } from '../fieldworks/cover';
 import { emboldened } from '../generals/buffs';
 import { terrainAt } from '../map/heightfield';
+import { isHeavy } from '../nav/heavy';
 import { TerrainKind } from '../map/types';
 import type { Building, Fieldwork, RangedResult, Soldier, Squad } from '../types';
 import type { World } from '../World';
@@ -45,7 +46,8 @@ import { len } from './scan';
 import { liveShot, liveTarget, liveWork, siegeOf, siegeStateOf } from './siegeState';
 import { gunShot, shootFieldwork, shootStructure } from './siegeShots';
 import { foe } from './sides';
-import { isDown, squadCombatOf, type CombatState } from './state';
+import { startStep } from './targeting';
+import { isDown, squadCombatOf, type CombatState, type SquadCombat } from './state';
 import { armorBonus } from './gear';
 import { supplyAim } from './supply';
 import { nearestOnFootprint } from './structureHits';
@@ -57,6 +59,61 @@ const crewFree = (so: Soldier, time: number): boolean => so.alive && so.foe === 
 
 /** Release height of a squad's piece above the ground (its unit's launchHeight, else GUN_MUZZLE), or the old gun height. */
 const muzzleHeight = (sq: Squad): number => sq.type.launchHeight ?? (sq.type.gun !== null ? GUN_MUZZLE[sq.type.gun].height : LAUNCH_Y_GUN);
+
+/** Check the same line for a real shot and a proposed stand. Structures need
+ * clearance all the way to the footprint, not just the usual LOF_SHARE. */
+function clearLane(world: World, cs: CombatState, sq: Squad, mx: number, mz: number,
+  ax: number, az: number, structure: boolean): boolean {
+  if (!structure) return lineClear(world, cs, sq, mx, mz, ax, az);
+  return lineClear(world, cs, sq, mx, mz, mx + (ax - mx) / LOF_SHARE, mz + (az - mz) / LOF_SHARE);
+}
+
+// Give passing infantry a chance to clear the line first. A stationary screen
+// otherwise causes the same aim to be cancelled on every retry, indefinitely.
+function blockedShot(world: World, cs: CombatState, sq: Squad, sc: SquadCombat,
+  ax: number, az: number, b: Building | null, range: number, ahead: number): void {
+  sc.gunReload = LOF_RETRY;
+  if (sq.order.kind !== 'attack' && sq.order.kind !== 'attackBuilding') return;
+  if (++sc.lofBlocked < 2 || sc.stepping || sq.engaged || sq.path.length > 0) return;
+
+  // Try both sides at increasing offsets. Walk along the arc, a little inside
+  // range, so making room never causes another approach straight back again.
+  const { x, z } = sq.anchor;
+  const d = len(ax - x, az - z);
+  if (d < 5) return;
+  const radius = Math.min(d, range * .93);
+  const base = Math.atan2(x - ax, z - az);
+  const dir = sc.stepSide || (sq.id % 2 ? -1 : 1);
+  const nav = world.map.nav;
+  const pt = siegeStateOf(world).pt;
+  for (let off = 5; off <= Math.min(40, radius * 1.2); off += 5) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const side = attempt === 0 ? dir : -dir;
+      const angle = base + side * off / radius;
+      const gx = ax + Math.sin(angle) * radius, gz = az + Math.cos(angle) * radius;
+      let tx = ax, tz = az;
+      if (b !== null) {
+        nearestOnFootprint(b, gx, gz, pt);
+        tx = pt.x;
+        tz = pt.z;
+      }
+      const dist = len(tx - gx, tz - gz);
+      if (dist <= ahead) continue;
+      const mx = gx + (tx - gx) * ahead / dist, mz = gz + (tz - gz) * ahead / dist;
+      if (!clearLane(world, cs, sq, mx, mz, tx, tz, b !== null)) continue;
+      nav.mover = sq.owner;
+      nav.heavy = isHeavy(sq.type);
+      const open = nav.lineWalkableXZ(x, z, gx, gz);
+      nav.mover = -1;
+      nav.heavy = false;
+      if (open && startStep(world, sq, sc, gx, gz)) {
+        sc.stepSide = side;
+        sc.lofBlocked = 0;
+        return;
+      }
+    }
+  }
+}
 
 export function stepArtillery(world: World, cs: CombatState, dt: number): void {
   const squads = world.squads;
@@ -183,25 +240,18 @@ export function stepArtillery(world: World, cs: CombatState, dt: number): void {
     const ahead = sq.type.gun !== null ? GUN_MUZZLE[sq.type.gun].ahead : MUZZLE;
     const mx = g.pos.x + Math.sin(g.facing) * ahead;
     const mz = g.pos.z + Math.cos(g.facing) * ahead;
+    // Stones lob over allies. Flat shots must clear the friendly line.
+    const flat = fp !== null ? w.projectile !== 'stone' : w.projectile === 'roundshot' || w.projectile === 'bolt';
+    if (flat && !clearLane(world, cs, sq, mx, mz, ax, az, fp !== null)) {
+      cancelAim(cs, gunner);
+      blockedShot(world, cs, sq, sc, ax, az, bld, w.range, ahead);
+      continue;
+    }
     if (fp !== null) {
-      // Flat shots (bolts, round shot) wait for a clear line past friends all the way to the wall
-      // (lineClear checks the first LOF_SHARE of the line it is given); stones lob over.
-      const k = 1 / LOF_SHARE;
-      if (w.projectile !== 'stone' && !lineClear(world, cs, sq, mx, mz, mx + (ax - mx) * k, mz + (az - mz) * k)) {
-        cancelAim(cs, gunner);
-        sc.gunReload = LOF_RETRY;
-        continue;
-      }
       const my = world.groundY(mx, mz) + muzzleHeight(sq);
       if (bld !== null) shootStructure(world, cs, sq, gunner, w, mx, my, mz, bld);
       else shootFieldwork(world, cs, sq, gunner, w, mx, my, mz, work!);
     } else if (w.projectile === 'roundshot' || w.projectile === 'bolt') {
-      // Bullets, bolts and shot do not fire through friends (TECH 15.2).
-      if (!lineClear(world, cs, sq, mx, mz, ax, az)) {
-        cancelAim(cs, gunner);
-        sc.gunReload = LOF_RETRY;
-        continue;
-      }
       if (w.projectile === 'bolt') {
         if (!fireBolt(world, cs, sq, gunner, w, mx, mz, tsq!)) {
           cancelAim(cs, gunner);
@@ -215,6 +265,7 @@ export function stepArtillery(world: World, cs: CombatState, dt: number): void {
       cancelAim(cs, gunner);
       continue;
     }
+    sc.lofBlocked = 0;
     g.firedAt = time;
     // Incendiary Shot (abilities/hooks.ts, round 10b) loads slower.
     // England's Network of Castles (round 10b, sim/nations/network.ts): guns near a castle in a fight load faster.

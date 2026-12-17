@@ -53,6 +53,7 @@ import { attacksSquads, engineStandRange, siegeRole } from '../../combat/siege';
 import { batteryOf, dropMantlets, HELP_REACH, helpEngine, MANTLET_COVER, setLadderMaking, setMantlets, stopVolley, TOWER_AIM, TOWER_SLOW, towerSuppression, volleyAt } from '../../combat/siegeCover';
 import { raiseLadder } from '../../combat/ladders';
 import { siegeOf, siegeStateOf } from '../../combat/siegeState';
+import { shotGap } from '../../combat/targeting';
 import { squadCombatOf } from '../../combat/state';
 import { SAP, throwsTorches, torchMaterial } from '../../combat/torches';
 import { footprintDistance, nearestOnFootprint, segmentEntry, type RectPoint } from '../../combat/structureHits';
@@ -66,7 +67,7 @@ import type { Army, ArmyOrder, Building, City, Squad } from '../../types';
 import type { World } from '../../World';
 import { breachPiece, buildingSeenSafe, cityInfo, safeRadius, squareReachable, stagePoint, towersCovering, towersReaching, type CityInfo } from '../cityinfo';
 import { committed, dist, roleOf, squadsShort, stickyFacing, waitLabel, type Ctx } from '../ctx';
-import { attackSquad, attackStructure, halt, moveTo, setStance, wasTold } from '../drive';
+import { attackSquad, attackStructure, halt, moveTo, setStance, usesOwnTargets, wasTold } from '../drive';
 import { fieldPhase, holdBack, reachOf, standOff as keepOff, towersValue, weighPlace } from '../caution';
 import { advanceLine, formLine, releaseLine } from '../deploy';
 import { addTarget, beginFight, fight, isTarget, keepsShot, placesSupport, setHomes, setReach, targetCount, wasSent } from '../engage';
@@ -310,6 +311,56 @@ const isEngine = (sq: Squad): boolean => {
 // stand and fallback positions are for weapons that can shoot from there.
 const pushingRam = (c: Ctx, sq: Squad): boolean => sq.type.gun === 'ram' && committed(c);
 
+function towerInReach(sq: Squad, t: Building): boolean {
+  const pos = sq.gun?.pos ?? sq.anchor;
+  return footprintDistance(t, pos.x, pos.z) <= RANGED[sq.type.ranged!].range;
+}
+
+/** Support the assault once the approach is open. Keep the current defender
+ * while in reach. Otherwise close on a visible defender of this city, without
+ * chasing a retreating squad across the map or overriding an individual stance. */
+function supportAssault(c: Ctx, o: CityInfo, sq: Squad): boolean {
+  if (!attacksSquads(sq) || sq.type.ranged === null || usesOwnTargets(sq)) return false;
+  const range = RANGED[sq.type.ranged].range;
+  const sc = squadCombatOf(sq);
+  const reach = o.wallR + DEFENCE_MARGIN + 20;
+  let best: Contact | null = null;
+  let bestScore = Infinity;
+  for (const e of c.contacts) {
+    if (!e.visible || !e.military || e.sq.destroyed || e.sq.garrison >= 0 || screened(e.sq)) continue;
+    if (dist(e.x, e.z, o.cx, o.cz) > reach) continue;
+    const gap = shotGap(sq, sc, e.sq);
+    // Prefer a shot from here over any move. Limit switches between equally
+    // good targets while closing, especially as the defenders cross paths.
+    const score = gap + (gap > range ? 2 * range : 0) - (sq.target === e.id ? range * .4 : 0);
+    if (score < bestScore) {
+      best = e;
+      bestScore = score;
+    }
+  }
+  if (best === null) return false;
+  stanceFor(sq, 'hold');
+  if (!attackSquad(c.world, c.st, sq, best.id)) return false;
+  busy.push(sq);
+  return true;
+}
+
+/** A battery with no target covers the square from the approach. Never
+ * recall it to the staging point just because a wall or defender fell. */
+function coverSquare(c: Ctx, o: CityInfo, sq: Squad): void {
+  const range = RANGED[sq.type.ranged!].range;
+  const gap = gapOf(c, o);
+  const x = gap?.x ?? c.b.stageX, z = gap?.z ?? c.b.stageZ;
+  const r = Math.max(o.wallR + STAND_GAP, range * .72);
+  const a = Math.atan2(x - o.cx, z - o.cz);
+  const lateral = ((sq.id % 5) - 2) * STAND_GAP;
+  stanceFor(sq, 'hold');
+  if (dist(sq.anchor.x, sq.anchor.z, o.cx, o.cz) <= r + STAND_GAP) halt(c.world, c.st, sq);
+  else moveTo(c.world, c.st, sq, o.cx + Math.sin(a) * r + Math.cos(a) * lateral,
+    o.cz + Math.cos(a) * r - Math.sin(a) * lateral, a + Math.PI);
+  busy.push(sq);
+}
+
 /**
  * Guns and engines: the Town Hall of an unbreached capital, else the seen towers over the way in, the gap
  * and the square (round 13c, siege2: towerFor; they walk round the ring to a stand out of every reach,
@@ -322,7 +373,9 @@ const pushingRam = (c: Ctx, sq: Squad): boolean => sq.type.gun === 'ram' && comm
 function engines(c: Ctx, o: CityInfo, fallback: number, probe = false): number {
   let n = 0;
   const capital = o.city.capital && !hallBreached(c.world, o.city);
-  if (!capital) stormTowers(c, o, gapOf(c, o) ?? standingPiece(c, o, c.b.breachId));
+  const gap = gapOf(c, o);
+  const open = gap !== null || o.pieces.length === 0 || c.b.storm || c.b.phase === 'capture';
+  if (!capital) stormTowers(c, o, gap ?? standingPiece(c, o, c.b.breachId));
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
     if (!isEngine(sq)) continue;
@@ -345,9 +398,19 @@ function engines(c: Ctx, o: CityInfo, fallback: number, probe = false): number {
         continue;
       }
       const t = towerFor(c, o, sq, probe);
+      // Don't walk all the way around town for a distant tower while the
+      // storm group is fighting in the square.
+      if (open && (t === null || (approachTowers === 0 && !towerInReach(sq, t))) && supportAssault(c, o, sq)) {
+        n++;
+        continue;
+      }
       if (t !== null) {
         goStand(c, o, sq, t);
         n++;
+        continue;
+      }
+      if (open && Number.isFinite(c.b.stageX)) {
+        coverSquare(c, o, sq);
         continue;
       }
     } else if (fallback >= 0 && attackStructure(c.world, c.st, sq, fallback)) {
@@ -638,6 +701,12 @@ function reachable(t: Building, x: number, z: number, r: number): number {
  * the structure (it walks up as combat's siege approach has it). True when it works on `t` now.
  */
 function goStand(c: Ctx, o: CityInfo, sq: Squad, t: Building): boolean {
+  // Combat found a clear firing lane. A new formation move would cancel it.
+  if (sq.targetBuilding === t.id && squadCombatOf(sq).stepping && sq.path.length > 0) {
+    const end = sq.path[sq.path.length - 1]!;
+    noteStand(sq, t, end.x, end.z);
+    return attackStructure(c.world, c.st, sq, t.id);
+  }
   if (!standSpot(c, o, sq, t, spot)) return attackStructure(c.world, c.st, sq, t.id);
   noteStand(sq, t, spot.x, spot.z);
   const g = sq.gun;
@@ -1415,13 +1484,16 @@ function conquerThink(c: Ctx, city: City | undefined, step: string): boolean {
   if (b.phase === 'stage' || b.phase === 'breach' || b.phase === 'assault') {
     rememberWallMen(c, o);
     rememberGarrison(c, o);
-    // A real breach starts the charge on the next decision, even if the archers are still
-    // deploying. Do not turn that charge back into a field battle at the gate.
-    if (c.army.order.kind === 'siege' && committed(c) && !b.storm && gapOf(c, o)?.state === 'razed') {
+    // Stop looking for new wall sections even if a fight at the gate keeps
+    // interrupting staging. A player-ordered charge goes straight through.
+    // AI armies keep their strength and tower checks in the assault phase.
+    if (!b.storm && gapOf(c, o)?.state === 'razed') {
       setPhase(b, 'assault', c.time);
-      b.storm = true;
-      b.stormAt = c.time;
-      b.towersAt = Number.NaN;
+      if (committed(c)) {
+        b.storm = true;
+        b.stormAt = c.time;
+        b.towersAt = Number.NaN;
+      }
     }
   }
   // Round 16b (guard): a town with no walls seen and a field force by it is a field battle first (openField).
@@ -2286,9 +2358,13 @@ function fieldEnemies(c: Ctx, o: CityInfo): number {
   const bear = (FIELD_LOSS * stormHp(c)) / FIELD_FIGHT;
   let open = -1;
   let s = 0;
+  const breached = c.b.phase === 'assault' && gapOf(c, o)?.state === 'razed';
   for (let k = 0; k < c.contacts.length; k++) {
     const e = c.contacts[k]!;
     if (!e.visible || !e.military || wallPhase(e.sq) !== null || !outsideRing(o, e.x, e.z)) continue;
+    // A stationary gate guard belongs to the assault once there is a gap.
+    // Forming a separate field line here keeps the infantry out of town forever.
+    if (breached && byWalls(o, e, SALLY_WALL) && !comesOn(e.sq)) continue;
     let near = dist(e.x, e.z, gp.x, gp.z) <= FIELD_SEE;
     let gap = Infinity;
     for (let i = 0; i < c.members.length; i++) {
@@ -2573,7 +2649,7 @@ function fieldThreat(c: Ctx, o: CityInfo, name: string): boolean {
     const piece = breachTarget(c, o);
     bombard(c, o, piece, gateOf(c, o), ditchBefore(c, o, piece));
   } else if (b.phase === 'assault') engines(c, o, -1, true);
-  else stageGuns(c, o, true);
+  else stageGuns(c, o);
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
     if (!isEngine(sq) || pushingRam(c, sq) || !shouldWithdraw(c, sq, ENGINE_ALERT, o)) continue;
@@ -2878,7 +2954,7 @@ function formStage(c: Ctx, o: CityInfo): number {
  * over the way in while the storm would wait on them (towersReady, towerFor, goStand), else for the
  * breach piece; the stage waits for them (formStage).
  */
-function stageGuns(c: Ctx, o: CityInfo, sally = false): void {
+function stageGuns(c: Ctx, o: CityInfo): void {
   const piece = breachTarget(c, o);
   stormTowers(c, o, piece);
   // As bombard: towers only while the storm would wait on them.
@@ -2886,12 +2962,8 @@ function stageGuns(c: Ctx, o: CityInfo, sally = false): void {
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
     if (!shootsWalls(sq)) continue;
-    // While the escort fights a sally at the staging area, don't send fresh
-    // engines ahead of it. Crews already setting up or firing keep working.
-    if (sally && committed(c) && !sq.gun?.deployed && sq.order.kind !== 'attackBuilding') {
-      halt(c.world, c.st, sq);
-      continue;
-    }
+    // A moving engine is expected to be packed. Halting it on that basis
+    // would let it travel for just one think between full setup cycles.
     const t = (ready ? null : towerFor(c, o, sq, false)) ?? piece;
     if (t === null) continue;
     goStand(c, o, sq, t);
@@ -3121,6 +3193,10 @@ function bombard(c: Ctx, o: CityInfo, piece: Building | null, gate: Building | n
         if (tower !== null) bombTower = tower;
         bombSiege++;
         if (goStand(c, o, sq, t)) bombShooting++;
+        continue;
+      }
+      if (t === null && gap !== null) {
+        if (!supportAssault(c, o, sq)) coverSquare(c, o, sq);
         continue;
       }
     } else {

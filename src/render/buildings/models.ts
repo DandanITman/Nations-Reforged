@@ -19,7 +19,8 @@
 
 import { EXPANSION_IDS, nationKit } from '../../data/nations';
 import { nativeModel, hasNative } from './kit/nativeModels';
-import { arcades, cityfortHall, hasUrban, imperialHall, sich } from './kit/urban';
+import { arcades, hasUrban, imperialHall, imperialDistrict } from './kit/urban';
+import { hasRus, rus } from './kit/rus';
 import { steppe, hasSteppe } from './kit/steppe';
 import * as THREE from 'three';
 import { eraOfAge } from '../../data/ages';
@@ -79,7 +80,7 @@ let nextKey = HALL_BASE + NATION_IDS.length * ERAS * 2 * HALL_LEVELS;
 for (const n of EXPANSION_IDS) {
   const keys = new Map<BuildingTypeId, number>();
   districtKeys.set(n, keys);
-  for (const t of TYPE_IDS) if (hasSteppe(n, t) || hasNative(n, t) || hasUrban(n, t)) {
+  for (const t of TYPE_IDS) if (hasSteppe(n, t) || hasNative(n, t) || hasUrban(n, t) || hasRus(n, t)) {
     keys.set(t, nextKey);
     nextKey += ERAS * variations(n, t);
   }
@@ -300,20 +301,23 @@ const EDGE = 0.02;
 export function generateRaw(type: BuildingTypeId, nation: NationId, era: number, variant = -1): Mesher {
   const { w, d } = modelSize(type, nation, era, variant);
   const m = new Mesher(variantKey(type, nation, era, variant) * 7919 + 13);
+  if (hasRus(nation, type)) {
+    rus(m, styleOf(nation, clampEra(era)), type, w, d, variant);
+    return m;
+  }
   if (hasUrban(nation, type)) {
-    const s = styleOf(nation, clampEra(era));
+    const s = styleOf('rome', clampEra(era));
     if (type === 'town_hall') {
-      const palace = nation === 'byzantines' && variant >= 2 * HALL_LEVELS;
+      const palace = variant >= 2 * HALL_LEVELS;
       const v = palace ? variant - 2 * HALL_LEVELS : variant;
-      if (nation === 'byzantines') imperialHall(m, s.era, w, d, hallLevel(v), hallOrnate(v), palace);
-      else cityfortHall(m, s, w, d, hallLevel(v), hallOrnate(v));
-    } else if (nation === 'kievan_rus') {
-      stable(m, s, w, d);
-      if (variant >= 1) sich(m, s, w, d);
+      imperialHall(m, s.era, w, d, hallLevel(v), hallOrnate(v), palace);
     } else {
-      const lift = variant >= 1 ? arcades(m, w, d, grassVariant(variant)) : 0;
+      // Keep the projecting cornice inside the original lot. The slab above
+      // must sit behind the arcade faces, without rescaling the smith's yard.
+      const inset = variant >= 1 ? .6 : 0;
+      const lift = inset ? arcades(m, w - inset, d - inset, grassVariant(variant)) : 0;
       m.push().move(0, lift, 0);
-      GENERATORS[type](m, styleOf('rome', s.era), w, d);
+      imperialDistrict(m, s, type, w - inset, d - inset);
       m.pop();
     }
     return m;
@@ -345,7 +349,7 @@ function generate(type: BuildingTypeId, nation: NationId, era: number, variant: 
 
 /** The (nation, era) a model's materials come from: a wonder's own, else the asked ones. */
 function lookNation(type: BuildingTypeId, nation: NationId, era: number, variant: number): [NationId, number, number] {
-  if (hasUrban(nation, type) && variant >= 0) return [nation, clampEra(era), variant];
+  if ((hasUrban(nation, type) || (nation === 'kievan_rus' && type === 'stable')) && variant >= 0) return [nation, clampEra(era), variant];
   if (type === 'wonder') {
     const def = wonderOf(nation, era, variant);
     return [def.nation, wonderStyle(def).era, wonderIndex(def.id)];

@@ -3,6 +3,7 @@
 // skills, a hero's war cry) are one compact group. Caesar, a hero, counts as the army's general.
 
 import { describe, expect, it } from 'vitest';
+import { UNIT_TYPES } from '../../src/data/units';
 import { ARMY_ORDER_KEYS } from '../../src/input/commandKeys';
 import { Selection } from '../../src/input/Selection';
 import type { Squad } from '../../src/sim/types';
@@ -15,6 +16,8 @@ installFakeDom();
 const { OrderMenu, groupEntries } = await import('../../src/ui/OrderMenu');
 const { ArmyPanel } = await import('../../src/ui/ArmyPanel');
 const { SkillBar } = await import('../../src/ui/SkillBar');
+const { unitTypeIconUrl } = await import('../../src/ui/badge');
+const { iconFile } = await import('../../src/ui/iconFiles');
 
 const spawn = (w: World, typeId: string, x: number, z = 60): Squad => w.spawnSquad(0, typeId, { x, z }, 0);
 
@@ -27,6 +30,23 @@ function panel(w: World, ids: number[]): { root: FakeEl; selection: Selection; p
   p.refresh();
   return { root, selection, p };
 }
+
+describe('general portraits', () => {
+  it('frames a dedicated head for every general in the training, queue and selection tiles', () => {
+    const generals = UNIT_TYPES.filter(t => t.special === 'general');
+    const urls = new Set<string>();
+    for (const t of generals) {
+      const portrait = unitTypeIconUrl(0, t);
+      expect(portrait, t.id).toBe(iconFile('generals', t.id));
+      expect(portrait).not.toBe(iconFile('units', t.id));
+      urls.add(portrait);
+    }
+    expect(urls.size).toBe(generals.length);
+    for (const hero of UNIT_TYPES.filter(t => t.special === 'hero')) {
+      expect(unitTypeIconUrl(0, hero)).toBe(iconFile('units', hero.id));
+    }
+  });
+});
 
 describe('order groups', () => {
   it('splits the entries: every army order once, the general orders apart, no star inside their own group', () => {
@@ -66,6 +86,14 @@ describe('army panel general group', () => {
     a.general = g.id;
     p.refresh();
     expect(box.hidden).toBe(false);
+    const mark = root.find('rw-army-gen')[0]!;
+    expect(mark.innerHTML).toContain(iconFile('generals', g.type.id));
+    a.general = -1;
+    p.refresh();
+    expect(mark.hidden).toBe(true);
+    a.general = g.id;
+    p.refresh();
+    expect(mark.hidden).toBe(false);
     const orders = box.find('rw-obtn').map((b) => b.dataset.order);
     expect(orders).toContain('siege');
     expect(orders).toContain('conquer');
@@ -123,6 +151,7 @@ describe("the general's own group", () => {
     const w = world();
     const legate = spawn(w, 'ro_legate', 70);
     const root = bar(w, [legate.id]);
+    expect(root.find('rw-skills-head')[0]!.find('rw-bico')[0]!.innerHTML).toContain(iconFile('generals', legate.type.id));
     expect(root.find('rw-skill').filter((b) => b.shown)).toHaveLength(4);
     expect(root.find('rw-skill-cry')[0]!.hidden).toBe(true);
   });

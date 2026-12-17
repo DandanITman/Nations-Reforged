@@ -40,9 +40,8 @@ import {
 } from './tuning';
 
 /**
- * Surplus home squads are sent after the wave at most this often (s), once it is near its target and
- * has lost this share of its soldiers or is too weak to engage (squads joining on the march would hold
- * it up).
+ * Send ordinary replacements at most this often (s), once near the target and down this share of
+ * soldiers or too weak to engage. Missing siege support sets out as soon as it is ready.
  */
 const REINFORCE_EVERY = 90;
 const REINFORCE_LOST = 0.2;
@@ -354,7 +353,7 @@ function watch(mgr: ArmyManager): void {
   supply(mgr);
   // Play-test round 5: the general pitches a siege camp near the target, out of tower reach (camp.ts).
   stepCamp(mgr);
-  if (city !== undefined && leadDistance(mgr, city.x, city.z) < NEAR_TARGET) reinforce(mgr);
+  if (city !== undefined) reinforce(mgr, leadDistance(mgr, city.x, city.z) < NEAR_TARGET);
 }
 
 /** The wave made progress since the last think (and the marks move on). */
@@ -487,21 +486,36 @@ function onToNext(mgr: ArmyManager): void {
   mgr.sendHome(s);
 }
 
-/** Surplus home squads (beyond its guard) walk after a wave that has lost soldiers or is too weak to engage. */
-function reinforce(mgr: ArmyManager): void {
+/** Send the missing siege train even when the waiting infantry have taken no losses. */
+function reinforce(mgr: ArmyManager, near: boolean): void {
   const m = mgr.m;
   const time = m.world.time;
-  if (mgr.strat.defending || time - mgr.reinforceAt < REINFORCE_EVERY) return;
-  if (waveSoldiers(mgr) > mgr.waveSoldiers0 * (1 - REINFORCE_LOST) && !tooWeak(mgr)) return;
-  mgr.reinforceAt = time;
+  if (mgr.strat.defending || !Number.isNaN(mgr.defendKey) || mgr.home.id < 0) return;
+  const replace = near && time - mgr.reinforceAt >= REINFORCE_EVERY &&
+    (waveSoldiers(mgr) <= mgr.waveSoldiers0 * (1 - REINFORCE_LOST) || tooWeak(mgr));
+  const target = m.seen.city(mgr.waveTarget);
+  let missing = target && (target.capital || target.pieces > 0) ? BREACHERS_WANTED : 1;
+  // Count engines already on their way as well as those firing at the front.
+  for (const sq of mgr.squadsOf(mgr.wave, mgr.list2)) if (canBreach(sq.type)) missing--;
+  if (!replace && missing <= 0) return;
   const home = mgr.squadsOf(mgr.home, mgr.list);
   const guardNeed = m.forces.strength * (GUARD_SHARE + GUARD_WALL_SHARE * m.personality.wallEagerness);
   let spare = mgr.homeStrength - guardNeed;
   const send = mgr.list2;
   send.length = 0;
-  for (let i = 0; i < home.length && spare > 0; i++) {
+  // Guns belong to the assault, as at launch. Leave the foot guarding the rally point.
+  for (let i = 0; i < home.length && missing > 0; i++) {
     const sq = home[i]!;
-    if (!isFighter(sq) && sq.type.gun === null) continue;
+    if (!canBreach(sq.type) || sq.engaged) continue;
+    send.push(sq);
+    spare -= squadStrength(sq);
+    missing--;
+  }
+  const support = send.length;
+  if (!replace && support === 0) return;
+  for (let i = 0; replace && i < home.length && spare > 0; i++) {
+    const sq = home[i]!;
+    if (!isFighter(sq) && (sq.type.gun === null || sq.engaged || send.includes(sq))) continue;
     const s = squadStrength(sq);
     if (s > spare && send.length > 0) continue;
     send.push(sq);
@@ -513,7 +527,9 @@ function reinforce(mgr: ArmyManager): void {
   if (send.length < 2 && engines === 0) return;
   const ids: number[] = [];
   for (let i = 0; i < send.length; i++) ids.push(send[i]!.id);
-  m.issue({ kind: 'armyAdd', player: m.me, army: mgr.wave.id, squadIds: ids }, 1);
+  if (m.issue({ kind: 'armyAdd', player: m.me, army: mgr.wave.id, squadIds: ids }, 1) && send.length > support) {
+    mgr.reinforceAt = time;
+  }
 }
 
 /** The wave is short of its doctrine's engage ratio against the enemy seen at its target. */

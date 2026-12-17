@@ -120,6 +120,7 @@ export function orderAttack(world: World, squads: readonly Squad[], target: numb
     const sc = squadCombatOf(sq);
     // A new order drops the Shift queue (units/queue.ts); a queued start and an attack move's fight keep it.
     if (!keepQueue && sweep === undefined) sq.queue.length = 0;
+    if (sq.gun !== null && sq.target !== target) sc.lofBlocked = 0;
     // An attack move's fight keeps the sweep on the order (sweep.ts).
     sq.order = sweep === undefined ? { kind: 'attack', target } : { kind: 'attack', target, sweep };
     sq.target = target;

@@ -48,6 +48,12 @@ describe('Add to army and Remove from army buttons', () => {
     p.sync();
     expect(add.hidden).toBe(false);
     expect(remove.hidden).toBe(false);
+    const plus = add.find('rw-ibtn-ico')[0]!.innerHTML;
+    const minus = remove.find('rw-ibtn-ico')[0]!.innerHTML;
+    expect(plus).toContain('d="M2 8h12M8 2v12"');
+    expect(plus).toContain('stroke="#60ed85"');
+    expect(minus).toContain('d="M2 8h12"');
+    expect(minus).toContain('stroke="#ff6262"');
     expect(kbdOf(add)!.textContent).toBe(keyLabel(SQUAD_BUTTON_KEYS.addToArmy));
     expect(kbdOf(remove)!.textContent).toBe('Z');
     // Right of Retreat, Add first.
