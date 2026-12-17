@@ -172,7 +172,7 @@ export class SkillBar {
     this.cry.pct = -1;
     this.cry.box.hidden = h === null;
     if (h) this.cry.ico.innerHTML = heroCryIcon(h.type.id);
-    this.headIco.innerHTML = (g ?? h)?.type.special === 'hero' ? HERO_HEAD : GENERAL_HEAD;
+    this.headIco.innerHTML = g?.type.special === 'general' ? iconOr('generals', g.type.id, GENERAL_HEAD) : HERO_HEAD;
     if (!this.root.hidden) this.refresh();
   }
 

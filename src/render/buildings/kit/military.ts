@@ -186,7 +186,7 @@ function stallWing(m: Mesher, s: Style, x: number): void {
 }
 
 /** A saddled mount facing the path. Wait for construction to finish before showing live horses. */
-function paddockHorse(m: Mesher, side: -1 | 1): void {
+export function paddockHorse(m: Mesher, side: -1 | 1): void {
   const layer = m.layer;
   m.layer = Layer.Prop;
   const coat = side < 0 ? tone(COMMON.amphora, 0.72) : tone(COMMON.white, 0.84);

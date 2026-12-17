@@ -53,7 +53,7 @@ const incoming: Squad[] = [];
 export function separateReinforcements(c: Ctx): void {
   const { joining } = c.b;
   incoming.length = 0;
-  if (joining.size === 0 || !committed(c)) return;
+  if (joining.size === 0 || (!committed(c) && !catchesUp(c.army.order))) return;
   let x = 0;
   let z = 0;
   let n = 0;

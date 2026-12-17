@@ -849,7 +849,7 @@ function walkRound(world: World, sq: Squad, sc: SquadCombat, tc: SquadCombat, di
 }
 
 /** Start a step of the squad's anchor to (x, z). False when no way there was found. */
-function startStep(world: World, sq: Squad, sc: SquadCombat, x: number, z: number): boolean {
+export function startStep(world: World, sq: Squad, sc: SquadCombat, x: number, z: number): boolean {
   approach(world, sq, sc, x, z);
   if (!sc.combatPath) return false;
   sc.stepping = true;

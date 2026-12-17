@@ -19,7 +19,7 @@ import { ORDER_ICONS, orderIconKey } from './commandIcons';
 import { cssColor, el, isolatePointer, playerColor, setText } from './dom';
 import { ARMY_ICON, GENERAL_ICON, PLUS_ICON, SEND_ICON } from './icons';
 import { OrderMenu } from './OrderMenu';
-import { iconButton, panelButton, setKeyCap, svgSpan } from './panelKit';
+import { iconButton, panelButton, setKeyCap, setGeneralMark, svgSpan } from './panelKit';
 
 /** Hotkey owner of Make Army and Send All. */
 const ARMIES_KEYS_OWNER = 'armies';
@@ -119,7 +119,7 @@ export class ArmiesBar {
       const a = armies[i]!;
       setText(chip.name, a.name);
       setText(chip.count, String(a.squads.length));
-      chip.general.hidden = !hasGeneral(world, a);
+      setGeneralMark(chip.general, hasGeneral(world, a) ? world.getSquad(a.general) : undefined);
       const k = orderIconKey(a.order.kind, a.order.kind === 'frontLine' && a.order.push);
       if (k !== chip.stateKey) {
         chip.stateKey = k;

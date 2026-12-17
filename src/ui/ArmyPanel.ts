@@ -22,7 +22,7 @@ import { cssColor, el, isolatePointer, playerColor, setText } from './dom';
 import { iconOr } from './iconFiles';
 import { ARMY_ICON, GENERAL_ICON, MEN_ICON } from './icons';
 import { OrderMenu } from './OrderMenu';
-import { iconButton, keyCap, setKeyCap, svgSpan } from './panelKit';
+import { iconButton, keyCap, setKeyCap, setGeneralMark, svgSpan } from './panelKit';
 
 /** Hotkey owner of the army panel (the order menu and the side buttons). */
 export const ARMY_KEYS_OWNER = 'army';
@@ -176,7 +176,7 @@ export class ArmyPanel {
     const general = hasGeneral(world, a);
     const soldiers = armySoldiers(world, a);
     setText(this.name, a.name);
-    this.general.hidden = !general;
+    setGeneralMark(this.general, general ? world.getSquad(a.general) : undefined);
     setText(this.size, `${a.squads.length} · ${soldiers}`);
     const state = armyStateText(a);
     setText(this.label, state);

@@ -843,8 +843,8 @@ ${reason}` : '');
     root.dataset.id = String(sq.id);
     root.style.setProperty('--rw-player', cssColor(color));
 
-    // Civil units show their role token (as on train buttons and strategic zoom), squads their line badge.
-    const badge = el('img', 'rw-tile-badge');
+    // Give a general's head the spare space above the single-soldier count.
+    const badge = el('img', type.special === 'general' ? 'rw-tile-badge rw-general-head' : 'rw-tile-badge');
     badge.src = unitTypeIconUrl(color, type);
     badge.alt = '';
     badge.draggable = false;

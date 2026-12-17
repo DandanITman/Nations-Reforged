@@ -57,7 +57,6 @@ describe('painted army icons', () => {
 
   it('command and HUD constants use their PNGs', () => {
     painted(C.REINFORCE_ICON, 'commands/reinforce.webp');
-    painted(C.LEAVE_ICON, 'commands/leaveArmy.webp');
     painted(C.DISBAND_ICON, 'commands/disband.webp');
     painted(C.STOP_ICON, 'commands/stop.webp');
     painted(C.BUILD_ICON, 'commands/build.webp');

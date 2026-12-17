@@ -43,6 +43,16 @@ export function iconKeyMap(files: Record<string, string>): Map<string, string> {
 
 const byKey = iconKeyMap(FILES);
 
+// Each portrait frames its own headgear and face with an SVG clip path. The
+// embedded WebP uses the original art, before the riders were reduced to HUD size.
+const portraits = import.meta.glob('../assets/general-portraits/*.svg', {
+  eager: true, query: '?url&no-inline', import: 'default',
+}) as Record<string, string>;
+for (const [path, url] of Object.entries(portraits)) {
+  const id = path.slice(path.lastIndexOf('/') + 1, -4);
+  byKey.set('generals/' + id, url);
+}
+
 // Prefer a dedicated painting when supplied. Otherwise share the kit's art without duplicating files.
 function shareArt(category: string, id: string, source: string): void {
   const key = `${category}/${id}`;

@@ -7,7 +7,17 @@ import { isMainKey } from '../input/commandKeys';
 import { keyLabel, SHIFT_PREFIX } from '../input/UiState';
 import { el } from './dom';
 import { costEntries, formatDuration } from './econText';
-import { resourceIcon, TIME_ICON } from './icons';
+import { GENERAL_ICON, resourceIcon, TIME_ICON } from './icons';
+import { iconOr } from './iconFiles';
+import type { Squad } from '../sim/types';
+
+/** Army membership can change between selections. Repaint only when the officer changes. */
+export function setGeneralMark(mark: HTMLSpanElement, leader: Squad | undefined): void {
+  mark.hidden = !leader;
+  if (!leader || mark.dataset.leader === leader.type.id) return;
+  mark.dataset.leader = leader.type.id;
+  mark.innerHTML = iconOr('generals', leader.type.id, GENERAL_ICON);
+}
 
 /** Small cost row: resource icons and amounts. */
 export function costRow(cost: Cost, className = 'rw-cost'): HTMLSpanElement {

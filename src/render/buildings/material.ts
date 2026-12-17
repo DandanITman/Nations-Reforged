@@ -3,7 +3,7 @@
 //   - player-colour faces take the owner's colour,
 //   - construction sites clip the model above the build height (site extras are never clipped),
 //     drawn double-sided with darker inner faces so the walls read as walls going up,
-//   - banners sway in the wind,
+//   - banners sway in the wind and brazier flames flicker,
 //   - strategic zoom fades props first and then the whole model, with an ordered dither (no sorting),
 //   - the shared strategic map tint, like the world props,
 //   - play-test round 12: fire on a finished building (char and heat ride in its clip, above 9000, see
@@ -12,6 +12,7 @@
 // Matching depth materials keep shadows in step (clip, sway, hidden props).
 
 import * as THREE from 'three';
+import { Layer } from './kit/Mesher';
 import { TINT_FRAGMENT, TINT_PARS } from '../world/strategicTint';
 
 /** Uniforms shared by every building material. */
@@ -39,6 +40,10 @@ varying float vBFade;
 varying float vBClip;
 #ifdef USE_INSTANCING
 attribute vec4 iData;
+mat2 bTurn() {
+  float a = uTime * 0.48 + instanceMatrix[3].x * 0.17;
+  return mat2(cos(a), sin(a), -sin(a), cos(a));
+}
 #endif
 `;
 
@@ -53,7 +58,13 @@ vBClip = 1e4;
 #ifdef USE_INSTANCING
 vBClip = iData.w;
 float bSw = abs( bInfo.z );
-if ( bSw > 0.0 ) {
+if ( bInfo.y == ${Layer.Rotor} ) {
+  vec2 radius = vec2(position.x, bInfo.z);
+  transformed.xz += bTurn() * radius - radius;
+} else if ( bInfo.y == ${Layer.Flame} ) {
+  float ph = uTime * 9.0 + dot(instanceMatrix[3].xz, vec2(0.51, 0.77)) + position.x * 1.5 + position.z;
+  transformed += bSw * vec3(0.13 * sin(ph), 0.18 * sin(ph * 1.63), 0.075 * cos(ph));
+} else if ( bSw > 0.0 ) {
   float ph = uTime * 2.3 + ( instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.29 ) + position.y * 0.5;
   float dsp = bSw * ( 0.3 * sin( ph + bSw * 2.8 ) + 0.08 * sin( ph * 2.3 + 1.7 ) );
   if ( bInfo.z > 0.0 ) transformed.z += dsp; else transformed.x += dsp;
@@ -84,6 +95,9 @@ vBSoot = fract( sin( dot( position.xz + position.y * 1.7, vec2( 12.9898, 78.233 
  */
 const FIRE_FRAGMENT = /* glsl */ `
 vec3 bFireGlow = vec3( 0.0 );
+if ( abs(vBLayer - ${Layer.Flame}) < 0.01 ) {
+  bFireGlow = diffuseColor.rgb * (1.2 + 0.25 * sin(11.0 * uTime + vBY * 5.0));
+}
 {
   float bFireV = vBClip - 1e4;
   if ( bFireV > 0.5 && bFireV < 1000.0 ) {
@@ -161,6 +175,12 @@ export function patchMainShader(shader: { vertexShader: string; fragmentShader: 
   let v = shader.vertexShader;
   v = replaceOnce(v, '#include <common>', `#include <common>\n${VERT_PARS}${MAIN_VERT_PARS}`);
   v = replaceOnce(v, '#include <begin_vertex>', `${VERT_BEGIN}${SOOT_VERTEX}`);
+  v = replaceOnce(v, '#include <beginnormal_vertex>', /* glsl */ `
+#include <beginnormal_vertex>
+#ifdef USE_INSTANCING
+if ( bInfo.y == ${Layer.Rotor} ) objectNormal.xz = bTurn() * objectNormal.xz;
+#endif
+`);
   v = replaceOnce(v, '#include <color_vertex>', COLOR_VERTEX);
   shader.vertexShader = v;
   patchFaceDepth(shader);
@@ -209,20 +229,20 @@ export function createBuildingMaterials(u: BuildingUniforms): BuildingMaterials 
     bind(shader);
     patchMainShader(shader, false);
   };
-  main.customProgramCacheKey = () => 'rw-buildings-main-3';
+  main.customProgramCacheKey = () => 'rw-buildings-main-4';
 
   const site = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   site.onBeforeCompile = (shader) => {
     bind(shader);
     patchMainShader(shader, true);
   };
-  site.customProgramCacheKey = () => 'rw-buildings-site-3';
+  site.customProgramCacheKey = () => 'rw-buildings-site-4';
 
   const depth = new THREE.MeshDepthMaterial();
   depth.onBeforeCompile = (shader) => {
     bind(shader);
     patchDepthShader(shader);
   };
-  depth.customProgramCacheKey = () => 'rw-buildings-depth-2';
+  depth.customProgramCacheKey = () => 'rw-buildings-depth-3';
   return { main, site, depth };
 }

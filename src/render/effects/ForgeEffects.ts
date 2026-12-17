@@ -15,7 +15,7 @@ import type { Building } from '../../sim/types';
 import type { World } from '../../sim/World';
 import { BuildingLooks, type Look } from '../buildings/looks';
 import { standLevel } from '../buildings/placement';
-import { bellowsPushes, FORGE_SPOTS, forgeBusy, forgePoint, forgeStrikes, quenchOn, smithBeat } from '../forgeWork';
+import { bellowsPushes, FORGE_SPOTS, forgeBusy, forgePoint, forgeStrikes, forgeYardRise, quenchOn, smithBeat } from '../forgeWork';
 import { pulseCount } from '../workBeat';
 import { FRAME_DOT, FRAME_TWINKLE } from './atlas';
 import type { FogFilter } from './fog';
@@ -123,8 +123,9 @@ export class ForgeEffects {
     const push = busy && bellowsPushes(b, t0, t1);
     const lit = pulseCount(t0, t1, GLOW_PERIOD, (b.id % 7) * 0.057) > 0;
     if (!strike && !push && !lit) return;
-    const sp = FORGE_SPOTS[this.looks.shownLook(b, this.look).nation];
-    const gy = standLevel(this.world.map, b);
+    const nation = this.looks.shownLook(b, this.look).nation;
+    const sp = FORGE_SPOTS[nation];
+    const gy = standLevel(this.world.map, b) + forgeYardRise(b, nation);
     const at = this.at;
     const rng = this.rng;
     if (lit || push) {
