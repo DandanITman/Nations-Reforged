@@ -70,6 +70,11 @@ export function kennels(world: World): readonly Kennel[] {
   return stateOf(world).kennels;
 }
 
+/** Install the visible kennels in a guest's read-only world. */
+export function setReplicaKennels(world: World, list: Kennel[]): void {
+  stateOf(world).kennels = list;
+}
+
 /** The kennel of a city, or undefined. */
 export function kennelOf(world: World, city: number): Kennel | undefined {
   const list = stateOf(world).kennels;

@@ -39,6 +39,8 @@ jobs:
         run: npm test
 
       - name: Build for GitHub Pages
+        env:
+          VITE_MULTIPLAYER_URL: ${{ vars.VITE_MULTIPLAYER_URL || 'wss://nations-reforged-lobby.danielson183-a97.workers.dev/multiplayer' }}
         run: npm run build -- --base=/Nations-Reforged/
 
       - name: Upload the site

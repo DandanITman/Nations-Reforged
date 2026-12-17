@@ -1,3 +1,4 @@
+import { viewerOf } from '../../game/viewer';
 // Trade roads on the terrain (docs/TECH.md 33, trade roads; GDD 6.4). Each road the sim keeps
 // (sim/economy/roads.ts) is a dirt ribbon draped on the ground along the exact path its caravan walks:
 // 2 m wide and faint as a fresh trail, 4 m and solid as a full road, with soft side edges and two darker
@@ -231,7 +232,8 @@ export class RoadView {
 
   constructor(parent: THREE.Object3D, scene: THREE.Scene, world: World) {
     this.world = world;
-    this.cityPlayer = world.players.find(p => p.isHuman && p.nation === 'kievan_rus')?.id;
+    const viewer = viewerOf(world);
+    if (world.players[viewer]?.nation === 'kievan_rus') this.cityPlayer = viewer;
     this.group.name = 'trade-roads';
     this.ground = groundUniformsFor(scene);
     parent.add(this.group);

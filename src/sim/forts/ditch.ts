@@ -96,6 +96,17 @@ function stateOf(world: World): DitchState {
   return s;
 }
 
+/** Guest ditch meshes read flood timers, without running the local digging or flooding simulation. */
+export function setReplicaMoats(world: World, levels: [number, number][]): void {
+  const s = stateOf(world);
+  s.floods = levels.map(([city, level]) => ({ city, start: world.time - level * DITCH.floodTime, done: level === 1 }));
+  s.byId.clear();
+  for (const b of world.buildings) {
+    if (b.type !== 'ditch' || b.state !== 'done' || !floodOf(s, b.city)?.done) continue;
+    s.byId.set(b.id, { id: b.id, b, cells: new Int32Array(0), dug: true, wet: true, state: b.state });
+  }
+}
+
 const isRingPiece = (b: Building): boolean => b.fort !== null && (b.type === 'wall' || b.type === 'gate' || b.type === 'tower');
 
 /** The age a moat needs, by name. */

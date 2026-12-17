@@ -1,3 +1,4 @@
+import { viewerOf } from '../game/viewer';
 // Selection rings, move markers, the right-drag formation preview, target lines, the attack pulse, the rally
 // flag of the selected training building (docs/TECH.md sections 12, 13, 15.9 and 22.5), and for milestone 4
 // (section 23.4) a red outline on the enemy structures the selected squads attack (pulsing when the order is
@@ -406,7 +407,7 @@ export class Markers {
     this.world = world;
     this.map = world.map;
     this.visibility = squadVisibility(world);
-    this.humanPlayer = world.players.find((p) => p.isHuman)?.id ?? 0;
+    this.humanPlayer = viewerOf(world);
 
     let soldiers = 0;
     for (const sq of world.squads) soldiers += sq.soldiers.length;

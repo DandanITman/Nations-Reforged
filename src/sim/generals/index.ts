@@ -63,6 +63,11 @@ function stateOf(world: World): GeneralsState {
   return st;
 }
 
+/** Per-general cooldowns used by a remote player's army panel. */
+export function generalTimers(world: World): Map<number, Float64Array> {
+  return stateOf(world).ready;
+}
+
 /** A general: one mounted officer with a standard (`special: 'general'`), or a hero, who leads like one (play-test round 10). */
 export const isGeneral = (sq: Squad): boolean => leadsArmies(sq.type);
 

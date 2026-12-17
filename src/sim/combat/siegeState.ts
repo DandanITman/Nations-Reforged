@@ -138,6 +138,11 @@ export function siegeOf(sq: Squad): SiegeSquad {
   return s;
 }
 
+/** A pure read for sending the ladder animation without initializing non-siege squads. */
+export function peekSiege(sq: Squad): SiegeSquad | undefined {
+  return squadStates.get(sq);
+}
+
 export function shooterOf(b: Building): Shooter {
   let s = shooterStates.get(b);
   if (s === undefined) {

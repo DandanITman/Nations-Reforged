@@ -9,6 +9,7 @@ import { LoadList } from './LoadList';
 import { SettingsScreen } from './SettingsScreen';
 
 export interface GameMenuDeps {
+  online?: boolean;
   /** The menu closed (the game lets the sim run again). */
   onClose(): void;
   onSurrender(): void;
@@ -58,7 +59,7 @@ export class GameMenu {
     this.card = el('div', 'rw-panel rw-menu-card rw-gamemenu-card');
 
     this.main = el('div', 'rw-menu-page');
-    this.main.append(el('h2', 'rw-menu-heading', 'Game Menu'));
+    this.main.append(el('h2', 'rw-menu-heading', deps.online ? 'Online Match' : 'Game Menu'));
     const list = el('div', 'rw-menu-list');
     // Painted icons beside the labels (menu/*.png, hud/settings.png) where the files exist.
     list.append(withIcon(this.button('Resume', () => this.close(), 'rw-menu-btn-primary'), 'menu', 'resume'));
@@ -66,7 +67,7 @@ export class GameMenu {
     list.append(this.postMatchBtn);
     list.append(withIcon(this.button('Settings', () => this.show('settings')), 'hud', 'settings'));
     this.saveBtn = withIcon(this.button('Save Game', () => this.show('save')), 'menu', 'saveGame');
-    list.append(this.saveBtn, withIcon(this.button('Load Game', () => this.show('load')), 'menu', 'loadGame'));
+    if (!deps.online) list.append(this.saveBtn, withIcon(this.button('Load Game', () => this.show('load')), 'menu', 'loadGame'));
     this.surrenderBtn = withIcon(this.button('Surrender', () => this.show('surrender'), 'rw-menu-btn-danger'), 'menu', 'surrender');
     list.append(this.surrenderBtn);
     list.append(withIcon(this.button('Quit to Menu', () => this.show('quit')), 'menu', 'quit'));
@@ -191,6 +192,8 @@ export class GameMenu {
       this.confirmText.textContent = quit
         ? over
           ? 'Quit to the main menu?'
+          : this.deps.online
+            ? 'Leave the match? Your nation will surrender.'
           : this.deps.saveBlock() === ''
             ? 'Quit to the main menu? The match is autosaved first, so you can load it later.'
             : 'Quit to the main menu? This match will be lost.'

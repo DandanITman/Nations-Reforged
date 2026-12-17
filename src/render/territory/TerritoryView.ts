@@ -1,3 +1,4 @@
+import { viewerOf } from '../../game/viewer';
 // Territory borders on the terrain in each owner's colour, and deposits (docs/TECH.md sections 22.4
 // and 26.6). The neutral side's land (city-states, pass forts) is drawn in the neutral grey.
 //
@@ -83,7 +84,7 @@ export class TerritoryView {
   constructor(scene: THREE.Scene, world: World) {
     this.world = world;
     this.group.name = 'territory';
-    this.humanPlayer = world.players.find((p) => p.isHuman)?.id ?? 0;
+    this.humanPlayer = viewerOf(world);
     this.ribbonMat = createRibbonMaterial(this.uniforms);
     this.fillMat = createFillMaterial(this.fillOpacity, this.fillLift);
     // Borders and the fill fade out over unexplored ground (fog of war).

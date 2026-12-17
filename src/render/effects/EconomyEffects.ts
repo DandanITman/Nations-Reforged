@@ -1,3 +1,4 @@
+import { viewerOf } from '../../game/viewer';
 // Economy effects (docs/TECH.md sections 22.4 and 30): dust while sites are built, a dust burst when a
 // building is done, chimney smoke from each model's own chimneys and roof vents, wood chips at woodcutter
 // camps and dirt at earthworks (on each worker's beat, the beat his work clip strikes on), golden
@@ -70,14 +71,7 @@ export class EconomyEffects {
     this.recipes = new EconomyRecipes(world, this.smoke, this.glow, this.chips, rng);
     this.work = new WorkScan(world);
     this.chimneys = new ChimneySet(world);
-    let human = 0;
-    for (const p of world.players) {
-      if (p.isHuman) {
-        human = p.id;
-        break;
-      }
-    }
-    this.human = human;
+    this.human = viewerOf(world);
     this.lastT = world.time;
   }
 

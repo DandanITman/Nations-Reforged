@@ -90,6 +90,20 @@ interface WallState {
 
 const states = new WeakMap<World, WallState>();
 const posts = new WeakMap<Squad, WallMan>();
+// A guest only needs the height and piece under each soldier, not a second movement planner.
+interface WallPose {
+  lift: number;
+  prevLift: number;
+  walkY: number;
+  up: boolean;
+  underfoot: (Building | null)[];
+}
+const replicaPosts = new WeakMap<Squad, WallPose>();
+
+export function setReplicaWallPose(sq: Squad, pose: WallPose | null): void {
+  if (pose) replicaPosts.set(sq, pose);
+  else replicaPosts.delete(sq);
+}
 const tmp: Vec2 = { x: 0, z: 0 };
 
 function stateOf(world: World): WallState {
@@ -161,12 +175,12 @@ export function offGround(sq: Squad): boolean {
 
 /** True while the squad stands on a wall top. */
 export function onWall(sq: Squad): boolean {
-  return posts.get(sq)?.phase === 'up';
+  return posts.get(sq)?.phase === 'up' || replicaPosts.get(sq)?.up === true;
 }
 
 /** Height of the squad's men above the ground (0 on the ground; the wall walk up there), `alpha` of the way from last tick to this one. */
 export function wallLift(sq: Squad, alpha = 1): number {
-  const m = posts.get(sq);
+  const m = posts.get(sq) ?? replicaPosts.get(sq);
   if (m === undefined) return 0;
   return m.prevLift + (m.lift - m.prevLift) * alpha;
 }
@@ -194,7 +208,8 @@ export function wallWalk(world: World, b: Building, out: WallWalk = { y: 0, z: 0
  */
 export function wallPieceOf(sq: Squad, i: number): Building | null {
   const m = posts.get(sq);
-  if (m === undefined || m.phase === 'walk' || i >= m.laid) return null;
+  if (m === undefined) return replicaPosts.get(sq)?.underfoot[i] ?? null;
+  if (m.phase === 'walk' || i >= m.laid) return null;
   if (m.march) return m.march.underfoot[i] ?? m.march.piece;
   const k = m.pk[i]!;
   return k >= 0 ? m.pieces[k]! : null;
@@ -202,7 +217,7 @@ export function wallPieceOf(sq: Squad, i: number): Building | null {
 
 /** Wall walk height (m) the squad's men stand at once up on their wall, or 0 without a post. */
 export function wallWalkHeight(sq: Squad): number {
-  return posts.get(sq)?.walkY ?? 0;
+  return posts.get(sq)?.walkY ?? replicaPosts.get(sq)?.walkY ?? 0;
 }
 
 /** Range multiplier of a squad on a wall: 1 + WALL_MEN.rangePerMeter per meter of height, capped. 1 on the ground. */

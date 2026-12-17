@@ -1,0 +1,152 @@
+/* The online lobby shares Skirmish's controls, map preview and pinned action bar. */
+.rw-online { width: 1160px; }
+.rw-online [hidden] { display: none; }
+.rw-online .rw-setup-right { justify-content: flex-start; gap: var(--gap); }
+.rw-online .rw-setup-header { gap: 14px; }
+.rw-online .rw-setup-header h2 {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 44%;
+  font-size: clamp(18px, 2.8dvh, 24px);
+  letter-spacing: .05em;
+}
+.rw-online .rw-setup-header > :not(h2, .rw-setup-engraving) { flex: none; }
+.rw-online .rw-setup-header .rw-menu-btn, .rw-online .rw-setup-section-heading .rw-menu-btn { padding: 7px 12px; }
+.rw-online .rw-online-network, .rw-online .rw-online-help, .rw-online-access {
+  font-size: .9em;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.rw-online-network:empty { display: none; }
+.rw-online-code {
+  letter-spacing: .11em;
+  color: var(--gold);
+  font: 650 1.1em ui-monospace, monospace;
+  user-select: text;
+}
+.rw-online-access { color: var(--gold); }
+.rw-online-message { flex: 1; color: #bcd0ca; font-size: .94em; }
+.rw-online-error { color: #ffae92; }
+.rw-online-directory {
+  width: 1010px;
+  height: min(675px, calc(100dvh - 26px));
+}
+.rw-online-directory .rw-setup-header h2 { display: flex; max-width: none; }
+.rw-online-directory .rw-setup-cols { grid-template-columns: minmax(320px, 39%) minmax(0,1fr); }
+.rw-online-directory .rw-setup-formats { min-height: var(--control); }
+.rw-online-directory .rw-setup-format { padding-inline: 8px; }
+.rw-online .rw-setup-field { display: flex; flex-direction: column; align-items: stretch; }
+.rw-online-fields { display: grid; gap: var(--gap); }
+.rw-online-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 148px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.rw-online-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  flex: 1;
+  color: var(--muted);
+  background: radial-gradient(ellipse at center, #6d968421, transparent 70%);
+}
+.rw-online-empty .rw-licon { width: clamp(55px, 11dvh, 90px); height: auto; margin-bottom: 8px; }
+.rw-online-empty strong { font: 600 1.4em var(--serif); color: var(--gold); }
+.rw-online-listing {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0,1fr) auto 86px;
+  padding: 13px 0;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.rw-online-listing strong { overflow-wrap: anywhere; }
+.rw-online-listing .rw-menu-btn { justify-content: center; color: var(--gold); }
+.rw-online-listing .rw-menu-btn:disabled { color: var(--muted); }
+.rw-online-rules, .rw-online-wins { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--gap); }
+.rw-online .rw-setup-check { gap: 6px; padding: 3px 8px; }
+.rw-online .rw-setup-check .rw-setup-win-ico { width: 28px; height: 28px; }
+.rw-online .rw-dice .rw-licon { display: flex; order: -1; width: 24px; height: 24px; }
+.rw-online .rw-setup-section-heading { gap: 10px; }
+.rw-online .rw-online-seats { width: auto; min-width: 130px; height: 32px; font-size: .93em; }
+.rw-online select:disabled, .rw-online input.rw-input:disabled, .rw-online .rw-setup-nation:disabled {
+  cursor: default;
+  color: #c7d5d3;
+  border-color: #b4ccca18;
+  opacity: 1;
+  background: #0e171850;
+}
+.rw-online .rw-setup-nation:disabled i { visibility: hidden; }
+.rw-online select.rw-input:disabled { padding-right: 5px; }
+.rw-online .rw-setup-human { font-size: .92em; white-space: nowrap; color: var(--muted); padding: 0; }
+.rw-online .rw-online-ready { color: #9cdeab; }
+.rw-online .rw-setup-remove .rw-licon { width: 24px; height: 24px; }
+.rw-online-swatch { position: relative; display: grid; place-content: center; }
+.rw-online-swatch .rw-input { position: absolute; inset: 0; width: 100%; max-height: 100%; opacity: 0; }
+.rw-online-swatch:focus-within { outline: 2px solid var(--gold); }
+.rw-online-name { display: grid; gap: 2px; }
+.rw-online-name strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rw-online-name small { color: var(--gold); font-size: .82em; }
+.rw-online-empty-seat { color: var(--muted); }
+.rw-online-chat {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr var(--control);
+  gap: 9px;
+  min-height: 168px;
+  flex: 1;
+}
+.rw-online-chat .rw-settings-title, .rw-online-history { grid-column: 1/-1; }
+.rw-online-history {
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #080e1150;
+  padding: 10px 12px;
+  font-size: .95em;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.rw-online-history:empty::before { content: 'Messages are visible to everyone in this room.'; color: var(--muted); }
+.rw-online-history strong { color: var(--gold); margin-right: 9px; }
+.rw-online-dialog[open] { display: grid; gap: 14px; width: min(395px, 92vw); }
+.rw-online-dialog .rw-menu-heading { font-size: 18px; }
+.rw-online-dialog .rw-menu-btn { padding: 9px 14px; min-width: 85px; }
+@media (max-height: 720px) {
+  .rw-mainmenu .rw-menu-home { gap: 14px; max-height: calc(100dvh - 12px); overflow-y: auto; }
+  .rw-mainmenu .rw-menu-home .rw-logo-img { width: min(380px, 75vw); }
+  .rw-mainmenu .rw-menu-list { gap: 6px; }
+  .rw-mainmenu .rw-menu-list .rw-menu-btn { padding-block: 7px; }
+}
+@media (max-width: 930px) {
+  .rw-online:not(.rw-online-directory) .rw-online-network { display: none; }
+  .rw-online .rw-setup-section-heading { flex-wrap: wrap; }
+  .rw-online .rw-setup-check .rw-setup-win-ico { display: none; }
+}
+@media (max-width: 760px) {
+  .rw-online .rw-setup-cols { grid-template-columns: minmax(0,1fr); }
+  .rw-online .rw-online-list { max-height: 36dvh; }
+  .rw-online .rw-setup-header { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 7px 13px; }
+  .rw-online .rw-setup-header h2 { font-size: 17px; max-width: 100%; }
+  .rw-online .rw-setup-header .rw-licon { display: none; }
+  .rw-online .rw-setup-header .rw-setup-engraving { display: none; }
+  .rw-online-chat { max-height: 240px; }
+}
+@media (max-width: 580px) {
+  .rw-online .rw-online-message:not(:empty) { order: -1; flex-basis: 100%; text-align: center; }
+  .rw-online .rw-setup-section-heading h3 { flex-basis: 100%; }
+  .rw-online .rw-setup-section-heading .rw-setup-count { margin-right: auto; }
+  .rw-online .rw-online-seats { min-width: 0; }
+  .rw-online .rw-setup-section-heading .rw-menu-btn { padding: 6px; }
+  .rw-online-listing { gap: 8px; grid-template-columns: minmax(0,1fr) auto 60px; }
+}

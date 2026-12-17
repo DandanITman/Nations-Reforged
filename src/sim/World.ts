@@ -269,6 +269,36 @@ export class World {
     return this.nextSoldierId;
   }
 
+  /**
+   * Guest worlds never step. A visible entity may arrive with any host id, disappear into fog,
+   * then come back. Rebuild lookups from the received view without spawning simulation objects.
+   */
+  indexReplica(): void {
+    this.pending.length = 0;
+    this.recorder = null;
+    this.soldierTable.length = this.soldierSquad.length = 1;
+    this.squadById.clear();
+    for (const sq of this.squads) {
+      this.squadById.set(sq.id, sq);
+      for (const soldier of sq.soldiers) {
+        this.soldierTable[soldier.id] = soldier;
+        this.soldierSquad[soldier.id] = sq;
+      }
+    }
+    this.nextSoldierId = this.soldierTable.length;
+    const rebuild = <T extends { id: number }>(list: T[], index: Map<number, T>): void => {
+      index.clear();
+      for (const item of list) index.set(item.id, item);
+    };
+    rebuild(this.buildings, this.buildingById);
+    rebuild(this.cities, this.cityById);
+    rebuild(this.traps, this.trapById);
+    rebuild(this.armies, this.armyById);
+    rebuild(this.fieldworks, this.fieldworkById);
+    rebuild(this.objectives, this.objectiveById);
+    rebuild(this.relics, this.relicById);
+  }
+
   /** Ground height helper for callers that only hold the world. */
   groundY(x: number, z: number): number {
     return heightAt(this.map, x, z);

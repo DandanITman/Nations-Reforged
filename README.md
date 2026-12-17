@@ -10,6 +10,16 @@ Nations Reforged is a free, open-source 3D historical real-time strategy game. B
 
 ![A fortified Japanese capital with a castle, farms and armies gathering outside its walls](docs/media/japanese-capital.jpg)
 
+## Play with friends
+
+[Open Multiplayer](https://dandanitman.github.io/Nations-Reforged/?multiplayer=1), enter a name and create a room. Choose **Password or invite** to lock a listed room, or **Invite only** to hide it. Use **Copy invite link** to let friends in without a password. Anyone with that link can join, so share it privately.
+
+Play against each other or choose the same team and add an AI opponent. Once everyone is ready, the host starts the match. Keep the host tab open while playing.
+
+![Two players choosing nations and teams in a locked room on Nile Valley](docs/media/multiplayer-room.jpg)
+
+The host runs the game. Direct connections can reveal players' IP addresses to each other and may fail on restrictive networks. See the [multiplayer guide](backend/README.md) for connection and recovery details.
+
 ## December 16, 2026 update
 
 - **Set an army stance once.** Reinforcements inherit it. Select an individual squad to give it a different stance. Cannons stay deployed when they can fire, and archers hold their line unless you choose Skirmish.

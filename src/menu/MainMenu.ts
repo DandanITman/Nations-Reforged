@@ -15,7 +15,12 @@ import { SettingsScreen } from './SettingsScreen';
 import { SkirmishSetup } from './SkirmishSetup';
 import { TutorialList } from './TutorialList';
 
-type View = 'home' | 'skirmish' | 'settings' | 'title' | 'load' | 'tutorial';
+type View = 'home' | 'skirmish' | 'multiplayer' | 'settings' | 'title' | 'load' | 'tutorial';
+
+interface MultiplayerPage {
+  dispose(): void;
+  escape(): void;
+}
 
 /** Load a save; resolves '' once loading has started, else why it cannot (shown in the list). */
 export type LoadHandler = (slot: SaveSlot) => Promise<string>;
@@ -25,6 +30,7 @@ export class MainMenu {
   lobby: LobbyState;
   /** Passed into the GameOptions the setup builds (?debug=1). */
   debug = false;
+  onMultiplayer: ((card: HTMLElement, onBack: () => void) => MultiplayerPage) | null = null;
 
   private readonly root: HTMLElement;
   private readonly onStart: (options: GameOptions) => void;
@@ -35,6 +41,7 @@ export class MainMenu {
   private readonly card: HTMLDivElement;
   private readonly note: HTMLDivElement;
   private setup: SkirmishSetup | null = null;
+  private multiplayer: MultiplayerPage | null = null;
   private settings: SettingsScreen | null = null;
   private loadList: LoadList | null = null;
   private tutorials: TutorialList | null = null;
@@ -53,6 +60,7 @@ export class MainMenu {
     const list = el('div', 'rw-menu-list');
     list.append(
       this.button('Skirmish', 'menu', 'skirmish', () => this.open('skirmish'), 'rw-menu-btn-primary'),
+      this.button('Multiplayer', 'hud', 'pop', () => this.openMultiplayer()),
       this.button('Tutorial', 'menu', 'tutorial', () => this.open('tutorial')),
       this.button('Load Game', 'menu', 'loadGame', () => this.open('load')),
       this.button('Settings', 'hud', 'settings', () => this.open('settings')),
@@ -82,6 +90,16 @@ export class MainMenu {
 
   get visible(): boolean {
     return !this.screen.hidden;
+  }
+
+  /** The same entry point for the menu button, an invite link and a reconnect. */
+  openMultiplayer(): void {
+    if (this.onMultiplayer === null) {
+      this.notice('Multiplayer is unavailable.');
+      return;
+    }
+    this.show();
+    this.open('multiplayer');
   }
 
   show(): void {
@@ -117,6 +135,11 @@ export class MainMenu {
       return;
     }
     if (e.code !== 'Escape') return;
+    if (this.multiplayer !== null) {
+      if (!this.card.querySelector('dialog[open]')) e.preventDefault();
+      this.multiplayer.escape();
+      return;
+    }
     if (this.setup?.dismissOverlay()) return;
     // Escape steps back to the home page (the setup keeps its choices).
     if (this.setup !== null) this.lobby = this.setup.snapshot();
@@ -141,6 +164,8 @@ export class MainMenu {
           this.onStart(options);
         },
       });
+    } else if (view === 'multiplayer') {
+      this.multiplayer = this.onMultiplayer!(this.card, () => this.open('home'));
     } else if (view === 'settings') {
       this.settings = new SettingsScreen(this.card, () => this.open('home'));
     } else if (view === 'load') {
@@ -155,6 +180,8 @@ export class MainMenu {
   }
 
   private closePages(): void {
+    this.multiplayer?.dispose();
+    this.multiplayer = null;
     this.setup?.dispose();
     this.setup = null;
     this.settings?.dispose();
