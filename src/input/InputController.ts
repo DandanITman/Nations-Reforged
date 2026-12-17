@@ -727,7 +727,7 @@ export class InputController {
   private boxSelect(shift: boolean): void {
     const { world, selection, humanPlayer } = this.deps;
     this.beginProjection();
-    // Army first: a box over troops and civil units takes only the troops (and supply wagons).
+    // Army first: a mixed box keeps troops, priests and supply wagons together.
     const ids = armyFirst(world, squadsInRect(world, this.proj, this.alpha, humanPlayer, this.leftX0, this.leftY0, this.px, this.py, this.ownPickable));
     if (!shift) {
       if (ids.length > 0) selection.select(ids);

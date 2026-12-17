@@ -2,7 +2,10 @@
 // the map centre, its city and territory, 6 citizens and a scout, START_RESOURCES, Ancient age.
 
 import { describe, expect, it } from 'vitest';
+import { localToWorld } from '../../src/core/math';
+import { ageDef } from '../../src/data/ages';
 import { POP_PER_CITY_LEVEL } from '../../src/data/buildings';
+import { NATIONS, type NationId } from '../../src/data/nations';
 import { START_RESOURCES } from '../../src/data/resources';
 import { SANDBOX_PLAYERS } from '../../src/game/sandbox';
 import { setupSkirmish } from '../../src/game/skirmish';
@@ -56,6 +59,7 @@ function checkStart(world: World): void {
     }
 
     expect(ps.resources).toEqual(START_RESOURCES);
+    expect(ps.resources.wealth).toBe(0);
     expect(ps.age).toBe(1);
     expect(ps.pop).toBe(7);
     expect(ps.popCap).toBe(POP_PER_CITY_LEVEL[1]);
@@ -66,6 +70,34 @@ function checkStart(world: World): void {
 }
 
 describe('skirmish start', () => {
+  it.each(Object.keys(NATIONS) as NationId[])('%s can fund the Classical Age from zero wealth by selling at a Market', nation => {
+    const world = new World(flatMap(), { players: [{ ...PLAYERS[0]!, nation }], seed: 3 });
+    setupSkirmish(world);
+    const ps = world.player(0);
+    const hall = world.getBuilding(world.getCity(ps.capital)!.townHall)!;
+    expect(ps.resources.wealth).toBe(0);
+
+    // The Rus order city buildings through their Cityfort instead of assigning citizens.
+    const order = nation === 'kievan_rus'
+      ? { squadIds: [], autoCity: ps.capital, x: 0, z: 0 }
+      : { squadIds: world.squads.filter(s => s.type.role === 'citizen').map(s => s.id), ...localToWorld(hall, hall.rot, 0, 32) };
+    world.issue({ kind: 'build', player: 0, building: 'market', ...order, rot: hall.rot });
+    world.step();
+    const market = world.buildings.find(b => b.type === 'market')!;
+    expect(market?.state).toBe('site');
+    for (let i = 0; i < 120 * 20 && market.state !== 'done'; i++) world.step();
+    expect(market.state).toBe('done');
+    for (const resource of ['stone', 'metal'] as const) {
+      world.issue({ kind: 'marketTrade', player: 0, building: market.id, resource, sell: true, lots: 1 });
+    }
+    world.step();
+    const classical = ageDef(2);
+    expect(ps.resources.wealth).toBeGreaterThanOrEqual(classical.cost.wealth!);
+    world.issue({ kind: 'research', player: 0, building: hall.id, tech: 'age' });
+    for (let i = 0; i < (classical.time + 1) * 20 && ps.age === 1; i++) world.step();
+    expect(ps.age).toBe(2);
+  });
+
   it('sets up every player on a flat map', () => {
     const world = new World(flatMap(480), { players: PLAYERS, seed: 3 });
     setupSkirmish(world);

@@ -150,6 +150,7 @@ export function razeBuilding(world: World, b: Building, quiet = false, cause?: S
   b.repeat = null;
   b.research = null;
   b.researchQueue.length = 0;
+  delete b.floorProgress;
   b.concealed = false;
   setFootprint(world, b, false);
   setGate(world, b, false);

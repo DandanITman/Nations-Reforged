@@ -4,8 +4,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, type BuildingTypeId } from '../../src/data/buildings';
+import { EXPANSION_IDS, nationKit } from '../../src/data/nations';
 import { BuildingRenderer } from '../../src/render/buildings/BuildingRenderer';
 import { WAVE_SPEED } from '../../src/render/buildings/AgeWave';
+import { hasDistrictModel, NATION_IDS, TYPE_IDS } from '../../src/render/buildings/models';
+import { Layer } from '../../src/render/buildings/kit/Mesher';
+import { PAD_Y } from '../../src/render/buildings/kit/parts';
+import { placeBuilding } from '../../src/sim/economy/construction';
 import type { Building, BuildingState } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
 import { flatMap, PLAYERS } from '../sim/helpers';
@@ -131,6 +136,78 @@ describe('BuildingRenderer', () => {
     expect(r.drawnModels).toBe(2);
     for (let k = 0; k < 200; k++) r.sync(0, 0.5, cam, 0);
     expect(r.drawnModels).toBe(2);
+  });
+
+  it.each([...NATION_IDS, ...EXPANSION_IDS])('%s keeps its farm and regional models visible from preview to completion', (nation) => {
+    const world = new World(flatMap(SIZE), { seed: 3, players: [{ ...PLAYERS[0]!, nation }] });
+    const scene = new THREE.Scene();
+    const r = new BuildingRenderer(scene, world);
+    const cam = overview();
+    const types = TYPE_IDS.filter(t => t === 'farm' || hasDistrictModel(nation, t));
+    const plots = types.map((type, i) => {
+      const x = 140 + i * 22;
+      r.setGhost(type, 0, x, 300, 0, true);
+      const ghost = scene.getObjectByName('building-ghost')!;
+      const b = placeBuilding(world, 0, type, x, 300, 0, -1, false);
+      expect(ghost.matrix.elements[0] * BUILDINGS[type].w).toBeCloseTo(b.w);
+      return { b, preview: (ghost.children[0] as THREE.Mesh).geometry };
+    });
+    r.setGhost(null, 0, 0, 0, 0, false);
+    r.sync(0, .05, cam, 0);
+    for (const { b, preview } of plots) {
+      const model = r.displayedModel(b.id)!;
+      expect(model.geometry === preview, b.type).toBe(true);
+      if (b.type === 'farm' && nation === 'byzantines') expect(model.nation).toBe(nation);
+      const kit = hasDistrictModel(nation, b.type) ? nation : nationKit(nation);
+      const site = r.models.site(b.type, kit, 1, r.displayedVariant(b.id)).geometry;
+      const frame = site.getAttribute('bInfo');
+      const pos = site.getAttribute('position');
+      // The scaffold must be above the ground and exempt from the construction clip at zero progress.
+      let raised = 0;
+      for (let i = 0; i < frame.count; ++i) if (frame.getY(i) === Layer.Site && pos.getY(i) > 1.8) raised++;
+      expect(raised, b.type).toBeGreaterThan(0);
+      expect(scene.getObjectByProperty('geometry', site)?.visible, b.type).toBe(true);
+      b.state = 'done';
+      b.progress = BUILDINGS[b.type].buildTime;
+    }
+    r.sync(0, .05, cam, 0);
+    for (const { b, preview } of plots) {
+      expect(scene.getObjectsByProperty('geometry', preview).some(m => m instanceof THREE.InstancedMesh && m.visible && m.count === 1), b.type).toBe(true);
+    }
+    // The other farms have built-in crops or grazing animals.
+    const crop = scene.getObjectByName('buildings')!.children.find(m => m.name.startsWith('crops:')) as THREE.InstancedMesh;
+    if (['inca', 'mexica', 'khmer', 'haudenosaunee', 'mongols'].includes(nation)) expect(crop).toBeUndefined();
+    else {
+      const matrix = new THREE.Matrix4();
+      crop.getMatrixAt(0, matrix);
+      const top = matrix.elements[13] + matrix.elements[5] * crop.geometry.boundingBox!.max.y;
+      expect(top).toBeGreaterThan(5 + PAD_Y + .095); // Field surface and furrow ridges.
+    }
+    r.dispose();
+  });
+
+  it('keeps the occupied Byzantine district scaffolded through the upgrade and warms its next era', () => {
+    const world = new World(flatMap(SIZE), { seed: 3, players: [{ ...PLAYERS[0]!, nation: 'byzantines' }] });
+    const b = addBuilding(world, 'market', 0, 300, 300);
+    const hall = addBuilding(world, 'town_hall', 0, 270, 300);
+    const scene = new THREE.Scene();
+    const r = new BuildingRenderer(scene, world);
+    const cam = overview();
+    b.floorProgress = 0;
+    r.sync(0, .1, cam, 0);
+    const first = r.displayedModel(b.id)!;
+    const site = scene.getObjectByName('sites:market:byzantines:1') as THREE.InstancedMesh;
+    expect(site.visible).toBe(true);
+    expect(site.geometry.getAttribute('iData').getW(0)).toBeGreaterThan(first.height);
+    delete b.floorProgress;
+    b.floor = 1;
+    world.player(0).age = 2;
+    hall.research = { id: 'age', progress: 0, time: 55, paid: {} };
+    for (let i = 0; i < 40; ++i) r.sync(0, .1, cam, 0);
+    expect(r.scaffolded(b.id)).toBe(false);
+    expect(r.displayedModel(b.id)!.height).toBeGreaterThan(first.height);
+    expect(r.models.has('market', 'byzantines', 2, 1)).toBe(true);
+    r.dispose();
   });
 
   it('swaps eras as the age-up ring passes', () => {

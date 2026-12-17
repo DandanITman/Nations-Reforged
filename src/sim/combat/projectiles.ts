@@ -76,6 +76,7 @@ import { len, segDist2 } from './scan';
 import { boundRadius, deathCauseOf, footprintDistance, hitCauseOf, hitStructure, segmentEntry, structureTop, weaponStructure } from './structureHits';
 import { armorBonus } from './gear';
 import { armorDeflect, hitLook, mounted, shooterClass, shotOn, type ShotHit } from './tables';
+import { onWall, wallLift, wallPieceOf } from './wallMen';
 
 const TAN_STONE = Math.tan(STONE_ANGLE);
 const TAN_FIREPOT = Math.tan(FIREPOT_ANGLE);
@@ -297,6 +298,10 @@ function strikeStructure(world: World, cs: CombatState, f: Flight, ox: number, o
     if (b.id === p.building || b.state === 'razed' || !foe(cs, b.owner, p.owner)) continue;
     const r = boundRadius(b) + 0.5;
     if (segDist2(b.x, b.z, ox, oz, p.x, p.z) > r * r) continue;
+    // The wall is a solid box up to the battlements. A bolt aimed at a soldier on its
+    // exposed walk can reach him, but a different wall in front still blocks the shot.
+    if (p.kind === 'bolt' && f.target && f.targetSquad && onWall(f.targetSquad) &&
+        wallPieceOf(f.targetSquad, f.targetSquad.soldiers.indexOf(f.target)) === b) continue;
     const top = world.groundY(b.x, b.z) + structureTop(b);
     const t = segmentEntry(b, top, ox, oy, oz, p.x, p.y, p.z);
     if (t >= 0 && t < bestT) {
@@ -379,7 +384,7 @@ function arrive(world: World, cs: CombatState, f: Flight): void {
       const fx = p.x - p.vx;
       const fz = p.z - p.vz;
       const at = man === target;
-      const y = at ? p.y : world.surfaceY(man.pos.x, man.pos.z) + (mounted(tsq.type) ? TARGET_Y_MOUNTED : TARGET_Y_FOOT);
+      const y = at ? p.y : world.surfaceY(man.pos.x, man.pos.z) + wallLift(tsq) + (mounted(tsq.type) ? TARGET_Y_MOUNTED : TARGET_Y_FOOT);
       const result = applyHit(world, cs, f, man, tsq, 1, fx, fz, at ? p.x : man.pos.x, y, at ? p.z : man.pos.z);
       // Pila (abilities/hooks.ts, round 10b): a pilum stopped by a shield may stick in it and strip it.
       pilumHit(world, f.weapon, tsq, man, result);
@@ -531,7 +536,8 @@ function passOn(world: World, cs: CombatState, f: Flight, first: Soldier): void 
     const so = cs.items[best]!;
     const sq = cs.itemSquad[best]!;
     prev = so.id;
-    const res = applyHit(world, cs, f, so, sq, BOLT_ONWARD, so.pos.x - dx, so.pos.z - dz, so.pos.x, world.surfaceY(so.pos.x, so.pos.z) + 1.2, so.pos.z);
+    const y = world.surfaceY(so.pos.x, so.pos.z) + wallLift(sq) + 1.2;
+    const res = applyHit(world, cs, f, so, sq, BOLT_ONWARD, so.pos.x - dx, so.pos.z - dz, so.pos.x, y, so.pos.z);
     if (res !== 'kill' && res !== 'wound') return;
     ax = so.pos.x;
     az = so.pos.z;

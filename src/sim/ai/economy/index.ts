@@ -18,7 +18,7 @@
 //   learn.ts    ages and research
 //   defense.ts  Fortify (on sim/forts estimates), wall upgrades, traps, the town bell
 //   errands.ts  relic priests, idle scouts to seen ruins
-//   market.ts   buys and sells at the Market (Normal and up)
+//   market.ts   sells for the first age-up, plus ongoing trade on Normal and up
 
 import type { DifficultyDef, PersonalityDef } from '../../../data/ai';
 import type { Rng } from '../../../core/rng';

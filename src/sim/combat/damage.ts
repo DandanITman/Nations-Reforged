@@ -13,7 +13,7 @@ import { hostile } from '../cities/sides';
 import type { DeathCause, Soldier, Squad } from '../types';
 import type { World } from '../World';
 import { HIT_DUR, KNOCKDOWN_DUR, RANK_KILLS } from './constants';
-import { aliveMen } from './health';
+import { aliveMen, healthScale } from './health';
 import { heroSpare } from '../heroes/buffs';
 import { castraSpare } from '../signature/state';
 import { isDown, squadCombatOf, type CombatState } from './state';
@@ -92,7 +92,7 @@ export function takeHp(world: World, vsq: Squad, dmg: number, raw = false): numb
   const alive = aliveMen(vsq);
   if (alive === 0) return 0;
   const h = hpPerMan(vsq.type);
-  const hp = alive * h - clamp(vsq.hurt, 0, h) - dmg * (raw ? 1 : takenShare(world, vsq));
+  const hp = alive * h - clamp(vsq.hurt, 0, h) - dmg * (raw ? 1 : takenShare(world, vsq)) / healthScale(vsq);
   if (hp <= 1e-6) {
     vsq.hurt = 0;
     return alive;

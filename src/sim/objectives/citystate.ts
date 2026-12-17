@@ -409,7 +409,7 @@ function strongestNear(world: World, neutral: number, x: number, z: number, r: n
 export function stepQuest(world: World, st: ObjState, rec: ObjRec, dt: number): void {
   const o = rec.o;
   const city = cityOf(world, o);
-  if (city === undefined || city.ruined || city.owner !== st.neutral) {
+  if (city === undefined || city.ruined || city.owner !== st.neutral || city.freeCity) {
     abortQuest(world, st, rec);
     return;
   }

@@ -50,7 +50,7 @@ import { combatStateOf, isDown, isStanding, squadCombatOf, type CombatState, typ
 import { supplyAim } from './supply';
 import { footprintDistance } from './structureHits';
 import { HIT, mounted, rangedHitChance, rollHit } from './tables';
-import { wallAim, wallLift, wallRangeMult } from './wallMen';
+import { onWall, wallAim, wallLift, wallRangeMult } from './wallMen';
 import { networkReload } from '../nations/network';
 import { stormRate } from '../nations/egypt';
 import { signalAim, signalHold, signalReload, SIGNAL_GO } from '../nations/nagashino';
@@ -91,7 +91,8 @@ export function stepRanged(world: World, cs: CombatState, dt: number): void {
     let t = sq.target !== -1 ? world.getSquad(sq.target) : undefined;
     // Round 16 (siege pass 2, siegeCover.ts): bows and slings of a Conquer City army shoot at a tower on the brain's word.
     // Round 16b (guns): gun squads too, by rank (structureVolley); a bullet suppresses a tower twice as much as an arrow.
-    const vt = volleyTower(world, sq);
+    // A reachable wall defender takes priority over suppressing a tower during a building attack.
+    const vt = sq.order.kind === 'attackBuilding' && t && onWall(t) ? null : volleyTower(world, sq);
     // Round 16b (guns): a charge about to hit home gets the closing volley, whatever the squad shot at.
     if (w.volley && vt === null && sc.enemyGap <= CLOSE_VOLLEY) {
       const c = closingVolley(world, cs, sq, sc, range);
@@ -640,7 +641,8 @@ function fire(
       dist: (dist * w.range) / range,
       cavalry: tMounted,
       forest: terrainAt(world.map, tgt.pos.x, tgt.pos.z) === TerrainKind.Forest,
-      dh: sg + sLift - (tg + tLift),
+      // Shooting down from a wall helps. The walk itself grants no second defense against incoming shots.
+      dh: sg - tg + Math.max(0, sLift - tLift),
       gait: kiting ? 'idle' : so.gait,
       suppression: sq.suppression,
       rank: sq.rank,

@@ -161,6 +161,11 @@ export function stepRaids(world: World, st: ObjState): void {
   for (let i = 0; i < raids.length; i++) {
     const raid = raids[i]!;
     const ev = raid.event;
+    // A raid announced against an annexed trading town ends if that town is liberated.
+    if (!raid.leaving && raid.player >= 0 && ev.raid) {
+      const city = world.getCity(ev.raid.city);
+      if (city?.freeCity && city.owner === st.neutral) endRaid(world, st, raid);
+    }
     if (ev.state === 'announced') {
       if (world.time >= ev.startAt) startRaid(world, st, raid);
       raids[n++] = raid;

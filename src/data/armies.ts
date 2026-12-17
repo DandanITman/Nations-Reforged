@@ -258,8 +258,8 @@ export const WALL_MEN = {
   rangeMax: 0.1,
   /** Hit chance multiplier of a man shooting from a wall (on top of the hit table's height bonus). */
   aim: 1,
-  /** Share of ranged hits on a man on a wall turned into misses (crenellations, through cover; round 13: 0.3, was 0.5). */
-  cover: 0.3,
+  /** HP multiplier while posted on the walk. The men are exposed to incoming fire. */
+  health: 1.1,
   /** A man whose wall is razed under him falls: killed with chance `fallKill`, else wounded with chance `fallWound`. */
   fallKill: 0.05,
   fallWound: 0.2,

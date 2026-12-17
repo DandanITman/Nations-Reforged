@@ -23,7 +23,7 @@ import { missing, nationOf, pay, scaleCost, spawnFor } from './players';
 import { isCavalry } from './rares';
 import { noteScholarTrained, scholarsOfBuilding } from './scholarState';
 import { econOf, type EconState } from './state';
-import { autoAssignCaravan } from './trade';
+import { assignRoute, autoAssignCaravan, freeCityRoute } from './trade';
 import { DOOR_WALK } from './tuning';
 import { doorOf, walkTo, workOf } from './work';
 
@@ -193,7 +193,7 @@ export function stepTraining(world: World, st: EconState, b: Building, dt: numbe
   b.queue.shift();
   const pe = st.players[b.owner];
   if (pe !== undefined) pe.queuedPop = Math.max(0, pe.queuedPop - type.pop);
-  spawnTrained(world, st, b, type);
+  spawnTrained(world, st, b, type, item.tradeTo);
 }
 
 /** Repeat: queue another while affordable and under the population cap. */
@@ -209,7 +209,7 @@ function tryRepeat(world: World, st: EconState, b: Building, typeId: string): bo
 }
 
 /** A trained squad steps out of the door and walks to the rally point (or just out of the door). */
-export function spawnTrained(world: World, st: EconState, b: Building, type: UnitTypeDef): Squad {
+export function spawnTrained(world: World, st: EconState, b: Building, type: UnitTypeDef, tradeTo?: number): Squad {
   doorOf(world, b, 1.5, door);
   const sq = spawnFor(world, b.owner, type.id, door.x, door.z, b.rot);
   const ps = world.player(b.owner);
@@ -240,7 +240,10 @@ export function spawnTrained(world: World, st: EconState, b: Building, type: Uni
     const army = campArmy(world, b);
     if (army) joinArmy(world, army, sq);
   }
-  if (type.role === 'caravan') autoAssignCaravan(world, st, sq);
-  else if (type.role === 'scholar') noteScholarTrained(sq, b.id);
+  if (type.role === 'caravan') {
+    const route = tradeTo === undefined ? undefined : freeCityRoute(world, b.owner, tradeTo);
+    if (route && route.caravan === -1) assignRoute(world, st, sq, route);
+    else autoAssignCaravan(world, st, sq);
+  } else if (type.role === 'scholar') noteScholarTrained(sq, b.id);
   return sq;
 }

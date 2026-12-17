@@ -6,11 +6,21 @@ import { lineResearchId } from './lines';
 import { missing, notEnough, refund } from './players';
 import { cancelResearch, lineUpgradeSite, queueResearch, researchOffer, researchProblem } from './research';
 import { econOf } from './state';
+import { assignRoute, freeCityRoute, idleCaravan, marketOf, reservedCaravan } from './trade';
 import { enqueue, trainProblem, unitCost, unitType } from './training';
 import { TRAIN_QUEUE_MAX } from './tuning';
 import { workOf } from './work';
 
-export type ProductionQueues = Pick<World, 'buildings' | 'getBuilding' | 'player'>;
+export type ProductionQueues = Pick<World, 'buildings' | 'getBuilding' | 'player'> & {
+  /** Paused orders reserve idle caravans without moving the live units. */
+  dispatches?: Map<number, number>;
+};
+
+/** An idle unit awaiting dispatch while paused, or a paid order in a Market queue. */
+export function pendingCaravan(queues: ProductionQueues, player: number, city: number) {
+  if (queues.dispatches && [...queues.dispatches.values()].includes(city)) return 'sending';
+  return reservedCaravan(queues.buildings, player, city);
+}
 
 const productionKinds = ['train', 'cancelTrain', 'setRepeat', 'research', 'cancelResearch', 'upgradeLine'] as const;
 type ProductionOrder = Extract<Command, { kind: typeof productionKinds[number] }>;
@@ -35,6 +45,19 @@ export function applyProduction(world: World, c: ProductionOrder, queues: Produc
       const why = trainProblem(world, b, c.typeId, queues.buildings);
       if (why) return why;
       const type = unitType(c.typeId)!;
+      if (c.tradeTo !== undefined) {
+        const route = freeCityRoute(world, c.player, c.tradeTo);
+        const from = route && world.getCity(route.from);
+        if (type.role !== 'caravan' || c.count !== 1 || !route || !from || marketOf(world, from)?.id !== b.id)
+          return 'No open route from this market';
+        if (route.caravan >= 0 || pendingCaravan(queues, c.player, c.tradeTo)) return 'Caravan already assigned';
+        const idle = idleCaravan(world, c.player, queues.dispatches);
+        if (idle) {
+          if (st) assignRoute(world, st, idle, route);
+          else queues.dispatches?.set(idle.id, route.to);
+          return '';
+        }
+      }
       const count = Number.isFinite(c.count) ? Math.max(1, Math.min(TRAIN_QUEUE_MAX, Math.floor(c.count))) : 1;
       for (let i = 0; i < count; i++) {
         if (b.queue.length >= TRAIN_QUEUE_MAX) return 'Queue is full';
@@ -44,6 +67,7 @@ export function applyProduction(world: World, c: ProductionOrder, queues: Produc
         const short = missing(ps, unitCost(world, c.player, type, b));
         if (short !== null) return notEnough(short);
         enqueue(world, st, b, type, ps);
+        if (c.tradeTo !== undefined) b.queue[b.queue.length - 1]!.tradeTo = c.tradeTo;
       }
       break;
     }

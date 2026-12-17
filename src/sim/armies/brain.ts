@@ -19,7 +19,7 @@ import { beginTold, clearCover, moveTo, setCover } from './drive';
 import { pruneManual } from './manual';
 import { marchLeft } from './march';
 import { pruneGroups } from './groups';
-import { disband, firstGeneral, joinArmy, THINK_TICKS } from './members';
+import { disband, firstGeneral, joinArmy, joinsArmies, THINK_TICKS } from './members';
 import { orderChainConquest, orderConquer, orderDefendCity, orderSiege } from './orders/city';
 import { orderAttackRegion, orderCaptureObjective, orderDefendRegion, orderDigIn, orderHoldArea, orderNone, orderPatrol } from './orders/field';
 import { orderFrontLine } from './orders/frontline';
@@ -54,12 +54,14 @@ const thinkTicks = (dt: number): number => Math.max(1, Math.round(ARMY.think / (
 
 let evWorld: World | null = null;
 
-/** unitTrained: a new military squad joins the owner's first army with reinforce on. */
+/** unitTrained: troops and their support join the owner's first army with Reinforce on. */
 function onEvent(e: SimEvent): void {
   if (e.kind !== 'unitTrained' || evWorld === null) return;
   const world = evWorld;
   const sq = world.getSquad(e.squad);
-  if (sq === undefined || sq.destroyed || sq.army >= 0 || sq.type.role !== 'military') return;
+  if (sq === undefined || sq.destroyed || sq.army >= 0 || sq.garrison >= 0 || !joinsArmies(sq)) return;
+  // The AI assigns its wagons directly to attack waves and sends priests after relics.
+  if (sq.type.role !== 'military' && !world.players[sq.owner]?.isHuman) return;
   // An explicit forward-camp rally also overrides other armies' automatic recruitment.
   const source = world.getBuilding(e.building);
   if (source?.type === 'siege_camp' && source.rally !== null) return;
@@ -68,27 +70,11 @@ function onEvent(e: SimEvent): void {
     const a = armies[i]!;
     if (a.owner !== sq.owner || !a.reinforce) continue;
     joinArmy(world, a, sq);
-    // Think soon, so the new squad starts walking to the army (an idle army only stands: walk to it now).
+    // Think soon, so the new squad starts walking to the army.
     const st = armiesOf(world);
     brainOf(st, a.id, THINK_TICKS).now = true;
-    if (a.order.kind === 'none') walkToArmy(world, st, a, sq);
     return;
   }
-}
-
-/** Send a squad that joined an idle army to the centre of the army's other squads. */
-function walkToArmy(world: World, st: ArmiesState, a: Army, sq: Squad): void {
-  let x = 0;
-  let z = 0;
-  let n = 0;
-  for (let i = 0; i < a.squads.length; i++) {
-    const m = world.getSquad(a.squads[i]!);
-    if (m === undefined || m === sq || m.destroyed) continue;
-    x += m.anchor.x;
-    z += m.anchor.z;
-    n++;
-  }
-  if (n > 0) moveTo(world, st, sq, x / n, z / n, Number.NaN);
 }
 
 /**

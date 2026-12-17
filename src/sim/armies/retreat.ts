@@ -17,6 +17,7 @@ import { aliveCount, frontageOf, GROUP_GAP, rankCount, SPACING } from '../units/
 import { moveSquadTo, orderStop } from '../units/orders';
 import type { World } from '../World';
 import { cityInfo } from './cityinfo';
+import { joinsArmies } from './members';
 import { armiesOf, clearRec, recOf } from './state';
 
 /** Progress smaller than this does not count (m). */
@@ -45,7 +46,7 @@ const runs = new WeakMap<Squad, Run>();
  */
 export function canRetreat(sq: Squad): boolean {
   if (sq.destroyed || sq.retreating || sq.garrison >= 0) return false;
-  if (sq.type.role !== 'military' && sq.type.role !== 'supply' && sq.type.role !== 'priest') return false;
+  if (!joinsArmies(sq)) return false;
   for (let i = 0; i < sq.soldiers.length; i++) if (sq.soldiers[i]!.alive) return true;
   return false;
 }

@@ -121,17 +121,23 @@ describe('Dig In', () => {
 });
 
 describe('reinforcements', () => {
-  it('a squad that joins an idle army walks to it', () => {
+  it.each(['Reinforce', 'Add'])('%s brings troops, priests and wagons all the way to an idle army', (how) => {
     const w = world();
     const a = makeArmy(w, spawn(w, 0, ['jp_yari_ashigaru', 'jp_yari_ashigaru'], 300, 300, 0));
-    w.issue({ kind: 'armySettings', player: 0, army: a.id, doctrine: null, reinforce: true, autoSkills: null });
+    if (how === 'Reinforce') w.issue({ kind: 'armySettings', player: 0, army: a.id, doctrine: null, reinforce: true, autoSkills: null });
     run(w, 2);
     expect(a.order.kind).toBe('none');
-    const fresh = w.spawnSquad(0, 'jp_bushi_archer', { x: 120, z: 200 }, 0);
-    w.events.push({ kind: 'unitTrained', squad: fresh.id, building: -1, owner: 0 }, w.tick);
+    const fresh = spawn(w, 0, ['jp_bushi_archer', 'jp_priest', 'jp_supply'], 120, 200, 0);
+    if (how === 'Reinforce') {
+      for (const sq of fresh) w.events.push({ kind: 'unitTrained', squad: sq.id, building: -1, owner: 0 }, w.tick);
+    } else {
+      w.issue({ kind: 'armyAdd', player: 0, army: a.id, squadIds: fresh.map((sq) => sq.id) });
+    }
     run(w, 150);
-    expect(fresh.army).toBe(a.id);
-    expect(d(fresh, 306, 300)).toBeLessThan(30);
+    for (const sq of fresh) {
+      expect(sq.army).toBe(a.id);
+      expect(d(sq, 306, 300), sq.type.id).toBeLessThan(30);
+    }
   });
 });
 

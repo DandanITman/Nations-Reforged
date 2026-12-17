@@ -1,5 +1,5 @@
 import { districtName } from '../data/districts';
-import { districtProjects } from './districtProjects';
+import { districtProjects, districtTile } from './districtProjects';
 import { functionMark } from './functionMark';
 // Building panel (docs/TECH.md sections 22.5 and 23.4): what the selected building does. Train buttons (cost,
 // time, hotkey; right click toggles repeat; extra units such as rams after the line units), the queue with
@@ -65,9 +65,8 @@ import { activeOffice, examProblem, EXAM_COST, EXAM_INTERVAL, OFFICES, type Offi
 import { castleHas, castleIcon, castleJob, castleKey, castleTitle } from './castleText';
 import { campBare, countJobs, lineOfResearch, lineResearchId, lineUpgradeFor, marketPrice, queuedAt, researchItems, researchOffer, researchProblem, scholarsInside } from '../sim/economy';
 import { econOf } from '../sim/economy/state';
-import { CHARTER_COST, CHARTERS, CITY_TIERS, cityBuildMenu, isRus, tierCost, tierEffect } from '../sim/cities/urban';
-import { SICH_COST, sichProblem } from '../sim/economy/urban';
-import { improveProblem } from '../sim/economy/urban';
+import { CHARTER_COST, CHARTERS, CITY_TIERS, cityBuildMenu, isRus, tierCost, tierDuration, tierEffect } from '../sim/cities/urban';
+import { improveProblem, SICH_COST, sichProblem } from '../sim/economy/urban';
 import { needsBuilders } from '../sim/economy/work';
 import { campArmy } from '../sim/camps/state';
 import { RESEARCH_QUEUE_MAX, TRAIN_QUEUE_MAX } from '../sim/economy/tuning';
@@ -121,6 +120,7 @@ import { BUILD_ICON } from './commandIcons';
 import { BELL_ICON, CANCEL_ICON, CAPTURE_ICON, chevronsIcon, LOOP_ICON, REBUILD_ICON, resourceIcon, TRAP_ICON, WORKER_ICON } from './icons';
 import { MARKET_SHIFT_LOTS, marketReason, marketTitle } from './marketText';
 import { tradeDirectory } from './objectives/FreeCities';
+import { pendingCaravan } from '../sim/economy/production';
 import { campPanel } from './CampPanel';
 import { ActionSet, bar, countBadge, panelButton, smallButton, svgSpan, type Action } from './panelKit';
 import { buildSignatureSection, type SignatureSection } from './signaturePanel';
@@ -488,6 +488,7 @@ export class BuildingPanel {
   private bell: BellRow | null = null;
   /** Castle upgrades (play-test round 5): the running upgrade's line and bar. */
   private castle: { fill: HTMLDivElement; text: HTMLSpanElement } | null = null;
+  private tier: { fill: HTMLDivElement; text: HTMLSpanElement } | null = null;
   private readonly border: BorderRow[] = [];
   private readonly market: MarketRow[] = [];
   private patchDistrict: (() => void) | null = null;
@@ -585,25 +586,25 @@ export class BuildingPanel {
 
   private buildExaminations(hall: Building): void {
     const { world, humanPlayer, issue } = this.deps;
-    const box = el('div', 'rw-bsection');
-    const row = el('div', 'rw-prow');
+    const box = el('div', 'rw-bsection rw-projects');
+    const row = el('div', 'rw-district-row');
     const post = world.getCity(hall.city)?.prefect;
     const current = activeOffice(world, hall);
     const status = post ? OFFICES[post.office].name + (current ? ' · ' + OFFICES[current].effect : ' · Needs a staffed hall')
       : 'Assign a scholar to appoint one city prefect.';
-    box.append(sectionHead('Examination · ' + costText(EXAM_COST)), el('div', 'rw-binfo-hint', status));
+    box.append(sectionHead('Examination'));
     for (const office of Object.keys(OFFICES) as Office[]) {
-      const { name, effect, icon } = OFFICES[office];
-      const tile = ptile('rw-rbtn rw-defbtn', BUILDING_ICONS[icon], name, '');
-      tile.root.setAttribute('aria-label', 'Appoint ' + name);
-      tile.root.setAttribute('aria-pressed', String(post?.office === office));
-      this.actions.add(tile.root,
-        `${name} · ${costText(EXAM_COST)}\n${effect}\nKeep a scholar assigned. Replace the prefect after ${EXAM_INTERVAL}s.`,
+      const { name, effect } = OFFICES[office];
+      const tile = districtTile(office, name, EXAM_COST);
+      tile.button.setAttribute('aria-label', 'Appoint ' + name);
+      tile.button.setAttribute('aria-pressed', String(post?.office === office));
+      this.actions.add(tile.button,
+        `${name} · ${tile.quote}\n${effect}\nKeep a scholar assigned. Replace the prefect after ${EXAM_INTERVAL}s.`,
         () => examProblem(world, humanPlayer, hall, office),
         () => issue({ kind: 'examination', player: humanPlayer, building: hall.id, office }));
       row.append(tile.root);
     }
-    box.append(row);
+    box.append(row, el('div', 'rw-project-state', status));
     this.body.append(box);
   }
 
@@ -641,6 +642,7 @@ export class BuildingPanel {
     const def = BUILDINGS[b.type];
     let key = `${b.id}|${b.state}|${b.owner}|${ps.age}|${ps.techs.length}|${b.research ? b.research.id : '-'}`;
     if (b.floor) key += '|floor' + b.floor;
+    if (b.floorProgress !== undefined) key += '|upgrading';
     if (b.type === 'university' && this.nation() === 'chinese') {
       const post = world.getCity(b.city)?.prefect;
       key += '|Exam' + post?.office + post?.hall + activeOffice(world, b);
@@ -707,6 +709,7 @@ export class BuildingPanel {
     this.defense = null;
     this.bell = null;
     this.castle = null;
+    this.tier = null;
     this.border.length = 0;
     this.market.length = 0;
     this.patchTradeDirectory = null;
@@ -766,9 +769,9 @@ export class BuildingPanel {
       if (b.type === 'market') this.buildMarket(b);
       if (nation === 'byzantines') this.buildImperial(b);
       if (nation === 'kievan_rus' && b.type === 'stable' && !b.sich) this.buildSich(b);
-      if (b.type === 'market') this.patchTradeDirectory = tradeDirectory(this.body, this.deps);
+      if (b.type === 'market') this.patchTradeDirectory = tradeDirectory(this.body, this.deps, this.actions);
       if (nation === 'mongols') this.patchCamp = campPanel(this.body, world, b, this.actions, this.deps.issue);
-      this.patchDistrict = districtProjects(this.body,this.deps,b);
+      this.patchDistrict = districtProjects(this.body, this.deps, world.getBuilding(b.id)!, this.actions);
       this.sigPower = buildSignatureSection(world, b, humanPlayer, this.actions, this.deps.issue);
       if (this.sigPower) {
         this.body.append(this.sigPower.root);
@@ -798,7 +801,9 @@ export class BuildingPanel {
     const { world } = this.deps;
     const nation = nationOf(world, b.owner);
     const head = el('div', 'rw-binfo-head');
-    const icon = svgSpan('rw-bico rw-bico-lg', buildingIcon(b.type, nation, b.variant));
+    const baseIcon = buildingIcon(b.type, nation, b.variant);
+    const upgraded = b.floor ? `${b.type}_${b.floor}` : b.sich ? 'sich' : null;
+    const icon = svgSpan('rw-bico rw-bico-lg', upgraded ? iconOr('districts', upgraded, baseIcon) : baseIcon);
     const title = el('div', 'rw-binfo-title');
     title.append(el('div', 'rw-binfo-name', structureName(b, nation)));
     const city = world.getCity(b.city);
@@ -1303,12 +1308,12 @@ ${costText(cost)}, ${formatDuration(time)}.`,
   private buildSich(b: Building): void {
     const { world, humanPlayer, issue } = this.deps;
     const box = el('div', 'rw-bsection rw-district');
-    const button = el('button', 'rw-district-btn', 'Cossack Sich');
-    button.type = 'button';
-    this.actions.add(button, 'Fortify the stable for +350 integrity and unlock Cossack cavalry. ' + costText(SICH_COST),
+    const tile = districtTile('sich', 'Cossack Sich', SICH_COST);
+    tile.details.append(el('span', 'rw-binfo-hint', 'Age IV · Trains Cossacks'));
+    this.actions.add(tile.button, 'Cossack Sich\nFortify the stable for +350 integrity and unlock Cossack cavalry.\n' + tile.quote,
       () => sichProblem(world, humanPlayer, b),
       () => issue({ kind: 'improveDistrict', player: humanPlayer, building: b.id, sich: true }));
-    box.append(sectionHead('Frontier upgrade'), button, el('span', 'rw-binfo-hint', 'Age IV · Trains Cossacks'));
+    box.append(sectionHead('Frontier upgrade'), tile.root);
     this.body.append(box);
   }
 
@@ -1332,28 +1337,46 @@ ${costText(cost)}, ${formatDuration(time)}.`,
           option.title = effect;
           select.append(option);
         }
+        select.value = 'commercial';
         const chosen = () => select.value as keyof typeof CHARTERS;
         const hint = el('span', 'rw-binfo-hint', CHARTERS[chosen()][1]);
         select.onchange = () => setText(hint, CHARTERS[chosen()][1]);
-        const button = el('button', 'rw-district-btn', 'Adopt charter');
-        button.type = 'button';
-        this.actions.add(button, 'Choose this specialty permanently for this district. ' + costText(CHARTER_COST),
-          () => improveProblem(world, humanPlayer, b, chosen()), () => issue({kind:'improveDistrict', player:humanPlayer, building:b.id, charter:chosen()}));
-        box.append(select, hint, button);
+        const tile = districtTile('charter', 'Adopt charter', CHARTER_COST);
+        this.actions.add(tile.button, 'Adopt charter\nPermanently choose this specialty for the district.\n' + tile.quote,
+          () => improveProblem(world, humanPlayer, b, chosen()),
+          () => issue({ kind: 'improveDistrict', player: humanPlayer, building: b.id, charter: chosen() }));
+        tile.details.append(select);
+        box.append(tile.root, hint);
       }
     } else {
       const tiers = CITY_TIERS[b.type];
       if (!tiers) return;
-      box.append(sectionHead('Building level ' + ((b.floor ?? 0) + 1)));
-      if (b.floor !== 2) {
-        const name = tiers[b.floor ?? 0]!;
-        const button = el('button', 'rw-district-btn', 'Upgrade to ' + name);
-        button.type = 'button';
-        this.actions.add(button, tierEffect(b.type) + ' and +20% integrity. ' + costText(tierCost(b)),
-          () => improveProblem(world, humanPlayer, b), () => issue({kind:'improveDistrict', player:humanPlayer, building:b.id}));
-        box.append(button);
+      if (b.floor === 2) {
+        box.append(sectionHead('Level 3 · Fully upgraded'), el('span', 'rw-binfo-hint', tierEffect(b.type) + ' per upgrade'));
+      } else {
+        const floor = b.floor ?? 0;
+        const name = tiers[floor];
+        const running = b.floorProgress !== undefined;
+        const seconds = tierDuration(b);
+        const tile = districtTile(`${b.type}_${floor + 1}`, name, running ? {} : tierCost(b));
+        const label = 'Upgrade to ' + name;
+        const effect = tierEffect(b.type);
+        box.append(sectionHead(`${running ? 'Upgrading' : 'Upgrade'} to level ${floor + 2} · ${formatDuration(seconds)}`));
+        tile.button.setAttribute('aria-label', label);
+        if (running) {
+          const progress = bar('rw-pbar-build');
+          const text = el('span', 'rw-district-remaining');
+          tile.button.classList.add('active');
+          tile.details.append(text, progress.root);
+          this.tier = { fill: progress.fill, text };
+        } else {
+          tile.details.append(el('span', 'rw-binfo-hint', effect));
+        }
+        this.actions.add(tile.button, [label, effect + ' and +20% integrity.', tile.quote].filter(Boolean).join('\n'),
+          () => improveProblem(world, humanPlayer, b) || shortfallText(tierCost(b), this.ps().resources),
+          () => issue({ kind: 'improveDistrict', player: humanPlayer, building: b.id }));
+        box.append(tile.root);
       }
-      box.append(el('span', 'rw-binfo-hint', tierEffect(b.type) + ' per upgrade'));
     }
     this.body.append(box);
   }
@@ -1800,7 +1823,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
       for (const r of world.routes) {
         if (r.owner !== b.owner || r.from !== b.city) continue;
         n++;
-        if (r.caravan < 0) missing++;
+        if (r.caravan < 0 && !(world.getCity(r.to)?.freeCity && pendingCaravan(this.queues, b.owner, r.to))) missing++;
       }
       setText(this.routeText, missing > 0 ? `${n} (${missing} need a caravan)` : String(n));
     }
@@ -1848,6 +1871,11 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     if (this.bell) this.patchBell();
     if (this.shelterText) setText(this.shelterText, `${shelteredCount(world, b.id)}/${shelterCapacity(world, b)}`);
     if (this.castle) this.patchCastle(b);
+    if (this.tier && b.floorProgress !== undefined) {
+      const duration = tierDuration(b);
+      setText(this.tier.text, formatDuration(duration - b.floorProgress) + ' left');
+      this.tier.fill.style.width = `${Math.min(100, Math.floor(100 * b.floorProgress / duration))}%`;
+    }
     if (this.border.length > 0) this.patchBorder(b);
     if (this.market.length > 0) this.patchMarket();
     this.patchTradeDirectory?.();

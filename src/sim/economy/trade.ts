@@ -72,7 +72,7 @@ function allyCity(world: World, player: number, city: City): boolean {
 }
 
 /** The finished Market of a city, or undefined. */
-function marketOf(world: World, city: City): Building | undefined {
+export function marketOf(world: World, city: City): Building | undefined {
   for (const bd of world.buildings) {
     if (bd.type === 'market' && bd.state === 'done' && bd.city === city.id && bd.owner === city.owner) return bd;
   }
@@ -282,6 +282,28 @@ export function stepRoutes(world: World, st: EconState, dt: number): void {
   }
 }
 
+/** A city can have just one charter per trading nation, including pending orders. */
+export function reservedCaravan(buildings: readonly Building[], owner: number, to: number) {
+  for (const b of buildings) {
+    if (b.owner !== owner || b.type !== 'market' || b.state !== 'done') continue;
+    const item = b.queue.find(q => q.tradeTo === to);
+    if (item) return item;
+  }
+}
+
+export function freeCityRoute(world: World, owner: number, to: number): TradeRoute | undefined {
+  const city = world.getCity(to);
+  if (!city?.freeCity || city.ruined || !isNeutral(world, city.owner)) return;
+  return world.routes.find(r => r.owner === owner && r.to === to);
+}
+
+/** Leave assigned traders, migration carts and recent manual orders alone. */
+export function idleCaravan(world: World, owner: number, reserved?: Map<number, number>): Squad | undefined {
+  return world.squads.find(sq => sq.owner === owner && sq.type.role === 'caravan' && sq.job === null &&
+    !sq.destroyed && !sq.retreating && sq.garrison < 0 && sq.migrationCity === undefined &&
+    world.time - sq.manualAt >= MANUAL_HOLD && leadOf(sq) && !reserved?.has(sq.id));
+}
+
 /** Put a caravan on `route` and send it down the first leg. */
 export function assignRoute(world: World, st: EconState, sq: Squad, route: TradeRoute): void {
   if (sq.migrationCity !== undefined) return;
@@ -449,6 +471,7 @@ export function autoAssignCaravan(world: World, st: EconState, sq: Squad): boole
   let allyTaken = Infinity;
   for (const r of world.routes) {
     if (r.owner !== sq.owner || r.caravan !== -1) continue;
+    if (world.getCity(r.to)?.freeCity && reservedCaravan(world.buildings, r.owner, r.to)) continue;
     const rs = st.routes.get(r.id);
     if (rs === undefined) continue;
     if (isAllyRoute(world, r)) {
@@ -488,6 +511,7 @@ export function openRoutesOf(world: World, st: EconState, city: number, x: numbe
   let bestD = Infinity;
   for (const r of world.routes) {
     if (r.from !== city || r.caravan !== -1) continue;
+    if (world.getCity(r.to)?.freeCity && reservedCaravan(world.buildings, r.owner, r.to)) continue;
     const rs = st.routes.get(r.id);
     if (rs === undefined) continue;
     const d = (rs.path[0]!.x - x) ** 2 + (rs.path[0]!.z - z) ** 2;

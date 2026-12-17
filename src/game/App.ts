@@ -211,7 +211,7 @@ export class App {
     this.ensureBackdrop();
     this.post = new PostMatch(this.hosts.menu, summary, {
       onMenu: () => this.showMenu(),
-      onRematch: () => this.requestStart(summary.options),
+      onRematch: () => this.requestStart({ ...summary.options, openingWealth: 0 }),
     });
   }
 

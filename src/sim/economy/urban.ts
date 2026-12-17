@@ -1,4 +1,4 @@
-import { CHARTERS, CHARTER_COST, CITY_TIERS, isImperial, isRus, tierCost } from '../cities/urban';
+import { CHARTERS, CHARTER_COST, CITY_TIERS, isImperial, isRus, tierCost, tierDuration } from '../cities/urban';
 import type { Building, Command } from '../types';
 import type { World } from '../World';
 import { buildTimeOf, finishBuilding, siteDamage, siteIntegrity } from './construction';
@@ -31,6 +31,7 @@ export function improveProblem(world: World, p: number, b: Building, charter?: O
     }
   } else {
     if (!CITY_TIERS[b.type] || b.floor === 2) return 'No higher tier';
+    if (b.floorProgress !== undefined) return 'Upgrade in progress';
     if (ps.age < (b.floor ? 3 : 2)) return b.floor ? 'Requires the Medieval Age' : 'Requires the Classical Age';
   }
   const short = missing(ps, charter ? CHARTER_COST : tierCost(b));
@@ -53,15 +54,32 @@ export function improveDistrict(world: World, c: Order): string {
   const why = improveProblem(world, c.player, b, c.charter);
   if (why) return why;
   pay(world.player(c.player), c.charter ? CHARTER_COST : tierCost(b));
-  if (c.charter) world.getCity(b.city)!.charter = c.charter;
-  else {
-    b.floor = b.floor === 1 ? 2 : 1;
-    const added = Math.round(b.maxIntegrity * 0.2);
-    b.maxIntegrity += added;
-    b.integrity += added;
+  if (c.charter) {
+    world.getCity(b.city)!.charter = c.charter;
+    refreshPlayer(world, c.player);
+  } else if (world.replaying && !c.timed) {
+    finishTier(world, b);
+  } else {
+    b.floorProgress = 0;
   }
-  refreshPlayer(world, c.player);
   return '';
+}
+
+/** Run after production so the improved building starts contributing on the next tick. */
+export function stepTier(world: World, b: Building, dt: number): void {
+  b.floorProgress = b.floorProgress! + dt;
+  if (b.floorProgress + 1e-7 < tierDuration(b)) return;
+  delete b.floorProgress;
+  finishTier(world, b);
+  world.events.push({ kind: 'buildingDone', building: b.id, owner: b.owner }, world.tick);
+}
+
+function finishTier(world: World, b: Building): void {
+  b.floor = b.floor === 1 ? 2 : 1;
+  const added = Math.round(b.maxIntegrity * 0.2);
+  b.maxIntegrity += added;
+  b.integrity += added;
+  if (b.type === 'house') refreshPlayer(world, b.owner);
 }
 
 /** A Rus site needs 150% of one citizen's build time. Voluntary builders still contribute.

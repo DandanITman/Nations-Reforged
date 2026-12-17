@@ -164,9 +164,14 @@ function hashBuildings(world: World): string {
     f.num(b.rot);
     f.str(b.state);
     f.num(b.progress);
+    if (b.floor || b.floorProgress !== undefined) {
+      f.num(b.floor ?? 0);
+      f.num(b.floorProgress ?? -1);
+    }
     f.num(b.integrity);
     f.num(b.workers.length);
     f.num(b.queue.length);
+    for (const item of b.queue) if (item.tradeTo !== undefined) f.num(item.tradeTo);
     f.str(b.research === null ? '' : 'r');
     f.str(b.repeat ?? '');
     // Town Hall volley in progress (combat/structureFire.ts); no state reads as none.

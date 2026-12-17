@@ -659,8 +659,8 @@ describe('scenario guns (play-test round 16b)', () => {
       report(T, `on a wall, Samurai 30 m out, 60 s`, short(b), 'Samurai', bOn);
       const gAt = seeds(1650, n).map((seed) => atWall(seed, g, 90));
       const bAt = seeds(1650, n).map((seed) => atWall(seed, b, 90));
-      report(T, `at bowmen on a wall (cover ${WALL_MEN.cover}), 90 s`, short(g), 'Bushi Archers (hold fire)', gAt);
-      report(T, `at bowmen on a wall (cover ${WALL_MEN.cover}), 90 s`, short(b), 'Bushi Archers (hold fire)', bAt);
+      report(T, `at bowmen on a wall (HP x ${WALL_MEN.health}), 90 s`, short(g), 'Bushi Archers (hold fire)', gAt);
+      report(T, `at bowmen on a wall (HP x ${WALL_MEN.health}), 90 s`, short(b), 'Bushi Archers (hold fire)', bAt);
       const gT = seeds(1700, n).map((seed) => atTower(seed, g));
       const bT = seeds(1700, n).map((seed) => atTower(seed, b));
       const gs = gT.reduce((x, r) => x + r.sup, 0) / n;

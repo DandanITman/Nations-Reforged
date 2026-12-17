@@ -149,9 +149,8 @@ export const FARMS_PER_LEVEL: readonly number[] = [0, 4, 5, 6, 7, 8];
 /** Territory radius of a city by level (m). */
 export const TERRITORY_RADIUS: readonly number[] = [0, 70, 80, 90, 100, 110];
 
-/** Population cap a city adds by level. The player's cap is the sum, up to POP_MAX. */
+/** Base population capacity a city contributes before housing and other bonuses. */
 export const POP_PER_CITY_LEVEL: readonly number[] = [0, 30, 40, 50, 60, 70];
-export const POP_MAX = 250;
 
 /** Population cap each finished House adds (play-test round 6). */
 export const HOUSE_POP = 5;

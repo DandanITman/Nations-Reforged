@@ -49,7 +49,7 @@ import { footprintVisible, HostileTable } from './fog';
 import { Ghost } from './Ghost';
 import { PAD_Y } from './kit/parts';
 import { BuildingLooks, clampAge, eraFixed, type Look, publishShownBuildings, type ShownBuilding } from './looks';
-import { hallVariant, hasDistrictModel, KEY_COUNT, ModelCache, nationIndex, ornateAge, variantKey, wonderIndex, wonderOf, type BuildingModel } from './models';
+import { hallVariant, hasCropRows, KEY_COUNT, ModelCache, nationIndex, ornateAge, variantKey, wonderIndex, wonderOf, type BuildingModel } from './models';
 import { createBuildingMaterials, createUniforms, type BuildingMaterials, type BuildingUniforms } from './material';
 import { CampView } from '../camps/CampView';
 import { fireClipOf } from '../effects/burning';
@@ -68,6 +68,8 @@ const MORPH_SCAFFOLD = 1.6;
 /** One crop cycle: sow, grow, ripen, harvest (s). Without workers the crops grow slowly. */
 const CROP_CYCLE = 90;
 const CROP_IDLE_RATE = 0.15;
+/** Even the shortest shoots must clear the raised furrows and the water of a paddy. */
+const CROP_MIN = 0.32;
 /** How far the strategic map tint goes (same as the terrain). */
 const STRATEGIC_TINT_MAX = 0.75;
 /** Construction progress eases toward the sim's value at this rate (1/s). */
@@ -354,7 +356,7 @@ export class BuildingRenderer {
     const age = this.world.playerStates[owner]?.age ?? 1;
     // A new Town Hall founds a level 1 city.
     const v = type === 'wonder' ? wonderIndex(variant) : type === 'landmark' ? clampAge(age) : type === 'town_hall' ? hallVariant(1, ornateAge(age)) : -1;
-    this.ghost.set(type, this.nationOf(owner), eraOfAge(age), x, z, rot, valid, v);
+    this.ghost.set(type, this.looks.modelNation(owner, type), eraOfAge(age), x, z, rot, valid, v);
   }
 
   /**
@@ -437,7 +439,8 @@ export class BuildingRenderer {
 
   /** Whether a building shows the scaffolding of a model swap or of its construction (tests and debug). */
   scaffolded(id: number): boolean {
-    return (this.byId.get(id)?.scaffold ?? 0) > 0;
+    const s = this.byId.get(id);
+    return s !== undefined && (s.state === 'site' || s.scaffold > 0);
   }
 
   /**
@@ -705,6 +708,8 @@ export class BuildingRenderer {
       s.lift = clamp(lift + (raised ? -lag : lag), 0, 1);
     }
     this.tick(s, dt);
+    // An occupied district keeps its current roof and workshops while a floor is added.
+    if (b.floorProgress !== undefined && s.collapse < 0) s.scaffold = MORPH_SCAFFOLD;
     if (s.collapse >= 0) {
       // Sim time drives it, so at any game speed it ends as the sim takes the building away.
       s.collapse = Math.max(s.collapse, this.now - s.collapseStart);
@@ -793,8 +798,7 @@ export class BuildingRenderer {
     // Touching farm plots share a boundary. Pop upwards only so the fields never overlap.
     const width = s.type === 'farm' ? 1 : k;
     batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, width * s.kx, k, width * s.kz, s.gx, s.gz, col.r, col.g, col.b, fire);
-    // Rus farmsteads have custom outbuildings around the standard growing crop rows.
-    if (s.type === 'farm' && (s.nation === 'kievan_rus' || !hasDistrictModel(s.nation, s.type)) && this.uniforms.uPropFade.value > 0) this.drawCrop(s, k);
+    if (s.type === 'farm' && hasCropRows(s.nation) && this.uniforms.uPropFade.value > 0) this.drawCrop(s, k);
   }
 
   /** A deleted building coming down (render/effects/collapse.ts); nothing once the collapse is over. */
@@ -821,13 +825,13 @@ export class BuildingRenderer {
     let b: readonly number[];
     let t: number;
     if (p < 0.06) {
-      g = 0.08;
+      g = CROP_MIN;
       a = CROP_STUBBLE;
       b = CROP_SOWN;
       t = p / 0.06;
     } else if (p < 0.7) {
       const f = smoothstep(0.06, 0.7, p);
-      g = 0.08 + 0.92 * f;
+      g = CROP_MIN + (1 - CROP_MIN) * f;
       a = CROP_YOUNG;
       b = CROP_GREEN;
       t = f;
@@ -838,7 +842,7 @@ export class BuildingRenderer {
       t = smoothstep(0.7, 0.88, p);
     } else {
       const f = smoothstep(0.92, 1, p);
-      g = 1 - 0.92 * f;
+      g = 1 - (1 - CROP_MIN) * f;
       a = CROP_RIPE;
       b = CROP_STUBBLE;
       t = f;
@@ -1002,35 +1006,28 @@ export class BuildingRenderer {
    */
   private queueWarm(owner: number, era: number, age: number, x: number, z: number, withTypes = true): number {
     let far = 0;
-    const nation = this.nationOf(owner);
     const list = this.world.buildings;
-    // Nearest distance per (type, variant): plain types with -1, Town Halls per look.
-    const first = new Map<string, [BuildingTypeId, number, number]>();
-    const ornate = ornateAge(age);
-    let landmark = false;
+    // Resolve the same models as live placement, including palaces, upgraded districts and special farms.
+    const first = new Map<number, [BuildingTypeId, NationId, number, number]>();
     for (let i = 0; i < list.length; i++) {
       const b = list[i]!;
       if (b.owner !== owner) continue;
       const r = Math.hypot(b.x - x, b.z - z);
       far = Math.max(far, r);
-      if (b.type === 'landmark') landmark = true;
       // Wall pieces keep their style through an age-up (they change only when upgraded); wonders and
       // sites keep their own look.
-      if (isPieceType(b.type) || b.type === 'ditch' || eraFixed(b.type)) continue;
-      const hall = b.type === 'town_hall';
-      if (!withTypes && !hall) continue;
-      const v = hall ? hallVariant(this.world.getCity(b.city)?.level ?? 1, ornate) : -1;
-      const k = `${b.type}:${v}`;
+      if (isPieceType(b.type) || b.type === 'ditch' || (eraFixed(b.type) && b.type !== 'landmark')) continue;
+      if (!withTypes && b.type !== 'town_hall' && b.type !== 'landmark') continue;
+      const { nation, variant } = this.looks.lookOf(b, this.nationOf(owner), this.look, age);
+      const k = variantKey(b.type, nation, era, variant);
       const seen = first.get(k);
-      if (seen === undefined || r < seen[2]) first.set(k, [b.type, v, r]);
+      if (seen === undefined || r < seen[3]) first.set(k, [b.type, nation, variant, r]);
     }
-    const types = [...first.values()].sort((a, b) => a[2] - b[2]);
-    for (const [type, v] of types) {
+    const types = [...first.values()].sort((a, b) => a[3] - b[3]);
+    for (const [type, nation, v] of types) {
       if (this.warm.some((w) => w[0] === type && w[1] === nation && w[2] === era && w[4] === v)) continue;
       this.warm.push([type, nation, era, false, v], [type, nation, era, true, v]);
     }
-    const v = clampAge(age);
-    if (landmark && !this.warm.some((w) => w[0] === 'landmark' && w[1] === nation && w[4] === v)) this.warm.push(['landmark', nation, era, false, v], ['landmark', nation, era, true, v]);
     return far;
   }
 

@@ -369,24 +369,32 @@ describe('the army brain', () => {
     expect(play()).toBe(play());
   });
 
-  it('reinforce: a new military squad joins the first army that takes reinforcements and walks to it', () => {
+  it('Reinforce sends newly trained troops, priests and wagons to the first accepting army', () => {
     const w = world();
     const a1 = makeArmy(w, spawn(w, 0, ['jp_yari_ashigaru'], 100, 100, 0));
     const a2 = makeArmy(w, spawn(w, 0, ['jp_yari_ashigaru'], 300, 300, 0));
     w.issue({ kind: 'armySettings', player: 0, army: a2.id, doctrine: null, reinforce: true, autoSkills: null });
     order(w, a2, { kind: 'holdArea', x: 300, z: 300, r: 40 });
     run(w, 2);
-    const fresh = w.spawnSquad(0, 'jp_bushi_archer', { x: 120, z: 200 }, 0);
-    const civil = w.spawnSquad(0, 'jp_citizen', { x: 130, z: 200 }, 0);
-    w.events.push({ kind: 'unitTrained', squad: fresh.id, building: -1, owner: 0 }, w.tick);
-    w.events.push({ kind: 'unitTrained', squad: civil.id, building: -1, owner: 0 }, w.tick);
+    const fresh = spawn(w, 0, ['jp_bushi_archer', 'jp_priest', 'jp_supply'], 120, 200, 0);
+    const civil = spawn(w, 0, ['jp_citizen', 'jp_scout'], 120, 170, 0);
+    for (const sq of [...fresh, ...civil]) w.events.push({ kind: 'unitTrained', squad: sq.id, building: -1, owner: 0 }, w.tick);
     run(w, 2);
-    expect(fresh.army).toBe(a2.id);
-    expect(a2.squads).toContain(fresh.id);
-    expect(a1.squads).not.toContain(fresh.id);
-    expect(civil.army).toBe(-1);
+    for (const sq of fresh) {
+      expect(sq.army).toBe(a2.id);
+      expect(a2.squads).toContain(sq.id);
+      expect(a1.squads).not.toContain(sq.id);
+    }
+    for (const sq of civil) expect(sq.army).toBe(-1);
     run(w, 150);
-    expect(Math.hypot(fresh.anchor.x - 300, fresh.anchor.z - 300)).toBeLessThan(45);
+    for (const sq of fresh) expect(Math.hypot(sq.anchor.x - 300, sq.anchor.z - 300), sq.type.id).toBeLessThan(45);
+
+    w.issue({ kind: 'armySettings', player: 0, army: a2.id, doctrine: null, reinforce: false, autoSkills: null });
+    w.step();
+    const later = spawn(w, 0, ['jp_priest', 'jp_supply'], 120, 200, 0);
+    for (const sq of later) w.events.push({ kind: 'unitTrained', squad: sq.id, building: -1, owner: 0 }, w.tick);
+    w.step();
+    for (const sq of later) expect(sq.army).toBe(-1);
   });
 
   it('no retreat rule: losses never send a player army back; Retreat runs it to the nearest own city, then it defends it', () => {

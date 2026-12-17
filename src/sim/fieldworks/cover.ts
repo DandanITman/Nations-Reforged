@@ -3,9 +3,8 @@
 // turned into misses; on or right behind an own (or allied) wall piece or tower he has WALL_COVER.
 // "Right behind" means within the footprint grown by COVER_PAD, with the line from the shooter
 // passing through the footprint before it reaches him. Combat calls this in every ranged hit roll and
-// in the hit chance label. A man on a wall top has WALL_MEN.cover from any side. No allocation.
+// in the hit chance label. Men on the wall walk stand above this cover. No allocation.
 
-import { WALL_MEN } from '../../data/armies';
 import { FIELDWORKS } from '../../data/fieldworks';
 import { allied } from '../cities/sides';
 import { onWall } from '../combat/wallMen';
@@ -104,6 +103,8 @@ function piecesOf(world: World): readonly Building[] {
  * into misses by a field defense or wall he stands in or behind. 0 when in the open.
  */
 export function coverAt(world: World, soldier: Soldier, fromX: number, fromZ: number): number {
+  const sq = world.squadOfSoldier(soldier.id);
+  if (sq !== undefined && onWall(sq)) return 0;
   const px = soldier.pos.x;
   const pz = soldier.pos.z;
   let best = 0;
@@ -119,11 +120,7 @@ export function coverAt(world: World, soldier: Soldier, fromX: number, fromZ: nu
     if (cover <= best) continue;
     if (shieldedBy(f.x, f.z, f.w * 0.5, f.d * 0.5, f.rot, px, pz, fromX, fromZ, bandHalfDepth(nav, f))) best = cover;
   }
-  if (best >= WALL_COVER) return best;
-  const sq = world.squadOfSoldier(soldier.id);
-  if (sq === undefined) return best;
-  // A man on a wall top stands behind its crenellations (combat/wallMen.ts, play-test round 3).
-  if (onWall(sq)) return Math.max(best, WALL_MEN.cover);
+  if (best >= WALL_COVER || sq === undefined) return best;
   const pieces = piecesOf(world);
   for (let i = 0; i < pieces.length; i++) {
     const b = pieces[i]!;

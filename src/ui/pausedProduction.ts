@@ -2,12 +2,14 @@ import { getWonder } from '../data/wonders';
 import { buildCost, freeSlotCount } from '../input/placement';
 import { farmSiteAt } from '../sim/cities';
 import { squareManaged } from '../sim/cities/placement';
+import { tierCost } from '../sim/cities/urban';
 import { squareSite, type SquareSite } from '../sim/cities/squareBuild';
 import { planFortify } from '../sim/forts';
 import { applyGovernor } from '../sim/economy/governorShares';
 import { exchangeLots } from '../sim/economy/market';
 import { missing, pay } from '../sim/economy/players';
 import { applyProduction, isProductionOrder, type ProductionQueues } from '../sim/economy/production';
+import { improveProblem } from '../sim/economy/urban';
 import type { Building, City, Command } from '../sim/types';
 import type { World } from '../sim/World';
 
@@ -29,6 +31,7 @@ function copyQueues(world: World, player: number): ProductionQueues {
   });
   return {
     buildings,
+    dispatches: new Map(),
     getBuilding: id => byId.get(id) ?? world.getBuilding(id),
     player: id => id === player ? balance : world.player(id),
   };
@@ -99,6 +102,14 @@ export class PausedProduction {
         applyGovernor(this.draft().player(this.player), c);
       } else if (c.kind === 'marketTrade') {
         exchangeLots(this.draft().player(this.player), c.resource, c.sell, c.lots);
+      } else if (c.kind === 'improveDistrict' && !c.sich && !c.charter) {
+        const b = this.queues.getBuilding(c.building);
+        if (!b || improveProblem(this.world, this.player, b)) continue;
+        const cost = tierCost(b);
+        if (missing(this.queues.player(this.player), cost)) continue;
+        const draft = this.draft();
+        pay(draft.player(this.player), cost);
+        draft.getBuilding(c.building)!.floorProgress = 0;
       } else if (c.kind === 'fortify') {
         const plan = planFortify(this.world, c.city, c.layout);
         if (!plan || this.pendingFort(c.city) || missing(this.queues.player(this.player), plan.cost)) continue;

@@ -101,7 +101,7 @@ export function makeSave(src: SaveSource, name: string, now: Date = new Date()):
     version: SAVE_VERSION,
     name: cleanSaveName(name) || AUTOSAVE_NAME,
     savedAt: now.toISOString(),
-    options: clonePlain(src.options),
+    options: { ...clonePlain(src.options), openingWealth: src.options.openingWealth ?? 0 },
     tick: world.tick,
     log,
     summary: saveSummary(world, place, src.humanPlayer),
@@ -166,7 +166,12 @@ export async function writeSave(save: SaveGame, autosave = false): Promise<SaveS
 
 /** The save in slot `id`, or null when there is none. */
 export async function readSave(id: string): Promise<SaveGame | null> {
-  return (await saveStore()).get(id);
+  const save = await (await saveStore()).get(id);
+  // Old command logs may spend the original 100 wealth before the first market sale.
+  if (save?.options && save.options.openingWealth === undefined) {
+    return { ...save, options: { ...save.options, openingWealth: 100 } };
+  }
+  return save;
 }
 
 /** Delete a save. */

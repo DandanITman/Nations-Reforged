@@ -17,6 +17,7 @@ import { NATIONS } from '../data/nations';
 import { RESOURCE_NAMES } from '../data/resources';
 import { formsTestudo } from '../data/rome';
 import { anyEnemyTrapSeen, canDisarm } from '../input/armyTargets';
+import { isCivil } from '../input/civilQueries';
 import { shownStance, stanceForClick, toggleAttackArea, toggleAttackMove } from '../input/combatOrders';
 import type { Selection } from '../input/Selection';
 import { ARMY_ORDER_KEYS, ORDER_KEY_CODES, SQUAD_BUTTON_KEYS } from '../input/commandKeys';
@@ -402,12 +403,12 @@ export class SelectionPanel {
       const sq = world.getSquad(id);
       if (sq) squads.push(sq);
     }
-    // Own squads first, military before civil, then by type so alike squads sit together, then by id so the
-    // order stays stable.
+    // Own squads first, troops then support then civilians, then by type and id.
     squads.sort(
       (a, b) =>
         Number(a.owner !== humanPlayer) - Number(b.owner !== humanPlayer) ||
-        Number(a.type.role !== 'military' && a.type.role !== 'supply') - Number(b.type.role !== 'military' && b.type.role !== 'supply') ||
+        Number(isCivil(a)) - Number(isCivil(b)) ||
+        Number(a.type.role !== 'military') - Number(b.type.role !== 'military') ||
         (a.type.id < b.type.id ? -1 : a.type.id > b.type.id ? 1 : 0) ||
         a.id - b.id,
     );
@@ -533,7 +534,7 @@ export class SelectionPanel {
     bind(this.digButton, military, SQUAD_BUTTON_KEYS.digIn, () => this.pressDigIn());
     bind(this.autoScoutButton, scouts, SQUAD_BUTTON_KEYS.autoScout, () => this.pressAutoScout());
     bind(this.disarmButton, disarmers, SQUAD_BUTTON_KEYS.disarm, () => this.pressDisarm());
-    const retreaters = this.own.some((sq) => sq.type.role === 'military' || sq.type.role === 'supply');
+    const retreaters = this.own.some(joinsArmies);
     bind(this.retreatButton, retreaters, SQUAD_BUTTON_KEYS.retreat, () => this.pressRetreat());
     const inArmy = this.inArmy();
     bind(this.addButton, inArmy, SQUAD_BUTTON_KEYS.addToArmy, () => this.pressAdd());
@@ -835,7 +836,7 @@ ${reason}` : '');
     const type = sq.type;
     const color = playerColor(world.players, sq.owner);
     const enemy = sq.owner !== humanPlayer;
-    const civil = type.role !== 'military' && type.role !== 'supply';
+    const civil = isCivil(sq);
     let cls = 'rw-tile';
     if (enemy) cls += ' rw-enemy';
     if (type.unique) cls += ' rw-unique';

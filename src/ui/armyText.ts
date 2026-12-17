@@ -8,7 +8,7 @@ import { armiesOf, armyOrderProblem, hasGeneral, sendAllProblem } from '../input
 import { cityKnown, makeOrder, TARGET_MODE, type TargetMode } from '../input/armyTargets';
 import { leadsArmies } from '../data/units';
 import { supportsSite } from '../data/militarySites';
-import { canRetreat, conquerPlanText } from '../sim/armies';
+import { canRetreat, conquerPlanText, joinsArmies } from '../sim/armies';
 import { defendNote } from '../sim/armies/orders/defend';
 import { hostile } from '../sim/cities';
 import { campOf } from '../sim/camps';
@@ -214,7 +214,7 @@ export function retreatReason(world: World, player: number, squads: readonly Squ
   let can = false;
   for (const sq of squads) {
     if (sq.owner !== player || sq.destroyed || sq.garrison >= 0) continue;
-    if (sq.type.role !== 'military' && sq.type.role !== 'supply') continue;
+    if (!joinsArmies(sq)) continue;
     any = true;
     if (canRetreat(sq)) can = true;
   }
@@ -231,7 +231,7 @@ export function armyCandidates(world: World, selected: Iterable<number>, player:
   const out: number[] = [];
   for (const id of selected) {
     const sq = world.getSquad(id);
-    if (!sq || sq.owner !== player || (sq.type.role !== 'military' && sq.type.role !== 'supply' && sq.type.role !== 'priest') || sq.destroyed || sq.garrison >= 0) continue;
+    if (!sq || sq.owner !== player || !joinsArmies(sq) || sq.destroyed || sq.garrison >= 0) continue;
     out.push(sq.id);
   }
   return out.sort((a, b) => a - b);
@@ -240,8 +240,10 @@ export function armyCandidates(world: World, selected: Iterable<number>, player:
 /** Why Make Army is greyed ('' when it can be pressed). */
 export function makeArmyReason(world: World, selected: Iterable<number>, player: number): string {
   const ids = armyCandidates(world, selected, player);
-  // Priests go with an army; they do not make one on their own.
-  if (!ids.some((id) => world.getSquad(id)?.type.role === 'military')) return 'Select military squads first';
+  if (ids.length === 0) return 'Select military squads first';
+  if (!ids.some((id) => world.getSquad(id)?.type.role === 'military')) {
+    return 'Include troops to form an army, or right-click an existing army to join it.';
+  }
   // Moving every squad of one army into a new one only renames it.
   const a = selectedArmy(world, ids, player);
   if (a && a.squads.every((id) => ids.includes(id))) return 'They are an army already';

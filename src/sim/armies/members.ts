@@ -87,11 +87,11 @@ export function soldiersOf(world: World, army: Army): number {
  * Put a squad into an army (it leaves any other army first). Its soldiers count toward the start
  * strength of the current order, so the AI General's fall-back check weighs losses against the army it now is.
  */
-export function joinArmy(world: World, army: Army, sq: Squad): void {
+export function joinArmy(world: World, army: Army, sq: Squad, forming = false): void {
   if (sq.army === army.id && army.squads.includes(sq.id)) return;
   if (sq.army >= 0) leaveArmy(world, sq);
-  // A late battery must catch up without pulling the assault's centre home.
-  if (army.order.kind !== 'none' && (world.players[army.owner]?.isHuman || sq.gun !== null)) {
+  // Only later additions need to catch up. Keep them out of the formation's centre until they arrive.
+  if (!forming && (army.order.kind === 'none' || world.players[army.owner]?.isHuman || sq.gun !== null)) {
     brainOf(armiesOf(world), army.id, THINK_TICKS).joining.add(sq.id);
   }
   army.squads.push(sq.id);

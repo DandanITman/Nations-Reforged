@@ -58,6 +58,15 @@ export function fieldRows(nation: NationId): [number, number, number][] {
   return out;
 }
 
+/** Furrows under the growing grain, with a notch around the shed. */
+export function grainFurrows(m: Mesher, nation: NationId): void {
+  for (const [z, x0, x1] of fieldRows(nation)) {
+    const y = PAD_Y + 0.095;
+    m.set(COMMON.soilDark).quad([x0, PAD_Y + 0.01, z - 0.37], [x1, PAD_Y + 0.01, z - 0.37], [x1, y, z], [x0, y, z], [0, 1, 0]);
+    m.set(COMMON.soilLight).quad([x0, y, z], [x1, y, z], [x1, PAD_Y + 0.01, z + 0.37], [x0, PAD_Y + 0.01, z + 0.37], [0, 1, 0]);
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Farm.
 // ---------------------------------------------------------------------------------------------
@@ -85,14 +94,7 @@ export function farm(m: Mesher, s: Style, w: number, d: number): void {
       m.set(tone(COMMON.water, i % 3 === 0 ? 0.73 : 1.44)).quad(
         [x - len, y, z], [x - 0.22, y, z + 0.085], [x + len, y, z + 0.041], [x + 0.21, y, z - 0.075], [0, 1, 0]);
     }
-  } else {
-    // Furrows under the crop rows.
-    for (const [z, x0, x1] of fieldRows(s.nation)) {
-      const y = PAD_Y + 0.095;
-      m.set(COMMON.soilDark).quad([x0, PAD_Y + 0.01, z - 0.37], [x1, PAD_Y + 0.01, z - 0.37], [x1, y, z], [x0, y, z], [0, 1, 0]);
-      m.set(COMMON.soilLight).quad([x0, y, z], [x1, y, z], [x1, PAD_Y + 0.01, z + 0.37], [x0, PAD_Y + 0.01, z + 0.37], [0, 1, 0]);
-    }
-  }
+  } else grainFurrows(m, s.nation);
   if (s.nation === 'egypt') {
     // Irrigation canal along the right edge, with a lifting device by era.
     m.set(COMMON.soilLight).box(FARM_CANAL_X - 0.2, PAD_Y - 0.1, -hd + 0.1, FARM_CANAL_X + 0.15, PAD_Y + 0.25, hd - 0.1);
