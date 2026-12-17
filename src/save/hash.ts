@@ -7,6 +7,7 @@ import { RESOURCES } from '../data/resources';
 import { towerSuppression } from '../sim/combat/siegeCover';
 import { peekShooter } from '../sim/combat/siegeState';
 import { peekCityHeal } from '../sim/economy/state';
+import { peekTrees } from '../sim/economy/trees';
 import type { World } from '../sim/World';
 
 export interface WorldHash {
@@ -67,6 +68,7 @@ function hashSquads(world: World): string {
     f.num(sq.id);
     f.num(sq.owner);
     f.str(sq.type.id);
+    if (sq.levyPop !== undefined) { f.str('levy'); f.num(sq.levyPop); }
     f.num(sq.anchor.x);
     f.num(sq.anchor.z);
     f.num(sq.facing);
@@ -168,6 +170,32 @@ function hashBuildings(world: World): string {
       f.num(b.floor ?? 0);
       f.num(b.floorProgress ?? -1);
     }
+    if (b.project) {
+      f.str('project');
+      f.str(b.project.id);
+      f.num(b.project.progress);
+      f.num(b.project.time);
+    }
+    if (b.practice || b.reserve !== undefined) {
+      f.str('practice');
+      f.str(b.practice ?? '');
+      f.num(b.practiceUntil ?? -1);
+      f.num(b.reserve ?? 0);
+    }
+    if (b.gardenSections !== undefined) {
+      f.str('garden');
+      f.num(b.gardenSections);
+    }
+    if (b.plantReadyAt !== undefined) {
+      f.str('plant');
+      f.num(b.plantReadyAt);
+    }
+    if (b.council) {
+      f.str('council');
+      f.num(b.council.due ?? -1);
+      f.num(b.council.wardens.length);
+      for (const id of b.council.wardens) f.num(id);
+    }
     f.num(b.integrity);
     f.num(b.workers.length);
     f.num(b.queue.length);
@@ -196,6 +224,7 @@ function hashResources(world: World): string {
     f.num(ps.citiesFounded);
     for (const g of TRADE_GOODS) f.num(ps.market[g]);
     f.bool(ps.defeated);
+    if (ps.levyUsed) f.str('levyUsed');
   }
   return f.hex();
 }
@@ -218,6 +247,28 @@ function hashWorld(world: World): string {
     f.num(c.level);
     f.num(c.capture);
     f.bool(c.ruined);
+  }
+  // Generated woods come from the seed. A planted grove also depends on
+  // the player's target and which cells were clear when the order ran.
+  const trees = peekTrees(world);
+  if (trees?.plantedFrom !== undefined) {
+    f.str('plantings');
+    f.num(trees.plantedFrom);
+    f.num(trees.n);
+    for (let i = trees.plantedFrom; i < trees.n; i++) {
+      const t = world.map.trees[i];
+      f.num(t.planter ?? -1);
+      f.num(t.x);
+      f.num(t.z);
+      f.num(t.kind);
+      f.num(t.rot);
+      f.num(t.scale);
+      f.num(trees.stage[i]);
+      f.num(trees.wood[i]);
+      f.num(trees.at[i]);
+      f.num(trees.due[i]);
+      f.num(trees.cycle[i]);
+    }
   }
   const out = world.outcome;
   f.num(out === null ? -1 : out.winner);

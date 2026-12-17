@@ -18,6 +18,7 @@
 import { angleDiff, smoothstep, turnToward, wrapAngle, type Vec2 } from '../../core/math';
 import { MELEE, RANGED } from '../../data/weapons';
 import { chargeBoost } from '../abilities/hooks';
+import { isManual } from '../armies/manual';
 import { CREEP_SPEED, SWARM_MEN } from '../combat/constants';
 import { placeOf, standOff } from '../combat/spots';
 import { caught, combatStateOf, isBracing, isDown, squadCombatOf, type CombatState, type SquadCombat } from '../combat/state';
@@ -30,7 +31,7 @@ import { isHeavy } from '../nav/heavy';
 import type { NavGrid } from '../nav/NavGrid';
 import type { Soldier, Squad } from '../types';
 import type { World } from '../World';
-import { rankCount, SPACING } from './formation';
+import { foldSlot, rankCount, SPACING } from './formation';
 import { followGroup, resetGroupBudget, SPRINT, stepGroup } from './group';
 import { motionOf, syncLayout, type SquadMotion } from './motion';
 import { assignSlots } from './slots';
@@ -92,7 +93,7 @@ const SETTLE_HARD_TIMEOUT = 20;
 /** Search radius when a slot lands on a blocked cell. */
 const SNAP_RADIUS = 6;
 const HASH_CELL = 1.5;
-/** Within this distance of the slot a soldier walks straight without a line test. */
+/** Short moves can go straight unless they have to clear a cell corner. */
 const DIRECT_DIST = 0.75;
 /** A* nodes detour searches may expand per tick across the whole world (about 2 ms worst case). */
 const DETOUR_BUDGET = 8000;
@@ -178,6 +179,7 @@ export function stepMovement(world: World, dt: number): void {
       // A footprint blocked or freed cells: detours planned against the old grid are stale.
       m.navVersion = nav.version;
       m.detour.fill(null);
+      m.groupPath = null;
     }
     fights[q] = squadCombatOf(sq);
     if (sq.garrison >= 0 || offGround(sq)) continue;
@@ -451,7 +453,7 @@ function boxOpen(nav: NavGrid, x0: number, z0: number, x1: number, z1: number): 
  * Fold the slot toward the anchor at the first terrain barrier. Sample only obstructed
  * slots, in half-cell steps. Leave gates, walls and siege positioning to their own rules.
  */
-function foldSlot(nav: NavGrid, ax: number, az: number, tx: number, tz: number, out: Vec2): boolean {
+function foldTerrain(nav: NavGrid, ax: number, az: number, tx: number, tz: number, out: Vec2): boolean {
   const dx = tx - ax;
   const dz = tz - az;
   const steps = Math.ceil(Math.hypot(dx, dz) * 2 / nav.cell);
@@ -531,6 +533,13 @@ function stepSoldiers(
   const aimX = cs.aimX;
   const aimZ = cs.aimZ;
   const square = m.layoutSquare;
+  // Keep a direct formation on the leader's side of a wall, including while
+  // settling after the move. Leave assault and garrison positions to the army.
+  const directMarch =
+    sq.type.role === 'military' &&
+    (sq.order.kind === 'move' || sq.order.kind === 'hold') &&
+    (m.group !== null || (sq.army < 0 ? sq.manualAt >= 0 : isManual(world, sq)));
+  const fold = directMarch ? foldSlot : foldTerrain;
 
   let idx = idx0;
   let errSum = 0;
@@ -661,9 +670,11 @@ function stepSoldiers(
       // Is the straight line to the slot blocked? A short line whose cell box is all open is clear
       // (every cell it touches lies in the box); only longer or obstructed lines need the ray test.
       let blocked = false;
-      if (d > DIRECT_DIST) {
-        const tcx = Math.floor(tx * navInv);
-        const tcz = Math.floor(tz * navInv);
+      const tcx = Math.floor(tx * navInv);
+      const tcz = Math.floor(tz * navInv);
+      // Even a sub-step gap can span a sealed diagonal between two blocked cells.
+      const diagonal = pcx !== tcx && pcz !== tcz;
+      if (d > DIRECT_DIST || (diagonal && (directMarch || (cellSpeed(nav, pcx, tcz) === 0 && cellSpeed(nav, tcx, pcz) === 0)))) {
         const x0 = pcx < tcx ? pcx : tcx;
         const x1 = pcx < tcx ? tcx : pcx;
         const z0 = pcz < tcz ? pcz : tcz;
@@ -671,13 +682,13 @@ function stepSoldiers(
         const short = x1 - x0 <= 2 && z1 - z0 <= 2;
         blocked = !(short && boxOpen(nav, x0, z0, x1, z1)) && !nav.lineWalkableXZ(px, pz, tx, tz);
       }
-      if (blocked && !ringed && !sq.engaged && foldSlot(nav, ax, az, tx, tz, tmp)) {
+      if (blocked && !ringed && !sq.engaged && fold(nav, ax, az, tx, tz, tmp)) {
         tx = tmp.x;
         tz = tmp.z;
         dx = tx - px;
         dz = tz - pz;
         d = Math.sqrt(dx * dx + dz * dz);
-        blocked = d > DIRECT_DIST && !nav.lineWalkableXZ(px, pz, tx, tz);
+        blocked = (directMarch || d > DIRECT_DIST) && !nav.lineWalkableXZ(px, pz, tx, tz);
       }
       // Blocked: follow (or plan) a local detour to the slot. An empty detour marks a plan that
       // gave nothing to follow; it waits DETOUR_RETRY before searching again.
@@ -706,6 +717,8 @@ function stepSoldiers(
             const wx = det[0]!.x - px;
             const wz = det[0]!.z - pz;
             if (wx * wx + wz * wz > WAYPOINT_R * WAYPOINT_R) break;
+            // Round the corner before skipping the waypoint that clears it.
+            if ((directMarch || d <= DIRECT_DIST) && det[1] && !nav.lineWalkable(so.pos, det[1])) break;
             det.shift();
           }
           // A finished detour may replan at once; a fresh one that was already done waits.

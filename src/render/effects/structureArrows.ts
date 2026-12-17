@@ -27,7 +27,7 @@ export function updateStructureArrows(world: World): void {
     const p = f.proj;
     if (p.kind !== 'arrow' || p.building < 0 || releases.has(p)) continue;
     const b = world.getBuilding(p.building);
-    if (!b || (b.type !== 'tower' && !b.type.endsWith('_fort') && b.type !== 'royal_keep')) continue;
+    if (!b || (b.type !== 'tower' && !b.type.endsWith('_fort') && b.type !== 'royal_keep' && b.type !== 'castra')) continue;
     const shown = shownBuilding(world, b.id);
     if (!shown?.model) continue;
     const ports = shown.model.arrowPorts;

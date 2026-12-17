@@ -271,6 +271,12 @@ export class RTSCamera {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Edge panning and camera easing continue after the last input event. */
+  get moving(): boolean {
+    return this.focusActive || this.rotating || this.panVx !== 0 || this.panVz !== 0 ||
+      this.yawRate !== 0 || Math.abs(this.distGoal - this.dist) > .01;
+  }
+
   update(dt: number): void {
     // Rotation: keys (smoothed) plus middle drag (direct). Raising yaw turns the view to the left.
     let yawIn = 0;

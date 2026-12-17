@@ -6,6 +6,8 @@ import { applyReplica, createReplica, replicaAlpha } from '../src/multiplayer/re
 import { worldHash } from '../src/save/hash';
 import { setMantlets, hasMantlets, dropMantlets } from '../src/sim/combat/siegeCover';
 import { siegeOf, siegeStateOf } from '../src/sim/combat/siegeState';
+import { civOf, econOf } from '../src/sim/economy/state';
+import { fellTree, plantTrees, TREE_SAPLING, TREE_STANDING, TREE_STUMP, treesOf } from '../src/sim/economy/trees';
 import { addSmoke, smokeClouds } from '../src/sim/nations/smoke';
 import { CURRENT_MAP_GENERATION } from '../src/sim/map/types';
 import { World } from '../src/sim/World';
@@ -22,6 +24,75 @@ function advance(world: World, n: number): void {
 }
 
 describe('multiplayer host snapshots', () => {
+  it('can join a host that loaded the game before forest planting was released', () => {
+    const host = small(), guest = small();
+    const encoder = createReplica(host, 1);
+    for (const full of [true, false]) {
+      advance(host, 4);
+      const frame = JSON.parse(encoder.capture(full));
+      delete frame.rows.plantings;
+      applyReplica(guest, JSON.stringify(frame), 1);
+      expect(guest.tick).toBe(host.tick);
+      expect(guest.map.trees.length).toBe(host.map.trees.length);
+    }
+  });
+
+  it('appends groves in discovery order and keeps tree jobs, stages and nav cells in sync', () => {
+    const host = small(), guest = small();
+    const encoder = createReplica(host, 1);
+    advance(host, 4);
+    applyReplica(guest, encoder.capture(true), 1);
+    const first = host.map.trees.length;
+    const hidden = { x: 51, z: 59, scale: 1.23456789, rot: 0, kind: 1, planter: 0 } as const;
+    const own = { ...hidden, x: 343, z: 347, scale: 1, planter: 1 };
+    expect(host.vision.visible(1, hidden.x, hidden.z)).toBe(false);
+    expect(host.vision.visible(1, own.x, own.z)).toBe(false);
+    plantTrees(host, [hidden], 35);
+    plantTrees(host, [own], 1);
+    advance(host, 1);
+    encoder.capture(false); // Lost update.
+    advance(host, 1);
+    const worker = host.squads.find(s => s.owner === 1 && s.type.role === 'citizen')!;
+    worker.job = { kind: 'gather', building: host.buildings.find(b => b.owner === 1)!.id };
+    civOf(econOf(host), worker).tree = first + 1;
+    const update = encoder.capture(false);
+    expect(update).not.toContain('1.23456789');
+    applyReplica(guest, update, 1);
+    const ts = treesOf(guest);
+    expect(guest.map.trees.slice(first)).toEqual([own]);
+    expect(civOf(econOf(guest), guest.getSquad(worker.id)!).tree).toBe(first);
+    expect(ts.stage[first]).toBe(TREE_SAPLING);
+    expect(ts.due[first]).toBe(treesOf(host).due[first + 1]);
+    expect(guest.map.nav.isWalkable(own.x, own.z)).toBe(false);
+    expect(guest.map.nav.isWalkable(hidden.x, hidden.z)).toBe(true);
+
+    advance(host, 40);
+    host.vision.reveal(1, hidden.x, hidden.z, 25, 1);
+    advance(host, 6);
+    applyReplica(guest, encoder.capture(false), 1);
+    expect(guest.map.trees.slice(first)).toEqual([own, hidden]);
+    expect(ts.stage[first]).toBe(TREE_STANDING);
+    expect(ts.stage[first + 1]).toBe(TREE_SAPLING);
+    expect(guest.map.nav.isWalkable(hidden.x, hidden.z)).toBe(false);
+    fellTree(host, treesOf(host), first + 1);
+    advance(host, 1);
+    applyReplica(guest, encoder.capture(false), 1);
+    expect(ts.stage[first]).toBe(TREE_STUMP);
+    expect(guest.map.nav.isWalkable(own.x, own.z)).toBe(true);
+
+    advance(host, 30);
+    expect(host.vision.visible(1, hidden.x, hidden.z)).toBe(false);
+    const reconnect = createReplica(host, 1).capture(true);
+    applyReplica(guest, reconnect, 1);
+    expect(guest.map.trees.slice(first)).toEqual([own, hidden]);
+    const fresh = small();
+    applyReplica(fresh, reconnect, 1);
+    expect(fresh.map.trees.slice(first)).toEqual([own, hidden]);
+    expect(treesOf(fresh).stage.slice(first)).toEqual(ts.stage.slice(first));
+    expect(fresh.map.nav.isWalkable(own.x, own.z)).toBe(true);
+    expect(fresh.map.nav.isWalkable(hidden.x, hidden.z)).toBe(false);
+  });
+
   it('keeps siege animations on their host targets and clears them when the order ends', () => {
     const host = small(), guest = small();
     const encoder = createReplica(host, 1);
@@ -94,12 +165,18 @@ describe('multiplayer host snapshots', () => {
     advance(host, 8);
     hostScout.path.push({ x: 10.3216789, z: 10 });
     hall.research = { id: 'secret', progress: 0, time: 1, paid: {} };
+    hall.project = { id: 'sow', progress: 1, time: 30 };
+    hall.council = { wardens: [121], due: 75 };
+    hall.plantReadyAt = 21;
     const reveal = encoder.capture(false);
     expect(reveal).not.toContain('10.3216789');
     expect(reveal).not.toContain('secret');
     applyReplica(guest, reveal, 1);
     expect(guest.getSquad(hostScout.id)?.path).toEqual([]);
     expect(guest.getBuilding(hall.id)?.research).toBeNull();
+    expect(guest.getBuilding(hall.id)?.project).toBeUndefined();
+    expect(guest.getBuilding(hall.id)?.council).toBeUndefined();
+    expect(guest.getBuilding(hall.id)?.plantReadyAt).toBeUndefined();
     hall.research = null;
     advance(host, 40);
     hall.integrity -= 12;

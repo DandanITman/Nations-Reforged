@@ -15,6 +15,7 @@ import type { FortRenderer } from '../forts/FortRenderer';
 import { PAD_Y } from './kit/parts';
 import { inPaddy, PADDY_Y } from './kit/works';
 import { siteClip } from './placement';
+import { woodlandVariant } from './woodlandProjects';
 import { clampEra, hallVariant, hasDistrictModel, HALL_LEVELS, LANDMARK_AGES, NATION_IDS, ornateAge, wonderIndex, wonderOf, type BuildingModel } from './models';
 
 /** Neutral buildings take the flavour of a map site with a nation within this distance (m). */
@@ -171,6 +172,8 @@ export class BuildingLooks {
       const city = b.city >= 0 ? this.world.getCity(b.city) : undefined;
       out.variant = hallVariant(city?.level ?? 1, ornateAge(age));
       if (out.nation === 'byzantines' && b.palace) out.variant += 2 * HALL_LEVELS;
+    } else if (out.nation === 'haudenosaunee') {
+      out.variant = woodlandVariant(b);
     } else if (out.nation === 'byzantines' && b.floor) {
       out.variant = b.floor;
     } else if (out.nation === 'kievan_rus' && b.sich) {

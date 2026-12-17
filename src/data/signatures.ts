@@ -33,6 +33,9 @@ export interface SignatureDef {
   power: SignaturePowerDef;
 }
 
+/** Grand Council. Only the squads it calls for free count toward the guard limit. */
+export const COUNCIL = { interval: 90, limit: 2, trees: 4, fire: { shots: 4, period: 6 } } as const;
+
 // Expansion signatures reuse the four tested building and power mechanics.
 const horizonSignatures: Record<ExpansionId, [string, string]> = {
   inca: ['Highland Garrison', 'Mountain Levy'],
@@ -111,11 +114,13 @@ export const SIGNATURES: Record<NationId, SignatureDef> = fromKits<SignatureDef>
     swiftRelay: 'All armies march faster for 25 seconds without fatigue. Scouts reveal the area around each army.',
     nileInundation: 'Receive goods for each city level. All farms double their output for 60 seconds.',
   };
-  const passive = base.id === 'castra'
-    ? 'Foot soldiers train here 30% faster. Your infantry gain 0.03 melee skill and resist 5% of hits in your territory.'
-    : base.id === 'relay_station'
-      ? 'Soldiers move 10% faster on home soil and trade roads. Citizens and scouts get this bonus everywhere.'
-      : base.passive;
+  const passive = nation === 'haudenosaunee'
+    ? `Fires defensive arrows. With ${COUNCIL.trees} mature trees nearby, calls one free Forest Wardens squad every ${COUNCIL.interval} s, up to ${COUNCIL.limit}. Infantry train 30% faster here.`
+    : base.id === 'castra'
+      ? 'Foot soldiers train here 30% faster. Your infantry gain 0.03 melee skill and resist 5% of hits in your territory.'
+      : base.id === 'relay_station'
+        ? 'Soldiers move 10% faster on home soil and trade roads. Citizens and scouts get this bonus everywhere.'
+        : base.passive;
   return { ...base, nation, name, passive, power: { ...base.power, name: power, help: help[base.power.id] } };
 });
 

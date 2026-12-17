@@ -7,6 +7,8 @@ import { FALL, ForestView, LIE, SAPLING } from '../../src/render/world/forest';
 import { buildTrees } from '../../src/render/world/trees';
 import { chopTree, treesOf, TREE_SAPLING } from '../../src/sim/economy/trees';
 import { World } from '../../src/sim/World';
+import { TerrainView } from '../../src/render/TerrainView';
+import { plantTrees } from '../../src/sim/economy/trees';
 import { flatMap, PLAYERS } from '../sim/helpers';
 
 const mat = new THREE.Matrix4();
@@ -29,6 +31,31 @@ const stepTo = (world: World, seconds: number): void => {
 };
 
 describe('forest view', () => {
+  it('draws new saplings on a map without flooding, without rebuilding ground', () => {
+    const map = flatMap(200);
+    const w = new World(map, {players:PLAYERS, seed:3});
+    const terrain = new TerrainView(new THREE.Scene(), map, w);
+    const cam = new THREE.PerspectiveCamera(60, 1, 1, 500);
+    cam.position.set(60, 40, 100);
+    cam.lookAt(60, 5, 60);
+    cam.updateMatrixWorld();
+    plantTrees(w, [{ x: 61, z: 61, kind: 1, scale: 1, rot: 0 }], 35);
+    const height = () => {
+      terrain.update(w.time, .3);
+      terrain.view(cam);
+      const trunk = terrain.group.getObjectByName('tree-trunks') as THREE.InstancedMesh;
+      expect(trunk.count).toBe(1);
+      trunk.getMatrixAt(0, mat);
+      mat.decompose(pos, quat, scale);
+      return scale.y;
+    };
+    const small = height();
+    w.time = 17.5;
+    expect(height()).toBeGreaterThan(small * 2);
+    expect(terrain.groundRebuilds).toBe(0);
+    terrain.dispose();
+  });
+
   it('rewrites nothing while every tree stands', () => {
     const { world, view } = setup();
     treesOf(world);

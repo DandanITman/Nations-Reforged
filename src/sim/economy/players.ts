@@ -2,6 +2,7 @@
 // its houses, gather caps, territory radii) and research boosts applied to squads (docs/TECH.md section 22).
 
 import { POP_PER_CITY_LEVEL } from '../../data/buildings';
+import { EXTENSION_POP } from '../../data/districts';
 import type { PlayerInfo } from '../../data/players';
 import { CAP_BASE, CAP_PER_CITY_LEVEL, RESOURCE_NAMES, RESOURCES, START_RESOURCES, type Cost, type Resource } from '../../data/resources';
 import { ROSTER, unitForAge } from '../../data/roster';
@@ -161,7 +162,7 @@ export function refreshPlayer(world: World, player: number): boolean {
   }
   if (world.players[player]?.nation === 'haudenosaunee' || world.players[player]?.nation === 'persians') {
     for (const b of world.buildings) if (b.owner === player && b.state === 'done' && !world.getCity(b.city)?.ruined) {
-      if (b.practice === 'extension') cap += 6;
+      if (b.practice === 'extension') cap += EXTENSION_POP;
       if (b.practice === 'garden') cap += 8;
     }
   }

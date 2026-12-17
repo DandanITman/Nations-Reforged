@@ -91,7 +91,8 @@ const commands: Record<Command['kind'], Fields> = {
   exploreRuin: { ...squads, objective: id }, pickRelic: { ...squads, relic: id }, houseRelic: { ...squads, building: ref },
   hireMercenaries: { ...p, objective: id }, attackFieldwork: { ...squads, fieldwork: id },
   workRare: { ...unit, site: id }, setAutoScout: { ...squads, on: flag }, manWall: { ...squads, building: id },
-  districtProject: { ...building, project: name }, signaturePower: building,
+  districtProject: { ...building, project: name, target: optional(point) }, signaturePower: building,
+  mexicaLevy: { ...building, eligible: x => id(x) && Number(x) >= 2 },
   ability: { ...unit, ability: one(...ABILITIES.map(a => a.id)), mode: one('use','on','off','auto','manual') },
   deleteBuilding: building, deleteSquads: unit,
 };

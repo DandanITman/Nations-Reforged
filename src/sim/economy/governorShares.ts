@@ -14,7 +14,6 @@ export function gatherResource(b: Building): GatherResource | null {
   if (b.type === 'woodcutter') {
     if (b.practice === 'maple') return 'food';
     if (b.practice === 'basket') return 'wealth';
-    if (b.practice === 'regrow') return null;
   }
   return b.resource === 'knowledge' || b.resource === 'oil' ? null : b.resource;
 }

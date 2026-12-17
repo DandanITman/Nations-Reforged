@@ -93,6 +93,7 @@ const MENU_OWNERS: readonly string[] = [MENU_TOGGLES, 'defense', 'build', SEND_A
  * next (squads outside armies as an Attack Area group, the armies of the others with the army order).
  */
 export type Tool =
+  | { kind: 'plantForest'; building: number }
   | { kind: 'army'; army: number; order: ArmyOrderKind; push: boolean }
   | { kind: 'digIn' }
   | { kind: 'disarm' }
@@ -401,6 +402,7 @@ export class UiState {
 /** True when two tools do the same thing (an army order for the same army, kind and mode). */
 function sameTool(a: Tool, b: Tool): boolean {
   if (a.kind !== b.kind) return false;
+  if (a.kind === 'plantForest' && b.kind === 'plantForest') return a.building === b.building;
   if (a.kind !== 'army' || b.kind !== 'army') return true;
   return a.army === b.army && a.order === b.order && a.push === b.push;
 }

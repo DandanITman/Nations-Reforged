@@ -7,6 +7,7 @@
 // The parts live beside this file; this one runs the tick and exports the public API.
 
 import { stepMunicipal, stepTier, districtIncome, districtSpeed } from './urban';
+import { stepProject } from '../nations/projects';
 import { ageKey, borderKey } from '../cities/borders';
 import type { SimEvent, Squad } from '../types';
 import type { World } from '../World';
@@ -113,6 +114,7 @@ function stepBuildings(world: World, st: EconState, dt: number): void {
     if (b.queue.length > 0 || b.repeat !== null) stepTraining(world, st, b, dt * districtSpeed(world, b, 'training'));
     if (b.research !== null) stepResearch(world, st, b, dt * districtSpeed(world, b, 'research'));
     if (b.floorProgress !== undefined) stepTier(world, b, dt);
+    if (b.project) stepProject(world, b, dt);
   }
   for (let p = 0; p < players; p++) {
     const ps = world.playerStates[p];

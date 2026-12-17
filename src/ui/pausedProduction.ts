@@ -1,4 +1,8 @@
 import { getWonder } from '../data/wonders';
+import { PLANT_FOREST } from '../data/districts';
+import { projectProblem, projectsFor } from '../sim/nations/projects';
+import { FOREST_GROWTH } from '../sim/nations/woodland';
+import { levyPreview } from '../sim/nations/levy';
 import { buildCost, freeSlotCount } from '../input/placement';
 import { farmSiteAt } from '../sim/cities';
 import { squareManaged } from '../sim/cities/placement';
@@ -102,6 +106,23 @@ export class PausedProduction {
         applyGovernor(this.draft().player(this.player), c);
       } else if (c.kind === 'marketTrade') {
         exchangeLots(this.draft().player(this.player), c.resource, c.sell, c.lots);
+      } else if (c.kind === 'mexicaLevy') {
+        const hall = this.world.getBuilding(c.building);
+        if (!hall || hall.owner !== this.player || this.queues.player(this.player).levyUsed) continue;
+        const offer = levyPreview(this.world, hall);
+        if (offer.reason || c.eligible !== offer.eligible) continue;
+        this.draft().player(this.player).levyUsed = true;
+      } else if (c.kind === 'districtProject') {
+        const draft = this.draft();
+        const b = draft.getBuilding(c.building);
+        if (!b || b.owner !== this.player) continue;
+        const p = projectsFor(this.world, b).find(p => p.id === c.project);
+        if (!p || projectProblem(this.world, b, p, draft.player(this.player))) continue;
+        if (p.buildTime) b.project = { id: p.id, progress: 0, time: p.buildTime };
+        else if (p.id === PLANT_FOREST.id && c.target) b.plantReadyAt = this.world.time + FOREST_GROWTH;
+        else if (p.id === 'logging' || p.id === 'maple' || p.id === 'basket') b.practice = p.id === 'logging' ? undefined : p.id;
+        else continue;
+        pay(draft.player(this.player), p.cost);
       } else if (c.kind === 'improveDistrict' && !c.sich && !c.charter) {
         const b = this.queues.getBuilding(c.building);
         if (!b || improveProblem(this.world, this.player, b)) continue;

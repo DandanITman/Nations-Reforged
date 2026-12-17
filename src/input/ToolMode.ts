@@ -10,6 +10,8 @@
 // right click and Escape cancel.
 
 import type { Vec2 } from '../core/math';
+import { PLANT_FOREST } from '../data/districts';
+import { FOREST_GROWTH, FOREST_RADIUS, forestPlan } from '../sim/nations/woodland';
 import { ARMY, ARMY_ORDERS, type ArmyOrderKind } from '../data/armies';
 import type { RTSCamera } from '../render/camera/RTSCamera';
 import { addProblem, joinsArmies } from '../sim/armies';
@@ -91,6 +93,8 @@ export class ToolMode {
   /** What the hint was built for (what the cursor is over, and how many points are picked); NaN = rebuild. */
   private hintA = Number.NaN;
   private hintB = Number.NaN;
+  private planting: ReturnType<typeof forestPlan> = '';
+  private plantingTick = -1;
 
   constructor(deps: ToolDeps) {
     this.deps = deps;
@@ -137,6 +141,13 @@ export class ToolMode {
   sync(): void {
     const ui = this.deps.selection.ui;
     let t = ui.tool;
+    if (t?.kind === 'plantForest') {
+      const b = this.deps.world.getBuilding(t.building);
+      if (!b || b.state !== 'done' || b.owner !== this.deps.player || this.deps.selection.building !== t.building) {
+        ui.setTool(null);
+        t = null;
+      }
+    }
     if (t !== null && (t.kind === 'army' || t.kind === 'armyPick') && t.army >= 0) {
       const a = this.deps.world.getArmy(t.army);
       if (!a || a.owner !== this.deps.player) {
@@ -207,6 +218,7 @@ export class ToolMode {
       case 'point':
         if (!g) return;
         if (t.kind === 'attackMove') this.deps.attackMoveAt(px, py, g);
+        else if (t.kind === 'plantForest') this.pickForest(t.building, g.x, g.z);
         else if (t.kind === 'disarm') this.pickTrap(g.x, g.z);
         else this.completeArmy({ mode: 'point', ...xz(objectivePoint(world, g.x, g.z)) }, g);
         return;
@@ -311,6 +323,10 @@ export class ToolMode {
       }
       case 'point':
         if (t.kind === 'disarm') return false;
+        if (t.kind === 'plantForest') {
+          this.pickForest(t.building, x, z);
+          return true;
+        }
         if (t.kind === 'attackMove') {
           this.deps.attackMoveAt(Number.NaN, Number.NaN, { x, z });
           return true;
@@ -358,6 +374,15 @@ export class ToolMode {
   }
 
   // ---- Picks ----
+
+  private pickForest(building: number, x: number, z: number): void {
+    const { world, player, selection, issue } = this.deps;
+    const plan = forestPlan(world, player, { x, z });
+    if (typeof plan === 'string') return selection.ui.toast(plan);
+    issue({ kind: 'districtProject', player, building, project: PLANT_FOREST.id, target: { x, z } });
+    this.cancel();
+    selection.ui.toast(`Planting ordered · ${plan.length} trees · ${FOREST_GROWTH} s`, 'info');
+  }
 
   private pickRegion(x: number, z: number): void {
     const region = regionAt(this.deps.world.map, x, z);
@@ -539,6 +564,19 @@ export class ToolMode {
   private refreshHint(): void {
     const t = this.tool!;
     const { world } = this.deps;
+    if (t.kind === 'plantForest') {
+      if (!this.hasCursor) {
+        this.setHint(NaN, 0, 'Choose a clearing inside your borders. Right click cancels');
+        return;
+      }
+      const x = world.map.nav.cellX(this.cx), z = world.map.nav.cellZ(this.cz);
+      if (this.hintA === x && this.hintB === z && world.tick - this.plantingTick < 3) return;
+      this.plantingTick = world.tick;
+      this.planting = forestPlan(world, this.deps.player, { x: this.cx, z: this.cz });
+      this.setHint(x, z, typeof this.planting === 'string' ? this.planting :
+        `Plant ${this.planting.length} trees · ${FOREST_GROWTH} s · Right click cancels`);
+      return;
+    }
     if (t.kind === 'digIn') {
       if (this.hintA !== -2) this.setHint(-2, 0, 'Click to dig in facing away from the camera, or drag toward the enemy');
       return;
@@ -635,6 +673,12 @@ export class ToolMode {
       case 'point': {
         const t = this.tool;
         if (!live || !t) return;
+        if (t.kind === 'plantForest') {
+          const valid = typeof this.planting !== 'string';
+          o.circle(this.cx, this.cz, FOREST_RADIUS, valid ? '#7eea8a' : OVERLAY_BAD);
+          if (typeof this.planting !== 'string') for (const tree of this.planting) o.dot(tree.x, tree.z, '#a2fc98');
+          return;
+        }
         if (t.kind === 'disarm') {
           const trap = enemyTrapAt(this.deps.world, this.deps.player, this.cx, this.cz);
           if (trap) o.circle(trap.x, trap.z, 3, OVERLAY_BAD);

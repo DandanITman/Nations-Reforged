@@ -61,7 +61,10 @@ export function buildingRole(type: BuildingTypeId, nation: NationId): string {
   }
   if (type === 'farm' && help && (nation === 'haudenosaunee' || nation === 'inca')) return help;
   if (isExpansion(nation)) {
-    if (type === sig.id) return sig.passive + ' ' + sig.power.name + '. ' + sig.power.help + (help ? '\n' + help : '');
+    if (type === sig.id) {
+      const site = nation === 'haudenosaunee' ? `Build in a forest clearing with ${WOOD_TREES} mature trees within ${WOOD_RADIUS} m. ` : '';
+      return site + sig.passive + ' ' + sig.power.name + '. ' + sig.power.help + (help ? '\n' + help : '');
+    }
     if (type === 'town_hall') return BUILDING_ROLE[type] + '\n' + HORIZON[nation].perk + '. ' + HORIZON[nation].help + (help ? '\n' + help : '');
   }
   return BUILDING_ROLE[type] + (help ? '\n' + help : '');

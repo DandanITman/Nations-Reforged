@@ -36,6 +36,7 @@ export function packSquad(world: World, viewer: number, sq: Squad) {
   const econ = econOf(world);
   const civ = friendly && sq.job ? econ.civ.get(sq) : undefined;
   if (!friendly) {
+    delete data.levyPop;
     data.order = { kind: 'hold' };
     data.path = [];
     data.queue = [];

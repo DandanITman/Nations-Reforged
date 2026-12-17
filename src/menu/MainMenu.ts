@@ -60,7 +60,7 @@ export class MainMenu {
     const list = el('div', 'rw-menu-list');
     list.append(
       this.button('Skirmish', 'menu', 'skirmish', () => this.open('skirmish'), 'rw-menu-btn-primary'),
-      this.button('Multiplayer', 'hud', 'pop', () => this.openMultiplayer()),
+      this.multiplayerButton(),
       this.button('Tutorial', 'menu', 'tutorial', () => this.open('tutorial')),
       this.button('Load Game', 'menu', 'loadGame', () => this.open('load')),
       this.button('Settings', 'hud', 'settings', () => this.open('settings')),
@@ -207,6 +207,18 @@ export class MainMenu {
     img.draggable = false;
     logo.append(img);
     return logo;
+  }
+
+  /** An embedded build can send players to the origin trusted by the lobby. */
+  private multiplayerButton(): HTMLAnchorElement | HTMLButtonElement {
+    const page = import.meta.env.VITE_MULTIPLAYER_PAGE;
+    if (!page) return this.button('Multiplayer', 'hud', 'pop', () => this.openMultiplayer());
+    const link = withIcon(el('a', 'rw-menu-btn', 'Multiplayer'), 'hud', 'pop');
+    link.href = page;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.title = 'Open the multiplayer lobby in a new tab';
+    return link;
   }
 
   /** A menu button with its painted icon (`category/id`) beside the label. */

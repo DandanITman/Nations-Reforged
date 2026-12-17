@@ -64,6 +64,8 @@ export class SettingsScreen {
     const gfx = this.section(grid, 'Graphics');
     this.quality(gfx);
     gfx.append(el('div', 'rw-settings-note', 'Shadow detail, unit detail distance and screen sharpness.'));
+    this.frameLimit(gfx);
+    gfx.append(el('div', 'rw-settings-note', 'Lower FPS reduces GPU load. Match speed stays the same.'));
     this.toggle(gfx, 'Show FPS', () => settings.showFps, (on) => updateSettings({ showFps: on }));
 
     const bar = el('div', 'rw-menu-actions');
@@ -144,6 +146,23 @@ export class SettingsScreen {
     this.sync.push(() => {
       input.checked = get();
     });
+  }
+
+  private frameLimit(parent: HTMLElement): void {
+    const row = el('div', 'rw-settings-row');
+    const seg = el('div', 'rw-seg');
+    row.append(el('span', 'rw-settings-label', 'FPS limit'), seg);
+    for (const limit of [30, 60, 0] as const) {
+      const button = el('button', 'rw-seg-btn', limit ? String(limit) : 'Display');
+      button.type = 'button';
+      button.addEventListener('click', () => updateSettings({frameLimit: limit}));
+      seg.append(button);
+      this.sync.push(() => {
+        button.classList.toggle('on', settings.frameLimit === limit);
+        button.setAttribute('aria-pressed', String(settings.frameLimit === limit));
+      });
+    }
+    parent.append(row);
   }
 
   private quality(parent: HTMLElement): void {

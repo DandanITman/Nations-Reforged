@@ -373,7 +373,7 @@ export class EconView {
           this.merchantSquads.push(sq);
           break;
         case 'military':
-          this.militaryPop += sq.type.pop;
+          this.militaryPop += sq.levyPop ?? sq.type.pop;
           this.lineSquads[sq.type.line]++;
           break;
         default:

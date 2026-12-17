@@ -2,10 +2,11 @@
 // another delta. Losing or reordering an update cannot leave a unit or a queue out of date.
 import { allied } from '../sim/cities/sides';
 import { setFootprint } from '../sim/cities/footprint';
+import { peekTrees } from '../sim/economy/trees';
 import { setGate } from '../sim/structures';
 import type { Building, City, SimEvent } from '../sim/types';
 import type { World } from '../sim/World';
-import { detailRows, installDetails } from './replicaDetails';
+import { detailRows, installDetails, type DiscoveredTree } from './replicaDetails';
 import { installSiege, siegeRows } from './replicaSiege';
 import { applySquad, packMotion, packSquad } from './replicaUnits';
 
@@ -56,6 +57,7 @@ function visibleBuildings(world: World, viewer: number, seen: Map<number, Buildi
       seen.set(b.id, {
         ...b, workers: [], queue: [], repeat: null, rally: null, research: null, researchQueue: [],
         practice: undefined, practiceUntil: undefined, reserve: undefined, floorProgress: undefined,
+        council: undefined, project: undefined, plantReadyAt: undefined,
         drawbridge: b.drawbridge && { ...b.drawbridge }, fort: b.fort && { ...b.fort },
       });
     }
@@ -114,7 +116,11 @@ function visibleEvent(world: World, seat: number, e: SimEvent): boolean {
 }
 
 // The seat keeps its discoveries across transport reconnects. A new world starts fresh.
-interface Discoveries { buildings: Map<number, Building>; cities: Map<number, City> }
+interface Discoveries {
+  buildings: Map<number, Building>;
+  cities: Map<number, City>;
+  plantings: Map<number, DiscoveredTree>;
+}
 const discoveries = new WeakMap<World, Map<number, Discoveries>>();
 
 function view(world: World, viewer: number, seen: Discoveries, fog: number[]) {
@@ -123,10 +129,16 @@ function view(world: World, viewer: number, seen: Discoveries, fog: number[]) {
   const squads = world.squads.filter(sq => friendly(sq) || world.vision.squadVisible(viewer, sq));
   const buildings = visibleBuildings(world, viewer, seen.buildings);
   const cities = visibleCities(world, viewer, seen.cities);
+  const details = detailRows(world, viewer, cities, seen.plantings);
+  const firstPlanted = peekTrees(world)?.plantedFrom ?? Infinity;
   return {
     fog: [fog],
     players: world.playerStates.map(p => p.id === viewer || world.outcome ? p : { id: p.id, age: p.age, defeated: p.defeated }),
-    squads: squads.map(sq => packSquad(world, viewer, sq)),
+    squads: squads.map(sq => {
+      const row = packSquad(world, viewer, sq);
+      if (row.work && row.work.tree >= firstPlanted) row.work.tree = seen.plantings.get(row.work.tree)?.index ?? -1;
+      return row;
+    }),
     motion: squads.map(packMotion),
     buildings, cities,
     armies: world.armies.filter(friendly),
@@ -140,7 +152,7 @@ function view(world: World, viewer: number, seen: Discoveries, fog: number[]) {
     events: world.mapEvents.filter(e => e.target === viewer),
     countdowns: world.countdowns,
     history: world.outcome ? world.history : [],
-    ...detailRows(world, viewer, cities),
+    ...details,
     ...siegeRows(world, viewer, squads, buildings),
   };
 }
@@ -162,7 +174,7 @@ interface Frame {
 export function createReplica(world: World, viewer: number) {
   const baseline = new Map<Table, string[]>();
   const seats = discoveries.get(world) ?? new Map<number, Discoveries>();
-  const seen = seats.get(viewer) ?? { buildings: new Map(), cities: new Map() };
+  const seen = seats.get(viewer) ?? { buildings: new Map(), cities: new Map(), plantings: new Map() };
   seats.set(viewer, seen);
   discoveries.set(world, seats);
   let base = -1, fogVersion = -1, fog: number[] = [];
@@ -287,6 +299,8 @@ export function applyReplica(world: World, payload: string, viewer: number): voi
     if (decoded.includes(undefined)) throw new Error('Missing replica row');
     Object.assign(rows, { [k]: decoded });
   }
+  // Hosts still running the pre-planting build have no grove table.
+  rows.plantings ??= [];
   if (rows.players.length !== world.players.length || rows.squads.length !== rows.motion.length) throw new Error('Mismatched replica');
   // Network ids also index typed arrays and rendering pools. Reject non-game-sized ids before allocating.
   const checkId = (id: number): void => {

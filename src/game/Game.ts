@@ -42,6 +42,7 @@ import { PausedProduction } from '../ui/pausedProduction';
 import { Minimap } from '../ui/Minimap';
 import { ObjectiveHud } from '../ui/objectives/ObjectiveHud';
 import { MAX_FRAME_DT, SimClock } from './clock';
+import { FramePacing } from './framePacing';
 import { disposeScene } from './dispose';
 import { applyQuality } from './graphics';
 import { ListenerScope } from './listeners';
@@ -141,6 +142,7 @@ export class Game {
   private readonly settingsSubs: (() => void)[] = [];
 
   private last = 0;
+  private activeUntil = 0;
   private time = 0;
   private fps = 60;
   private simMs = 0;
@@ -261,8 +263,15 @@ export class Game {
       };
       // Last, so these see what the input controller's handlers did with a key.
       window.addEventListener('keydown', (e) => this.onKeyAfter(e));
+      const wake = (): void => {
+        if (this.clock.stopped) this.activeUntil = performance.now() + 750;
+      };
+      window.addEventListener('pointermove', wake, true);
+      window.addEventListener('wheel', wake, true);
+      window.addEventListener('keydown', wake, true);
       const buttons = (e: PointerEvent): void => {
         this.pointerButtons = e.buttons;
+        wake();
       };
       window.addEventListener('pointerdown', buttons, true);
       window.addEventListener('pointerup', buttons, true);
@@ -401,10 +410,22 @@ export class Game {
     if (this.running || this.disposed) return;
     this.running = true;
     this.last = performance.now();
+    let drawn = this.last;
+    const pacing = new FramePacing();
     const frame = (now: number): void => {
       if (!this.running) return;
-      this.frame(Math.min(MAX_FRAME_DT, Math.max(0, (now - this.last) / 1000)));
-      this.last = now;
+      // Only pace the view. Commands and the fixed simulation clock keep every
+      // callback, including in an online match behind the in-game menu.
+      if (!document.hidden) {
+        this.advanceSimulation(Math.min(MAX_FRAME_DT, Math.max(0, (now - this.last) / 1000)));
+        this.last = now;
+        const idle = this.clock.stopped && now > this.activeUntil && !this.pointerButtons && !this.camera.moving;
+        const limit = this.menu.isOpen || idle ? 10 : settings.frameLimit;
+        if (pacing.due(now, limit)) {
+          this.frame(Math.min(MAX_FRAME_DT, Math.max(0, (now - drawn) / 1000)));
+          drawn = now;
+        }
+      }
       if (this.running) this.raf = requestAnimationFrame(frame);
     };
     this.raf = requestAnimationFrame(frame);
@@ -631,8 +652,7 @@ export class Game {
 
   private frame(dt: number): void {
     this.time += dt;
-    if (dt > 0) this.fps += (1 / dt - this.fps) * 0.05;
-    this.advanceSimulation(dt);
+    if (dt > 0) this.fps = 1 / (.95 / this.fps + .05 * dt);
     const alpha = this.online && !this.online.host ? replicaAlpha(this.world) : this.clock.alpha;
 
     const block = Math.floor(this.world.tick / PRUNE_TICKS);

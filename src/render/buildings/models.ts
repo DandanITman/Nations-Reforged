@@ -19,6 +19,7 @@
 
 import { EXPANSION_IDS, nationKit } from '../../data/nations';
 import { nativeModel, hasNative } from './kit/nativeModels';
+import { woodlandVariants } from './woodlandProjects';
 import { arcades, hasUrban, imperialHall, imperialDistrict } from './kit/urban';
 import { hasRus, rus } from './kit/rus';
 import { steppe, hasSteppe } from './kit/steppe';
@@ -73,6 +74,7 @@ function variations(nation: NationId, type: BuildingTypeId): number {
   if (nation === 'byzantines' && type !== 'farm') return type === 'town_hall' ? HALL_LEVELS * 4 : 3;
   if (nation === 'kievan_rus' && type === 'stable') return 2;
   if (type === 'town_hall') return 2 * HALL_LEVELS;
+  if (nation === 'haudenosaunee') return woodlandVariants(type);
   return nation === 'mongols' && type === 'farm' ? 3 : 1;
 }
 const grassVariant = (v: number) => v >= 2 ? 2 : v >= 1 ? 1 : 0;
@@ -159,7 +161,7 @@ export function variantKey(type: BuildingTypeId, nation: NationId, era: number, 
   if (district !== undefined) {
     const count = variations(nation, type);
     const form = type === 'town_hall' ? (variant >= 0 && variant < count ? Math.floor(variant) : hallOf(variant)) :
-      Math.min(count - 1, grassVariant(variant));
+      Math.min(count - 1, Math.max(0, Math.floor(variant)));
     return district + (clampEra(era) - 1) * count + form;
   }
   if (type === 'wonder') return WONDER_BASE + wonderIndex(wonderOf(nation, era, variant).id);
@@ -352,6 +354,7 @@ function generate(type: BuildingTypeId, nation: NationId, era: number, variant: 
 
 /** The (nation, era) a model's materials come from: a wonder's own, else the asked ones. */
 function lookNation(type: BuildingTypeId, nation: NationId, era: number, variant: number): [NationId, number, number] {
+  if (nation === 'haudenosaunee' && woodlandVariants(type) > 1) return [nation, clampEra(era), Math.max(0, variant)];
   if ((hasUrban(nation, type) || (nation === 'kievan_rus' && type === 'stable')) && variant >= 0) return [nation, clampEra(era), variant];
   if (type === 'wonder') {
     const def = wonderOf(nation, era, variant);

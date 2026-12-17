@@ -58,6 +58,7 @@ import { DitchView } from '../forts/ditches';
 import { FortRenderer, isPieceType } from '../forts/FortRenderer';
 import { FootprintOutline } from './Outline';
 import { fieldTilt, siteClip, standLevel, type Tilt } from './placement';
+import { woodlandVariant, woodlandVariants } from './woodlandProjects';
 
 /** Pop when a building finishes or changes era (s) and how much it swells. */
 const POP_TIME = 0.5;
@@ -676,7 +677,11 @@ export class BuildingRenderer {
       const target = this.targetEra(b);
       // A Town Hall also follows its city's level and the owner's age within the era (its variant).
       let variant = s.variant;
-      if (s.type === 'town_hall' || (s.type === 'farm' && s.nation === 'mongols') || b.floor || b.sich) {
+      if (s.nation === 'haudenosaunee' && woodlandVariants(s.type) > 1) {
+        // Planting and lodge work advance in place even during the age wave.
+        variant = woodlandVariant(b);
+        if (variant !== s.variant) this.setLook(s, s.nation, s.era, variant);
+      } else if (s.type === 'town_hall' || (s.type === 'farm' && s.nation === 'mongols') || b.floor || b.sich) {
         this.lookOf(b, s.flavour, look);
         variant = look.variant;
       }

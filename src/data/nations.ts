@@ -25,7 +25,7 @@ export const HORIZON = {
       "Cuauhnahuac", "Tepetlaoztoc", "Tula", "Tetzcotzinco", "Tlaltizapan",
     ],
     hero: "Itzcoatl", elite: "Jaguar Warriors", cry: "Eagle Standard",
-    perk: "Warrior societies", help: "Promotions earn prestige and 10 wealth. Spend prestige on festivals or Jaguar Warriors. Shock troops train 15% faster.", focus: 'shock',
+    perk: "Warrior societies", help: "Promotions earn prestige and 10 wealth. Spend prestige on festivals or Jaguar Warriors. Shock troops train 15% faster. From the Gunpowder Age, use Final Levy once at a Town Hall to turn pairs of farmers into Eagle Warrior squads.", focus: 'shock',
     wonders: ["Floating Gardens","House of Eagles","Sacred Precinct","Templo Mayor"], troops: ["Eagle Hunters","Eagle Warriors","Calpulli Guard"],
   },
   mongols: {
@@ -49,7 +49,7 @@ export const HORIZON = {
       "Gandaouage", "Kendaia", "Cayuga", "Canandaigua", "Kanadario",
     ],
     hero: "Jigonhsasee", elite: "Forest Wardens", cry: "Council Fire",
-    perk: "Woodland villages", help: "Four army lines upgrade automatically. Grow Three Sisters gardens and manage forests. Logging is 15% faster. Archers train 10% faster.", focus: 'archers',
+    perk: "Woodland villages", help: "Expand Three Sisters gardens. Plant forests for lodges and a Grand Council that recruits Forest Wardens. Four army lines upgrade automatically. Logging is 15% faster. Archers train 10% faster.", focus: 'archers',
     wonders: ["Longhouse Circle","Council Grove","Great Trading Ground","Tree of Peace"], troops: ["Woodland Hunters","Trail Guard","Village Watch"],
   },
   khmer: {

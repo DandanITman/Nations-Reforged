@@ -1,4 +1,5 @@
 import { lin } from '../../world/palette';
+import { FINISHED } from '../woodlandProjects';
 import type { Mesher } from './Mesher';
 import { amber, bark, basket, cedar, leaf, rail, rope, standard } from './nativeCraft';
 
@@ -7,7 +8,7 @@ const stone = [lin(0x8b8074),lin(0x796b61),lin(0x9a8c78)];
 const green = [lin(0x799b32), leaf, lin(0xb5bb49)];
 
 /** Broad squash leaves below the beans, corn stalks topped by a wind-blown tassel. */
-function garden(m: Mesher): void {
+function garden(m: Mesher, variant: number): void {
   m.set(earthen).cyl(0,0,-.4,.18,6.96,6.91,36);
   m.set(soil).cyl(0,0,.16,.22,6.64,6.64,36);
   for (let i=0;i<24;i++) {
@@ -16,14 +17,25 @@ function garden(m: Mesher): void {
     m.set(rope).beam([0,.47,6.76],[1.75,.47,6.53],.082);
     m.pop();
   }
+  // Twelve mounds per 120-degree sector plus one in the centre. Prepare
+  // the whole new sector, then plant it in sweeps without moving old stalks.
+  const sections=1+Math.floor(variant/FINISHED);
+  const stage=variant%FINISHED;
+  const planted=sections+Math.max(0,stage-1)/(FINISHED-1);
   for (let ring=0;ring<=3;ring++) {
     const count=[1,6,12,18][ring]!;
     for (let i=0;i<count;i++) {
       const a=2*Math.PI*i/count+ring*.25;
+      const sector=a*3/(2*Math.PI)%3;
+      if (sector>=sections+(stage?1:0)) continue;
       const x=Math.cos(a)*ring*1.84, z=Math.sin(a)*ring*1.84;
       const top=1.81+.11*((i+ring)%4);
       m.push().move(x,0,z).turn(i*2.37+a);
       m.set(earthen).cyl(0,0,.2,.49,.87,.57,7);
+      if (sector>=planted) {
+        m.pop();
+        continue;
+      }
       m.sway=(_,y)=>Math.max(0,y-.5)*.15;
       m.set(green[0]!).cyl(0,0,.4,top,.08,.046,5);
       m.set(amber).cyl(0,0,top,top+.26,.084,.013,4);
@@ -50,8 +62,8 @@ function garden(m: Mesher): void {
 
 /** The Mexica beds are divided by raised walking paths. Khmer fields have narrow
  * planted rows, a harvesting shelter and bundles of rice. Terraces climb in steps. */
-export function nativeField(m: Mesher, nation: string, w: number, d: number): void {
-  if (nation==='haudenosaunee') return garden(m);
+export function nativeField(m: Mesher, nation: string, w: number, d: number, variant: number): void {
+  if (nation==='haudenosaunee') return garden(m,variant);
   const terraced=nation==='inca', rice=nation==='khmer';
   const step=d/5;
   m.set(soil).block(0,-.55,0,w,.67,d);

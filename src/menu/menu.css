@@ -189,6 +189,7 @@
 /* ---- Buttons ---- */
 .rw-menu-btn {
   appearance: none;
+  text-decoration: none;
   display: flex;
   align-items: center;
   justify-content: space-between;

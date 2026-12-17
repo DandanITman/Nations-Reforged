@@ -25,26 +25,30 @@ export interface LocalProject {
   cost: Cost;
   prestige?: number;
   duration?: number;
+  buildTime?: number;
 }
 const project = (id:string, name:string, description:string, cost:Cost = {}, prestige?:number, duration?:number):LocalProject =>
   ({ id, name, description, cost, prestige, duration });
 
+export const PLANT_FOREST = project('regrow', 'Plant forest',
+  'Pick open land in your territory. Grow 8 to 18 trees around a clearing in 35 seconds. Plant beside a forest to extend it.', {food:60});
+
 export const PROJECTS: Partial<Record<NationId, Partial<Record<BuildingTypeId, LocalProject[]>>>> = {
   haudenosaunee: {
-    farm: [project('sow','Plant another section','Add two workers to this garden, up to six. A complete garden costs 180 timber.',{timber:60})],
+    farm: [{...project('sow','Plant another section','Grow another third of the field and make room for two more workers, up to six.',{timber:60}), buildTime:15}],
     woodcutter: [
       project('logging','Cut timber','Return the lodge to ordinary timber harvesting.'),
-      project('maple','Tap maples','Spare the trees. Workers gather food instead of timber.'),
-      project('basket','Weave baskets','Spare the trees. Workers turn woodland materials into wealth.'),
-      project('regrow','Restore woodland','Pause logging and speed up regrowth within 40 m.'),
+      project('maple','Tap maples','Gather food and keep cutting timber at 20% of the usual rate.'),
+      project('basket','Weave baskets','Earn wealth and keep cutting timber at 20% of the usual rate.'),
+      PLANT_FOREST,
     ],
     castra: [
       project('plenty','Season of Plenty','Council decision. Gardens produce 30% more food for 90 seconds.',{wealth:60},0,90),
       project('paths','Open the trading paths','Council decision. Each completed market earns 40 wealth per minute for 90 seconds.',{food:90},0,90),
-      project('renew','Protect the forest','Council decision. Accelerate woodland regrowth around all lodges for 90 seconds.',{wealth:30},0,90),
+      project('renew','Woodland trade','For 90 seconds each staffed lodge with eight mature trees within 25 m earns 30 wealth per minute.',{food:60},0,90),
     ],
-    house: [project('extension','Extend longhouse','Add six population spaces without using another plot.',{timber:55})],
-    temple: [project('herbs','Medicinal gardens','Heals nearby injured squads. Keep living trees within 40 m.',{food:60,timber:40})],
+    house: [{...project('extension','Extend longhouse','Add six population spaces without using another plot.',{timber:55}), buildTime:20}],
+    temple: [{...project('herbs','Medicinal gardens','Heal nearby resting squads with at least four mature trees within 40 m.',{food:60,timber:40}), buildTime:20}],
   },
   inca: {
     market: [
@@ -76,6 +80,7 @@ export const PROJECTS: Partial<Record<NationId, Partial<Record<BuildingTypeId, L
 };
 
 export function districtHelp(nation: NationId, type: BuildingTypeId): string {
+  if (type === 'town_hall' && nation === 'haudenosaunee') return 'Plant forests inside your borders for Woodland Lodges and the Grand Council.';
   if (type === 'farm' && nation === 'haudenosaunee') return 'A circular corn, bean and squash field. Up to six workers per garden, three gardens per city.';
   if (type === 'farm' && nation === 'kievan_rus') return 'Builds twice as fast. Must stand outside the Cityfort.';
   if (type === 'farm' && nation === 'inca') return 'Fits steeper ground. Highland terraces grow 12% more food.';
@@ -84,3 +89,4 @@ export function districtHelp(nation: NationId, type: BuildingTypeId): string {
 }
 
 export const GARDEN_WIDTH = 14 * Math.sqrt(3);
+export const EXTENSION_POP = 6;

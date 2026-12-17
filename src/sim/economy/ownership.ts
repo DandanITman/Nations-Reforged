@@ -59,10 +59,15 @@ export function transferBuilding(world: World, b: Building, to: number): void {
   }
   delete b.practice;
   delete b.practiceUntil;
+  delete b.project;
+  delete b.plantReadyAt;
   delete b.reserve;
   delete b.floor;
   delete b.floorProgress;
   delete b.sich;
+  // A captured Council never inherits the old owner's guard or recruitment timer.
+  delete b.council;
+  if (b.type === 'castra' && world.players[to]?.nation === 'haudenosaunee') b.council = { wardens: [] };
   b.owner = to;
   if (gate) setGate(world, b, true);
   if (b.fort === null) b.era = eraOfAge(world.player(to).age);

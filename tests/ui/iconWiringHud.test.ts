@@ -2,7 +2,7 @@
 // each place picks its PNG from src/assets/icons (import.meta.glob finds the real files in vitest), keeps
 // its text label, and the match result names how it was won.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { world } from './armyFixtures';
 import { asHtml, FakeEl, installFakeDom } from './fakeDom';
 
@@ -133,6 +133,20 @@ describe('how a match was won', () => {
 });
 
 describe('menu painted icons', () => {
+  it('opens the hosted lobby in a separate tab on embedded builds', () => {
+    const url = 'https://dandanitman.github.io/Nations-Reforged/?multiplayer=1';
+    vi.stubEnv('VITE_MULTIPLAYER_PAGE', url);
+    try {
+      const root = new FakeEl('div');
+      new MainMenu(asHtml(root), () => undefined);
+      expect(root.find('rw-menu-list')[0].children[1]).toMatchObject({
+        tagName: 'A', href: url, target: '_blank', rel: 'noopener noreferrer',
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('opens the community invite from the home footer without replacing the game', () => {
     const root = new FakeEl('div');
     new MainMenu(asHtml(root), () => undefined);

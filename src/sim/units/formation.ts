@@ -3,6 +3,7 @@
 import type { Vec2 } from '../../core/math';
 import { TESTUDO, testudoFiles } from '../../data/rome';
 import type { UnitTypeDef } from '../../data/units';
+import type { NavGrid } from '../nav/NavGrid';
 import type { FormationKind, Squad } from '../types';
 import { squareInto } from './square';
 
@@ -14,6 +15,28 @@ export const SPACING: Record<FormationKind, { file: number; rank: number }> = {
 
 /** Gap in meters between neighbouring squads in a group move. */
 export const GROUP_GAP = 3;
+
+/**
+ * Keep a formation slot on the same side of a barrier as its leader. The ground
+ * just beyond a wall can be open but a long walk away via the gate. Shorten
+ * only obstructed offsets, using the pathfinder's corner and gate rules.
+ */
+export function foldSlot(nav: NavGrid, ax: number, az: number, tx: number, tz: number, out: Vec2): boolean {
+  if (nav.lineWalkableXZ(ax, az, tx, tz) || !nav.isWalkable(ax, az)) return false;
+  const dx = tx - ax;
+  const dz = tz - az;
+  const length = Math.hypot(dx, dz);
+  let clear = 0;
+  let blocked = 1;
+  while ((blocked - clear) * length > nav.cell * 0.25) {
+    const mid = (clear + blocked) * 0.5;
+    if (nav.lineWalkableXZ(ax, az, ax + dx * mid, az + dz * mid)) clear = mid;
+    else blocked = mid;
+  }
+  out.x = ax + dx * clear;
+  out.z = az + dz * clear;
+  return true;
+}
 
 /**
  * Local slot offsets for `count` soldiers in `files` columns.

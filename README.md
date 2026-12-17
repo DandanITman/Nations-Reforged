@@ -22,6 +22,13 @@ Play against each other or choose the same team and add an AI opponent. Once eve
 
 The host runs the game. Direct connections can reveal players' IP addresses to each other and may fail on restrictive networks. See the [multiplayer guide](backend/README.md) for connection and recovery details.
 
+## December 17, 2026 update
+
+- **Grow a Haudenosaunee village.** Plant forests from a Town Hall or Woodland Lodge. Build a Grand Council in a clearing for defensive arrows and up to two free Forest Warden squads. Basket weavers and maple gatherers keep cutting timber at 20% of the usual rate.
+- **Watch upgrades take shape.** Each Three Sisters planting fills another third of the field. Longhouses and Medicine Lodges change as their extensions go up.
+- **Call the Mexica Final Levy.** From the Gunpowder Age, use a Town Hall once per match to turn pairs of farmers across your cities into Eagle Warrior squads. Check the preview before committing. Those farmers leave the fields permanently.
+- **March through tight gates.** Formations adjust around wall corners and castle towers. Graphics settings now offer a 30 FPS limit, the default 60 FPS, or your display's refresh rate.
+
 ## December 16, 2026 update
 
 - **Set an army stance once.** Reinforcements inherit it. Select an individual squad to give it a different stance. Cannons stay deployed when they can fire, and archers hold their line unless you choose Skirmish.
