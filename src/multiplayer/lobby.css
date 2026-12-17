@@ -122,12 +122,6 @@
 .rw-online-dialog[open] { display: grid; gap: 14px; width: min(395px, 92vw); }
 .rw-online-dialog .rw-menu-heading { font-size: 18px; }
 .rw-online-dialog .rw-menu-btn { padding: 9px 14px; min-width: 85px; }
-@media (max-height: 720px) {
-  .rw-mainmenu .rw-menu-home { gap: 14px; max-height: calc(100dvh - 12px); overflow-y: auto; }
-  .rw-mainmenu .rw-menu-home .rw-logo-img { width: min(380px, 75vw); }
-  .rw-mainmenu .rw-menu-list { gap: 6px; }
-  .rw-mainmenu .rw-menu-list .rw-menu-btn { padding-block: 7px; }
-}
 @media (max-width: 930px) {
   .rw-online:not(.rw-online-directory) .rw-online-network { display: none; }
   .rw-online .rw-setup-section-heading { flex-wrap: wrap; }

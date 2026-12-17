@@ -133,6 +133,18 @@ describe('how a match was won', () => {
 });
 
 describe('menu painted icons', () => {
+  it('opens the community invite from the home footer without replacing the game', () => {
+    const root = new FakeEl('div');
+    new MainMenu(asHtml(root), () => undefined);
+    const [home] = root.find('rw-menu-home');
+    const [footer] = home.find('rw-menu-links');
+    expect(footer.children[0]).toMatchObject({
+      tagName: 'A', textContent: 'Join Our Discord', href: 'https://discord.gg/xBcv72CBAM',
+      target: '_blank', rel: 'noopener noreferrer',
+    });
+    expect(footer.children[1].textContent).toBe('Credits and licenses');
+  });
+
   it('the main menu buttons keep their labels and show their icons', () => {
     const root = new FakeEl('div');
     new MainMenu(asHtml(root), () => undefined);
