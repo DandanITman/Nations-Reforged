@@ -9,6 +9,7 @@ import { releaseCombat } from '../combat';
 import type { Squad, Trap } from '../types';
 import { orderMove } from '../units/orders';
 import type { World } from '../World';
+import { atPeace, PEACE_REASON } from '../peace';
 import { nearestMan, refuse } from './common';
 import { isEngineer } from './dig';
 import { fieldStateOf, swapRemove, type DisarmJob, type FieldState } from './state';
@@ -34,6 +35,7 @@ function areaRadius(world: World, t: Trap): number {
 
 /** Why squad `sq` cannot disarm trap `t` (short UI text), or null when it can. */
 export function disarmProblem(world: World, sq: Squad, t: Trap | undefined): string | null {
+  if (atPeace(world)) return PEACE_REASON;
   if (!canDisarm(sq)) return 'Only engineers and scouts disarm traps';
   if (t === undefined) return 'No such trap';
   if (!hostile(world, t.owner, sq.owner)) return 'Not an enemy trap';

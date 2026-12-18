@@ -24,6 +24,8 @@ The host runs the game. Direct connections can reveal players' IP addresses to e
 
 ## December 17, 2026 update
 
+- **[Choose a peaceful opening](docs/media/peace-settings.jpg).** Give everyone 5 to 60 game minutes to scout, build and train before combat begins. Turn off neutral raiders independently. Both settings are available in Skirmish and multiplayer rooms.
+- **[Watch the market come alive](docs/media/mexica-market.jpg).** Merchants offer goods, porters carry supplies and scribes work in town squares across all 13 nations. Residents take shelter when the town bell rings.
 - **Grow a Haudenosaunee village.** Plant forests from a Town Hall or Woodland Lodge. Build a Grand Council in a clearing for defensive arrows and up to two free Forest Warden squads. Basket weavers and maple gatherers keep cutting timber at 20% of the usual rate.
 - **Watch upgrades take shape.** Each Three Sisters planting fills another third of the field. Longhouses and Medicine Lodges change as their extensions go up.
 - **Call the Mexica Final Levy.** From the Gunpowder Age, use a Town Hall once per match to turn pairs of farmers across your cities into Eagle Warrior squads. Check the preview before committing. Those farmers leave the fields permanently.

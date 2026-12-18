@@ -23,6 +23,12 @@ Vite dev and preview serve a local WebSocket lobby at `/multiplayer?v=1` when `V
 
 Before starting, the host can replace the invite link or change access. Both actions invalidate previous invite secrets. Existing members keep their seats. Each browser receives a separate seat token for reconnecting. After a socket closes the seat is held for 60 seconds. A deliberate exit releases it immediately. A started game accepts only returning members.
 
+## Match rules
+
+The host can change **Peace time** and **Neutral raiders** before starting. The directory shows custom settings, and guests can see the host's choices in the room. A change clears guest readiness.
+
+Deploy the updated lobby Worker alongside the game to enable these controls online. An older server or player limits a room to the default rules. A player with an older game must refresh before joining or resuming a room that uses custom rules.
+
 ## During play
 
 The host controls pause and speed. Opening the game menu leaves the other players running. A guest sends orders and receives a filtered view of the battlefield. The host runs AI, economy and combat. The host is trusted, so these rooms are for casual games. Local saves and loads are disabled during online play.

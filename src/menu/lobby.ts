@@ -2,7 +2,10 @@
 // validation and the GameOptions they build. Pure data and functions, no DOM.
 
 import { LAST_AGE } from '../data/ages';
-import { MAP_KINDS, MAX_PLAYERS, type GameRules, type MapKind, type MapSize, type StartResources } from '../data/maps';
+import {
+  DEFAULT_COMBAT_RULES, MAP_KINDS, MAX_PLAYERS, validCombatRules,
+  type CombatRules, type GameRules, type MapKind, type MapSize, type StartResources,
+} from '../data/maps';
 import { EXPANSION_IDS, HORIZON, fromKits, type NationId } from '../data/nations';
 import { PLAYER_COLORS, type Difficulty, type PlayerInfo } from '../data/players';
 import type { GameOptions } from '../game/Game';
@@ -21,7 +24,7 @@ export interface LobbyPlayer {
   difficulty: Difficulty;
 }
 
-export interface LobbyState {
+export interface LobbyState extends CombatRules {
   map: MapChoice;
   size: MapSize;
   /** Slot 0 is the human; the rest are AIs. */
@@ -89,6 +92,7 @@ export function freeColor(state: LobbyState, except = -1): number {
 /** The lobby the setup screen opens with: you (Japan, blue) against one Normal AI (Egypt, red). */
 export function defaultLobby(seed?: number): LobbyState {
   const state: LobbyState = {
+    ...DEFAULT_COMBAT_RULES,
     map: 'nileValley',
     size: 'normal',
     players: [{ name: HUMAN_NAME, nation: 'japan', color: PLAYER_COLORS[0]!, team: 0, difficulty: 'normal' }],
@@ -231,6 +235,7 @@ export function lobbyProblems(state: LobbyState): string[] {
   if (sidesOf(state.players) < 2) out.push('Put the players on at least 2 different sides.');
   if (state.lastAge < 1 || state.lastAge > LAST_AGE) out.push(`The last age must be 1 to ${LAST_AGE}.`);
   if (state.startAge < 1 || state.startAge > state.lastAge) out.push('The starting age must not be after the last age.');
+  if (!validCombatRules(state)) out.push('Choose a valid peace time and raider setting.');
   if (parseSeed(String(state.seed)) === null) out.push(`The seed must be a whole number from 0 to ${SEED_MAX}.`);
   return out;
 }
@@ -245,6 +250,8 @@ export function lobbyRules(state: LobbyState): GameRules {
     resources: state.resources,
     relicVictory: state.relicVictory,
     wonderVictory: state.wonderVictory,
+    peaceMinutes: state.peaceMinutes ?? DEFAULT_COMBAT_RULES.peaceMinutes,
+    raiders: state.raiders ?? DEFAULT_COMBAT_RULES.raiders,
   };
 }
 

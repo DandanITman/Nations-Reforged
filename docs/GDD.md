@@ -892,6 +892,11 @@ How we get there:
 
 **Locked:** map, map size, number of AIs, teams, difficulty per AI, starting age, last age, starting resources, nation per player.
 
+Skirmish and multiplayer hosts can also set two independent rules.
+
+- **Peace time** starts off. Choose 5, 10, 15, 20, 30, 45 or 60 game minutes to let everyone scout, build and train before combat and military capture begin. The clock shows the time left and gives a one-minute warning.
+- **Neutral raiders** start enabled. Switch them off to remove neutral raiding parties and city-state raid quests. Neutral garrisons, gold rushes and rival armies remain. When peace is enabled, the usual raid schedule starts after the treaty expires.
+
 ---
 
 ## 16. Maps for version 1

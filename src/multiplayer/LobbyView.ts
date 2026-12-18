@@ -1,4 +1,5 @@
 import { MAPS } from '../data/maps';
+import { combatControls } from '../menu/combatRules';
 import { NAME_MAX } from '../menu/lobby';
 import { el, withIcon } from '../ui/dom';
 import { ACCESS_NAME, button, field, input, select } from './controls';
@@ -43,6 +44,7 @@ export class LobbyView {
   private readonly inviteHint = el('div', 'rw-online-help');
   private readonly access = select<Access>('Access', ['open', 'password', 'invite'], 'open', key => ACCESS_NAME[key]);
   private readonly capacity = select('Human players', [2, 3, 4], 2, n => `${n} players`);
+  private readonly combat = combatControls({});
   private invitation?: { code: string; invite?: string };
   private joinedInvite?: string;
   private joining = false;
@@ -81,8 +83,9 @@ export class LobbyView {
     };
     this.access.addEventListener('change', syncLock);
     syncLock();
+    this.combat.supported(undefined);
     this.hostFields.append(field('Room name', this.title), field('Human players', this.capacity),
-      field('Access', this.access), lockRow, this.help);
+      field('Access', this.access), lockRow, this.help, this.combat.root);
     this.joinFields.append(field('Room code or invite link', this.code), this.passwordRow, this.inviteHint);
     const modes = el('div', 'rw-setup-formats');
     modes.append(this.modeHost, this.modeJoin);
@@ -104,6 +107,7 @@ export class LobbyView {
   update(msg: ServerMessage): void {
     switch (msg.type) {
       case 'list':
+        this.combat.supported(msg.supportsCombatRules === true);
         this.online = msg.online;
         this.connectionInfo();
         if (!this.room) this.showListings(msg.rooms);
@@ -221,13 +225,13 @@ export class LobbyView {
     if (this.joining) {
       const entry = this.invitation ?? parseInvitation(this.code.value);
       if (!entry) return invalid('Enter a six-character code or a full invite link.', this.code);
-      request = { type: 'join', ...entry, name };
+      request = { type: 'join', ...entry, name, supportsCombatRules: true };
       if (!entry.invite && this.password.value) request.password = this.password.value;
     } else {
       const access = this.access.value as Access;
       const capacity = Number(this.capacity.value);
       request = { type: 'create', title: this.title.value.trim() || this.defaultTitle(), name, access, capacity,
-        state: onlineState(name, capacity) };
+        state: { ...onlineState(name, capacity), ...this.combat.values() } };
       if (access === 'password') {
         if (!this.createPassword.value.trim()) return invalid('Choose a password for this room.', this.createPassword);
         request.password = this.createPassword.value;
@@ -251,6 +255,10 @@ export class LobbyView {
       const info = el('div');
       const map = room.map === 'random' ? 'Random map' : MAPS[room.map].name;
       info.append(el('strong', '', room.title), el('div', 'rw-online-help', `${map} · ${room.code} · ${ACCESS_NAME[room.access]}`));
+      const rules = [];
+      if (room.peaceMinutes) rules.push(`${room.peaceMinutes} min peace`);
+      if (room.raiders === false) rules.push('No neutral raiders');
+      if (rules.length) info.append(el('div', 'rw-online-help', rules.join(' · ')));
       const locked = room.access === 'password';
       const full = room.humans >= room.capacity;
       const action = button(full ? 'Full' : locked ? 'Unlock' : 'Join', () => {

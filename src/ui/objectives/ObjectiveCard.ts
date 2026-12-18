@@ -289,11 +289,12 @@ export class ObjectiveCard {
       info.append(box);
       this.capture = { box, key, text, fill: p.fill };
     }
-    const rule = free ? 'Besiege it and hold its square, or bribe it' : holdRule(o);
+    const noQuest = o.kind === 'cityState' && (free || world.rules.raiders === false);
+    const rule = noQuest ? 'Besiege it and hold its square, or bribe it' : holdRule(o);
     if (rule !== '') info.append(el('div', 'rw-binfo-hint', `${rule}.`));
     info.append(el('div', 'rw-binfo-hint', free
       ? 'Independent cities trade with caravans. Annexation ends foreign trade and pays 40 wealth per minute after unrest.'
-      : def.help));
+      : noQuest ? 'Once yours, this city trains its unique unit. Neutral raiders are disabled.' : def.help));
     return info;
   }
 
@@ -338,7 +339,7 @@ export class ObjectiveCard {
           row.append(img, text);
           gives.append(row);
         }
-        if (!heldByPlayer(world, o.owner) && !world.getCity(o.city)?.freeCity) {
+        if (world.rules.raiders !== false && !heldByPlayer(world, o.owner) && !world.getCity(o.city)?.freeCity) {
           const box = el('div', 'rw-bsection rw-obj-quest');
           box.append(el('div', 'rw-bsection-head', 'Quest'));
           this.quest = el('span', 'rw-obj-quest-text');

@@ -15,6 +15,7 @@ import { NAV_BORDER } from '../nav/buildNav';
 import { damageBuilding } from '../structures';
 import type { Building, MapEvent, Squad } from '../types';
 import type { World } from '../World';
+import { atPeace } from '../peace';
 import type { ObjState, Raid } from './state';
 import {
   EDGE_INSET,
@@ -81,7 +82,7 @@ export function announceRaid(
   count: number,
 ): Raid | null {
   const neutral = st.neutral;
-  if (neutral < 0 || count <= 0) return null;
+  if (world.rules.raiders === false || atPeace(world) || neutral < 0 || count <= 0) return null;
   const edge = edgePoint(world, neutral, tx, tz);
   if (edge === null) return null;
   const target = player >= 0 ? player : neutral;

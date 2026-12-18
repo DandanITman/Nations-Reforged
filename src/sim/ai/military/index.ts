@@ -10,6 +10,7 @@ import type { NationId } from '../../../data/nations';
 import type { Rng } from '../../../core/rng';
 import type { Command, SimEvent } from '../../types';
 import type { World } from '../../World';
+import { atPeace } from '../../peace';
 import type { AiBlackboard } from '../blackboard';
 import { ArmyManager } from './armies';
 import { CommandBudget } from './budget';
@@ -78,7 +79,7 @@ export class AiMilitary implements Mil {
       this.seen.update();
       this.strat.update(this.armies);
       this.armies.update();
-      useHeroes(this);
+      if (!atPeace(this.world)) useHeroes(this);
       // Play-test round 10b: the signature building's power (signature.ts).
       useSignature(this);
       this.scouting.update();

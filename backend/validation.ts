@@ -1,5 +1,5 @@
 import { LAST_AGE } from '../src/data/ages';
-import { MAP_KINDS, MAX_PLAYERS } from '../src/data/maps';
+import { DEFAULT_COMBAT_RULES, MAP_KINDS, MAX_PLAYERS, validCombatRules } from '../src/data/maps';
 import { PLAYER_COLORS } from '../src/data/players';
 import {
   DIFFICULTIES, MAX_TEAMS, NAME_MAX, NATION_ORDER, RESOURCE_CHOICES, SEED_MAX, SIZES,
@@ -43,7 +43,9 @@ export function settings(s: LobbyState, capacity: number): LobbyState {
   requireThat(SIZES.includes(size) && RESOURCE_CHOICES.includes(resources));
   requireThat(integer(startAge, 1, LAST_AGE) && integer(lastAge, startAge, LAST_AGE) && integer(seed, 0, SEED_MAX));
   requireThat([relicVictory, wonderVictory, keepSeed].every(x => typeof x === 'boolean'));
-  return { map, size, players, startAge, lastAge, resources, relicVictory, wonderVictory, seed, keepSeed };
+  requireThat(validCombatRules(s));
+  const { peaceMinutes = DEFAULT_COMBAT_RULES.peaceMinutes, raiders = DEFAULT_COMBAT_RULES.raiders } = s;
+  return { map, size, players, startAge, lastAge, resources, relicVictory, wonderVictory, peaceMinutes, raiders, seed, keepSeed };
 }
 
 export function uniqueName(input: string, taken: string[]): string {

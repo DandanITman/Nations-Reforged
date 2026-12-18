@@ -132,6 +132,23 @@ function load(save: SaveGame, budgetMs = REPLAY_BUDGET_MS): { world: World; repl
 }
 
 describe('save and load', () => {
+  it('preserves the original truce and raid settings on replay and accepts old saves without them', () => {
+    const options = { ...OPTIONS, rules: { ...OPTIONS.rules!, peaceMinutes: 15, raiders: false } };
+    const world = createMatch(options).world;
+    while (world.tick < 25) world.step();
+    const save: SaveGame = JSON.parse(JSON.stringify(makeSave({ world, options, humanPlayer: 0 }, 'Treaty')));
+    expect(checkSave(save)).toBe('');
+    const replayed = load(save).world;
+    expect(replayed.rules).toMatchObject({ peaceMinutes: 15, raiders: false });
+    expect(replayed.time).toBe(world.time);
+    save.options.rules!.peaceMinutes = -10;
+    expect(checkSave(save)).toMatch(/damaged/);
+    delete save.options.rules!.peaceMinutes;
+    delete save.options.rules!.raiders;
+    expect(checkSave(save)).toBe('');
+    expect(load(save).world.rules).toMatchObject({ peaceMinutes: 0, raiders: true });
+  });
+
   it('replays targeted forest planting from a save while the grove is growing', () => {
     const options: GameOptions = { ...OPTIONS, players: [{ ...LOBBY[0]!, nation: 'haudenosaunee' }, LOBBY[1]!] };
     const world = createMatch(options).world;

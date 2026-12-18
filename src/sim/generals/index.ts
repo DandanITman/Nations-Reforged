@@ -7,6 +7,7 @@ import { GENERAL_AURA, GENERAL_SKILLS, type GeneralSkill } from '../../data/armi
 import { leadsArmies } from '../../data/units';
 import type { Army, Command, Soldier, Squad } from '../types';
 import type { World } from '../World';
+import { atPeace, PEACE_REASON } from '../peace';
 import { campOf, campProblem, pitchCamp, stepCamps, strikeCamp } from '../camps';
 import { buffOf } from './buffs';
 import { nationFx } from '../nations/common';
@@ -274,6 +275,7 @@ export function skillCooldown(world: World, squad: number, skill: GeneralSkill):
 export function skillProblem(world: World, g: Squad | undefined, skill: GeneralSkill): string | null {
   if (g === undefined || g.destroyed || !isGeneral(g)) return 'Not a general';
   if (GENERAL_SKILLS[skill] === undefined) return 'Unknown skill';
+  if (skill === 'nagashino' && atPeace(world)) return PEACE_REASON;
   // Strike Camp: always.
   if (skill === 'siegeCamp' && campOf(world, g.id) !== undefined) return null;
   if (g.retreating && !(skill === 'forcedMarch' && generalArmy(world, g)?.order.kind === 'retreat')) {

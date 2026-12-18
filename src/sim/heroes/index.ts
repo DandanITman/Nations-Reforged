@@ -11,6 +11,7 @@ import { SMOKE } from '../../data/japan';
 import { smokeAt } from '../nations/smoke';
 import type { Command, Soldier, Squad } from '../types';
 import type { World } from '../World';
+import { atPeace, PEACE_REASON } from '../peace';
 import { heroBuffOf, peekHeroBuff } from './buffs';
 
 export { heroSpare, hiddenFrom, inHeroAura } from './buffs';
@@ -170,6 +171,7 @@ export function heroCooldown(world: World, squad: number): number {
 export function heroAbilityProblem(world: World, h: Squad | undefined): string | null {
   if (h === undefined || h.destroyed || !isHero(h)) return 'Not a hero';
   if (heroAbilityOf(h.type.id) === undefined) return 'No ability';
+  if (atPeace(world)) return PEACE_REASON;
   if (h.retreating) return 'The hero is retreating';
   if (h.garrison >= 0 || leadOf(h) === undefined) return 'The hero cannot be seen';
   const left = heroCooldown(world, h.id);

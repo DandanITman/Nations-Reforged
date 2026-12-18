@@ -19,6 +19,7 @@ import { TerrainKind } from '../map/types';
 import type { Gait, Squad, Stance, Sweep } from '../types';
 import { motionOf } from '../units/motion';
 import type { World } from '../World';
+import { atPeace } from '../peace';
 import { stepArtillery } from './artillery';
 import { stepBurning } from './burning';
 import { stepBracing, stepCharges } from './charge';
@@ -57,6 +58,14 @@ export function stepCombat(world: World, dt: number): void {
   // Men on the walls (TECH 33.x, play-test round 3) stand at their spots before anyone looks for them.
   stepWallMen(world, dt);
   prepare(world, cs);
+  // Keep movement, wall posts and recovery live. Nothing can fire, charge or
+  // choose targets during an opening treaty, including neutral garrisons.
+  if (atPeace(world)) {
+    stepFatigue(world, dt);
+    stepSuppression(world, dt);
+    expireActions(world, cs);
+    return;
+  }
   // Guarded generals (round 10b): who may not be picked as a target this tick.
   prepareScreens(world, cs);
   prepareSiege(world, cs);
@@ -107,6 +116,7 @@ function expireActions(world: World, cs: CombatState): void {
  * structure attack.
  */
 export function orderAttack(world: World, squads: readonly Squad[], target: number, sweep?: Sweep, keepQueue = false): void {
+  if (atPeace(world)) return;
   let t = world.getSquad(target);
   if (t === undefined || t.destroyed || t.garrison >= 0) return;
   // A general his guard screens (round 10b, screen.ts): the order goes at his nearest guard instead.

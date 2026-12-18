@@ -9,6 +9,7 @@ import { abilityDef, isAbilityId, type AbilityDef } from '../../data/abilities';
 import { getTech } from '../../data/techs';
 import type { Command, Squad } from '../types';
 import type { World } from '../World';
+import { atPeace, PEACE_REASON } from '../peace';
 import type { AbilityEffect } from './effect';
 import { EFFECTS } from './effects';
 import { abilitiesOfSquad, type AbilitySlot } from './state';
@@ -31,6 +32,8 @@ export function abilityProblem(world: World, sq: Squad, slot: AbilitySlot): stri
   if (sq.retreating) return 'Retreating';
   if (sq.garrison >= 0) return 'Sheltered in the Town Hall';
   const def = slot.def;
+  if (atPeace(world) && (def.id === 'charge' || def.id === 'kirikomi' || def.id === 'pila' ||
+      def.id === 'arrowStorm' || def.id === 'incendiary' || def.id === 'wheelAway')) return PEACE_REASON;
   if (!unlocked(world, sq.owner, def)) {
     const u = def.unlock as { tech: string };
     return `Needs ${getTech(u.tech)?.name ?? u.tech}`;
@@ -133,7 +136,7 @@ export function stepAbilities(world: World, dt: number): void {
     if (sq.type.role !== 'military') continue;
     const slots = abilitiesOfSquad(world, sq).slots;
     if (slots.length === 0) continue;
-    const look = (world.tick + sq.id) % AUTO_EVERY === 0;
+    const look = (world.tick + sq.id) % AUTO_EVERY === 0 && !atPeace(world);
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i]!;
       const fx = EFFECTS[slot.def.id];

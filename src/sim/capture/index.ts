@@ -11,6 +11,7 @@
 import { CAPTURE } from '../../data/forts';
 import type { Command } from '../types';
 import type { World } from '../World';
+import { atPeace, PEACE_REASON } from '../peace';
 import { revealFinishedCastles } from '../economy/castle';
 import { stepHall } from './countdown';
 import { applyRebuild } from './rebuild';
@@ -41,6 +42,11 @@ export function stepCapture(world: World, dt: number): void {
     // and hidden castles finished outside the economy show themselves.
     world.territory.sync(world.cities, world.buildings);
     revealFinishedCastles(world);
+  }
+  if (atPeace(world)) {
+    // Border growth stays live, but no occupation or water blockade accrues.
+    st.acc = 0;
+    return;
   }
   if (tick % CAPTURE_TICKS !== 0) return;
   dt = st.acc;
@@ -92,6 +98,7 @@ export function applyCaptureCommand(world: World, cmd: Command): void {
  * in the square.
  */
 export function captureProblem(world: World, player: number, city: number): string | null {
+  if (atPeace(world)) return PEACE_REASON;
   const c = world.getCity(city);
   if (c === undefined) return 'Unknown city';
   if (c.ruined) return 'The city is in ruins';

@@ -6,6 +6,7 @@
 
 import type { Fieldwork, StructureHitCause } from '../types';
 import type { World } from '../World';
+import { atPeace } from '../peace';
 import { freeWork } from './footprint';
 import { fieldStateOf } from './state';
 import { FIELDWORK_HEIGHT, SITE_TOP } from './tuning';
@@ -34,7 +35,7 @@ export function damageFieldwork(
   y = Number.NaN,
   z = f.z,
 ): boolean {
-  if (f.state === 'razed' || !(amount > 0)) return false;
+  if (atPeace(world) || f.state === 'razed' || !(amount > 0)) return false;
   f.integrity = Math.max(0, f.integrity - amount);
   const hy = y === y ? y : world.groundY(f.x, f.z) + fieldworkTop(f) * 0.5;
   world.events.push({ kind: 'fieldworkHit', fieldwork: f.id, owner: f.owner, cause, damage: amount, x, y: hy, z }, world.tick);

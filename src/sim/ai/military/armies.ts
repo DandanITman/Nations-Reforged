@@ -10,6 +10,7 @@ import { soldiersOf, squadStrength } from '../../armies';
 import { armyGaveUp } from '../../armies/caution';
 import { regionAt } from '../../cities';
 import { hostile } from '../../cities/sides';
+import { atPeace } from '../../peace';
 import type { Army, ArmyOrder, Squad } from '../../types';
 import { dist, type Mil } from './ctx';
 import { stepDefence } from './defence';
@@ -132,11 +133,15 @@ export class ArmyManager implements ArmyView {
     this.measureHome();
     this.placeRally();
     this.setUp();
-    stepDefence(this);
-    stepWave(this);
+    // Continue training, assembling and rallying the home army during the treaty.
+    const peace = atPeace(this.m.world);
+    if (!peace) {
+      stepDefence(this);
+      stepWave(this);
+    }
     this.gatherFree();
     this.homeOrder();
-    stepDetachments(this);
+    if (!peace) stepDetachments(this);
   }
 
   // ---- Armies and slots ----

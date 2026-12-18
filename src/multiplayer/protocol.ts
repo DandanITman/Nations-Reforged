@@ -1,8 +1,9 @@
+import type { CombatRules } from '../data/maps';
 import type { LobbyState } from '../menu/lobby';
 
 export const PROTOCOL = 1;
 export type Access = 'open' | 'password' | 'invite';
-export interface Listing {
+interface RoomInfo {
   code: string;
   title: string;
   access: Access;
@@ -10,13 +11,17 @@ export interface Listing {
   capacity: number;
   map: LobbyState['map'];
 }
+/** The public directory only adds non-default rule choices. */
+export type Listing = RoomInfo & CombatRules;
 export interface Member {
   seat: number;
   name: string;
   ready: boolean;
   connected: boolean;
+  /** A previous v1 client can safely play only the original rules. */
+  supportsCombatRules?: boolean;
 }
-export interface Room extends Listing {
+export interface Room extends RoomInfo {
   host: number;
   members: Member[];
   state: LobbyState;
@@ -25,8 +30,8 @@ export interface Room extends Listing {
 export type ClientMessage =
   | { type: 'list' }
   | { type: 'create'; title: string; name: string; access: Access; password?: string; capacity: number; state: LobbyState }
-  | { type: 'join'; code: string; name: string; password?: string; invite?: string }
-  | { type: 'resume'; code: string; token: string; fresh?: boolean }
+  | { type: 'join'; code: string; name: string; password?: string; invite?: string; supportsCombatRules?: boolean }
+  | { type: 'resume'; code: string; token: string; fresh?: boolean; supportsCombatRules?: boolean }
   | { type: 'settings'; state: LobbyState; capacity: number }
   | { type: 'access'; access: Access; password?: string }
   | { type: 'rotate' }
@@ -38,7 +43,7 @@ export type ClientMessage =
   | { type: 'escrow'; key: string }
   | { type: 'ping'; time: number };
 export type ServerMessage =
-  | { type: 'list'; rooms: Listing[]; online: number }
+  | { type: 'list'; rooms: Listing[]; online: number; supportsCombatRules?: boolean }
   | { type: 'joined'; seat: number; token: string; invite?: string; ice: RTCIceServer[] }
   | { type: 'room'; room: Room }
   | { type: 'invite'; invite: string }

@@ -8,6 +8,7 @@ import { ARMY, ARMY_ORDERS, ATTACK_AREA, attackAreaRadius, DOCTRINES, GENERAL_SK
 import { allied, hostile } from '../cities/sides';
 import type { Army, ArmyOrder, Command, Squad } from '../types';
 import type { World } from '../World';
+import { atPeace, offensiveOrder, PEACE_REASON } from '../peace';
 import { applyAttackArea } from './groups';
 import { clearSquadManual, takeBack } from './manual';
 import { disband, firstGeneral, hasGeneral, joinArmy, joinsArmies, leaveArmy, setOrder, soldiersOf } from './members';
@@ -226,6 +227,7 @@ export function applyArmyCommand(world: World, cmd: Command): void {
       return;
     }
     case 'attackArea':
+      if (atPeace(world)) return refuse(world, cmd.player, PEACE_REASON);
       applyAttackArea(world, cmd);
       return;
     case 'armyOrder': {
@@ -304,6 +306,7 @@ const finite = (v: number): boolean => Number.isFinite(v);
 
 /** Why `army` cannot take `order` now (short UI text, e.g. "Needs a general"), or null when it can. */
 export function orderProblem(world: World, army: Army, order: ArmyOrder): string | null {
+  if (atPeace(world) && offensiveOrder(order)) return PEACE_REASON;
   const def = ARMY_ORDERS[order.kind];
   if (def === undefined) return 'Unknown order';
   let any = false;

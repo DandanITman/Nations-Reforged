@@ -199,6 +199,42 @@ describe('setup screen', () => {
   };
   (globalThis as unknown as { window: unknown }).window = { addEventListener() {}, removeEventListener() {}, devicePixelRatio: 1 };
 
+  it('starts with the chosen truce and neutral raid settings, independently of victory rules', async () => {
+    const { SkirmishSetup } = await import('../src/menu/SkirmishSetup');
+    const parent = new FakeEl('div');
+    const started: GameOptions[] = [];
+    const setup = new SkirmishSetup(asHtml(parent), defaultLobby(11), {
+      onBack() {}, onStart(options) { started.push(options); }, debug: false,
+    });
+    const peace = parent.find('rw-setup-peace')[0] as FakeEl & { value: string };
+    const raids = parent.find('rw-setup-raiders')[0]!;
+    expect(peace.value).toBe('0');
+    expect(peace.children.map(option => option.textContent)).toEqual(['Off', '5 min', '10 min', '15 min', '20 min', '30 min', '45 min', '60 min']);
+    expect(raids.checked).toBe(true);
+    peace.value = '20';
+    peace.dispatch('change');
+    raids.checked = false;
+    raids.dispatch('change');
+    parent.find('rw-menu-btn-primary')[0]!.dispatch('click');
+    expect(started[0]?.rules).toMatchObject({ peaceMinutes: 20, raiders: false, relicVictory: false });
+    expect(started[0]?.rules?.events).toBeUndefined();
+    setup.dispose();
+  });
+
+  it('keeps legacy multiplayer defaults visible when the server cannot store custom rules', async () => {
+    const { combatControls } = await import('../src/menu/combatRules');
+    const fields = combatControls({ peaceMinutes: 45, raiders: false });
+    const root = fields.root as unknown as FakeEl;
+    const peace = root.find('rw-setup-peace')[0] as FakeEl & { disabled: boolean };
+    const raids = root.find('rw-setup-raiders')[0] as FakeEl & { disabled: boolean };
+    fields.supported(true);
+    expect(fields.values()).toEqual({ peaceMinutes: 45, raiders: false });
+    fields.supported(false);
+    expect(peace.disabled && raids.disabled).toBe(true);
+    expect(root.find('rw-setup-fixed')[0]!.hidden).toBe(false);
+    expect(fields.values()).toEqual({ peaceMinutes: 0, raiders: true });
+  });
+
   it('shows the map name, hook and facts beside the preview and follows map and size changes', async () => {
     const { SkirmishSetup } = await import('../src/menu/SkirmishSetup');
     const parent = new FakeEl('div');

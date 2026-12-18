@@ -1,5 +1,6 @@
 import { applyProject, stepProjects } from './nations/projects';
 import { applyLevy } from './nations/levy';
+import { atPeace, PEACE_REASON } from './peace';
 // The sim world (docs/TECH.md section 3). Owns all gameplay state. No three.js, no DOM.
 // The public API below is the contract.
 
@@ -616,6 +617,13 @@ export class World {
       // Older saves must replay their instant Byzantine upgrades before accepting new timed ones.
       if (cmd.kind === 'improveDistrict' && !cmd.charter && !cmd.sich) cmd = { ...cmd, timed: true };
       this.recorder.push({ tick: this.tick, cmd });
+    }
+    // Refuse before touching a scout's path, a citizen's job or a Shift queue.
+    if (atPeace(this) && (cmd.kind === 'attack' || cmd.kind === 'attackMove' ||
+        cmd.kind === 'attackBuilding' || cmd.kind === 'attackFieldwork' || cmd.kind === 'disarmTrap')) {
+      const owner = this.getSquad(cmd.squadIds[0]!)?.owner;
+      if (owner !== undefined) this.events.push({ kind: 'refused', owner, reason: PEACE_REASON }, this.tick);
+      return;
     }
     if (clearsAutoScout(cmd)) clearAutoScout(this, cmd.squadIds);
     switch (cmd.kind) {

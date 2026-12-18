@@ -21,6 +21,7 @@ import { UNIT_TYPES } from '../../data/units';
 import { getWonder } from '../../data/wonders';
 import { regionAt } from '../../sim/cities';
 import { allied } from '../../sim/cities/sides';
+import { atPeace } from '../../sim/peace';
 import type { MapEvent, Objective, Relic, Squad, VictoryCountdown } from '../../sim/types';
 import type { World } from '../../sim/World';
 import { shortfallText } from '../econText';
@@ -276,6 +277,8 @@ export function questRaid(world: World, o: Objective): MapEvent | null {
 
 /** A neutral city-state's quest state. */
 export function questText(world: World, o: Objective, viewer: number): string {
+  if (world.rules.raiders === false) return 'Neutral raiders are disabled';
+  if (atPeace(world)) return 'Raid quests begin after peace ends';
   if (o.questBy >= 0) {
     const who = o.questBy === viewer ? 'You hold' : `${holderName(world, o.questBy, viewer)} holds`;
     return `${who} its square: ${clockText(o.questLeft)} left`;

@@ -6,6 +6,7 @@
 import { ageDef, LAST_AGE } from '../data/ages';
 import { MAP_KINDS, MAP_SIDE, MAPS, START_RESOURCE_SCALE } from '../data/maps';
 import { factionPicker } from './factionPicker';
+import { combatControls } from './combatRules';
 import { HORIZON, isExpansion } from '../data/nations';
 import { PLAYER_COLORS, type Difficulty } from '../data/players';
 import { cssColor, el, labelIcon, withIcon } from '../ui/dom';
@@ -393,6 +394,7 @@ export class SkirmishSetup {
       this.segment(RESOURCE_CHOICES.map(c => [c, RESOURCE_NAMES[c]]), () => s.resources, setResources));
     resources.append(scale);
     r.append(resources);
+    r.append(combatControls(s, patch => Object.assign(s, patch)).root);
 
     const wins = el('div', 'rw-setup-wins');
     wins.title = 'Win by conquering enemy capitals or completing any enabled objective.';
