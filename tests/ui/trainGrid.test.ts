@@ -366,13 +366,18 @@ describe('train grid in the building panel', () => {
     expect(tiles[0]!.find('rw-loop')[0]!.hidden).toBe(false);
   });
 
-  it('puts a line upgrade in the same grid as a teal tile', () => {
+  it('keeps separate styling hooks for line upgrades and generals in the training grid', () => {
     const { w, b } = barracks();
     w.player(0).age = 2;
     const { root } = panel(w, b.id);
+    const generals = root.find('bp-general');
+    expect(generals).toHaveLength(1);
+    expect(generals[0]!.textContent).toContain('Taisho');
+    expect(has(generals[0]!, 'bp-unit')).toBe(true);
     const ups = root.find('rw-upbtn');
     expect(ups.length).toBeGreaterThan(0);
     for (const u of ups) {
+      expect(has(u, 'bp-general')).toBe(false);
       expect(has(u, 'bp-tech')).toBe(true);
       // (Its key cap is set through querySelector('kbd'), which the fake DOM does not do.)
       expect(u.parent).toBe(root.find('bp-grid')[0]);

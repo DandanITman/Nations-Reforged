@@ -52,6 +52,8 @@ The trailer opens in a browser video player. No sign-in required.
 
 Start with a settlement, grow your economy and connect your markets with caravan routes. Research new technologies, advance through five ages and fortify the cities that keep your armies supplied.
 
+Playing as the Mongols? Order your five workshop wagons from the **Great Tent**. To move the whole camp, select the tent and right-click a destination at least 45 m away. A green flag means the caravan can reach the site and the camp fits. A red flag shows a reason under **Migrate**.
+
 ![Winchester fully developed in the Enlightenment Age, with farms, markets and a complete stone wall ring](docs/media/winchester-city.jpg)
 
 *Winchester at the end of the trailer's city-building time lapse, grown during a single skirmish.*
@@ -74,7 +76,7 @@ Bring infantry, cavalry, ranged troops and siege weapons together. Arrange your 
 
 ## Hold the walls. Break the siege.
 
-Defend your gates, bring siege engines to the front and fight for enemy capitals.
+City walls block attackers as soon as they go up. To arm the towers, select your Town Hall and choose **Fortify → Upgrade walls**. Towers use arrows through the Medieval Age. Once you reach the Gunpowder Age, you can buy guns for them.
 
 ![Defenders meeting an attacking army outside the gates of a Japanese capital](docs/media/city-defense.jpg)
 
@@ -105,6 +107,7 @@ Designed for a desktop browser with a keyboard and mouse.
 | Mouse wheel | Zoom |
 | R | Attack move |
 | B with citizens selected | Open the build menu |
+| Backquote (\`) | Toggle the army roster, even from a building or the build menu |
 | Shift + 1–9 / 1–9 | Save / recall a control group |
 
 Select a workplace to see assigned workers in gold and free slots in outline. A preview shows how many workers the building can take. Woodcutter Camps need eight trees within 25 m. Closer trees shorten the walk, and a camp always has six slots.

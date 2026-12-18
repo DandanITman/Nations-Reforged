@@ -13,7 +13,8 @@ import { ARROW_LEN, arrowGeometry, arrowMaterial, JAVELIN_LEN, javelinGeometry, 
 import type { FogFilter } from './fog';
 import { Instances } from './Instances';
 import { writeAxisMatrix, writeZeroMatrix } from './math';
-import { structureArrowPose, type ArrowPose } from './structureArrows';
+import type { StreakLayer } from './StreakLayer';
+import { shaftWake, structureArrowPose, type ArrowPose } from './structureArrows';
 
 const arrowPose: ArrowPose = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
 
@@ -253,7 +254,10 @@ export class Arrows {
    * Write in-flight and loose arrows, maintain the stuck ring, and upload. `mask` (per projectile index,
    * 0 = hidden by the fog of war) and `fog` (arrows in the shields of squads the viewer cannot see) are optional.
    */
-  write(projectiles: readonly Projectile[], alpha: number, now: number, visible: boolean, mask: Uint8Array | null = null, fog: FogFilter | null = null): void {
+  write(
+    projectiles: readonly Projectile[], alpha: number, now: number, visible: boolean,
+    mask: Uint8Array | null = null, fog: FogFilter | null = null, trails?: StreakLayer, eye?: THREE.Vector3,
+  ): void {
     this.stuck.update(now);
     this.jStuck.update(now);
     this.bentStuck.update(now);
@@ -294,10 +298,13 @@ export class Arrows {
         if (l < 1e-6) continue;
         // Javelins and pila (round 10b) fly as javelins.
         const jav = pr.javelin === true;
-        writeAxisMatrix(jav ? jm : m, (jav ? nj++ : n++) * 16, dx / l, dy / l, dz / l, 1, 1, 1,
-          fromSlit ? arrowPose.x : pr.px + sx * alpha,
-          fromSlit ? arrowPose.y : pr.py + sy * alpha,
-          fromSlit ? arrowPose.z : pr.pz + sz * alpha);
+        const x = fromSlit ? arrowPose.x : pr.px + sx * alpha;
+        const y = fromSlit ? arrowPose.y : pr.py + sy * alpha;
+        const z = fromSlit ? arrowPose.z : pr.pz + sz * alpha;
+        const scale = pr.building >= 0 && trails && eye
+          ? shaftWake(trails, pr, alpha, Math.hypot(x - eye.x, y - eye.y, z - eye.z), x, y, z, dx, dy, dz, l)
+          : 1;
+        writeAxisMatrix(jav ? jm : m, (jav ? nj++ : n++) * 16, dx / l, dy / l, dz / l, scale, scale, scale, x, y, z);
       }
       for (let i = 0; i < LOOSE_ALL; i++) {
         if (this.lState[i] === LOOSE_FREE || this.wy[i]! < -1e3) continue;

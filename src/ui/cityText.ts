@@ -9,6 +9,7 @@ import { fromKits } from '../data/nations';
 import { isSimpleRoster } from '../data/roster';
 import { eraOfAge } from '../data/ages';
 import { BUILDINGS, HOUSE_POP, type BuildingTypeId } from '../data/buildings';
+import { MOUNTS, type MountId } from '../data/castle';
 import { FORGE_NAMES } from '../data/forge';
 import {
   CAPTURE,
@@ -27,7 +28,7 @@ import type { NationId } from '../data/nations';
 import type { Cost, Resource } from '../data/resources';
 import { getTrap, type TrapDef, type TrapTrigger } from '../data/traps';
 import { getWonder } from '../data/wonders';
-import type { FortifyOffer } from '../sim/forts';
+import type { FortifyOffer, WallUpgradeOffer } from '../sim/forts';
 import type { Building, City, Trap } from '../sim/types';
 import type { World } from '../sim/World';
 import { formatDuration, shortfallText } from './econText';
@@ -75,7 +76,7 @@ export const FORT_NAMES: Record<FortType, Record<NationId, string>> = {
 export const STRUCTURE_HINT: Partial<Record<BuildingTypeId, string>> = {
   wall: 'Blocks attackers. Supports ranged troops and a ballista upgrade.',
   gate: 'Only the owner can pass. Towers and traps guard the entrance.',
-  tower: 'Fires automatically. Add a mounted engine in Castle upgrades.',
+  tower: 'Add a siege engine under Castle for a separate attack.',
   watch_fort: 'Vision. Linked forts and towers pass the alarm along the chain.',
   border_fort: 'Pushes your territory and shoots at enemies.',
   supply_fort: 'Heals squads and keeps them in supply around it.',
@@ -174,6 +175,7 @@ export function fortifyOfferView(
   const plan = offer.plan;
   const name = plan?.palace ? RENKAKU_PALACE.name : LAYOUTS[layout].name;
   const style = ringName(nation, layout, plan ? plan.era : era);
+  const help = plan?.palace ? `Upgrade the capital’s keep. +${RENKAKU_PALACE.integrity} maximum integrity.` : LAYOUTS[layout].help;
   let problem = offer.problem ?? '';
   if (problem === '' && plan === null) problem = 'No room for this ring here';
   if (problem === '' && plan !== null) problem = shortfallText(plan.cost, stock);
@@ -181,7 +183,7 @@ export function fortifyOfferView(
     layout,
     name,
     style: style === name ? '' : style,
-    help: plan?.palace ? `Upgrade the capital’s keep. +${RENKAKU_PALACE.integrity} maximum integrity.` : LAYOUTS[layout].help,
+    help: plan?.towers ? help + ' Towers start unarmed. Choose Upgrade walls to arm them.' : help,
     cost: plan ? plan.cost : null,
     time: !plan ? 0 : nation === 'kievan_rus' ? WALL_CREW_SECONDS : plan.buildTime,
     detail: plan?.palace && !plan.pieces.length ? 'Upgrade in place. No new walls.' : plan
@@ -202,6 +204,7 @@ export function wallStateText(city: City, nation: NationId): string {
 
 export interface UpgradeView {
   effect: string;
+  detail: string;
   cost: Cost;
   problem: string;
 }
@@ -209,10 +212,10 @@ export interface UpgradeView {
 /**
  * The Upgrade walls button, or null when the city has no walls to upgrade. `hasOld` is true when some
  * standing piece is of an older era than `age` brings (the sim converts those); by default the newest
- * ring's era decides. With every piece up to date only England's Medieval steps are left (GDD 8.6).
+ * ring's era decides. Arming towers can be offered even in the same era.
  */
 export function upgradeView(
-  offer: { cost: Cost; problem: string | null } | null,
+  offer: WallUpgradeOffer | null,
   city: City,
   nation: NationId,
   age: number,
@@ -220,14 +223,23 @@ export function upgradeView(
 ): UpgradeView | null {
   if (offer === null || city.fortLayout === null) return null;
   const era = Math.max(1, Math.min(4, eraOfAge(age)));
+  const weapon = offer.towerWeapon;
+  const arm = weapon === 'cannon' ? 'Install spaced cannons and arm nearby towers with guns.'
+    : weapon === 'arrows' ? 'Equip towers with bows for automatic arrow fire.'
+    : weapon ? `Equip towers with ${WEAPON_NAMES[weapon].toLowerCase()} for automatic fire.` : '';
   let effect: string;
-  if (hasOld) {
+  if (offer.armOnly) {
+    effect = arm;
+  } else if (hasOld) {
     effect = `Convert every piece to the ${ringName(nation, city.fortLayout, era)} style.`;
-    if (styleOf(nation, era).towerWeapon === 'cannon') effect += ' Spaced cannon towers cover the approaches.';
   } else if (nation === 'england' && era === 2 && city.fortStep < ENGLAND_STEPS) {
     effect = `Add wall step ${city.fortStep + 1} of ${ENGLAND_STEPS}: +${Math.round(STEP_INTEGRITY * 100)}% integrity for every piece.`;
   } else effect = 'Every piece is in the newest style.';
-  return { effect, cost: offer.cost, problem: offer.problem ?? '' };
+  const detail = offer.armOnly && weapon
+    ? weapon === 'cannon' ? `Cannons reach ${TOWER_WEAPONS.cannon.range} m. Guns reach ${TOWER_WEAPONS.guns.range} m.`
+      : `${WEAPON_NAMES[weapon]} reach ${TOWER_WEAPONS[weapon].range} m. Siege engines are separate Castle upgrades.`
+    : hasOld ? arm : '';
+  return { effect, detail, cost: offer.cost, problem: offer.problem ?? '' };
 }
 
 /** True when a standing wall piece of the city is of an older era than `era` (Upgrade walls converts it). */
@@ -335,7 +347,7 @@ export function captureOnObjectiveCard(world: World, objective: number, b: Build
 // ---- Wall pieces and forts ----
 
 /** Rows for a wall piece or fort card: [label, value]. */
-export function structureRows(b: Building, nation: NationId): [string, string][] {
+export function structureRows(b: Building, nation: NationId, mount: MountId | null = null): [string, string][] {
   const rows: [string, string][] = [];
   const fort = b.fort;
   if (b.type === 'ditch') {
@@ -344,11 +356,16 @@ export function structureRows(b: Building, nation: NationId): [string, string][]
     rows.push(['Width', `${Math.round(b.d)} m`]);
   } else if (fort !== null) {
     rows.push(['Style', ringName(nation, fort.layout, fort.era)]);
-    rows.push(['Era', ERA_NAMES[Math.max(1, Math.min(4, fort.era))]!]);
+    // The same stone model serves two ages. A tower with muskets is a Gunpowder upgrade.
+    const era = fort.era === 2 && fort.weapon === 'guns' ? 'Gunpowder' : ERA_NAMES[Math.max(1, Math.min(4, fort.era))]!;
+    rows.push(['Era', era]);
     rows.push(['Material', MATERIAL_NAMES[fort.material]]);
     if (b.type === 'tower' && fort.weapon !== null) {
       rows.push(['Weapon', `${WEAPON_NAMES[fort.weapon]} (${TOWER_WEAPONS[fort.weapon].range} m)`]);
+    } else if (b.type === 'tower' && !mount) {
+      rows.push(['Weapon', 'Unarmed']);
     }
+    if (mount) rows.push(['Engine', MOUNTS[mount].names[nation]]);
   } else if (BUILDINGS[b.type].kind === 'fort') {
     rows.push(['Era', ERA_NAMES[Math.max(1, Math.min(4, b.era))]!]);
   }

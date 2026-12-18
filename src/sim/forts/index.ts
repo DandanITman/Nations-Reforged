@@ -259,8 +259,17 @@ export function warmFortify(world: World, city: number, budgetMs: number): boole
   return all;
 }
 
+export interface WallUpgradeOffer {
+  cost: Cost;
+  problem: string | null;
+  /** Equip towers without changing the fabric of the walls. */
+  armOnly?: boolean;
+  /** Weapon this order equips, with gun crews between spaced cannon batteries. */
+  towerWeapon?: TowerWeapon;
+}
+
 /** The Upgrade walls button for a city: its price and what blocks it (null when allowed). Null when it has no walls. */
-export function upgradeOffer(world: World, city: number): { cost: Cost; problem: string | null } | null {
+export function upgradeOffer(world: World, city: number): WallUpgradeOffer | null {
   return upgradeOfferImpl(world, city);
 }
 

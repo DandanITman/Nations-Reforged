@@ -29,6 +29,7 @@ function town(w: World): City {
   w.player(1).age = 4;
   rich(w, 1);
   applyFortCommand(w, { kind: 'fortify', player: 1, city: city.id, layout: 'tight' });
+  applyFortCommand(w, { kind: 'upgradeWalls', player: 1, city: city.id });
   for (const b of w.buildings) {
     if (b.city !== city.id || (b.type !== 'wall' && b.type !== 'gate' && b.type !== 'tower')) continue;
     b.state = 'done';

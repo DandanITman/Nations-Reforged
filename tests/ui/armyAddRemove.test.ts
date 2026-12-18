@@ -34,6 +34,50 @@ function panel(w: World): { root: FakeEl; selection: Selection; sent: Command[];
 }
 
 describe('Armies bar', () => {
+  it('keeps army shortcuts live across the Town Hall, Build, defense and military panels', () => {
+    const w = world();
+    const root = new FakeEl('div');
+    const selection = new Selection();
+    const bar = new ArmiesBar(asHtml(root), {
+      world: w, selection, humanPlayer: 0, issue: () => {}, camera: { focus() {} } as never,
+    });
+    selection.selectBuilding(7);
+    bar.refresh();
+    root.find('rw-roster-btn')[0]!.dispatch('click');
+    expect(selection.building).toBe(7); // Empty roster leaves the current panel intact.
+    const own = squads(w, 0, 'jp_yari_ashigaru', 3);
+    const a = army(w, 0, own.slice(0, 2));
+    const citizen = squads(w, 0, 'jp_citizen', 1)[0]!;
+    const checkBar = () => {
+      bar.refresh();
+      expect(bar.root.hidden).toBe(false);
+      expect(root.find('rw-roster-btn')[0]!.hidden).toBe(false);
+      expect(root.find('rw-achip')[0]!.textContent).toContain(a.name);
+    };
+    selection.ui.setDefenseMenu('fortify', 3);
+    checkBar();
+    expect(root.find('rw-armies-btn')[0]!.hidden).toBe(true);
+    expect(selection.ui.runHotkey('Backquote', false)).toBe(true);
+    expect(selection.ids()).toEqual(a.squads);
+    expect(selection.ui.defenseMenu).toBeNull();
+    expect(root.find('rw-roster-unit')).toHaveLength(3);
+    selection.select([citizen.id]);
+    selection.ui.setBuildMenu(true);
+    checkBar();
+    expect(root.find('rw-roster-unit')).toHaveLength(0);
+    expect(selection.ui.buildMenu).toBe(true);
+    const count = root.find('rw-achip-count')[0]!;
+    const before = Number.parseInt(count.textContent);
+    own[0]!.soldiers[0]!.alive = false;
+    checkBar();
+    expect(count.textContent).toBe(`${before - 1} troops`);
+    root.find('rw-achip')[0]!.dispatch('click');
+    expect(selection.ui.buildMenu).toBe(false);
+    expect(selection.ids()).toEqual(a.squads);
+    checkBar();
+    expect(root.find('rw-achip')[0]!.classList.contains('on')).toBe(true);
+  });
+
   it('toggles grouped portraits with backquote, leaves Shift + backquote inactive and forms an army on Enter', () => {
     const w = world();
     const own = squads(w, 0, 'jp_yari_ashigaru', 4);

@@ -397,7 +397,7 @@ export interface FortInfo {
   buildTime: number;
   /** What was paid for it: the cancel refund and the base of the rebuild price. */
   paid: Cost;
-  /** Towers: what they shoot. Null for walls and gates. */
+  /** Purchased tower armament. Null for unarmed towers, walls and gates. */
   weapon: TowerWeapon | null;
   /** Wall or tower height (m), for render and the wall top. */
   height: number;

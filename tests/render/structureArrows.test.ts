@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Scene, Vector3 } from 'three';
+import { Rng } from '../../src/core/rng';
 import { RANGED } from '../../src/data/weapons';
 import { buildModel } from '../../src/render/buildings/models';
 import { publishShownBuildings } from '../../src/render/buildings/looks';
 import { buildPieceModel, Variant } from '../../src/render/forts/models';
 import { newPlacement, placePiece } from '../../src/render/forts/layout';
+import { Arrows } from '../../src/render/effects/Arrows';
+import { StreakLayer } from '../../src/render/effects/StreakLayer';
 import { structureArrowPose, structureArrowRelease, updateStructureArrows, type ArrowPose } from '../../src/render/effects/structureArrows';
 import { launchFrom } from '../../src/sim/combat/projectiles';
 import { combatStateOf } from '../../src/sim/combat/state';
@@ -117,6 +120,42 @@ describe('fort firing openings', () => {
     expect(origin.x).toBeCloseTo(100);
     expect(origin.y).toBeCloseTo(7 + model.arrowPorts[1]!);
     expect(structureArrowPose(unit.proj, 1, pose())).toBe(false);
+    model.geometry.dispose();
+  });
+
+  it('starts the tapered wake at the slit and skips unit arrows, hidden shots and strategic zoom', () => {
+    const world = flatWorld(21);
+    const fort = addBuilding(world, 'border_fort', 0, -1, 100, 100);
+    const model = buildModel('border_fort', 'england', 2);
+    publishShownBuildings(world, () => ({ model, era: 2, y: 3, gx: 0, gz: 0, progress: 1 }), true);
+    const cs = combatStateOf(world);
+    const f = launchFrom(world, cs, 'arrow', RANGED.tower_bow, 0, -1, null, fort.id, 100, 12, 100, 140, 1, 100, 1, null, null, 'miss');
+    launchFrom(world, cs, 'arrow', RANGED.tower_bow, 0, 7, null, -1, 100, 2, 100, 140, 1, 100, 1, null, null, 'miss');
+    updateStructureArrows(world);
+    const origin = structureArrowRelease(world, f.proj.id)!;
+    const scene = new Scene();
+    const arrows = new Arrows(scene, world, new Rng(1));
+    const trails = new StreakLayer(scene, 8, false, 6);
+    const write = (seen = true, visible = true) => {
+      trails.begin();
+      arrows.write(world.projectiles, 1, 0, visible, new Uint8Array([+seen, 1]), null, trails, new Vector3(100, 80, 55));
+      trails.end();
+      return trails.count;
+    };
+    expect(write()).toBe(0);
+    f.t = 0.12;
+    expect(write()).toBe(2);
+    const tail = trails.mesh.geometry.getAttribute('iTail');
+    const head = trails.mesh.geometry.getAttribute('iHead');
+    expect(tail.getX(0)).toBeCloseTo(origin.x);
+    expect(tail.getY(0)).toBeCloseTo(origin.y);
+    expect(head.getX(0)).toBeGreaterThan(origin.x);
+    expect(head.getW(0)).toBeGreaterThan(tail.getW(0));
+    expect(write(false)).toBe(0);
+    expect(arrows.drawnArrows).toBe(1);
+    expect(write(true, false)).toBe(0);
+    arrows.dispose();
+    trails.dispose();
     model.geometry.dispose();
   });
 });

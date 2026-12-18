@@ -151,7 +151,9 @@ export class Defense {
       if (hall === null || hall.state !== 'done' || !ctx.canIssue) continue;
       const c = cv.city;
       const st = this.bellOf(c.id);
-      const enemy = enemyNear(ctx, hall.x, hall.z, TOWN_BELL.radius + BELL_PAD);
+      // Count nearby reinforcements when deciding to shelter, but a squad camping
+      // outside the bell's reach cannot keep a city closed after the raid ends.
+      const enemy = enemyNear(ctx, hall.x, hall.z, TOWN_BELL.radius + (c.bell ? 0 : BELL_PAD));
       if (!c.bell) {
         if (st.last < 0 || ctx.time - st.last > 6 || ctx.time - st.first < delay) continue;
         if (ownNear(ctx, hall.x, hall.z, ARMY_NEAR) >= Math.max(1, enemy)) continue;
@@ -537,21 +539,22 @@ export class Defense {
     return ok;
   }
 
-  /** Upgrade walls to the new era's style (and England's Medieval steps), one city per think. */
+  /** Arm new towers, upgrade older walls or buy England's Medieval steps, one city per think. */
   private upgrade(ctx: EconCtx): void {
     const view = ctx.view;
-    const era = Math.min(4, eraOfAge(ctx.ps.age));
     for (let i = 0; i < view.count; i++) {
       if (!ctx.canIssue) return;
       const cv = view.cities[i]!;
       const c = cv.city;
       if (cv.pieces === 0) continue;
-      const step = ctx.world.players[ctx.player]!.nation === 'england' && era === 2 && c.fortStep < 2;
-      if (c.fortEra >= era && !step) continue;
       if (ctx.time - (this.upgradeAt.get(c.id) ?? -Infinity) < UPGRADE_LOOK) continue;
       this.upgradeAt.set(c.id, ctx.time);
       const offer = upgradeOffer(ctx.world, c.id);
-      if (offer === null || offer.problem !== null || !ctx.bank.fits(offer.cost)) continue;
+      if (offer === null || offer.problem !== null) continue;
+      // A raid can leave the whole workforce sheltered. Put crews on the towers that
+      // can defend them now, even when that means dipping into expansion savings.
+      const urgent = offer.armOnly && c.bell && cv.built('tower') > 0;
+      if (urgent ? !ctx.bank.has(offer.cost) : !ctx.bank.fits(offer.cost)) continue;
       if (ctx.slip()) return;
       if (ctx.issue({ kind: 'upgradeWalls', player: ctx.player, city: c.id })) {
         ctx.bank.take(offer.cost);

@@ -5,6 +5,8 @@ import { GRAVITY } from '../../sim/combat/constants';
 import type { Projectile } from '../../sim/types';
 import { SIM_DT, type World } from '../../sim/World';
 import { shownBuilding } from '../buildings/looks';
+import { ARROW_LEN, BOLT_LEN } from './arrowMesh';
+import type { StreakLayer } from './StreakLayer';
 
 interface Release {
   flight: Flight;
@@ -19,13 +21,16 @@ interface Release {
 }
 
 const releases = new WeakMap<Projectile, Release>();
+const flights = new WeakMap<Projectile, Flight>();
 export interface ArrowPose { x: number; y: number; z: number; vx: number; vy: number; vz: number }
 
 /** Select the nearest opening that faces the shot, using the same instance transform as the mesh. */
 export function updateStructureArrows(world: World): void {
   for (const f of combatStateOf(world).flights) {
     const p = f.proj;
-    if (p.kind !== 'arrow' || p.building < 0 || releases.has(p)) continue;
+    if (p.building < 0) continue;
+    if (!flights.has(p)) flights.set(p, f);
+    if (p.kind !== 'arrow' || releases.has(p)) continue;
     const b = world.getBuilding(p.building);
     if (!b || (b.type !== 'tower' && !b.type.endsWith('_fort') && b.type !== 'royal_keep' && b.type !== 'castra')) continue;
     const shown = shownBuilding(world, b.id);
@@ -74,6 +79,35 @@ export function updateStructureArrows(world: World): void {
     }
     if (release) releases.set(p, release);
   }
+}
+
+/** Limit the wake to the visible part of the flight, starting at the firing port. */
+export function shotAge(p: Projectile, alpha: number): number {
+  const flight = flights.get(p);
+  return flight ? Math.max(0, flight.t - (1 - alpha) * SIM_DT) : Infinity;
+}
+
+/**
+ * Keep a dark arrowhead and a short, feather-coloured wake visible at battle zoom.
+ * Returns the mesh scale. The wake ends at the fletching and uses normal blending
+ * so it reads as movement rather than a glowing musket tracer.
+ */
+export function shaftWake(
+  trails: StreakLayer, p: Projectile, alpha: number, distance: number,
+  x: number, y: number, z: number, vx: number, vy: number, vz: number, speed: number,
+): number {
+  const bolt = p.kind === 'bolt';
+  const scale = Math.max(1, Math.min(bolt ? 2.2 : 3.6, distance / (bolt ? 72 : 48)));
+  const nock = (bolt ? BOLT_LEN : ARROW_LEN) * scale / speed;
+  const tail = Math.min(shotAge(p, alpha), bolt ? 0.18 : 0.26, nock + distance * 0.085 / speed);
+  if (tail <= nock || p.fire) return scale;
+  const w = Math.min(0.6, distance * (bolt ? 0.0035 : 0.0028));
+  const tx = x - vx * tail, ty = y - vy * tail - 0.5 * GRAVITY * tail * tail, tz = z - vz * tail;
+  const hx = x - vx * nock, hy = y - vy * nock, hz = z - vz * nock;
+  // The dark edge keeps the pale centre visible over stone and sand.
+  trails.push(tx, ty, tz, w * 0.5, hx, hy, hz, w * 1.65, 0.035, 0.02, 0.01, 0.65);
+  trails.push(tx, ty, tz, w * 0.25, hx, hy, hz, w, 1, 0.92, 0.69, 0.95);
+  return scale;
 }
 
 /** The release effect uses exactly the same opening as the arrow. */

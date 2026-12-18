@@ -28,7 +28,7 @@ import type { World } from '../World';
 import { addCost, assignTowerWeapon, isPalace, lacking, nationOf, notEnough, payCost, refuse, roundCost, styleOf } from './common';
 import { squareMoat } from './ditch';
 import { estimateEntry, estimateOf } from './estimate';
-import type { FortifyOffer, FortPlan } from './index';
+import type { FortifyOffer, FortPlan, WallUpgradeOffer } from './index';
 import { samplePolyline } from './line';
 import { gatherObstacles } from './obstacles';
 import { trackPiece } from './pieces';
@@ -220,7 +220,8 @@ export function placePiece(
       material: style.material,
       buildTime: work,
       paid,
-      weapon: d.type === 'tower' ? d.weapon ?? style.towerWeapon : null,
+      // Ordinary towers start as lookouts. The owner buys the crew through Upgrade walls.
+      weapon: d.type === 'tower' ? d.weapon ?? null : null,
       height: d.height,
     },
   };
@@ -315,12 +316,10 @@ function cityPieces(world: World, cityId: number): Building[] {
   return world.buildings.filter((b) => b.city === cityId && b.fort !== null && b.state !== 'razed' && BUILDINGS[b.type].kind === 'piece');
 }
 
-interface Upgrade {
+interface Upgrade extends WallUpgradeOffer {
   pieces: Building[];
   /** True for one of England's Medieval steps, false for a new era's style. */
   step: boolean;
-  cost: Cost;
-  problem: string | null;
 }
 
 /** What Upgrade walls would do to a city now. Null when it has no standing walls. */
@@ -329,6 +328,10 @@ function upgradeFor(world: World, city: City): Upgrade | null {
   if (pieces.length === 0) return null;
   const { era, style } = styleOf(world, city.owner);
   const old = pieces.filter((b) => b.fort!.era < era);
+  // A new ring can share an art era with an older, already equipped ring. Only
+  // charge for the towers that actually need crews or new weapons.
+  const rearm = pieces.filter((b) => b.type === 'tower' && b.fort!.era >= era &&
+    (b.fort!.weapon === null || (b.fort!.weapon === 'arrows' && style.towerWeapon !== 'arrows')));
   const price = (list: Building[]): Cost => {
     let wall = 0;
     let towers = 0;
@@ -346,24 +349,26 @@ function upgradeFor(world: World, city: City): Upgrade | null {
     return roundCost(addCost({}, addCost(square, piecesPrice(style, wall, towers, gates).cost), UPGRADE_SHARE));
   };
   let up: Upgrade;
-  if (old.length > 0) {
-    up = { pieces: old, step: false, cost: price(old), problem: null };
+  if (old.length || rearm.length) {
+    const targets = old.concat(rearm);
+    up = { pieces: targets, step: false, armOnly: !old.length, cost: price(targets), problem: null };
   } else if (nationOf(world, city.owner) === 'england' && era === 2 && city.fortStep < ENGLAND_STEPS) {
     up = { pieces, step: true, cost: price(pieces), problem: null };
   } else {
     return { pieces: [], step: false, cost: price(pieces), problem: 'Walls are up to date' };
   }
+  if (up.pieces.some(b => b.type === 'tower')) up.towerWeapon = style.towerWeapon;
   const r = lacking(world.player(city.owner), up.cost);
   if (r !== null) up.problem = notEnough(r);
   return up;
 }
 
 /** The Upgrade walls button: price and what blocks it (null when allowed); null when the city has no walls. */
-export function upgradeOfferImpl(world: World, cityId: number): { cost: Cost; problem: string | null } | null {
+export function upgradeOfferImpl(world: World, cityId: number): WallUpgradeOffer | null {
   const city = world.getCity(cityId);
   if (city === undefined || city.ruined) return null;
   const up = upgradeFor(world, city);
-  return up === null ? null : { cost: up.cost, problem: up.problem };
+  return up === null ? null : { cost: up.cost, problem: up.problem, armOnly: up.armOnly, towerWeapon: up.towerWeapon };
 }
 
 /** The upgradeWalls command (GDD 8.1, 8.6): each piece takes the current style and keeps its integrity share. */
@@ -389,6 +394,11 @@ export function upgradeWalls(world: World, cmd: Extract<Command, { kind: 'upgrad
     : [];
   for (const b of up.pieces) {
     const f = b.fort!;
+    if (b.type === 'tower') {
+      f.weapon = assignTowerWeapon(style, b, batteries);
+      // Arming never replaces discounted walls' integrity, cost or construction time.
+      if (!up.step && f.era >= era) continue;
+    }
     const share = b.maxIntegrity > 0 ? b.integrity / b.maxIntegrity : 1;
     const type = b.type as Draft['type'];
     // Castle upgrades (hoardings, iron bands) keep their share on top of the new style.
@@ -398,14 +408,15 @@ export function upgradeWalls(world: World, cmd: Extract<Command, { kind: 'upgrad
     f.era = era;
     f.material = style.material;
     f.height = type === 'tower' ? style.towerHeight : type === 'gate' ? gateHeight(style) : style.wallHeight;
-    f.weapon = type === 'tower' ? assignTowerWeapon(style, b, batteries) : null;
     if (f.layout !== 'squareFort') {
       f.paid = pieceCost(style, type, b.w);
       f.buildTime = style.buildPerMeter * (type === 'wall' ? b.w : PIECE_METERS);
     }
   }
-  city.fortEra = era;
-  city.fortStep = step;
+  if (!up.armOnly) {
+    city.fortEra = era;
+    city.fortStep = step;
+  }
   world.events.push({ kind: 'wallsUpgraded', city: city.id, owner: p, era }, world.tick);
 }
 

@@ -239,6 +239,8 @@ describe('Conquer City takes a walled city (round 13)', () => {
     };
     const inner = fortify('tight');
     const outer = fortify('roomy');
+    // Without crews the infantry can torch both rings before the guns redeploy.
+    applyFortCommand(w, { kind: 'upgradeWalls', player: 1, city: city.id });
     const types = ['jp_taisho', 'jp_samurai', 'jp_samurai', 'jp_samurai', 'jp_kunikuzushi', 'jp_kunikuzushi'];
     if (kind === 'siege') types.push('jp_ram');
     const { a, s } = army(w, types, 215, city.z);

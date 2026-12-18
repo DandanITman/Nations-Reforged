@@ -236,6 +236,17 @@ describe('integrity upgrades', () => {
 });
 
 describe('mounted engines', () => {
+  it('a tower with a paid engine but no crew fires the engine alone', () => {
+    const { w, c } = walled();
+    const tower = piecesOf(w, c.id).filter(b => b.type === 'tower').reduce((a, b) => a.x > b.x ? a : b);
+    applyFortCommand(w, { kind: 'upgradePiece', player: 0, building: tower.id, upgrade: 'ballista' });
+    fortTicks(w, PIECE_UPGRADES.ballista.time * 20, stepForts);
+    expect(tower.fort!.weapon).toBeNull();
+    w.spawnSquad(1, 'en_billman', { x: tower.x + 22, z: tower.z }, 0).stance = 'holdFire';
+    const shots = ofKindLog(run(w, 3), 'structureShot').filter(e => e.building === tower.id);
+    expect(shots.map(e => e.weapon)).toEqual([MOUNTS.ballista.weapon]);
+  });
+
   it('a paid wall upgrade works without a garrison and only covers its own side of the city', () => {
     const { w, c } = walled();
     const pieces = piecesOf(w, c.id);

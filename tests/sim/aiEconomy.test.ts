@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTY, PERSONALITY } from '../../src/data/ai';
+import { TOWN_BELL } from '../../src/data/alerts';
 import { hash32, Rng } from '../../src/core/rng';
 import { CITY_MIN_SPACING } from '../../src/data/buildings';
 import { DEFAULT_RULES, MAP_SIDE, type GameRules, type MapKind } from '../../src/data/maps';
@@ -20,6 +21,11 @@ import type { MapSite } from '../../src/sim/map/types';
 import { flatMap } from './helpers';
 import { newBlackboard, type AiBlackboard } from '../../src/sim/ai/blackboard';
 import { AiEconomy } from '../../src/sim/ai/economy';
+import { EconCtx } from '../../src/sim/ai/economy/ctx';
+import { Defense } from '../../src/sim/ai/economy/defense';
+import { BELL_CALM, BELL_PAD } from '../../src/sim/ai/economy/tuning';
+import { ringBell } from '../../src/sim/fieldworks';
+import { applyFortCommand, upgradeOffer } from '../../src/sim/forts';
 import { generateMap } from '../../src/sim/map/generate';
 import { setupObjectives } from '../../src/sim/objectives';
 import type { Building, Command, SimEvent } from '../../src/sim/types';
@@ -272,6 +278,49 @@ describe('AI economy: the military, walls and the bell', () => {
     expect(crews.length).toBeGreaterThanOrEqual(1);
     expect(pieces().filter((b) => b.state === 'done').length).toBeGreaterThanOrEqual(3);
     expect(refusals(run).filter((r) => r !== 'Population cap reached. Build houses')).toEqual([]);
+  });
+
+  it.each([false, true])('uses savings to arm a finished tower only during a raid (bell %s)', (bell) => {
+    const { world, board } = setup({ nation: 'england', difficulty: 'normal', seed: 7, objectives: false });
+    const ps = world.player(0);
+    ps.resources.timber = 4000;
+    ps.resources.stone = 2000;
+    applyFortCommand(world, { kind: 'fortify', player: 0, city: ps.capital, layout: 'tight' });
+    const tower = own(world, 'tower')[0]!;
+    finishBuilding(world, econOf(world), tower);
+    const offer = upgradeOffer(world, ps.capital)!;
+    expect(offer.armOnly).toBe(true);
+    expect(tower.fort!.weapon).toBeNull();
+    if (bell) ringBell(world, 0, ps.capital, true);
+    const ctx = new EconCtx(world, 0, PERSONALITY.england, { ...DIFFICULTY.normal, slip: 0 }, new Rng(5), board);
+    ctx.begin(1);
+    ctx.bank.hold({ timber: ps.resources.timber });
+    expect(ctx.bank.fits(offer.cost)).toBe(false);
+    new Defense().walls(ctx);
+    expect(ctx.bank.res.timber).toBe(ps.resources.timber - (bell ? offer.cost.timber! : 0));
+    world.step();
+    expect(tower.fort!.weapon).toBe(bell ? 'arrows' : null);
+  });
+
+  it('releases sheltered workers when raiders remain visible only beyond the bell radius', () => {
+    const { world, board } = setup({ nation: 'england', difficulty: 'normal', seed: 7, objectives: false });
+    const city = world.getCity(world.player(0).capital)!;
+    const raider = world.spawnSquad(1, 'jp_sohei', { x: city.x + TOWN_BELL.radius + BELL_PAD / 2, z: city.z }, 0);
+    world.vision.revealAll = true;
+    expect(world.vision.squadVisible(0, raider)).toBe(true);
+    ringBell(world, 0, city.id, true);
+    const ctx = new EconCtx(world, 0, PERSONALITY.england, DIFFICULTY.normal, new Rng(5), board);
+    const defense = new Defense();
+    const check = (): void => {
+      world.time += BELL_CALM;
+      ctx.begin(BELL_CALM);
+      defense.bell(ctx);
+      world.step();
+    };
+    check();
+    expect(city.bell).toBe(true);
+    check();
+    expect(city.bell).toBe(false);
   });
 
   it('rings the town bell when its citizens are attacked, and releases it after', () => {

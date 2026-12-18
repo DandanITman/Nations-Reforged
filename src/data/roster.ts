@@ -104,7 +104,7 @@ export function unitForAge(nation: NationId, line: UnitLine, age: number): strin
 
 /**
  * Units trained beside the line units (TECH 23.1): not in a roster row and never line-upgraded.
- * Trainable at `building` from `minAge` to `maxAge` (inclusive); `limit` is the most a player may have
+ * Trainable at their primary `building` from `minAge` to `maxAge` (inclusive); `limit` is the most a player may have
  * alive or queued at once (0 = no limit); `limitByAge` (index = age) replaces it when set (generals).
  */
 export interface ExtraUnit {
@@ -211,11 +211,16 @@ export function keptTrainable(nation: NationId, id: string, cur: string | undefi
   return row !== undefined && row.includes(id) && row.indexOf(cur) > row.indexOf(id);
 }
 
+/** The Royal Elephant Stables also train the Elephant Yard's herd, but not its hero. */
+export function trainsExtra(building: BuildingTypeId, extra: ExtraUnit): boolean {
+  return building === extra.building || (building === 'royal_stables' && extra.id === 'kh_elite');
+}
+
 /** Extra units a nation may train at a building type at an age. */
 export function extrasFor(nation: NationId, building: BuildingTypeId, age: number): ExtraUnit[] {
   const out: ExtraUnit[] = [];
   for (const e of EXTRA_UNITS) {
-    if (e.building !== building || age < e.minAge || age > e.maxAge) continue;
+    if (!trainsExtra(building, e) || age < e.minAge || age > e.maxAge) continue;
     if (UNIT_TYPES.find((u) => u.id === e.id)?.nation === nation) out.push(e);
   }
   return out;

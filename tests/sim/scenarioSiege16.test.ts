@@ -67,6 +67,7 @@ function town(seed: number, fort: Fort, attackerAge: number): { w: World; city: 
   w.player(1).age = FORT_AGE[fort];
   rich(w, 1);
   applyFortCommand(w, { kind: 'fortify', player: 1, city: city.id, layout: 'tight' });
+  applyFortCommand(w, { kind: 'upgradeWalls', player: 1, city: city.id });
   const pieces = w.buildings.filter((b) => b.city === city.id && PIECES.has(b.type));
   for (const b of pieces) {
     b.state = 'done';

@@ -47,7 +47,7 @@ import { SoldierFinder } from './soldiers';
 import { Sparks } from './Sparks';
 import { StreakLayer } from './StreakLayer';
 import { projectileOf } from './weapons';
-import { structureArrowRelease, updateStructureArrows } from './structureArrows';
+import { shotAge, structureArrowRelease, updateStructureArrows } from './structureArrows';
 
 type Ev<K extends SimEvent['kind']> = Extract<SimEvent, { kind: K }>;
 
@@ -56,8 +56,8 @@ const SMOKE_CAP = 3200;
 const GLOW_CAP = 400;
 const SPARK_CAP = 256;
 const TRACER_CAP = 512;
-/** Round shot, siege stones and sling stones in flight. */
-const TRAIL_CAP = 240;
+/** Round shot, siege stones, sling stones and two streaks per defensive arrow or bolt. */
+const TRAIL_CAP = 240 + 2 * 256;
 const DEBRIS_CAP = 640;
 /** Splinters, clods and coins of army and objective effects (one shared pool: one draw call). */
 const BITS_CAP = 256;
@@ -282,13 +282,13 @@ export class Effects {
     this.trails.begin();
     this.balls.write(world.projectiles, alpha, this.time, this.camX, this.camY, this.camZ, this.trails, small, mask);
     this.siege.writeMeshes(alpha, this.trails, small);
+    this.arrows.write(world.projectiles, alpha, this.time, small, mask, this.fog, this.trails, camera.position);
     this.trails.end();
 
     this.debris.write(small);
     this.bits.write(small);
     this.heavy.write(small, world.projectiles, alpha, this.camX, this.camY, this.camZ, mask);
     this.economy.writeChips(small);
-    this.arrows.write(world.projectiles, alpha, this.time, small, mask, this.fog);
 
     const s = this.shakeSum * (1 - strategicT);
     this.shake = s < SHAKE_MIN ? 0 : Math.min(1, s);
@@ -732,8 +732,15 @@ export class Effects {
       const x = p.px + (p.x - p.px) * alpha;
       const y = p.py + (p.y - p.py) * alpha;
       const z = p.pz + (p.z - p.pz) * alpha;
-      const k = TRACER_LEN / s;
-      this.tracers.push(x - p.vx * k, y - p.vy * k, z - p.vz * k, 0.004, x, y, z, 0.011, 2.4, 2.05, 1.5, TRACER_ALPHA);
+      if (p.building >= 0) {
+        const d = Math.hypot(x - this.camX, y - this.camY, z - this.camZ);
+        const k = Math.min(shotAge(p, alpha), 0.04, d * 0.1 / s);
+        const w = Math.min(0.25, d * 0.0016);
+        this.tracers.push(x - p.vx * k, y - p.vy * k, z - p.vz * k, w * 0.25, x, y, z, w, 2.4, 1.15, 0.32, 0.9);
+      } else {
+        const k = TRACER_LEN / s;
+        this.tracers.push(x - p.vx * k, y - p.vy * k, z - p.vz * k, 0.004, x, y, z, 0.011, 2.4, 2.05, 1.5, TRACER_ALPHA);
+      }
     }
   }
 

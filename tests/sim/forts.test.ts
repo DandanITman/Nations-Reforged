@@ -2,6 +2,10 @@
 // gates on the nav grid, upgrades, the wall limit, upkeep, border walls and the signal chain.
 
 import { describe, expect, it } from 'vitest';
+import { towerShotCues } from '../../src/audio/siegeCues';
+import { projectileOf } from '../../src/render/effects/weapons';
+import { structureShots } from '../../src/sim/combat/structureFire';
+import { ofKind as combatEvents, run } from './combatHelpers';
 import { BUILDINGS, type BuildingTypeId } from '../../src/data/buildings';
 import {
   BATTERY_SPACING,
@@ -20,6 +24,7 @@ import {
 import { RESOURCES, type Cost } from '../../src/data/resources';
 import { planFarmSlots } from '../../src/sim/cities';
 import { transferBuilding } from '../../src/sim/economy/ownership';
+import { builderCapFor } from '../../src/sim/economy/work';
 import { rectDistance, rectsOverlap } from '../../src/sim/cities/geometry';
 import {
   applyFortCommand,
@@ -36,7 +41,7 @@ import { floodPlan } from '../../src/sim/forts/flood';
 import { planDrafts } from '../../src/sim/forts/plan';
 import { razeBuilding } from '../../src/sim/structures';
 import type { Building, City, SimEvent } from '../../src/sim/types';
-import type { World } from '../../src/sim/World';
+import { SIM_DT, type World } from '../../src/sim/World';
 import { stepEarthworks, syncEarthworks, takeRaisedGround } from '../../src/sim/forts/earthwork';
 import { addBuilding, addCity, flat, fortTicks, makeWorld, ofKind, rich, shapedMap } from './fortsHelpers';
 
@@ -154,6 +159,26 @@ describe('planner', () => {
     // Towers and gates come first in the list (citizens build them first).
     const firstWall = plan.pieces.findIndex((p) => p.type === 'wall');
     expect(plan.pieces.slice(firstWall).every((p) => p.type === 'wall')).toBe(true);
+  });
+
+  it('keeps a full crew on the faster Medieval castle walls and finishes the planned ring', () => {
+    const w = makeWorld(flat());
+    const c = addCity(w, 1, 200, 200);
+    w.player(1).age = 3;
+    rich(w, 1);
+    for (let i = 0; i < 8; i++) w.spawnSquad(1, 'en_citizen', { x: 193 + 2 * i, z: 209 }, 0);
+    const plan = planFortify(w, c.id, 'tight')!;
+    applyFortCommand(w, { kind: 'fortify', player: 1, city: c.id, layout: 'tight' });
+    const pieces = piecesOf(w, c.id);
+    expect(pieces.length).toBeGreaterThan(0);
+    expect(pieces.reduce((sum, b) => sum + b.fort!.buildTime, 0)).toBeCloseTo(plan.buildTime);
+    for (const b of pieces) {
+      expect(b.fort!.buildTime).toBeCloseTo(b.type === 'wall' ? 3 * b.w : 36);
+      if (b.type !== 'wall') expect(builderCapFor(b)).toBe(4);
+    }
+    // This eight-citizen ring took 100 seconds before the reduction, including walking.
+    for (let i = 0; i < 85 / SIM_DT && pieces.some(b => b.state === 'site'); i++) w.step();
+    expect(pieces.every(b => b.state === 'done')).toBe(true);
   });
 
   it('puts gates toward other own cities', () => {
@@ -387,7 +412,7 @@ describe('fortify', () => {
       }
       if (b.type === 'tower') {
         expect(b.maxIntegrity).toBe(st.towerIntegrity);
-        expect(b.fort!.weapon).toBe('arrows');
+        expect(b.fort!.weapon).toBeNull();
       }
       const nav = w.map.nav;
       const blocked = !nav.isWalkable(b.x, b.z);
@@ -637,6 +662,68 @@ describe('rings on the nav grid', () => {
 });
 
 describe('upgrades', () => {
+  it('keeps new walls silent, equips bows in Medieval and needs a fresh order for Gunpowder weapons', () => {
+    const w = makeWorld(flat(400));
+    const c = town(w, 0, 150, 200);
+    rich(w, 0);
+    w.player(0).age = 3;
+    applyFortCommand(w, { kind: 'fortify', player: 0, city: c.id, layout: 'tight' });
+    finishAll(w, c.id);
+    const pieces = piecesOf(w, c.id);
+    const towers = pieces.filter(b => b.type === 'tower');
+    const tower = towers.reduce((a, b) => a.x > b.x ? a : b);
+    const enemy = w.spawnSquad(1, 'en_billman', { x: tower.x + 24, z: tower.z }, 0);
+    enemy.stance = 'holdFire';
+    const attacks = (duration: number) => combatEvents(run(w, duration), 'structureShot')
+      .filter(shot => pieces.some(b => b.id === shot.building));
+    expect(pieces.every(b => structureShots(w, b) === 0)).toBe(true);
+    expect(attacks(4)).toHaveLength(0);
+    const arm = () => applyFortCommand(w, { kind: 'upgradeWalls', player: 0, city: c.id });
+    const offer = upgradeOffer(w, c.id)!;
+    expect(offer).toMatchObject({ armOnly: true, towerWeapon: 'arrows', problem: null });
+    expect(offer.cost.stone).toBe(Math.round(FORT_STYLES.japan[1]!.towerCost.stone! * towers.length * UPGRADE_SHARE));
+    const before = { ...w.player(0).resources };
+    arm();
+    expect(spend(before, w.player(0).resources)).toEqual(offer.cost);
+    expect(upgradeOffer(w, c.id)!.problem).toBe('Walls are up to date');
+    const arrows = attacks(1);
+    expect(arrows.length).toBeGreaterThan(0);
+    for (const shot of arrows) {
+      expect(shot.weapon).toBe('tower_bow');
+      expect(towerShotCues(projectileOf(shot.weapon))[0]!.sound).toBe('twang');
+    }
+    w.player(0).age = 4;
+    expect(upgradeOffer(w, c.id)).toMatchObject({ armOnly: true, towerWeapon: 'guns', problem: null });
+    expect(towers.every(b => b.fort!.weapon === 'arrows')).toBe(true);
+    arm();
+    expect(towers.every(b => b.fort!.weapon === 'guns')).toBe(true);
+    expect(attacks(3).some(shot => shot.weapon === 'tower_gun')).toBe(true);
+    expect(pieces.filter(b => b.type !== 'tower').every(b => structureShots(w, b) === 0)).toBe(true);
+  });
+
+  it('uses bows in a Medieval garrison even after taking a gun tower', () => {
+    const w = makeWorld(flat());
+    const c = town(w, 0, 150, 200);
+    rich(w, 0);
+    w.player(0).age = 4;
+    w.player(1).age = 3;
+    applyFortCommand(w, { kind: 'fortify', player: 0, city: c.id, layout: 'tight' });
+    finishAll(w, c.id);
+    applyFortCommand(w, { kind: 'upgradeWalls', player: 0, city: c.id });
+    const tower = piecesOf(w, c.id).filter(b => b.type === 'tower').reduce((a, b) => a.x > b.x ? a : b);
+    expect(tower.fort!.weapon).toBe('guns');
+    transferBuilding(w, tower, 1);
+    expect(tower.fort!.weapon).toBe('arrows');
+    const fort = addBuilding(w, 'border_fort', 1, -1, tower.x + 42, tower.z);
+    const enemy = w.spawnSquad(0, 'jp_yari_ashigaru', { x: tower.x + 24, z: tower.z }, 0);
+    enemy.stance = 'holdFire';
+    const shots = combatEvents(run(w, 3), 'structureShot');
+    for (const b of [fort, tower]) {
+      expect(shots.some(s => s.building === b.id)).toBe(true);
+      expect(shots.filter(s => s.building === b.id).every(s => s.weapon === 'tower_bow')).toBe(true);
+    }
+  });
+
   for (const upgrade of [false, true]) {
     it(`spaces cannon batteries on a ${upgrade ? 'retrofitted' : 'new'} late ring and leaves the other towers with guns`, () => {
       const w = makeWorld(flat(400));
@@ -648,11 +735,11 @@ describe('upgrades', () => {
       finishAll(w, c.id);
       const pieces = piecesOf(w, c.id);
       const towers = pieces.filter((b) => b.type === 'tower');
-      expect(towers.map((t) => t.fort!.weapon)).toEqual(plan.pieces.filter((p) => p.type === 'tower').map((p) => p.weapon));
-      if (upgrade) {
-        w.player(0).age = 5;
-        applyFortCommand(w, { kind: 'upgradeWalls', player: 0, city: c.id });
-      }
+      expect(plan.pieces.every(p => !p.weapon)).toBe(true);
+      expect(towers.every(t => t.fort!.weapon === null)).toBe(true);
+      w.player(0).age = 5;
+      expect(upgradeOffer(w, c.id)).toMatchObject({ armOnly: !upgrade, towerWeapon: 'cannon', problem: null });
+      applyFortCommand(w, { kind: 'upgradeWalls', player: 0, city: c.id });
       for (const p of pieces) if (p.type !== 'tower') expect(p.fort!.weapon).toBeNull();
       const batteries = towers.filter((t) => t.fort!.weapon === 'cannon');
       expect(batteries.length).toBeGreaterThan(0);
@@ -669,7 +756,7 @@ describe('upgrades', () => {
     rich(w, 0);
     applyFortCommand(w, { kind: 'fortify', player: 0, city: c.id, layout: 'tight' });
     finishAll(w, c.id);
-    expect(upgradeOffer(w, c.id)!.problem).toBe('Walls are up to date');
+    expect(upgradeOffer(w, c.id)).toMatchObject({ armOnly: true, towerWeapon: 'arrows', problem: null });
     const pieces = piecesOf(w, c.id);
     const hurt = pieces.find((b) => b.type === 'wall')!;
     hurt.integrity = hurt.maxIntegrity * 0.5;
@@ -695,7 +782,7 @@ describe('upgrades', () => {
       expect(b.maxIntegrity).toBeGreaterThan(oldMax[i]!);
     });
     expect(hurt.integrity / hurt.maxIntegrity).toBeCloseTo(0.5, 6);
-    expect(pieces.find((b) => b.type === 'tower')!.fort!.weapon).toBe(st.towerWeapon);
+    expect(pieces.find((b) => b.type === 'tower')!.fort!.weapon).toBe('arrows');
     expect(c.fortEra).toBe(2);
     expect(eventsOf(w, 'wallsUpgraded', seq).length).toBe(1);
     expect(upgradeOffer(w, c.id)!.problem).toBe('Walls are up to date');
@@ -710,6 +797,10 @@ describe('upgrades', () => {
     finishAll(w, c.id);
     const tower = piecesOf(w, c.id).find((b) => b.type === 'tower')!;
     const base = tower.maxIntegrity;
+    expect(upgradeOffer(w, c.id)!.armOnly).toBe(true);
+    applyFortCommand(w, { kind: 'upgradeWalls', player: 1, city: c.id });
+    expect(tower.maxIntegrity).toBe(base);
+    expect(c.fortStep).toBe(0);
     for (let k = 1; k <= 2; k++) {
       expect(upgradeOffer(w, c.id)!.problem).toBeNull();
       applyFortCommand(w, { kind: 'upgradeWalls', player: 1, city: c.id });

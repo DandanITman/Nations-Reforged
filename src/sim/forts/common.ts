@@ -1,7 +1,7 @@
 // Small shared helpers of the forts module: nations, sides, prices and the wall style a player builds.
 
 import { eraOfAge } from '../../data/ages';
-import { BATTERY_SPACING, FORT_STYLES, type FortLayout, type FortStyle, type TowerWeapon } from '../../data/forts';
+import { BATTERY_SPACING, FORT_STYLES, towerWeaponAtAge, type FortLayout, type FortStyle, type TowerWeapon } from '../../data/forts';
 import type { NationId } from '../../data/nations';
 import type { PlayerInfo } from '../../data/players';
 import { RESOURCE_NAMES, RESOURCES, type Cost, type Resource } from '../../data/resources';
@@ -35,8 +35,11 @@ export function hostile(world: World, a: number, b: number): boolean {
 
 /** Art era a player builds in and its wall style (FORT_STYLES[nation][era - 1]). */
 export function styleOf(world: World, player: number): { era: number; style: FortStyle } {
-  const era = Math.max(1, Math.min(4, eraOfAge(world.player(player).age)));
-  return { era, style: FORT_STYLES[nationOf(world, player)][era - 1]! };
+  const age = world.player(player).age;
+  const era = Math.max(1, Math.min(4, eraOfAge(age)));
+  const style = FORT_STYLES[nationOf(world, player)][era - 1]!;
+  const towerWeapon = towerWeaponAtAge(style.towerWeapon, age);
+  return { era, style: towerWeapon === style.towerWeapon ? style : { ...style, towerWeapon } };
 }
 
 /** Allocate batteries once, in ring order. Neighbouring towers retain their gun crews.

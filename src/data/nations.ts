@@ -61,7 +61,7 @@ export const HORIZON = {
       "Battambang", "Kampong Thom", "Kampong Cham", "Pursat", "Kampot",
     ],
     hero: "Jayavarman", elite: "Elephant Guard", cry: "Royal Procession",
-    perk: "Temple estates", help: "Temple estates boost rice production on any map. Regular heavy cavalry costs 10% less. From Medieval, raise the mighty Elephant Guard. Upgrade its sanctuary to cut training time and cost by 25%.", focus: 'heavyCav',
+    perk: "Temple estates", help: "Temple estates boost rice production on any map. Regular heavy cavalry costs 10% less. From Medieval, train Elephant Guard at the Elephant Yard or Royal Elephant Stables. Upgrade the Yard to save 25% on cost and training time there.", focus: 'heavyCav',
     wonders: ["East Baray","Bayon","West Baray","Angkor Wat"], troops: ["Lake Archers","Temple Guard","Baray Guard"],
   },
   byzantines: {

@@ -49,6 +49,9 @@ const horizonSignatures: Record<ExpansionId, [string, string]> = {
   persians: ['Royal Caravanserai', 'Spring Festival'],
 };
 
+const stablesBonus = 'Chariots train 40 percent faster and cost 15 percent less. Every gather cap +5 percent.';
+const beaconHelp = 'For 30 seconds, armed towers and forts shoot 50% faster and set their arrows alight.';
+
 export const SIGNATURES: Record<NationId, SignatureDef> = fromKits<SignatureDef>({
   england: {
     id: 'royal_keep',
@@ -58,7 +61,7 @@ export const SIGNATURES: Record<NationId, SignatureDef> = fromKits<SignatureDef>
     power: {
       id: 'beaconFires',
       name: 'Beacon Fires',
-      help: 'Beacons light on every English tower and fort: for 30 s they shoot 50 percent faster, and with fire arrows.',
+      help: beaconHelp,
       cooldown: 180,
       duration: 30,
       cost: {},
@@ -96,7 +99,7 @@ export const SIGNATURES: Record<NationId, SignatureDef> = fromKits<SignatureDef>
     id: 'royal_stables',
     nation: 'egypt',
     name: 'Pi-Ramesses Royal Stables',
-    passive: 'Trains cavalry. Chariots train 40 percent faster and cost 15 percent less. Every gather cap +5 percent.',
+    passive: 'Trains cavalry. ' + stablesBonus,
     power: {
       id: 'nileInundation',
       name: 'Nile Inundation',
@@ -109,7 +112,7 @@ export const SIGNATURES: Record<NationId, SignatureDef> = fromKits<SignatureDef>
 }, (base, nation) => {
   const [name, power] = horizonSignatures[nation];
   const help: Record<SignaturePowerId, string> = {
-    beaconFires: 'All towers and forts shoot 50% faster with fire arrows for 30 seconds.',
+    beaconFires: beaconHelp,
     legionMuster: 'Two veteran squads of your current shock infantry march out at rank 2.',
     swiftRelay: 'All armies march faster for 25 seconds without fatigue. Scouts reveal the area around each army.',
     nileInundation: 'Receive goods for each city level. All farms double their output for 60 seconds.',
@@ -120,7 +123,7 @@ export const SIGNATURES: Record<NationId, SignatureDef> = fromKits<SignatureDef>
       ? 'Foot soldiers train here 30% faster. Your infantry gain 0.03 melee skill and resist 5% of hits in your territory.'
       : base.id === 'relay_station'
         ? 'Soldiers move 10% faster on home soil and trade roads. Citizens and scouts get this bonus everywhere.'
-        : base.passive;
+        : nation === 'khmer' ? 'Trains Elephant Guard and cavalry. ' + stablesBonus : base.passive;
   return { ...base, nation, name, passive, power: { ...base.power, name: power, help: help[base.power.id] } };
 });
 

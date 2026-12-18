@@ -7,7 +7,7 @@
 import type { Vec2 } from '../../core/math';
 import { hostile } from '../cities/sides';
 import { releaseCombat } from '../combat';
-import { structureWeapon } from '../combat/structureFire';
+import { armedTower, structureWeapon } from '../combat/structureFire';
 import { isHeavy } from '../nav/heavy';
 import { NODE_LIMIT, type NavGrid } from '../nav/NavGrid';
 import { autoExplore, dropTask, squadTask } from '../objectives';
@@ -263,6 +263,7 @@ function sense(world: World, ps: PlayerScouts, p: number): void {
     for (let i = 0; i < list.length; i++) {
       const b = list[i]!;
       if (b.state !== 'done' || !SHOOTERS.has(b.type) || !hostile(world, p, b.owner)) continue;
+      if (b.type === 'tower' && !armedTower(b)) continue;
       if (!vision.buildingSeen(p, b)) continue;
       danger.push(b.x, b.z, structureWeapon(b).range + SHY_PAD);
     }

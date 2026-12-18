@@ -96,8 +96,10 @@ describe('Cityfort', () => {
     runWorks(w, 5);
     expect(house.progress).toBeCloseTo(5 * 2 / 3);
     expect(market.progress).toBeCloseTo(buildTimeOf(market) * 5 / 22);
-    expect(wall.progress).toBeCloseTo(buildTimeOf(wall) * 5 / 30);
-    runWorks(w, 25);
+    expect(wall.progress).toBeCloseTo(buildTimeOf(wall) * 5 / 20);
+    runWorks(w, 14);
+    expect(wall.state).toBe('site');
+    runWorks(w, 1);
     expect(wall.state).toBe('done');
     wall.integrity -= 10;
     work(wall.id);

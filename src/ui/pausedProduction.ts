@@ -9,7 +9,7 @@ import { farmSiteAt } from '../sim/cities';
 import { squareManaged } from '../sim/cities/placement';
 import { tierCost } from '../sim/cities/urban';
 import { squareSite, type SquareSite } from '../sim/cities/squareBuild';
-import { planFortify } from '../sim/forts';
+import { planFortify, upgradeOffer } from '../sim/forts';
 import { applyGovernor } from '../sim/economy/governorShares';
 import { exchangeLots } from '../sim/economy/market';
 import { missing, pay } from '../sim/economy/players';
@@ -145,9 +145,9 @@ export class PausedProduction {
         const draft = this.draft();
         pay(draft.player(this.player), cost);
         draft.getBuilding(c.building)!.floorProgress = 0;
-      } else if (c.kind === 'fortify') {
-        const plan = planFortify(this.world, c.city, c.layout);
-        if (!plan || this.pendingFort(c.city) || missing(this.queues.player(this.player), plan.cost)) continue;
+      } else if (c.kind === 'fortify' || c.kind === 'upgradeWalls') {
+        const plan = c.kind === 'fortify' ? planFortify(this.world, c.city, c.layout) : upgradeOffer(this.world, c.city);
+        if (!plan || ('problem' in plan && plan.problem) || this.pendingFort(c.city) || missing(this.queues.player(this.player), plan.cost)) continue;
         pay(this.draft().player(this.player), plan.cost);
         this.fortifying.add(c.city);
       } else if (c.kind === 'build' || c.kind === 'autoFarms') {

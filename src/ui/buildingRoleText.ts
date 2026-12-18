@@ -21,7 +21,7 @@ export const BUILDING_ROLE: Record<BuildingTypeId, string> = {
   siege_works: 'Build rams to break gates, ladders to cross walls and artillery for long-range fire.',
   wall: 'Blocks enemies and gives ranged troops a place to fire from. Built with Fortify.',
   gate: 'Lets the owner through the wall and blocks everyone else.',
-  tower: 'Fires at enemies near the wall. Upgrade it to mount a siege engine.',
+  tower: 'Upgrade walls in Fortify to arm city towers. Castle upgrades add individual siege engines.',
   watch_fort: 'Spots approaching enemies and passes the alarm to linked forts and towers.',
   border_fort: 'Pushes your territory and shoots at enemies.',
   supply_fort: 'Heals squads and keeps them in supply around it. Trains supply wagons.',

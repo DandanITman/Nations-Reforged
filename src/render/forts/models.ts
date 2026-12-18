@@ -45,11 +45,14 @@ export function bucketOf(len: number, kind: PieceKind = 'wall'): number {
   return Math.max(1, Math.min(BUCKETS, b));
 }
 
-/** An upgraded tower needs an open deck instead of a roof or a fixed emplacement. */
+/** Bare bastions and mounted engines both need the open deck without a fixed cannon. */
 const GUN_POST = 1;
 const OPEN_DECK = 2;
-export const towerBucket = (era: number, weapon?: TowerWeapon | null, mounted = false): number =>
-  mounted ? OPEN_DECK : era === 3 && weapon === 'guns' ? GUN_POST : 0;
+export function towerBucket(era: number, weapon?: TowerWeapon | null, mounted = false): number {
+  if (mounted) return OPEN_DECK;
+  if (era !== 3 || weapon === 'cannon') return 0;
+  return weapon === 'guns' ? GUN_POST : OPEN_DECK;
+}
 
 /** Dense key of a piece model. */
 export function pieceKey(kind: PieceKind, nation: NationId, era: number, bucket: number, variant: Variant): number {

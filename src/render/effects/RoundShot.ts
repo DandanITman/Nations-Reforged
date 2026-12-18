@@ -14,6 +14,7 @@ import { writeAxisMatrix } from './math';
 import type { Puffs } from './Puffs';
 import { puff } from './recipes';
 import type { StreakLayer } from './StreakLayer';
+import { shotAge } from './structureArrows';
 
 /**
  * A 6 pound ball is about 9 cm across; drawn larger so it reads (play-test round 8). It grows with the
@@ -155,11 +156,13 @@ export class RoundShot {
       const vs = viewScale(dist);
       const sp = Math.sqrt(pr.vx * pr.vx + pr.vy * pr.vy + pr.vz * pr.vz);
       if (sp > 1) {
-        const len = Math.min(TRAIL_MAX * vs, sp * TRAIL_TIME) / sp;
-        trails.push(x - pr.vx * len, y - pr.vy * len, z - pr.vz * len, r * 0.35, x, y, z, r * 0.95, 0.09, 0.09, 0.1, 0.55);
-        const haze = Math.min(HAZE_MAX * vs, sp * HAZE_TIME) / sp;
+        const tower = pr.building >= 0;
+        const age = tower ? shotAge(pr, alpha) : Infinity;
+        const len = Math.min(age, Math.min(TRAIL_MAX * vs, sp * TRAIL_TIME) / sp);
+        trails.push(x - pr.vx * len, y - pr.vy * len, z - pr.vz * len, r * 0.35, x, y, z, r * 0.95, 0.09, 0.09, 0.1, tower ? 0.85 : 0.55);
+        const haze = Math.min(age, Math.min(HAZE_MAX * vs, sp * HAZE_TIME) / sp);
         const near = len * 0.4;
-        trails.push(x - pr.vx * haze, y - pr.vy * haze, z - pr.vz * haze, r * 0.5, x - pr.vx * near, y - pr.vy * near, z - pr.vz * near, r * 1.8, 0.66, 0.64, 0.6, 0.2);
+        trails.push(x - pr.vx * haze, y - pr.vy * haze, z - pr.vz * haze, r * 0.5, x - pr.vx * near, y - pr.vy * near, z - pr.vz * near, r * 1.8, 0.66, 0.64, 0.6, tower ? 0.43 : 0.2);
       }
       this.trail(pr.id, x, y, z, gy, r, sp, pr.vy === 0, vs, frame);
     }

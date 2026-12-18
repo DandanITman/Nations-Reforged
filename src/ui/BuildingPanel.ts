@@ -62,7 +62,7 @@ import { captureProblem, rebuildOffer } from '../sim/capture';
 import { hallInfo, lockClock, newHallInfo } from '../sim/capture/hall';
 import { structureShots, townHallArrows } from '../sim/combat/structureFire';
 import { shelterCapacity } from '../sim/fieldworks/shelter';
-import { borderWallOffer, ditchOffer, hasUpgrades, moatOffer, rearmOffer, upgradeOffers, upgradeProblem, upgradesFor } from '../sim/forts';
+import { borderWallOffer, ditchOffer, hasUpgrades, moatOffer, mountOf, rearmOffer, upgradeOffers, upgradeProblem, upgradesFor } from '../sim/forts';
 import { greatWallOf, repairGreatWallOffer, type WallProject } from '../sim/forts/greatWall';
 import { activeOffice, examProblem, EXAM_COST, EXAM_INTERVAL, OFFICES, type Office } from '../sim/economy/examinations';
 import { castleHas, castleIcon, castleJob, castleKey, castleTitle } from './castleText';
@@ -318,7 +318,7 @@ function researchIcon(id: string, nextAge: number): string {
 const RALLY_HINT = 'Right click the ground to set the rally point.';
 const RESEARCH_HINT = `Click to queue, up to ${RESEARCH_QUEUE_MAX} at a time. Each is paid when queued.`;
 const AUTO_FARMS_TITLE = 'Auto Farms places one farm per click on the best free slot.';
-const FORTIFY_TITLE = 'Fortify: choose a wall ring for this city. Hover a layout to see its ghost and price.';
+const FORTIFY_TITLE = 'Fortify this city. Preview a layout and price, or choose Upgrade walls to arm the towers.';
 const TRAPS_TITLE = 'Traps: hidden defenses with a few charges. Place them on the ground, on gates or on towers.';
 const REBUILD_TITLE = 'Rebuild every razed foundation in this city at half its price.';
 const DITCH_TITLE =
@@ -676,7 +676,7 @@ export class BuildingPanel {
     }
     const bridge = this.bridgeFor(b);
     if (bridge) key += '|D' + bridge.id + bridge.state + bridge.drawbridge!.raised;
-    if (b.fort !== null) key += `|E${b.fort.era}`;
+    if (b.fort !== null) key += `|E${b.fort.era}|${b.fort.weapon ?? '-'}`;
     if (b.fort?.greatWall !== undefined) {
       const p = greatWallOf(world, b.owner);
       if (p) key += `|GW${p.next}|${p.revision}|${p.paused}|${p.response}|${p.wait}|${p.current.length > 0}|${repairGreatWallOffer(world, p).broken.length}`;
@@ -865,7 +865,8 @@ export class BuildingPanel {
       return;
     }
     // Wall pieces and forts: style, era, material and weapon.
-    for (const [k, v] of structureRows(b, nation)) {
+    const mount = mountOf(world, b);
+    for (const [k, v] of structureRows(b, nation, mount)) {
       const row = el('div', 'rw-binfo-row');
       row.append(el('span', 'rw-binfo-key', k), el('span', 'rw-binfo-val', v));
       this.info.append(row);
@@ -909,6 +910,8 @@ export class BuildingPanel {
     }
     const hint = b.fort?.greatWall !== undefined && b.type === 'wall'
       ? 'Right-click to post melee or ranged infantry. Right-click another section to march at 2× speed.'
+      : mount && b.fort ? 'This siege engine fires automatically.'
+      : b.type === 'tower' && b.city >= 0 && !b.fort?.weapon ? 'Open Fortify at the city center and choose Upgrade walls for tower fire.'
       : b.type === 'wonder' ? wonderHint(b.variant)
       : b.type === 'house' && this.nation() === 'chinese' ? `Population cap +${houseCapacity(this.nation())} while it stands.`
       : b.practice === 'extension' ? `Population cap +${HOUSE_POP + EXTENSION_POP} while it stands.` : STRUCTURE_HINT[b.type];
@@ -1068,6 +1071,7 @@ export class BuildingPanel {
       const code = entry.unlock === 0 ? this.nextKey() : '';
       const spec = unitTileSpec(entry, code);
       const tile = ptile(`${entry.extra ? 'rw-tbtn rw-tbtn-extra' : 'rw-tbtn'} ${tileClass(spec)}`, unitImg(color, type), type.name, code);
+      if (type.special === 'general') tile.root.classList.add('bp-general');
       if (type.role === 'merchant') {
         const mark = el('span', 'rw-merchant-corner');
         mark.innerHTML = functionMark('merchant');
@@ -1306,7 +1310,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
   }
 
   /**
-   * Line upgrade tiles (teal, after the units in the grid) for the lines this building trains, when the age allows a
+   * Line upgrade tiles (green, after the units in the grid) for the lines this building trains, when the age allows a
    * newer unit. Play-test round 12: an upgrade is researched here like a tech (greyed while it runs here or at
    * another such building); a building without techs of its own shows its research strip here.
    */

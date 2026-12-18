@@ -17,6 +17,7 @@ import type { Puffs } from './Puffs';
 import { puff } from './recipes';
 import { potGeometry, rockGeometry, siegeMaterial, slingMaterial, slingStoneGeometry } from './siegeMeshes';
 import type { StreakLayer } from './StreakLayer';
+import { shaftWake } from './structureArrows';
 import { STONE_RADIUS, stoneRadiusOf } from './weapons';
 
 const GRAVITY = 9.8;
@@ -363,10 +364,7 @@ export class SiegeProjectiles {
         const bx = start ? x + start.dx * f : x;
         const by = start ? y + start.dy * f : y;
         const bz = start ? z + start.dz * f : z;
-        if (this.writeBolt(mb, ib * 16, pr, alpha, bx, by, bz)) {
-          ib++;
-          if (pr.building >= 0 && f < 0.5) this.trail(pr, bx, by, bz, Math.min(0.12, 0.04 + d * 0.0007), trails, 0.72, 0.59, 0.36, 0.45);
-        }
+        if (this.writeBolt(mb, ib * 16, pr, alpha, bx, by, bz, d, trails)) ib++;
       } else {
         const base = this.stoneRadius(pr.id);
         const r = Math.min(base * STONE_GROW_MAX, Math.max(base, d * STONE_R_PER_M));
@@ -497,7 +495,7 @@ export class SiegeProjectiles {
   }
 
   /** Bolt matrix along its smoothed flight direction. False when it has no direction yet. */
-  private writeBolt(m: Float32Array, o: number, pr: Projectile, alpha: number, x: number, y: number, z: number): boolean {
+  private writeBolt(m: Float32Array, o: number, pr: Projectile, alpha: number, x: number, y: number, z: number, d: number, trails: StreakLayer): boolean {
     const sx = pr.x - pr.px;
     const sy = pr.y - pr.py;
     const sz = pr.z - pr.pz;
@@ -517,7 +515,8 @@ export class SiegeProjectiles {
     }
     const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (l < 1e-6) return false;
-    writeAxisMatrix(m, o, dx / l, dy / l, dz / l, 1, 1, 1, x, y, z);
+    const scale = pr.building >= 0 ? shaftWake(trails, pr, alpha, d, x, y, z, dx, dy, dz, l) : 1;
+    writeAxisMatrix(m, o, dx / l, dy / l, dz / l, scale, scale, scale, x, y, z);
     return true;
   }
 

@@ -1,7 +1,7 @@
 // China has one continuous Great Wall project per match. Only funded sections occupy land.
 // Survey and placement share the same deterministic plan. Replays reconstruct all pending work.
 import type { Vec2 } from '../../core/math';
-import { FORT_STYLES, MAX_SEGMENT, type FortStyle } from '../../data/forts';
+import { FORT_STYLES, MAX_SEGMENT, towerWeaponAtAge, type FortStyle } from '../../data/forts';
 import type { Cost } from '../../data/resources';
 import { GREAT_WALL } from '../../data/wonders';
 import { blockBatch } from '../cities';
@@ -26,6 +26,8 @@ const ERA = 2;
 export const GREAT_WALL_STRENGTH = 5;
 export const GREAT_WALL_STYLE: FortStyle = {
   ...FORT_STYLES.chinese[ERA - 1]!,
+  // The commissioned wonder has a separate construction schedule from city walls.
+  buildPerMeter: 4,
   wallThickness: 5, wallHeight: 8, towerHeight: 13, towerSpacing: 54,
   costPerMeter: { stone: 4, timber: 1 }, gateCost: { stone: 56, timber: 16 }, towerCost: { stone: 50, timber: 15 },
 };
@@ -199,7 +201,11 @@ function survey(world: World, owner: number, points: Vec2[], automatic: boolean,
   for (let i = 0; i < pieces.length; i++) {
     const piece = pieces[i]!;
     if (piece.type === 'gate') plan.gates++;
-    if (piece.type === 'tower') plan.towers++;
+    if (piece.type === 'tower') {
+      // This wonder has no city upgrade menu. Its commissioned beacons include a crew.
+      piece.weapon = towerWeaponAtAge(GREAT_WALL_STYLE.towerWeapon, world.player(owner).age);
+      plan.towers++;
+    }
     const why = obstacleProblem(world, owner, piece, obstacles);
     if (why) return invalid(why);
     for (let j = 0; j < i - 2; j++) {
