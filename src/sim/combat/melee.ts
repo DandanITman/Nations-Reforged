@@ -5,7 +5,7 @@
 // enemies who came over it (wallMen.ts, play-test round 3).
 
 import { angleDiff } from '../../core/math';
-import { counter, unitClass } from '../../data/counters';
+import { counter, hpPerMan, unitClass } from '../../data/counters';
 import { KIRIKOMI } from '../../data/japan';
 import { MELEE } from '../../data/weapons';
 import { duelPull, kirikomiBlow, kirikomiOn, kirikomiSkill, openCut, shieldOf, spearsOn, spearsSkillCut, squareLive, wheeling } from '../abilities/hooks';
@@ -471,7 +471,9 @@ function land(world: World, cs: CombatState, asq: Squad, a: Soldier, b: Soldier,
     },
     blow,
   );
-  const killed = blow.damage > 0 ? takeHp(world, bsq, blow.damage) : 0;
+  // A pounce can tear down only its chosen foe, even on a flank or against an archer.
+  const damage = asq.type.melee === 'claw' ? Math.min(blow.damage, hpPerMan(bsq.type)) : blow.damage;
+  const killed = damage > 0 ? takeHp(world, bsq, damage) : 0;
   result = killed > 0 ? 'kill' : blow.result;
   world.events.push({ kind: 'swing', attacker: a.id, target: b.id, result }, world.tick);
   markAttacked(world, bsq, asq);

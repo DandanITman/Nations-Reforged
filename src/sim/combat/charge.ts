@@ -199,6 +199,11 @@ function resolveImpacts(world: World, cs: CombatState, sq: Squad): boolean {
       }
       continue;
     }
+    // A lion's impact starts one pounce in melee. Its claws never sweep the whole contact area.
+    if (type.melee === 'claw') {
+      cs.swingT[c.id] = 0;
+      continue;
+    }
     // Unbraced: defenders in contact are knocked flat (some killed), and the charger strikes at once.
     for (let k = 0; k < n; k++) {
       const j = nbuf[k]!;
@@ -208,6 +213,9 @@ function resolveImpacts(world: World, cs: CombatState, sq: Squad): boolean {
       const dx = hx[j]! - c.pos.x;
       const dz = hz[j]! - c.pos.z;
       if (dx * dx + dz * dz > r2) continue;
+      // A lighter charger cannot bowl over an elephant for an instant full-HP kill.
+      // Braced spears still stop the herd before the unbraced impact loop.
+      if (esq.type.melee === 'tusks' && type.mass < esq.type.mass) continue;
       if (time - cs.impactAt[e.id]! < IMPACT_WINDOW * 2) continue;
       cs.impactAt[e.id] = time;
       if (!rng.chance(knocks ? Math.max(CHARGE_BOOST.knock, Math.min(0.9, 0.25 * force)) : Math.min(0.9, 0.25 * force))) continue;

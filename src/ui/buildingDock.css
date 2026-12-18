@@ -96,6 +96,20 @@
 .rw-bottom .rw-bldpanel .rw-ibtn:not(.off):is(:hover,:focus-visible),
 .rw-bottom .rw-defmenu .rw-defgrid .rw-rbtn:is(:hover,:focus-visible) { border-color: #ffda96; background: #694329; }
 .rw-bottom .rw-bldpanel .rw-ptile .rw-ibtn-ico { width: 90%; height: 90%; }
+/* Preserve the branch colour when the action is locked, unaffordable or complete. */
+.rw-bldpanel [data-branch="military"] { --branch: #ff6154; }
+.rw-bldpanel [data-branch="civic"] { --branch: #61df99; }
+.rw-bldpanel [data-branch="commerce"] { --branch: #ffd13d; }
+.rw-bldpanel [data-branch="science"] { --branch: #59baff; }
+.rw-bottom .rw-bldpanel .bp-grid .rw-ibtn.bp-tile[data-branch] {
+  border: 2px solid var(--branch);
+  box-shadow: inset 0 0 0 1px #170d08, inset 0 0 15px color-mix(in srgb, var(--branch) 42%, transparent), 0 1px 2px #150b06;
+}
+.rw-bldpanel [data-branch="science"]:not(:last-child) { margin-right: 10px; }
+.rw-bottom .rw-bldpanel .bp-grid button[data-branch]:is(:hover,:focus-visible) {
+  outline: 1px solid var(--branch);
+  outline-offset: 1px;
+}
 .rw-bottom .rw-bldpanel .rw-ptile.bp-tile .rw-ibtn-ico { width: 94%; height: 94%; }
 .rw-bldpanel .rw-ptile .rw-tbtn-icon { width: 100%; height: 100%; }
 .rw-bottom .rw-bldpanel .rw-ptile > kbd, .rw-bottom .rw-defmenu .rw-rbtn kbd,
@@ -206,6 +220,13 @@
 .rw-defmenu .rw-rbtn { position: relative; }
 .rw-defmenu .rw-rbtn-top, .rw-defmenu .rw-rbtn-top .rw-bico { width: 100%; height: 100%; }
 .rw-defmenu .rw-rbtn-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.rw-bottom .rw-defmenu .rw-rbtn.rw-palace { width: 175px; }
+.rw-defmenu .rw-palace .rw-rbtn-top { display: flex; align-items: center; gap: 7px; }
+.rw-defmenu .rw-palace .rw-rbtn-top .rw-bico { width: 51px; flex: none; }
+.rw-defmenu .rw-palace .rw-rbtn-name {
+  position: static; width: auto; height: auto; clip-path: none; white-space: normal;
+  font: 700 16px/18px var(--rw-head); color: #ffe2a7;
+}
 .rw-bottom .rw-defmenu .rw-rbtn.inspected { border-color: #ffcf76; box-shadow: inset 0 0 0 1px #d29e55; }
 .rw-defense-reading {
   margin-top: 12px; min-height: 94px; padding: 10px 12px; background: #19130f;

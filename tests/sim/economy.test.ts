@@ -496,6 +496,7 @@ describe('research and ages', () => {
     expect(ofKind(log, 'refused')).toEqual([]);
     expect(ofKind(log, 'researchDone')).toEqual([expect.objectContaining({ owner: 0, tech: 'military_1' })]);
     expect(ps.techs).toEqual(['military_1']);
+    expect(ps.popCap).toBe(cap + 8);
     expect(lib.research?.id).toBe('civic_1');
     const cit = citizens(world, 0)[0]!;
     const base = getUnitType('jp_citizen');
@@ -504,7 +505,7 @@ describe('research and ages', () => {
     // Civic 1: one more city and 10 more population per city.
     run(world, 41, log);
     expect(ps.cityLimit).toBe(3);
-    expect(ps.popCap).toBe(cap + 10);
+    expect(ps.popCap).toBe(cap + 8 + 10);
   });
 
   it('checks the age and the level before', () => {

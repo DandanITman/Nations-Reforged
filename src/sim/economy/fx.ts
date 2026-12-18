@@ -5,6 +5,7 @@ import { NAFT } from '../../data/egypt';
 import { RANGED } from '../../data/weapons';
 import { CAP_COMMERCE_BOOST } from '../../data/resources';
 import { BASE_CITY_LIMIT } from '../../data/techs';
+import { MILITARY_POP, COMMERCE_WEALTH } from '../../data/library';
 import type { BuildingTypeId } from '../../data/buildings';
 import { techBorderBonus } from '../cities/borders';
 import { gearFor, neutralGear, type Gear } from '../combat/gear';
@@ -42,7 +43,9 @@ export function computeFx(ps: PlayerState): TechFx {
   const line = (site: 'woodcutter' | 'mine' | 'farm'): number => 1 + GATHER_LINE[site] * (has(`${site}_1`) + has(`${site}_2`) + has(`${site}_3`));
   return {
     cityLimit: BASE_CITY_LIMIT + civic1 + civic2 + civic3 + 2 * civic4,
-    popPerCity: CIVIC_POP * (civic1 + civic3) + U.sanitation * has('sanitation'),
+    militaryPop: MILITARY_POP * (mil1 + mil2 + mil3 + mil4),
+    commercePerMinute: COMMERCE_WEALTH * (commerce - has('commerce_1')),
+    popPerCity: CIVIC_POP * (civic1 + civic3) + 5 * (civic2 + civic4) + U.sanitation * has('sanitation'),
     // Play-test round 13: TechDef.borderBonus (Administration and Nation State +10 m, Theocracy +15 m).
     radiusBonus: techBorderBonus(t),
     capMul: 1 + CAP_COMMERCE_BOOST * commerce,

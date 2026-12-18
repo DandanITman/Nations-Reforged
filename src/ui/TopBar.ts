@@ -1,7 +1,8 @@
 // Top bar (docs/TECH.md section 22.5): each resource with its amount, rate per minute and a red mark when
 // capped; population used and cap; the age; the game clock; and the Economy Governor button.
 
-import { HOUSE_POP } from '../data/buildings';
+import { houseCapacity } from '../data/buildings';
+import { MILITARY_POP } from '../data/library';
 import { NATIONS, type NationId } from '../data/nations';
 import type { Resource } from '../data/resources';
 import type { GovernorFocus, PlayerState } from '../sim/types';
@@ -81,7 +82,8 @@ export class TopBar {
     this.byId.get('oil')!.root.hidden = true;
 
     this.pop = el('div', 'rw-pop');
-    this.pop.title = `Population used and cap. Each house raises the cap by ${HOUSE_POP}.`;
+    this.pop.title = `Population used and cap. +${houseCapacity(nation)} per house, +${MILITARY_POP} per Military level.`
+      + (nation === 'chinese' ? ' Chinese cities have 50% more base capacity.' : '');
     const popIcon = el('span', 'rw-ico');
     popIcon.innerHTML = POP_ICON;
     this.popText = el('span', 'rw-val', '0 / 0');

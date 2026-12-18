@@ -15,6 +15,7 @@ export type MeleeWeaponId =
   | 'katana'
   | 'scimitar'
   | 'lance'
+  | 'tusks'
   | 'sidearm'
   | 'bayonet'
   // Milestone 4.
@@ -61,6 +62,7 @@ export const MELEE: Record<MeleeWeaponId, MeleeWeaponDef> = {
   katana: { id: 'katana', reach: 1.2, swingMin: 1.4, swingMax: 2.1, damage: 24, pierce: 0.25, brace: 0, structure: 2 },
   scimitar: { id: 'scimitar', reach: 1.3, swingMin: 1.4, swingMax: 2.2, damage: 22, pierce: 0.2, brace: 0, structure: 2 },
   lance: { id: 'lance', reach: 2.8, swingMin: 1.8, swingMax: 2.6, damage: 26, pierce: 0.5, brace: 0, structure: 1 },
+  tusks: { id: 'tusks', reach: 3.2, swingMin: 1.8, swingMax: 2.6, damage: 80, pierce: 0.65, brace: 0, structure: 4 },
   pike: { id: 'pike', reach: 3.2, swingMin: 2.2, swingMax: 3.0, damage: 20, pierce: 0.4, brace: 1, structure: 1 },
   axe: { id: 'axe', reach: 1.4, swingMin: 1.8, swingMax: 2.6, damage: 26, pierce: 0.5, brace: 0, structure: 5 },
   khopesh: { id: 'khopesh', reach: 1.1, swingMin: 1.4, swingMax: 2.2, damage: 22, pierce: 0.3, brace: 0, structure: 2 },
@@ -69,8 +71,9 @@ export const MELEE: Record<MeleeWeaponId, MeleeWeaponDef> = {
   bayonet: { id: 'bayonet', reach: 1.7, swingMin: 1.65, swingMax: 2.25, damage: 19, pierce: 0.28, brace: 0, structure: 1 },
   sidearm: { id: 'sidearm', reach: 0.9, swingMin: 1.6, swingMax: 2.4, damage: 12, pierce: 0.1, brace: 0, structure: 1 },
   // Fast and light: good against unarmoured archers and loose men, poor against armour (low pierce).
-  bite: { id: 'bite', reach: 0.8, swingMin: 0.9, swingMax: 1.4, damage: 14, pierce: 0.1, brace: 0, structure: 0 },
-  claw: { id: 'claw', reach: 1.0, swingMin: 1.2, swingMax: 1.8, damage: 28, pierce: 0.3, brace: 0, structure: 0 },
+  bite: { id: 'bite', reach: 1.25, swingMin: 0.8, swingMax: 1.15, damage: 32, pierce: 0.1, brace: 0, structure: 0 },
+  // A pounce can fell a light soldier outright. Shields and armour still soak damage.
+  claw: { id: 'claw', reach: 1.85, swingMin: 0.75, swingMax: 1.1, damage: 110, pierce: 0.3, brace: 0, structure: 0 },
   gladius: { id: 'gladius', reach: 1.0, swingMin: 1.3, swingMax: 2.0, damage: 24, pierce: 0.3, brace: 0, structure: 2 },
 };
 
@@ -161,11 +164,11 @@ export const RANGED: Record<RangedWeaponId, RangedWeaponDef> = {
   composite: { id: 'composite', projectile: 'arrow', reloadMin: 5.5, reloadMax: 8.5, range: 41, accuracy: 0.65, damage: 58, speed: 56, killShare: 0.41, pierce: 0.25, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   horsebow: { id: 'horsebow', projectile: 'arrow', reloadMin: 4.5, reloadMax: 7, range: 33, accuracy: 0.6, damage: 48, speed: 52, killShare: 0.37, pierce: 0.2, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   // Two hard volleys followed by a long, exposed reload. Bows still reach farther.
-  matchlock: { id: 'matchlock', projectile: 'bullet', reloadMin: 12.5, reloadMax: 13.5, range: 39, accuracy: 0.90, falloff: 0.60, damage: 130, speed: 300, killShare: 0.78, pierce: 0.9, volley: true, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
-  musket: { id: 'musket', projectile: 'bullet', reloadMin: 12, reloadMax: 13, range: 39, accuracy: 0.93, falloff: 0.60, damage: 130, speed: 300, killShare: 0.78, pierce: 0.9, volley: true, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
+  matchlock: { id: 'matchlock', projectile: 'bullet', reloadMin: 12.5, reloadMax: 13.5, range: 39, accuracy: 0.90, falloff: 0.60, damage: 115, speed: 300, killShare: 0.78, pierce: 0.9, volley: true, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
+  musket: { id: 'musket', projectile: 'bullet', reloadMin: 12, reloadMax: 13, range: 39, accuracy: 0.93, falloff: 0.60, damage: 115, speed: 300, killShare: 0.78, pierce: 0.9, volley: true, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   // Shorter field and siege gun reach, still outside the tower line at their usual 85% stand.
   // Keep about 0.7 s of visible flight at full range. Tower batteries use their own profile in forts.ts.
-  cannon: { id: 'cannon', projectile: 'roundshot', reloadMin: 30, reloadMax: 38, range: 70, accuracy: 0.75, damage: 220, speed: 100, killShare: 0.9, pierce: 1, volley: false, setup: 4, canisterRange: 34, structure: 625, splash: 0 },
+  cannon: { id: 'cannon', projectile: 'roundshot', reloadMin: 30, reloadMax: 38, range: 70, accuracy: 0.75, damage: 200, speed: 100, killShare: 0.9, pierce: 1, volley: false, setup: 4, canisterRange: 34, structure: 625, splash: 0 },
   shortbow: { id: 'shortbow', projectile: 'arrow', reloadMin: 5, reloadMax: 8, range: 34, accuracy: 0.62, damage: 54, speed: 50, killShare: 0.37, pierce: 0.15, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   sling: { id: 'sling', projectile: 'sling', reloadMin: 4, reloadMax: 6, range: 27, accuracy: 0.6, damage: 46, speed: 45, killShare: 0.28, pierce: 0.15, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   firepot: { id: 'firepot', projectile: 'firepot', reloadMin: 8, reloadMax: 12, range: 20, accuracy: 0.6, damage: 35, speed: 18, killShare: 0.46, pierce: 0.3, volley: false, setup: 0, canisterRange: 0, structure: 4, splash: 2.5 },
@@ -178,13 +181,11 @@ export const RANGED: Record<RangedWeaponId, RangedWeaponDef> = {
   trebuchet: { id: 'trebuchet', projectile: 'stone', reloadMin: 28, reloadMax: 36, range: 77, accuracy: 0.5, damage: 75, speed: 55, killShare: 0.8, pierce: 1, volley: false, setup: 40, canisterRange: 0, structure: 550, splash: 3 },
   warwolf: { id: 'warwolf', projectile: 'stone', reloadMin: 50, reloadMax: 60, range: 84, accuracy: 0.5, damage: 100, speed: 60, killShare: 0.85, pierce: 1, volley: false, setup: 60, canisterRange: 0, structure: 1250, splash: 4 },
   // A bombard hits a wall twice as hard as a field gun, at slightly closer range.
-  bombard: { id: 'bombard', projectile: 'roundshot', reloadMin: 40, reloadMax: 50, range: 66, accuracy: 0.6, damage: 260, speed: 90, killShare: 0.75, pierce: 1, volley: false, setup: 5, canisterRange: 0, structure: 1250, splash: 0 },
+  bombard: { id: 'bombard', projectile: 'roundshot', reloadMin: 40, reloadMax: 50, range: 66, accuracy: 0.6, damage: 215, speed: 90, killShare: 0.75, pierce: 1, volley: false, setup: 5, canisterRange: 0, structure: 1250, splash: 0 },
   // Javelin (RoN javelineers 6 tiles to a bow's 10): short, slow to throw again, but it hits hard.
   javelin: { id: 'javelin', projectile: 'arrow', reloadMin: 6, reloadMax: 9, range: 24, accuracy: 0.62, damage: 80, speed: 28, killShare: 0.5, pierce: 0.4, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   tower_bow: { id: 'tower_bow', projectile: 'arrow', reloadMin: 4, reloadMax: 6, range: 48, accuracy: 0.45, damage: 45, speed: 55, killShare: 0.45, pierce: 0.3, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
-  // Gun towers keep the musket's round 8 numbers (their rate is STRUCTURE_FIRE's, not the reload).
-  // Round 16b (guns): damage 130 (was 110), as the gun class lost its 1.2 counter on foot (data/counters.ts):
-  // a tower ball does the same 130 to foot as before.
+  // Fort guns keep a heavier ball against an assault. STRUCTURE_FIRE sets their rate.
   tower_gun: { id: 'tower_gun', projectile: 'bullet', reloadMin: 26, reloadMax: 40, range: 38, accuracy: 0.55, damage: 130, speed: 300, killShare: 0.85, pierce: 0.65, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
 };
 

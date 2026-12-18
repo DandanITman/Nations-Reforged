@@ -9,6 +9,7 @@ import {
   GATE_WIDTH,
   LAYOUTS,
   NATION_SPECIALS,
+  RENKAKU_PALACE,
   SQUARE_FORT,
   STEP_INTEGRITY,
   TOWER_SIZE,
@@ -24,7 +25,7 @@ import { pointInRect, rectsOverlap } from '../cities/geometry';
 import { structureDefaults } from '../structures';
 import type { Building, City, Command } from '../types';
 import type { World } from '../World';
-import { addCost, assignTowerWeapon, lacking, nationOf, notEnough, payCost, refuse, roundCost, styleOf } from './common';
+import { addCost, assignTowerWeapon, isPalace, lacking, nationOf, notEnough, payCost, refuse, roundCost, styleOf } from './common';
 import { squareMoat } from './ditch';
 import { estimateEntry, estimateOf } from './estimate';
 import type { FortifyOffer, FortPlan } from './index';
@@ -65,6 +66,11 @@ const ageOfEra = (era: number): string => (AGES.find((a) => a.era >= era) ?? AGE
 
 /** Why a ring cannot be added to a city before any plan is made, or null. */
 export function walledProblem(world: World, city: City, layout: FortLayout, walled = hasPieces(world, city.id)): string | null {
+  if (isPalace(world, city, layout)) {
+    const hall = world.getBuilding(city.townHall);
+    if (!hall || hall.owner !== city.owner || hall.state !== 'done') return 'Needs a completed capital';
+    return hall.palace ? 'Castle Palace already built' : null;
+  }
   if (isImperial(world, city.owner) && !city.capital && imperialNetwork(world, city.owner).includes(city)) return 'Fortify all districts from the Imperial Palace';
   if (city.curtain && (isRus(world, city.owner) || isImperial(world, city.owner))) return 'Expanding the city walls';
   if (walled && (isRus(world, city.owner) || isImperial(world, city.owner))) return 'Walls expand with the city';
@@ -79,10 +85,12 @@ export function walledProblem(world: World, city: City, layout: FortLayout, wall
 export function offerProblem(world: World, city: City, layout: FortLayout, wall: number, cost: Cost, built?: number): string | null {
   const { era } = styleOf(world, city.owner);
   const def = LAYOUTS[layout];
-  if (era < def.minEra) return `Needs the ${ageOfEra(def.minEra)}`;
+  if (isPalace(world,city,layout)) {
+    if (world.player(city.owner).age < RENKAKU_PALACE.age) return 'Needs the Classical Age';
+  } else if (era < def.minEra) return `Needs the ${ageOfEra(def.minEra)}`;
   let limit = WALL_LIMIT[Math.max(1, Math.min(5, city.level))] ?? 0;
   if (city.capital && isImperial(world, city.owner)) limit *= Math.max(1, imperialNetwork(world, city.owner).length);
-  if ((built ?? cityWall(world, city.id)) + wall > limit + 1e-6) return 'Wall limit reached';
+  if (wall > 0 && (built ?? cityWall(world, city.id)) + wall > limit + 1e-6) return 'Wall limit reached';
   const r = lacking(world.player(city.owner), cost);
   return r === null ? null : notEnough(r);
 }
@@ -176,11 +184,12 @@ export function placePiece(
   style: FortStyle,
   mul: number,
   ringWork = 0,
+  palace = false,
 ): Building {
-  const square = layout === 'squareFort';
-  const work = (square ? SQUARE_FORT : style).buildPerMeter * (d.type === 'wall' ? d.w : PIECE_METERS);
+  const fixed = layout === 'squareFort' ? SQUARE_FORT : palace ? RENKAKU_PALACE.walls : null;
+  const work = (fixed ?? style).buildPerMeter * (d.type === 'wall' ? d.w : PIECE_METERS);
   // Split the flat price by work, so cancelling sites cannot refund a full-price ring.
-  const paid = square ? addCost({}, SQUARE_FORT.cost, work / ringWork) : pieceCost(style, d.type, d.w);
+  const paid = fixed ? addCost({}, fixed.cost, work / ringWork) : pieceCost(style, d.type, d.w);
   const maxIntegrity = Math.round(pieceIntegrity(style, d.type, d.w) * mul);
   const b: Building = {
     id: world.newBuildingId(),
@@ -240,6 +249,17 @@ export function fortify(world: World, cmd: Extract<Command, { kind: 'fortify' }>
   }
   const plan: FortPlan = offer.plan;
   payCost(world.player(p), plan.cost);
+  if (plan.palace) {
+    const hall = world.getBuilding(city.townHall)!;
+    const share = hall.integrity / hall.maxIntegrity;
+    hall.palace = true;
+    hall.maxIntegrity += RENKAKU_PALACE.integrity;
+    hall.integrity = hall.maxIntegrity * share;
+    if (!drafts.length) {
+      world.events.push({kind:'fortifyPlaced',city:city.id,owner:p,layout:cmd.layout,pieces:0},world.tick);
+      return;
+    }
+  }
   const { era, style } = styleOf(world, p);
   const ring = nextRing(world);
   // England's steps carry over to a new ring of the same era; a new era starts from step 0.
@@ -247,7 +267,7 @@ export function fortify(world: World, cmd: Extract<Command, { kind: 'fortify' }>
   const mul = stepMul(world, p, era, step);
   // One eviction and path repair for the whole plan, not one per piece.
   blockBatch(world, () => {
-    for (const d of drafts) placePiece(world, p, city.id, d, ring, cmd.layout, era, style, mul, plan.buildTime);
+    for (const d of drafts) placePiece(world, p, city.id, d, ring, cmd.layout, era, style, mul, plan.buildTime, plan.palace);
   });
   city.fortLayout = cmd.layout;
   if (plan.earthwork) {

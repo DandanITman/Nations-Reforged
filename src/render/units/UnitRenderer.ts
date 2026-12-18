@@ -822,8 +822,8 @@ export class UnitRenderer {
       case 'death':
         // Round shot, stones and canister throw the body harder than the sim's 0 to 1 force (round 8).
         this.die(e.soldier, e.dirX, e.dirZ, deathPush(e.cause, e.force),
-          e.kirikomi || e.cause === 'roundshot' || e.cause === 'stone' || e.cause === 'canister' ? RAGDOLL_HEAVY_DIST : RAGDOLL_DIST,
-          e.kirikomi);
+          e.kirikomi || e.maul || e.cause === 'roundshot' || e.cause === 'stone' || e.cause === 'canister' ? RAGDOLL_HEAVY_DIST : RAGDOLL_DIST,
+          e.kirikomi || e.maul);
         break;
       case 'knockdown':
         this.knockDown(e.soldier, e.dirX, e.dirZ, e.force);
@@ -961,7 +961,7 @@ export class UnitRenderer {
    * A soldier died: his horse falls (a driver's cart stays as a wreck), his body becomes a ragdoll
    * (or a canned fall) and a corpse.
    */
-  private die(id: number, dirX: number, dirZ: number, force: number, reach = RAGDOLL_DIST, kirikomi = false): void {
+  private die(id: number, dirX: number, dirZ: number, force: number, reach = RAGDOLL_DIST, split = false): void {
     const a = this.states[id];
     if (a === undefined) return;
     const so = a.so;
@@ -990,7 +990,7 @@ export class UnitRenderer {
     const now = this.now;
     // A blow still on its way lands first; then the body goes.
     const wake = a.strikeAt > now && a.strikeAt < now + STRIKE_LATE ? a.strikeAt : now;
-    const stop = kirikomi ? STOP_RUSH : a.strikeAt >= now - 0.05 ? STOP_KILL : STOP_DEATH;
+    const stop = split ? STOP_RUSH : a.strikeAt >= now - 0.05 ? STOP_KILL : STOP_DEATH;
     a.strikeAt = -1;
     const c = this.corpses.add(id, b, now);
     c.k = a.scale;
@@ -1003,7 +1003,7 @@ export class UnitRenderer {
     const fwdX = Math.sin(heading);
     const fwdZ = Math.cos(heading);
     const side = a.chariot ? 1 : hash01(id * 31 + 3) < 0.5 ? -1 : 1;
-    if (kirikomi) c.cut = side;
+    if (split) c.cut = side;
     const thrown = a.mounted || a.chariot;
     const map = this.world.map;
 
@@ -1012,7 +1012,7 @@ export class UnitRenderer {
       const rag = a.rag;
       a.rag = null;
       a.down = Down.None;
-      rag.push(dirX, dirZ, force * 0.6, fwdX, fwdZ, side, false, kirikomi);
+      rag.push(dirX, dirZ, force * 0.6, fwdX, fwdZ, side, false, split);
       rag.wakeAt = wake;
       rag.hold = stop;
       c.rag = rag;
@@ -1036,7 +1036,7 @@ export class UnitRenderer {
       rag.init(a.bones, a.rx, a.ry, a.rz, a.rc, a.rs, a.scale, this.tipR(a, b), b.tipL, map);
       rag.carry((so.pos.x - so.prevPos.x) / SIM_DT, 0, (so.pos.z - so.prevPos.z) / SIM_DT);
       if (offWall) rag.carry(wp.inX * WALL_FALL_SPEED, 0, wp.inZ * WALL_FALL_SPEED);
-      rag.push(dirX, dirZ, force, fwdX, fwdZ, side, thrown, kirikomi);
+      rag.push(dirX, dirZ, force, fwdX, fwdZ, side, thrown, split);
       rag.wakeAt = wake;
       rag.hold = stop;
       c.rag = rag;

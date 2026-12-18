@@ -103,6 +103,19 @@ describe('Local building traditions',()=>{
     act(temple,'attach_house');
     act(temple,'attach_university');
     expect(attached()).toHaveLength(6);
+    const hosts = [temple];
+    for (const court of attached()) {
+      // The front door leads straight across a short gallery to an earlier court.
+      const faces = hosts.some(h => {
+        const dx = h.x-court.x, dz = h.z-court.z;
+        const sn = Math.sin(court.rot), cs = Math.cos(court.rot);
+        const depth = Math.abs(Math.cos(h.rot-court.rot)) > .9 ? h.d : h.w;
+        const gap = dx*sn+dz*cs - (depth+court.d)/2;
+        return Math.abs(dx*cs-dz*sn)<.01 && gap >= 2.6 && gap <= 4.51;
+      });
+      expect(faces).toBe(true);
+      hosts.push(court);
+    }
     act(temple,'kh_outer');
     act(temple,'kh_grain');
     act(temple,'kh_monastery');

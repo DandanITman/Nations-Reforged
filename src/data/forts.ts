@@ -44,6 +44,12 @@ export const NATION_SPECIALS: Record<NationId, readonly FortLayout[]> = fromKits
 /** England's compact city upgrade includes every wall, tower, gate and the moat. */
 export const SQUARE_FORT = { cost: { timber: 40, stone: 20 }, buildPerMeter: 0.5 } as const;
 
+/** Japan pays for the capital keep once, plus a fixed price for a new perimeter. */
+export const RENKAKU_PALACE = {
+  name: 'Castle Palace', age: 2, integrity: 600, cost: { timber: 40, stone: 40 },
+  walls: { cost: { timber: 40, stone: 60 }, buildPerMeter: .85 },
+} as const;
+
 /** Ring distance beyond the city's buildings (m): Tight close, Roomy with room to grow (GDD 8.3). */
 export const RING_MARGIN: Record<'tight' | 'roomy', number> = { tight: 6, roomy: 28 };
 

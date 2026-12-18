@@ -17,7 +17,7 @@ import { inPaddy, PADDY_Y } from './kit/works';
 import { siteClip } from './placement';
 import { woodlandVariant } from './woodlandProjects';
 import { serviceLook, serviceVariant } from './serviceLooks';
-import { clampEra, hallVariant, hasDistrictModel, HALL_LEVELS, LANDMARK_AGES, NATION_IDS, ornateAge, wonderIndex, wonderOf, type BuildingModel } from './models';
+import { CASTLE_PALACE_VARIANT, clampEra, hallVariant, hasDistrictModel, HALL_LEVELS, LANDMARK_AGES, NATION_IDS, ornateAge, wonderIndex, wonderOf, type BuildingModel } from './models';
 
 
 /** Neutral buildings take the flavour of a map site with a nation within this distance (m). */
@@ -182,6 +182,7 @@ export class BuildingLooks {
       const city = b.city >= 0 ? this.world.getCity(b.city) : undefined;
       out.variant = hallVariant(city?.level ?? 1, ornateAge(age));
       if (out.nation === 'byzantines' && b.palace) out.variant += 2 * HALL_LEVELS;
+      if (out.nation === 'japan' && b.palace) out.variant = CASTLE_PALACE_VARIANT;
     } else if (out.nation === 'haudenosaunee') {
       out.variant = woodlandVariant(b);
     } else if (out.nation === 'byzantines' && b.floor) {

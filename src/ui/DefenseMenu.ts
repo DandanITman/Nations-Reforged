@@ -252,7 +252,7 @@ export class DefenseMenu {
     const { production } = this.deps;
     const stock = (production?.queues ?? world).player(humanPlayer).resources;
     const v = fortifyOfferView(offer, nation, era, stock);
-    const btn = panelButton('rw-rbtn rw-fortbtn');
+    const btn = panelButton(offer.plan?.palace ? 'rw-rbtn rw-fortbtn rw-palace' : 'rw-rbtn rw-fortbtn');
     const top = el('span', 'rw-rbtn-top');
     top.append(svgSpan('rw-bico', iconOr('layouts', offer.layout, BUILDING_ICONS.wall)), el('span', 'rw-rbtn-name', v.name));
     const code = this.nextKey();

@@ -814,14 +814,27 @@ export class BuildingRenderer {
       const t=this.byId.get(s.b.annexOf!);
       if (!t || t.seen!==this.pass || t.fog!==Fog.Live || t.state!=='done' || t.collapse>=0 ||
           t.b.service!=='kh_temple' || t.owner!==s.owner || t.b.city!==s.b.city || t.nation!=='khmer') continue;
-      this.sphere.center.set((t.x+s.x)/2,(t.y+s.y)/2,(t.z+s.z)/2);
-      this.sphere.radius=Math.hypot(t.x-s.x,t.y-s.y,t.z-s.z)*.5+2;
+      // A corner courtyard faces its neighbour, which carries the gallery
+      // back to the main temple. Never connect through a hidden building.
+      let host=t;
+      const sn=Math.sin(s.b.rot), cs=Math.cos(s.b.rot);
+      let distance=Math.hypot(t.x-s.x,t.z-s.z);
+      for (const wing of this.courtyards) {
+        if (wing===s || wing.b.annexOf!==t.b.id || wing.owner!==t.owner) continue;
+        const dx=wing.x-s.x,dz=wing.z-s.z,along=sn*dx+cs*dz;
+        if (along>0 && along<distance && Math.abs(dx*cs-dz*sn)<.05) {
+          host=wing;
+          distance=along;
+        }
+      }
+      this.sphere.center.set((host.x+s.x)/2,(host.y+s.y)/2,(host.z+s.z)/2);
+      this.sphere.radius=Math.hypot(host.x-s.x,host.y-s.y,host.z-s.z)*.5+4;
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
       const city=this.world.getCity(t.b.city);
       const walk=this.uniforms.uPropFade.value>0 && !city?.bell && !city?.ruined &&
         this.eye.distanceToSquared(this.sphere.center)<255**2 && this.now-Math.max(s.b.hitAt,t.b.hitAt)>=8;
-      this.paths.add(this.world,t.b,s.b,this.hostile.fogged(this.viewer,s.owner)?this.viewer:-1,
-        this.visitors,this.now,this.ownerColor[s.owner]??NEUTRAL_COLOR,walk);
+      this.paths.add(this.world,host.b,s.b,this.hostile.fogged(this.viewer,s.owner)?this.viewer:-1,
+        this.visitors,this.now,this.ownerColor[s.owner]??NEUTRAL_COLOR,walk,host.y,s.y);
     }
   }
 

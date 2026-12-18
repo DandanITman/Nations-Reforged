@@ -47,7 +47,7 @@ import { liveShot, liveTarget, liveWork, siegeOf, siegeStateOf } from './siegeSt
 import { gunShot, shootFieldwork, shootStructure } from './siegeShots';
 import { foe } from './sides';
 import { startStep } from './targeting';
-import { isDown, squadCombatOf, type CombatState, type SquadCombat } from './state';
+import { accuracyOf, isDown, squadCombatOf, type CombatState, type SquadCombat } from './state';
 import { armorBonus } from './gear';
 import { supplyAim } from './supply';
 import { nearestOnFootprint } from './structureHits';
@@ -316,7 +316,7 @@ function fireBolt(world: World, cs: CombatState, sq: Squad, gunner: Soldier, w: 
       rank: sq.rank,
       led: emboldened(sq, world.tick, world.time),
     }) *
-    squadCombatOf(sq).accuracy *
+    accuracyOf(sq) *
     supplyAim(sq) *
     // Scattered riders are hit less (abilities, round 10b).
     scatterHit(tsq);
@@ -374,7 +374,7 @@ export function fireRoundShot(
       rank: sq.rank,
       led: emboldened(sq, world.tick, world.time),
     }) *
-    squadCombatOf(sq).accuracy *
+    accuracyOf(sq) *
     supplyAim(sq) *
     scatterHit(tsq);
   const hit = rollHit(rng, p, man !== null ? coverAt(world, man, mx, mz) : 0);

@@ -1,5 +1,7 @@
 # Empires Beyond the Horizon balance checks
 
+This table records the original expansion baseline. See [Army balance](ARMY_BALANCE.md) for the current Chinese army, Elephant Guard and gun comparisons. The two new price differences are intentional.
+
 These checks compare opening income and selected field formations. They do not establish full-match win rates. The same seeds were used while tuning, so the table is a regression baseline for future changes.
 
 ## Results

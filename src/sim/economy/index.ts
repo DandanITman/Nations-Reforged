@@ -24,6 +24,7 @@ import { tidyScholars } from './scholars';
 import { econOf, type EconState } from './state';
 import { stepTownsfolk } from './townsfolk';
 import { stepRoutes } from './trade';
+import { stepVisitors } from './visitors';
 import { countQueued, stepTraining } from './training';
 import { stepTrees } from './trees';
 import { PATHS_PER_TICK } from './tuning';
@@ -76,6 +77,7 @@ export function stepEconomy(world: World, dt: number): void {
   stepCityHeal(world, st, dt);
   stepBuildings(world, st, dt);
   stepRoutes(world, st, dt);
+  stepVisitors(world, st, dt);
   stepGovernor(world, st, dt);
   stepBonuses(world, st);
   stepRares(world, st);

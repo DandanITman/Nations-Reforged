@@ -582,7 +582,7 @@ export class ToolMode {
     }
     if (t.kind === 'plantForest') {
       if (!this.hasCursor) {
-        this.setHint(NaN, 0, 'Choose a clearing inside your borders. Right click cancels');
+        this.setHint(NaN, 0, 'Choose open ground inside your borders. Dense trees block all troops. Right click cancels');
         return;
       }
       const x = world.map.nav.cellX(this.cx), z = world.map.nav.cellZ(this.cz);
@@ -590,7 +590,7 @@ export class ToolMode {
       this.plantingTick = world.tick;
       this.planting = forestPlan(world, this.deps.player, { x: this.cx, z: this.cz });
       this.setHint(x, z, typeof this.planting === 'string' ? this.planting :
-        `Plant ${this.planting.length} trees · ${FOREST_GROWTH} s · Right click cancels`);
+        `Plant ${this.planting.length} trees · Blocks movement · Harvest in ${FOREST_GROWTH} s · Right click cancels`);
       return;
     }
     if (t.kind === 'digIn') {

@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DIFFICULTY, PERSONALITY } from '../../src/data/ai';
 import { Rng } from '../../src/core/rng';
-import { GUARDS } from '../../src/data/guards';
+import { GUARDS, KENNELS } from '../../src/data/guards';
 import { getUnitType } from '../../src/data/units';
 import { newBlackboard } from '../../src/sim/ai/blackboard';
 import { AiEconomy } from '../../src/sim/ai/economy';
@@ -119,13 +119,27 @@ describe('the guard upgrade', () => {
 
   it('gives Egypt 3 war lions that hit harder than the dogs', () => {
     const { world, city } = walled(2);
+    const ps = world.player(2);
+    const { cost, respawn } = KENNELS.egypt;
+    ps.resources.food = GUARDS.cost.food!;
+    expect(guardOffer(world, city.id)!.problem).not.toBeNull();
+    ps.resources.food = cost.food!;
+    const wealth = ps.resources.wealth;
+    expect(guardOffer(world, city.id)!.cost).toEqual(cost);
     const sq = buy(world, 2, city);
+    expect(ps.resources.food).toBeCloseTo(0);
+    expect(wealth - ps.resources.wealth).toBeCloseTo(cost.wealth!);
     expect(sq.type.id).toBe('eg_war_lion');
     expect(aliveOf(sq)).toBe(3);
     const dog = getUnitType('en_war_mastiff');
     expect(sq.type.squadSize).toBeLessThan(dog.squadSize);
     expect(sq.type.melee).toBe('claw');
     expect(dog.melee).toBe('bite');
+    killSoldier(world, combatStateOf(world), sq.soldiers[0], sq, null, 'melee', CX, CZ, 0);
+    run(world, respawn - 1);
+    expect(aliveOf(sq)).toBe(2);
+    run(world, 2);
+    expect(aliveOf(sq)).toBe(3);
   });
 
   it('takes no population and is recorded for replays', () => {

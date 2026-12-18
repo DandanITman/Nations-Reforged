@@ -276,7 +276,7 @@ export class Ragdoll {
   }
 
   /** Add a velocity change to every point (m/s), weighted per body part: the upper body takes the most. */
-  push(dirX: number, dirZ: number, force: number, fwdX: number, fwdZ: number, side: number, mounted: boolean, kirikomi = false): void {
+  push(dirX: number, dirZ: number, force: number, fwdX: number, fwdZ: number, side: number, mounted: boolean, split = false): void {
     let l = Math.hypot(dirX, dirZ);
     if (l < 1e-6) {
       dirX = -fwdX;
@@ -322,7 +322,7 @@ export class Ragdoll {
       const oz = fwdX * side * 1.4;
       for (let i = 0; i < N; i++) add(i, ox, 1.2, oz);
     }
-    if (kirikomi) {
+    if (split) {
       this.split = true;
       for (let i = 0; i < N; i++) {
         const lateral = side * (lower(i) ? -0.8 : 1.8);

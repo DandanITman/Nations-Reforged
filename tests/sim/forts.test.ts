@@ -9,6 +9,7 @@ import {
   type FortLayout,
   GATES,
   MAX_SEGMENT,
+  RENKAKU_PALACE,
   STANDALONE,
   STEP_INTEGRITY,
   UPGRADE_SHARE,
@@ -18,6 +19,7 @@ import {
 } from '../../src/data/forts';
 import { RESOURCES, type Cost } from '../../src/data/resources';
 import { planFarmSlots } from '../../src/sim/cities';
+import { transferBuilding } from '../../src/sim/economy/ownership';
 import { rectDistance, rectsOverlap } from '../../src/sim/cities/geometry';
 import {
   applyFortCommand,
@@ -235,6 +237,52 @@ describe('specials', () => {
     checkSealed(w, c, tk!);
   });
 
+  it('builds a Japanese palace with discounted walls at the capital from Classical onward', () => {
+    const w = makeWorld(flat());
+    const c = addCity(w,0,100,100), second = addCity(w,0,300,300);
+    const hall = w.getBuilding(c.townHall)!;
+    const ps = w.player(0);
+    rich(w,0,1000);
+    expect(offer(w,c,'renkaku').problem).toBe('Needs the Classical Age');
+    ps.age = 2;
+    expect(offer(w,second,'renkaku').problem).toBe('Needs the Medieval Age');
+    const plan = offer(w,c,'renkaku').plan!;
+    expect(plan.palace).toBe(true);
+    expect(plan.pieces.length).toBeGreaterThan(0);
+    expect(plan.cost).toEqual({timber:80,stone:100});
+    const order = () => applyFortCommand(w,{kind:'fortify',player:0,city:c.id,layout:'renkaku'});
+    const base = hall.maxIntegrity;
+    hall.integrity = base * .5;
+    order();
+    order();
+    expect(ps.resources).toMatchObject({timber:920,stone:900});
+    expect(hall.palace).toBe(true);
+    expect(hall.maxIntegrity).toBe(base+RENKAKU_PALACE.integrity);
+    expect(hall.integrity).toBe(hall.maxIntegrity*.5);
+    const pieces = piecesOf(w,c.id);
+    expect(pieces.reduce((n,b)=>n+b.fort!.buildTime,0)).toBeCloseTo(plan.buildTime);
+    for (const r of ['timber','stone'] as const) {
+      expect(pieces.reduce((n,b)=>n+(b.fort!.paid[r] ?? 0),0)).toBeCloseTo(RENKAKU_PALACE.walls.cost[r]);
+    }
+    transferBuilding(w,hall,1);
+    expect(hall.palace).toBeUndefined();
+    expect(hall.integrity).toBe(base*.5);
+  });
+
+  it('adds the palace to a fortified capital without replacing or charging for its old walls', () => {
+    const w = makeWorld(flat()), c = addCity(w,0,200,200);
+    w.player(0).age = 3;
+    rich(w,0);
+    applyFortCommand(w,{kind:'fortify',player:0,city:c.id,layout:'tight'});
+    const first = piecesOf(w,c.id);
+    expect(first.length).toBeGreaterThan(0);
+    expect(offer(w,c,'renkaku').plan).toMatchObject({cost:RENKAKU_PALACE.cost,pieces:[]});
+    applyFortCommand(w,{kind:'fortify',player:0,city:c.id,layout:'renkaku'});
+    expect(w.getBuilding(c.townHall)!.palace).toBe(true);
+    expect(c.fortLayout).toBe('tight');
+    expect(piecesOf(w,c.id)).toEqual(first);
+  });
+
   it('Renkaku strings 2 or 3 enclosures along a ridge', () => {
     const w = makeWorld(shapedMap(400, (_x, z) => 5 + 12 * Math.max(0, 1 - Math.abs(z - 200) / 40)));
     w.player(0).age = 3;
@@ -375,6 +423,11 @@ describe('fortify', () => {
     // A walled city plans only the ring it may still grow into.
     for (const o of readyOffers(w, c.id)) {
       if (o.layout === 'roomy') continue;
+      if (o.layout === 'renkaku') {
+        expect(o.problem).toBe('Needs the Classical Age');
+        expect(o.plan?.pieces).toEqual([]);
+        continue;
+      }
       expect(o.problem, o.layout).toBe('Already fortified');
       expect(o.plan, o.layout).toBeNull();
     }

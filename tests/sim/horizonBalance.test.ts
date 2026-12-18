@@ -16,7 +16,7 @@ const seeds = full ? [11, 23, 37, 53, 67, 79, 101, 131] : [11];
 const sides = [0, 1];
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 
-function players(nation: ExpansionId, side: number, ai: boolean, opponent: NationId = 'rome'): PlayerInfo[] {
+function players(nation: NationId, side: number, ai: boolean, opponent: NationId = 'rome'): PlayerInfo[] {
   return sides.map((id) => ({
     id, name: 'P' + id, color: PLAYER_COLORS[id]!, nation: id === side ? nation : opponent,
     isHuman: false, ...(ai ? { difficulty: 'normal' as const } : {}),
@@ -34,7 +34,7 @@ type Trial = 'line' | 'peer' | 'solo';
 /** The second test matches the elite's role and gives both sides the corresponding support line. */
 function matchup(nation: ExpansionId, trial: Trial) {
   // Simple rosters automatically replace one of these lines with their elite in Age III.
-  // Compare the last regular, equal-cost pair, then test the Age III unit in both elite trials.
+  // Compare the last regular pair, then test the Age III unit in both elite trials.
   const age = isSimpleRoster(nation) ? 2 : 3;
   const regular = (n: NationId) => [line(n, 'shock', age), line(n, 'archers', age)];
   if (trial === 'line') return { ours: regular(nation), theirs: regular('rome') };
@@ -51,12 +51,11 @@ function matchup(nation: ExpansionId, trial: Trial) {
   };
 }
 
-function battle(nation: ExpansionId, side: number, seed: number, trial: Trial) {
-  const { ours, theirs } = matchup(nation, trial);
-  expect(ours.map((t) => getUnitType(t).cost)).toEqual(theirs.map((t) => getUnitType(t).cost));
+function battle(ours: string[], theirs: string[], side: number, seed: number, age = 3) {
+  const nation = getUnitType(ours[0]!).nation;
   const world = new World(flatMap(240), { seed, players: players(nation, side, false, getUnitType(theirs[0]!).nation) });
   const armies = sides.map((p) => {
-    world.player(p).age = 3;
+    world.player(p).age = age;
     const types = p === side ? ours : theirs;
     const spent = types.reduce((v, t) => v + costValue(getUnitType(t).cost), 0);
     const sign = p === 0 ? 1 : -1;
@@ -102,7 +101,13 @@ describe('Horizon field balance', () => {
   const trials: Trial[] = full ? ['line', 'peer', 'solo'] : ['line', 'peer'];
   for (const trial of trials) {
     it.each(EXPANSION_IDS)(trial + ' matchup, %s', (nation) => {
-      const runs = seeds.flatMap((seed) => sides.map((p) => battle(nation, p, seed, trial)));
+      const { ours, theirs } = matchup(nation, trial);
+      const age = trial === 'line' && isSimpleRoster(nation) ? 2 : 3;
+      const runs = seeds.flatMap((seed) => sides.map((p) => battle(ours, theirs, p, seed, age)));
+      const [spent, peer] = runs[0]!.spent;
+      if (nation === 'chinese') expect(spent).toBeCloseTo(0.8 * peer);
+      else if (nation === 'khmer' && trial !== 'line') expect(spent).toBeGreaterThan(2 * peer);
+      else expect(ours.map((t) => getUnitType(t).cost)).toEqual(theirs.map((t) => getUnitType(t).cost));
       if (full) {
         const wins = runs.filter((r) => r.lead > 0.05).length;
         const losses = runs.filter((r) => r.lead < -0.05).length;
@@ -110,11 +115,43 @@ describe('Horizon field balance', () => {
           spent: runs[0]!.spent, wins, losses,
           ours: mean(runs.map((r) => r.ours)), theirs: mean(runs.map((r) => r.theirs)), lead: mean(runs.map((r) => r.lead)),
         }));
-        // Flag a sweep in either direction. The remaining trials can finish close.
-        expect(Math.max(wins, losses)).toBeLessThan(runs.length);
+        // A higher-priced herd should win against a single ordinary squad.
+        if (nation === 'khmer' && trial !== 'line') expect(wins).toBeGreaterThan(losses);
+        else expect(Math.max(wins, losses)).toBeLessThan(runs.length);
       }
     }, 120_000);
   }
+});
+
+it('the Elephant Guard beats two Knight squads even with sides reversed', () => {
+  for (const side of sides) {
+    const fight = battle(['kh_elite'], ['en_knight', 'en_knight'], side, 197);
+    expect(fight.lead).toBeGreaterThan(0.05);
+  }
+});
+
+// Extra mirrored field trials for balance work. Keep the expensive cases out of a normal test run.
+describe.skipIf(process.env.ARMY_BALANCE !== '1')('Army comparisons', () => {
+  const cases: [string[], string[], number][] = [];
+  for (const n of ['japan', 'egypt', 'england', 'rome'] as const) {
+    cases.push([[line(n, 'shock'), line(n, 'archers')], ['ro_palatinus', 'ro_toxotes'], 3]);
+  }
+  for (const count of [2, 3, 4]) cases.push([['kh_elite'], Array(count).fill('en_knight'), 3]);
+  for (const count of [3, 8]) cases.push([['kh_elite'], Array(count).fill('en_pikeman'), 4]);
+  cases.push([['kh_elite'], ['by_elite'], 3]);
+  cases.push([Array(5).fill('cn_tachi_warrior'), Array(4).fill('mo_tachi_warrior'), 2]);
+  for (const role of ['shock', 'archers', 'spear', 'gunpowder'] as const) {
+    const age = role === 'gunpowder' ? 4 : 2;
+    cases.push([Array(5).fill(line('chinese', role, age)), Array(4).fill(line('japan', role, age)), age]);
+  }
+  it.each(cases)('%j against %j', (ours, theirs, age) => {
+    const runs = seeds.flatMap(seed => sides.map(p => battle(ours, theirs, p, seed, age)));
+    if (getUnitType(ours[0]!).nation === 'chinese') expect(runs[0]!.spent[0]).toBe(runs[0]!.spent[1]);
+    console.log('army', ours[0], ours.length, theirs[0], theirs.length, {
+      spent: runs[0]!.spent, wins: runs.filter(run => run.lead > .05).length,
+      losses: runs.filter(run => run.lead < -.05).length, lead: mean(runs.map(run => run.lead)),
+    });
+  }, 120_000);
 });
 
 describe.skipIf(!full)('Horizon AI openings', () => {

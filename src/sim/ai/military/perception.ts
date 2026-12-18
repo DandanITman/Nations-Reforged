@@ -256,7 +256,7 @@ export class Perception {
       s.z = sq.anchor.z;
       s.at = time;
       s.line = sq.type.line;
-      s.military = sq.type.role === 'military';
+      s.military = sq.type.role === 'military' || sq.type.role === 'guard';
       s.merchant = sq.type.role === 'merchant';
       s.mounted = sq.type.mount === 'horse' || sq.type.mount === 'chariot';
       let alive = 0;

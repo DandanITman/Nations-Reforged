@@ -32,14 +32,15 @@ import { queueTime, unitCost } from '../sim/economy/training';
 import { ageDef } from '../data/ages';
 import { KENNELS } from '../data/guards';
 import { TOWN_BELL } from '../data/alerts';
-import { BUILDINGS, HOUSE_POP, type BuildingDef } from '../data/buildings';
+import { BUILDINGS, houseCapacity, HOUSE_POP, type BuildingDef } from '../data/buildings';
+import { libraryLimit } from '../data/library';
 import { EXTENSION_POP } from '../data/districts';
 import { CAPTURE, DITCH, STRUCTURE_FIRE } from '../data/forts';
 import { TRADE_GOODS, type TradeGood } from '../data/market';
 import type { NationId } from '../data/nations';
 import { RESOURCE_NAMES, type Cost } from '../data/resources';
 import { isSimpleRoster, trainingLines, unitForAge } from '../data/roster';
-import { GATHER_LINE_NAMES, GATHER_UPGRADES, getTech, isGatherSite, LIBRARY_UPGRADES, siteTechs, type GatherSite, type TechDef } from '../data/techs';
+import { GATHER_LINE_NAMES, GATHER_UPGRADES, getTech, isGatherSite, siteTechs, type GatherSite, type TechDef } from '../data/techs';
 import { FORGE_NAMES } from '../data/forge';
 import { NATIONS } from '../data/nations';
 import { getTrap } from '../data/traps';
@@ -77,7 +78,7 @@ import type { World } from '../sim/World';
 import type { Building, City, Command, PlayerState, Trap } from '../sim/types';
 import { unitTypeIconUrl } from './badge';
 import { BUILDING_ICONS, buildingIcon } from './buildingIcons';
-import { guardLabel, guardTitle, GUARDS, PAW_ICON } from './guardText';
+import { guardLabel, guardTitle, PAW_ICON } from './guardText';
 import {
   buildTimeOf,
   captureHint,
@@ -660,6 +661,7 @@ export class BuildingPanel {
       key += '|Exam' + post?.office + post?.hall + activeOffice(world, b);
     }
     if (b.sich) key += '|sich';
+    if (b.palace) key += '|palace';
     for (const q of b.researchQueue) key += `,${q.id}`;
     for (const line of trainingLines(this.nation(), def.id)) key += `|${ps.lineUnit[line] ?? '-'}`;
     if (b.type === 'town_hall') {
@@ -908,6 +910,7 @@ export class BuildingPanel {
     const hint = b.fort?.greatWall !== undefined && b.type === 'wall'
       ? 'Right-click to post melee or ranged infantry. Right-click another section to march at 2× speed.'
       : b.type === 'wonder' ? wonderHint(b.variant)
+      : b.type === 'house' && this.nation() === 'chinese' ? `Population cap +${houseCapacity(this.nation())} while it stands.`
       : b.practice === 'extension' ? `Population cap +${HOUSE_POP + EXTENSION_POP} while it stands.` : STRUCTURE_HINT[b.type];
     if (hint !== undefined) this.info.append(el('div', 'rw-binfo-hint', hint));
   }
@@ -1115,18 +1118,18 @@ export class BuildingPanel {
    * grid; locked ones stay greyed with the reason. The research queue is a strip beside the grid.
    */
   private buildResearch(b: Building, ps: PlayerState): void {
-    const library = b.type === 'library';
+    const nation = this.nation();
     const queued = (id: string): boolean => queuedAt(b, id);
     const grid = this.prodArea().grid;
-    if (library) {
+    if (b.type === 'library') {
+      const limit = libraryLimit(nation);
       for (const track of TRACKS) {
-        const tech = nextTech(ps, track, queued);
-        if (!tech) {
-          const text = `${TRACK_NAMES[track]}: ${ps.techs.includes(`${track}_4`) ? 'all researched' : 'all queued'}`;
-          grid.append(doneTile(TRACK_ICONS[track], text));
-          continue;
-        }
-        grid.append(this.researchButton(b, tech, techIcon(tech.id, TRACK_ICONS[track]), `${TRACK_NAMES[track]} ${tech.level}: ${tech.name}`));
+        const tech = nextTech(ps, track, nation, queued);
+        const tile = tech
+          ? this.researchButton(b, tech, techIcon(tech.id, TRACK_ICONS[track]), `${TRACK_NAMES[track]} ${tech.level}: ${tech.name}`)
+          : doneTile(TRACK_ICONS[track], `${TRACK_NAMES[track]} ${limit} · ${ps.techs.includes(`${track}_${limit}`) ? 'Complete' : 'Queued'}`);
+        tile.dataset.branch = track;
+        grid.append(tile);
       }
     }
     const line = isGatherSite(b.type) ? b.type : null;
@@ -1136,8 +1139,7 @@ export class BuildingPanel {
       this.buildResearchQueue(b, ps);
       return;
     }
-    const nation = this.nation();
-    const extra = (library ? LIBRARY_UPGRADES : siteTechs(b.type, nation, false)).filter((t) => !ps.techs.includes(t.id) && !queued(t.id));
+    const extra = siteTechs(b.type, nation, false).filter((t) => !ps.techs.includes(t.id) && !queued(t.id));
     const fallback = b.type === 'forge' ? BUILDING_ICONS.forge : AGE_UP;
     for (const t of extra) grid.append(this.researchButton(b, t, techIcon(t.id, TECH_ICONS[t.id] ?? fallback), t.name));
     this.buildNationRow(b, ps, nation, queued);
@@ -1238,7 +1240,7 @@ export class BuildingPanel {
     const time = researchOffer(this.deps.world, this.deps.humanPlayer, tech.id)?.time ?? tech.time;
     const where =
       tech.track !== null
-        ? `${TRACK_NAMES[tech.track]} ${tech.level}`
+        ? `${TRACK_NAMES[tech.track]} ${tech.level}/${libraryLimit(this.nation())}`
         : tech.nation !== undefined && tech.at !== 'forge'
           ? `${BUILDINGS[tech.at].name}, ${NATIONS[tech.nation].name} only`
           : isGatherSite(tech.at)
@@ -1271,7 +1273,7 @@ ${costText(tech.cost)}, ${formatDuration(time)}. ${ageName(spec.age)}.${note ? `
    */
   private buildAgeUp(b: Building, ps: PlayerState): Action | null {
     let action: Action | null = null;
-    if (ps.age < MAX_AGE && !queuedAt(b, 'age')) {
+    if (ps.age < Math.min(MAX_AGE, this.deps.world.rules.lastAge) && !queuedAt(b, 'age')) {
       action = this.ageButton(b, ps);
     }
     this.buildResearchQueue(b, ps);
@@ -1565,7 +1567,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
       if (o === null) return 'Needs walls';
       return o.problem ?? '';
     };
-    const title = `${guardTitle(nation)}\n${costText(GUARDS.cost)}.`;
+    const title = `${guardTitle(nation)}\n${costText(KENNELS[nation].cost)}.`;
     const action = this.actions.add(tile.root, title, why, () =>
       this.deps.issue({ kind: 'buyGuards', player: this.deps.humanPlayer, city: cityId }),
     );

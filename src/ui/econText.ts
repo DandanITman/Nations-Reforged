@@ -2,6 +2,8 @@
 // times with research bonuses, and the reasons a button is greyed out. Plain functions, no DOM.
 
 import { AGES, ageDef } from '../data/ages';
+import { libraryLimit } from '../data/library';
+import type { NationId } from '../data/nations';
 import { RESOURCES, RESOURCE_NAMES, type Cost, type Resource } from '../data/resources';
 import { TECHS, type TechDef, type TechTrack } from '../data/techs';
 import type { PlayerState } from '../sim/types';
@@ -121,10 +123,10 @@ export function upgradeCost(cost: Cost): Cost {
  * The next level of a library track the player has not researched (nor `queued`, when given), or null
  * when the track is done.
  */
-export function nextTech(ps: PlayerState, track: TechTrack, queued?: (id: string) => boolean): TechDef | null {
+export function nextTech(ps: PlayerState, track: TechTrack, nation: NationId, queued?: (id: string) => boolean): TechDef | null {
   let best: TechDef | null = null;
   for (const t of TECHS) {
-    if (t.track !== track || hasTech(ps, t.id) || queued?.(t.id) === true) continue;
+    if (t.track !== track || t.level > libraryLimit(nation) || hasTech(ps, t.id) || queued?.(t.id) === true) continue;
     if (!best || t.level < best.level) best = t;
   }
   return best;

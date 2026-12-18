@@ -4,6 +4,7 @@
 
 import { RUIN_RESOURCES } from '../../data/objectives';
 import { TECHS } from '../../data/techs';
+import { libraryOffers } from '../../data/library';
 import { unitForAge } from '../../data/roster';
 import { nationOf, refund } from '../economy/players';
 import { applyResearch, researchPlanned } from '../economy/research';
@@ -17,10 +18,11 @@ import { ageOf, spawnNear } from './util';
 /** The cheapest Library tech `player` could research now (age, prerequisite), or null. */
 function freeTech(world: World, player: number): string | null {
   const ps = world.player(player);
+  const nation = nationOf(world, player);
   let best: string | null = null;
   let bestCost = Infinity;
   for (const t of TECHS) {
-    if (t.at !== 'library' || ps.techs.includes(t.id) || t.minAge > ps.age) continue;
+    if (t.at !== 'library' || !libraryOffers(nation, t) || ps.techs.includes(t.id) || t.minAge > ps.age) continue;
     if (t.requires !== null && !ps.techs.includes(t.requires)) continue;
     // Skip one a building is researching or has queued.
     if (researchPlanned(world, player, t.id)) continue;

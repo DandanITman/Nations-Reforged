@@ -21,13 +21,13 @@ import type { Building, City, SimEvent } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
 import { flatMap, PLAYERS } from './helpers';
 
-function econWorld(seed = 1, size = 480): World {
+function econWorld(seed = 1, size = 480, nation: 'japan' | 'rome' = 'japan'): World {
   const map = flatMap(size);
   map.regions.push(
     { id: 0, name: 'Westmarch', x: size * 0.25, z: size * 0.75 },
     { id: 1, name: 'Eastreach', x: size * 0.75, z: size * 0.25 },
   );
-  const world = new World(map, { players: PLAYERS, seed });
+  const world = new World(map, { players: [{ ...PLAYERS[0]!, nation }, PLAYERS[1]!], seed });
   setupSkirmishPlayer(world, 0);
   setupSkirmishPlayer(world, 1);
   return world;
@@ -122,7 +122,7 @@ describe('research queue', () => {
   });
 
   it('lets a queued level or age open the next item, and cancels what needed a cancelled item', () => {
-    const world = econWorld();
+    const world = econWorld(1, 480, 'rome'); // Both Architecture and Hoardings require Masonry.
     const ps = world.player(0);
     rich(world, 0);
     ps.age = 4;

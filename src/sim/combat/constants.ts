@@ -354,7 +354,7 @@ export const SHOT_AIM_SD = 0.6;
 /** Round shot that misses: lands at least this far (m) beyond the edge of the target, to its side. */
 export const SHOT_MISS_GAP = 2.5;
 /** Canister: HP per enemy man in the cone, times (1 - d / canisterRange). */
-export const CANISTER_DAMAGE = 50;
+export const CANISTER_DAMAGE = 42;
 /** A bolt that goes through its man does this share of its damage to the next. */
 export const BOLT_ONWARD = 0.6;
 

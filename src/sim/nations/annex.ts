@@ -1,5 +1,6 @@
 import { BUILDINGS, type BuildingTypeId } from '../../data/buildings';
 import { legacyService, serviceName, type LegacyChoice } from '../../data/legacy';
+import { footX, footZ } from '../cities/geometry';
 import { checkPlacement } from '../cities/placement';
 import { urbanCost } from '../cities/urban';
 import { squareSite } from '../cities/squareBuild';
@@ -49,8 +50,30 @@ export function annexChoices(w: World, b: Building): LegacyChoice[] {
   return out;
 }
 
+/** Four axial courts face the sanctuary. Further courts turn in along the sides
+ * of earlier courts. Leave one walkable gallery between the facing pads. */
+function templeSite(w: World, temple: Building, type: BuildingTypeId) {
+  const def = BUILDINGS[type];
+  const courts = w.buildings.filter(b => b.annexOf === temple.id && b.owner === temple.owner && b.state !== 'razed');
+  for (const host of [temple,...courts]) {
+    const turns = host === temple ? [1,-1,2,0] : [1,-1,2];
+    for (const gap of [2.65,3.6,4.5]) for (const turn of turns) {
+      const dir = host.rot + turn*Math.PI/2;
+      const edge = (turn % 2 ? host.w : host.d) / 2;
+      const reach = edge + gap + def.d/2;
+      const x = footX(host.x,dir,0,reach), z = footZ(host.z,dir,0,reach);
+      if (Math.hypot(x-temple.x,z-temple.z) > 24 || w.territory.cityAt(x,z) !== temple.city) continue;
+      if (!w.map.nav.isWalkable(footX(host.x,dir,0,edge+gap/2),footZ(host.z,dir,0,edge+gap/2))) continue;
+      const rot = dir + Math.PI;
+      if (checkPlacement(w,temple.owner,type,x,z,rot,undefined,temple.city).ok) return {x,z,rot};
+    }
+  }
+  return 'No room for a connected courtyard. Clear ground beside the temple or its courtyards.';
+}
+
 export function annexSite(w: World, b: Building, type: BuildingTypeId) {
   if (w.players[b.owner]?.nation === 'kievan_rus' && b.type === 'town_hall') return squareSite(w,b.owner,b.city,type);
+  if (w.players[b.owner]?.nation === 'khmer' && b.type === 'temple') return templeSite(w,b,type);
   // Try the cardinal axes first, then diagonals, then infill as space runs out.
   const rot = b.rot;
   const city = w.getCity(b.city);

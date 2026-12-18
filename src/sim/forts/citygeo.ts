@@ -27,6 +27,15 @@ export interface CityGeo {
   c: P2;
 }
 
+/** Once the suburbs spread past a 60 m keep precinct, wrap the existing
+ * streets instead of extending the palace ridge into a second large yard. */
+export function compactPalace(geo: CityGeo): boolean {
+  for (let i=0; i<geo.hull.length; i+=2) {
+    if (Math.hypot(geo.hull[i]!-geo.th.x,geo.hull[i+1]!-geo.th.z) > 30) return true;
+  }
+  return false;
+}
+
 /** Built lines of a layout: the outer ring and the inner or outer extras, plus points that must be reachable. */
 export interface Layout {
   raised?: boolean;

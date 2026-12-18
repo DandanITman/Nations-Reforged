@@ -31,6 +31,9 @@ const BREACH_HIT_WINDOW = 0.25;
  */
 export function noteFor(world: World, e: SimEvent, player: number): NoteSpec | null {
   switch (e.kind) {
+    case 'tradeArrived':
+      if (!e.visitor || e.owner !== player || e.amount < 1) return null;
+      return withIcon(spec('event', 'visitingMerchant', 'good', `Visiting merchant · +${Math.floor(e.amount)} Wealth`, -1, e.x, e.z, QUIET_LIFE), 'techs/commerce_2');
     case 'routeMissing': {
       if (e.owner !== player) return null;
       const text = `Trade route needs a caravan: ${regionName(world, e.region)}`;
@@ -222,7 +225,8 @@ function siegeNoteFor(world: World, e: SimEvent, player: number): NoteSpec | nul
     case 'fortifyPlaced': {
       if (e.owner !== player) return null;
       const c = world.getCity(e.city);
-      const text = `Walls planned at ${cityName(world, e.city)}: ${e.pieces} pieces`;
+      const text = e.layout === 'renkaku' && !e.pieces ? `Castle Palace raised at ${cityName(world,e.city)}`
+        : `Walls planned at ${cityName(world, e.city)}: ${e.pieces} pieces`;
       const n = spec('fortify', `fortify:${e.city}`, 'info', text, e.city, c ? c.x : NaN, c ? c.z : NaN, NOTE_LIFE);
       return withIcon(n, `layouts/${e.layout}`);
     }

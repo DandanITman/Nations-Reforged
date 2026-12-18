@@ -267,7 +267,9 @@ export function shotOn(time: number, kind: ProjectileKind, w: RangedWeaponDef, a
   const armor = armorDeflect(w, t.armor, armorBonus(squadCombatOf(tsq).gear, t));
   out.shield = shield;
   out.armor = armor;
-  out.damage = w.damage * counter(atk, t, false) * (1 - shield) * (1 - armor);
+  // Towers still fire the original 130 damage ball, so they retain its archer modifier.
+  const scale = w.id === 'tower_gun' && unitClass(t) === 'archer' ? 0.92 : counter(atk, t, false);
+  out.damage = w.damage * scale * (1 - shield) * (1 - armor);
   return out;
 }
 

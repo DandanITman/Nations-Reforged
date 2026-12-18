@@ -140,6 +140,9 @@ export interface SquadCombat {
 
 const squadStates = new WeakMap<Squad, SquadCombat>();
 
+/** Read the current unit so a line upgrade changes aim immediately, even on an existing squad. */
+export const accuracyOf = (sq: Squad): number => (sq.type.aim ?? 1) * squadCombatOf(sq).accuracy;
+
 export function squadCombatOf(sq: Squad): SquadCombat {
   let s = squadStates.get(sq);
   if (s === undefined) {

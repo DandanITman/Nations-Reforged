@@ -296,6 +296,8 @@ export interface UnitTypeDef {
   shield: ShieldSize;
   /** Melee skill 0 to 1: parry and hit chance in duels. */
   skill: number;
+  /** Unit accuracy multiplier before research. Defaults to 1. */
+  aim?: number;
   /** Mass in kg including the mount. Charge impact = mass x speed (GDD 9.5). */
   mass: number;
   /** Body radius in meters (separation, picking, cannon shot hits). */
@@ -653,9 +655,9 @@ const coreUnits: readonly UnitTypeDef[] = [
 
   // ---- Guard animals (play-test round 5, data/guards.ts, sim/guards) ----
   // Kept free by a walled city's kennel: never trained, no population, they stay on the city's leash.
-  unit('en_war_mastiff', 'War Mastiffs', 'england', 'support', 'bite', 'en_mastiff', BEAST, { skill: 0.5, mass: 60 }),
-  unit('eg_war_lion', 'War Lions', 'egypt', 'support', 'bite', 'eg_lion', BEAST, { squadSize: 3, files: 3, walkSpeed: 1.5, runSpeed: 6.5, chargeSpeed: 9.5, melee: 'claw', skill: 0.6, mass: 180, radius: 0.5, spacing: 1.6 }),
-  unit('jp_matagi_hound', 'Matagi Hounds', 'japan', 'support', 'bite', 'jp_hound', BEAST, { runSpeed: 7.3, chargeSpeed: 9.5, skill: 0.45, mass: 30, radius: 0.32 }),
+  unit('en_war_mastiff', 'War Mastiffs', 'england', 'support', 'bite', 'en_mastiff', BEAST, { hp: 175, skill: 0.65, mass: 60 }),
+  unit('eg_war_lion', 'War Lions', 'egypt', 'support', 'bite', 'eg_lion', BEAST, { squadSize: 3, files: 3, walkSpeed: 1.5, runSpeed: 6.5, chargeSpeed: 9.5, melee: 'claw', skill: 0.86, mass: 180, radius: 0.5, spacing: 1.6 }),
+  unit('jp_matagi_hound', 'Matagi Hounds', 'japan', 'support', 'bite', 'jp_hound', BEAST, { runSpeed: 7.8, chargeSpeed: 10, skill: 0.5, mass: 30, radius: 0.32 }),
 
   // ---- Rome (play-test round 8, data/rome.ts) ----
   // Republic and Empire in the Ancient and Classical ages, the Eastern Empire (Byzantium) after. Every
@@ -687,7 +689,7 @@ const coreUnits: readonly UnitTypeDef[] = [
   unit('ro_caesar', 'Julius Caesar', 'rome', 'support', 'sword', 'ro_hero', CAVALRY, { unique: true, squadSize: 1, files: 1, melee: 'gladius', skill: 0.9, cost: { food: 200, metal: 100, wealth: 250 }, trainTime: 45, pop: 3, special: 'hero' }),
   // The elite squad: the Praetorian Guard, heavy shock foot that forms the testudo.
   unit('ro_praetorian', 'Praetorian Guard', 'rome', 'shock', 'sword', 'ro_praetorian', INFANTRY, { unique: true, age: 2, squadSize: 10, files: 5, melee: 'gladius', armor: 'heavy', shield: 'large', skill: 0.7, cost: { food: 90, metal: 60, wealth: 40 }, trainTime: 32, pop: 4 }),
-  unit('ro_molossian', 'Molossian Hounds', 'rome', 'support', 'bite', 'en_mastiff', BEAST, { skill: 0.5, mass: 55 }),
+  unit('ro_molossian', 'Molossian Hounds', 'rome', 'support', 'bite', 'en_mastiff', BEAST, { hp: 160, skill: 0.57, mass: 55 }),
 ];
 
 export const UNIT_TYPES: readonly UnitTypeDef[] = [...coreUnits, ...horizonUnits(coreUnits)];

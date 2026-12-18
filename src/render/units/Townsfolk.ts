@@ -11,9 +11,10 @@ import * as THREE from 'three';
 import { hash01 } from '../../core/rng';
 import type { NationId } from '../../data/nations';
 import { TOWNSFOLK } from '../../data/townsfolk';
-import type { VisualId } from '../../data/units';
+import { getUnitType, type VisualId } from '../../data/units';
+import { civilTypeId } from '../../sim/economy/skirmish';
 import { hostile } from '../../sim/cities/sides';
-import { FM_TALK, folkOut, folkTalkTo, townsfolkOf, type Folk } from '../../sim/economy/townsfolk';
+import { FM_TALK, FOLK_MERCHANT, folkOut, folkTalkTo, townsfolkOf, type Folk } from '../../sim/economy/townsfolk';
 import { surfaceAt } from '../../sim/map/heightfield';
 import type { Soldier } from '../../sim/types';
 import type { World } from '../../sim/World';
@@ -31,6 +32,7 @@ import { RagdollPool } from './ragdoll/Ragdoll';
 import { Bone } from './rig';
 import { VisualBatch } from './VisualBatch';
 import { folkVisual } from './visuals/townsfolk';
+import { VISUALS } from './visuals';
 
 /** Pose level of detail (m) and intervals (s), as UnitRenderer's. */
 const LOD_NEAR = 70;
@@ -71,6 +73,7 @@ export class TownsfolkRenderer {
   private readonly batches = new Map<string, FolkBatch>();
   private readonly batchList: VisualBatch[] = [];
   private readonly states = new Map<number, FolkAnim>();
+  private readonly withVisitors: Folk[] = [];
   private readonly animator = new Animator();
   private readonly corpses = new Corpses(new RagdollPool(0));
   private readonly carry: Carry = relaxedCarry();
@@ -111,7 +114,14 @@ export class TownsfolkRenderer {
     this.visible = 0;
     this.drawCalls = 0;
     this.triangles = 0;
-    const list = townsfolkOf(this.world);
+    let list = townsfolkOf(this.world);
+    this.withVisitors.length = 0;
+    for (const ps of this.world.playerStates) {
+      if (!ps.merchantVisit) continue;
+      if (this.withVisitors.length === 0 && list) this.withVisitors.push(...list);
+      this.withVisitors.push(ps.merchantVisit.buyer);
+      list = this.withVisitors;
+    }
     this.corpses.update(now);
     if ((list === undefined || list.length === 0) && this.corpses.count === 0) {
       for (let i = 0; i < this.batchList.length; i++) this.batchList[i]!.hide();
@@ -281,7 +291,9 @@ export class TownsfolkRenderer {
     const key = `${nation}:${kind}`;
     let fb = this.batches.get(key);
     if (fb === undefined) {
-      const def = folkVisual(nation, kind);
+      const def = kind === FOLK_MERCHANT
+        ? VISUALS[getUnitType(civilTypeId(nation, 'merchant')).visual]
+        : folkVisual(nation, kind);
       const built = buildVisual(def);
       // Not a unit visual: the id only names the mesh.
       const batch = new VisualBatch(this.scene, `folk_${key}` as VisualId, built, this.carry, START_CAPACITY);

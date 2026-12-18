@@ -10,7 +10,7 @@ export const CAP_BUCKET_S = 20;
 /** A resource shows as capped this long after the cap last cut it. */
 export const CAPPED_HOLD = 3;
 /** Science 2 and 4: scholars gather this much more knowledge each. */
-export const SCHOLAR_BONUS = 0.25;
+export const SCHOLAR_BONUS = 0.35;
 
 // ---- Economy Governor (22.2, GDD 6.2) ----
 /** Seconds between governor runs for each player. */

@@ -19,7 +19,7 @@ import { flatMap, PLAYERS } from '../sim/helpers';
 
 const KINDS: BeastVisual[] = ['en_mastiff', 'eg_lion', 'jp_hound'];
 
-const input = (over: Partial<BeastInput> = {}): BeastInput => ({ speed: 0, stride: 0, dt: 1 / 30, slope: 0, bite: -1, flinch: -1, down: 0, swipe: false, ...over });
+const input = (over: Partial<BeastInput> = {}): BeastInput => ({ speed: 0, stride: 0, dt: 1 / 30, slope: 0, bite: -1, flinch: -1, down: 0, ...over });
 
 /** Model-space point of a bone's rest joint offset by (x, y, z) under the bone's matrix. */
 function at(st: BeastState, bone: number, x: number, y: number, z: number): [number, number, number] {
@@ -83,7 +83,7 @@ describe('guard animal poses', () => {
         }
       }
       for (let t = 0; t < 0.8; t += 0.05) {
-        poser.pose(st, input({ bite: t, swipe: id === 'eg_lion' }));
+        poser.pose(st, input({ bite: t, pounce: id === 'eg_lion' ? 0.4 : undefined }));
         check();
       }
       poser.pose(st, input({ flinch: 0.1 }));
@@ -94,6 +94,24 @@ describe('guard animal poses', () => {
       expect(st.settled).toBe(true);
     });
   }
+
+  it('lions spring clear of the ground, reach their target, and shake on a kill', () => {
+    const poser = new BeastPoser(SPECS.eg_lion);
+    const st = new BeastState(3);
+    const joints = beastJoints(SPECS.eg_lion);
+    poser.pose(st, input({ bite: 0.32, pounce: 0.45 }));
+    for (const lower of [BB.LowerFL, BB.LowerFR, BB.LowerHL, BB.LowerHR]) {
+      expect(at(st, lower, 0, -joints[lower][1], 0)[1]).toBeGreaterThan(0.2);
+    }
+    poser.pose(st, input({ bite: 0.45, pounce: 0.45 }));
+    expect(at(st, BB.Head, 0, 0, 0.62)[2]).toBeCloseTo(1.75, 1);
+    poser.pose(st, input({ bite: 0.59, pounce: 0.45 }));
+    const miss = at(st, BB.Head, 0, 0, 0.62);
+    poser.pose(st, input({ bite: 0.59, pounce: 0.45, maul: true }));
+    const maul = at(st, BB.Head, 0, 0, 0.62);
+    expect(Math.abs(maul[0] - miss[0])).toBeGreaterThan(0.2);
+    expect(maul[1]).toBeLessThan(miss[1]);
+  });
 
   it('the jaw opens in a bite and the lunge carries the head forward at the blow', () => {
     const poser = new BeastPoser(SPECS.en_mastiff);

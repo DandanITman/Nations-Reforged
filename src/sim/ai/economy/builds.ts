@@ -170,7 +170,9 @@ export class BuildPlanner {
       // Play-test round 16: a new city may dip into savings that are far off anyway. A wall ring the
       // military asked for held 1700 stone back for good, so the England AI found a city site and never
       // placed its Town Hall (Desert seed 43, Open Plains seed 44).
-      const through = w.kind === 'hall' && bank.has(cost) && waitFor(ctx, cost) > HOLD_WAIT;
+      // Saving for Gunpowder cannot block the very first source of Knowledge.
+      const university = w.type === 'university' && !ctx.view.placed[TI.university];
+      const through = (w.kind === 'hall' || university) && bank.has(cost) && waitFor(ctx, cost) > HOLD_WAIT;
       if (!through && !bank.fits(cost)) {
         if (wished < ctx.holdsMax) {
           bank.wishFor(cost);
@@ -271,7 +273,7 @@ export class BuildPlanner {
         }
         // Play-test round 10b: the Forge (gear tiers for the whole nation) once the army has a home.
         if (age >= 2 && barracksDone && view.placed[TI.forge] === 0) this.add('build', 'forge', cv, style === 'raider' || style === 'legion' ? 56 : 48, true);
-        if (age >= 3 && cv.has('university') === 0) this.add('build', 'university', cv, 58, true);
+        if (age >= 3 && cv.has('university') === 0) this.add('build', 'university', cv, 79, true);
         // Play-test round 10b: the nation's signature building (one per player) once the Medieval age is in.
         const sig = SIGNATURES[ctx.world.players[ctx.player]!.nation].id;
         if (age >= 3 && barracksDone && nationBuildingProblem(ctx.world, ctx.player, sig) === '') this.add('build', sig, cv, 57, true);

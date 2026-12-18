@@ -97,7 +97,9 @@ export function researchProblem(world: World, b: Building, tech: string, buildin
   const ps = world.player(b.owner);
   const def = getTech(tech);
   if (def === undefined) return 'Unknown research';
-  if (!supportsResearch(nationOf(world, b.owner), def)) return 'This nation has no troops that use this upgrade';
+  if (!supportsResearch(nationOf(world, b.owner), def)) return def.at === 'library'
+    ? 'This nation does not offer that Library upgrade'
+    : 'This nation has no troops that use this upgrade';
   if (def.at !== b.type) return `Researched at a ${BUILDINGS[def.at].name}`;
   // A nation-unique tech (play-test round 10b): only its nation sees and buys it.
   if (def.nation !== undefined && def.nation !== nationOf(world, b.owner)) return 'Not for this nation';

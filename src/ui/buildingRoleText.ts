@@ -1,6 +1,7 @@
 import { districtHelp } from '../data/districts';
 import { isSimpleRoster } from '../data/roster';
-import { BUILDINGS, HOUSE_POP, type BuildingTypeId } from '../data/buildings';
+import { BUILDINGS, houseCapacity, HOUSE_POP, type BuildingTypeId } from '../data/buildings';
+import { libraryLimit } from '../data/library';
 import { HORIZON, isExpansion, type NationId } from '../data/nations';
 import { SIGNATURES } from '../data/signatures';
 import { WOOD_RADIUS, WOOD_TREES } from '../sim/cities/placement';
@@ -45,6 +46,8 @@ export const BUILDING_ROLE: Record<BuildingTypeId, string> = {
 export function buildingRole(type: BuildingTypeId, nation: NationId): string {
   const sig = SIGNATURES[nation];
   const help = districtHelp(nation, type);
+  if (type === 'house' && nation === 'chinese') return `+${houseCapacity(nation)} population capacity. Larger cities can support more houses.`;
+  if (type === 'library') return BUILDING_ROLE.library + ` Branches reach level ${libraryLimit(nation)}.` + (help ? '\n' + help : '');
   if (isSimpleRoster(nation)) {
     if (type === 'forge') return 'Research melee, armour and ranged upgrades for your troops.';
     if (type === 'barracks') return 'Train spears, guards and ranged troops here. Siege unlocks in Age II. Your squads improve for free as you advance.';

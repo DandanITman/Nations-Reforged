@@ -46,7 +46,7 @@ import { squareTarget, squareTargets, squareVolley } from './squareFire';
 import { gearWeapon } from './gear';
 import { foe } from './sides';
 import { screened } from './screen';
-import { combatStateOf, isDown, isStanding, squadCombatOf, type CombatState, type SquadCombat } from './state';
+import { accuracyOf, combatStateOf, isDown, isStanding, squadCombatOf, type CombatState, type SquadCombat } from './state';
 import { supplyAim } from './supply';
 import { footprintDistance } from './structureHits';
 import { HIT, mounted, rangedHitChance, rollHit } from './tables';
@@ -330,7 +330,8 @@ let lofMark = new Uint8Array(32);
  * line is not clear (lineClear) aims worse: x PAST_FRIENDS.
  */
 export const LOF_NEAR = 6;
-export const PAST_FRIENDS = 0.7;
+// 115 damage × 0.75 keeps a screened volley just under its previous 130 × 0.7.
+export const PAST_FRIENDS = 0.75;
 
 /** True when no friendly soldier of another squad stands within LOF_CLEARANCE of the first LOF_NEAR m of the line. */
 export function muzzleClear(world: World, cs: CombatState, sq: Squad, sx: number, sz: number, tx: number, tz: number): boolean {
@@ -648,7 +649,7 @@ function fire(
       rank: sq.rank,
       led: emboldened(sq, world.tick, world.time),
     }) *
-      squadCombatOf(sq).accuracy *
+      accuracyOf(sq) *
       supplyAim(sq) *
       wallAim(sq) *
       // Round 10b abilities (abilities/hooks.ts): the held volley aims better, scattered riders are hit less.

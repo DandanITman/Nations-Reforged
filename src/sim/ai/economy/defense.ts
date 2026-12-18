@@ -508,8 +508,8 @@ export class Defense {
    * it falls short, the rough price is wished for (gatherers move to it).
    */
   private roughlyAffordable(ctx: EconCtx, cv: CityView, layout: FortLayout, era: number): boolean {
-    // The English square has a fixed price, independent of the spread of the city.
-    if (layout === 'squareFort') return true;
+    // Fixed-price offers don't scale with the spread of the city.
+    if (layout === 'squareFort' || (layout === 'renkaku' && cv.city.capital)) return true;
     const c = cv.city;
     let r = 12;
     const list = ctx.world.buildings;

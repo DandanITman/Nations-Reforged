@@ -15,6 +15,7 @@ import {
   ENGLAND_STEPS,
   FORT_STYLES,
   LAYOUTS,
+  RENKAKU_PALACE,
   STEP_INTEGRITY,
   TOWER_WEAPONS,
   type FortLayout,
@@ -113,6 +114,7 @@ export function ringName(nation: NationId, layout: FortLayout, era: number): str
 
 /** Display name of a building: wall pieces by kind, standalone forts by the owner's nation, wonders by name. */
 export function structureName(b: Building, nation: NationId): string {
+  if (nation === 'japan' && b.type === 'town_hall' && b.palace) return RENKAKU_PALACE.name;
   if (b.sich && nation === 'kievan_rus') return 'Cossack Sich';
   if (nation === 'byzantines') {
     const name = imperialName(b);
@@ -170,7 +172,7 @@ export function fortifyOfferView(
 ): OfferView {
   const layout = offer.layout;
   const plan = offer.plan;
-  const name = LAYOUTS[layout].name;
+  const name = plan?.palace ? RENKAKU_PALACE.name : LAYOUTS[layout].name;
   const style = ringName(nation, layout, plan ? plan.era : era);
   let problem = offer.problem ?? '';
   if (problem === '' && plan === null) problem = 'No room for this ring here';
@@ -179,10 +181,10 @@ export function fortifyOfferView(
     layout,
     name,
     style: style === name ? '' : style,
-    help: LAYOUTS[layout].help,
+    help: plan?.palace ? `Upgrade the capital’s keep. +${RENKAKU_PALACE.integrity} maximum integrity.` : LAYOUTS[layout].help,
     cost: plan ? plan.cost : null,
     time: plan ? plan.buildTime : 0,
-    detail: plan
+    detail: plan?.palace && !plan.pieces.length ? 'Upgrade in place. No new walls.' : plan
       ? `${Math.round(plan.wallLength)} m of wall, ${plural(plan.towers, 'tower', 'towers')}, ` +
         plural(plan.gates, 'gate', 'gates')
       : '',

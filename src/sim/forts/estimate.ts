@@ -5,12 +5,12 @@
 // one by one, second tries, the seals and the flood. Within about 10 percent of the plan on generated
 // maps; a finished plan gives the exact numbers.
 
-import { GATE_WIDTH, RING_MARGIN, TOWER_SIZE, type FortLayout } from '../../data/forts';
+import { GATE_WIDTH, RING_MARGIN, TOWER_SIZE, WALL_LIMIT, type FortLayout } from '../../data/forts';
 import type { Cost } from '../../data/resources';
 import type { City } from '../types';
 import type { World } from '../World';
-import { cityGeo, makeCtx, ringOpts, type CityGeo, type P2 } from './citygeo';
-import { styleOf } from './common';
+import { cityGeo, compactPalace, makeCtx, ringOpts, type CityGeo, type P2 } from './citygeo';
+import { isPalace, styleOf } from './common';
 import type { FortPlan } from './index';
 import {
   cataractOpts,
@@ -33,7 +33,7 @@ import {
 } from './layouts';
 import { samplePolyline, wrapArc } from './line';
 import { gatherObstacles, type Obstacles } from './obstacles';
-import { piecesPrice, planSignature } from './plan';
+import { hasPieces, piecesPrice, planSignature } from './plan';
 import { roughOutline } from './rough';
 import { regionOutline } from './raster';
 import { measureOpen, measureRing, type Ctx, type RingMeasure, type RingOpts } from './ring';
@@ -132,9 +132,15 @@ export function estimateNow(world: World, city: City, layout: FortLayout): FortE
     o: NO_OBSTACLES,
     lite: true,
   };
-  const t = tally(world, ctx, geo, layout);
+  const palace = isPalace(world,city,layout);
+  const built = palace && hasPieces(world,city.id);
+  let t = built || (palace && compactPalace(geo)) ? null : tally(world, ctx, geo, layout);
+  if (palace && !built && (!t || t === TERRAIN || t.wall > WALL_LIMIT[city.level]!)) {
+    t = tally(world,ctx,geo,'tight');
+  }
+  if (palace && (!t || t === TERRAIN || t.wall > WALL_LIMIT[city.level]!)) t = {wall:0,towers:0,gates:0};
   if (t === null || t === TERRAIN) return t;
-  const price = piecesPrice(style, t.wall, t.towers, t.gates, layout);
+  const price = piecesPrice(style, t.wall, t.towers, t.gates, layout, palace);
   return { era, cost: price.cost, buildTime: price.buildTime, wallLength: Math.round(t.wall * 10) / 10, towers: t.towers, gates: t.gates };
 }
 
