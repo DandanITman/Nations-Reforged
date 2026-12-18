@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { World } from '../../src/sim/World';
 import { setupSkirmish } from '../../src/game/skirmish';
 import { heldCells } from '../../src/sim/cities';
@@ -25,6 +25,26 @@ function camp() {
 }
 
 describe('Mongol migration', () => {
+  it('checks the entire site and heavy route, caching only the preview and rechecking when packing',()=>{
+    const {w,city,hall} = camp();
+    const nav = w.map.nav;
+    hall.rally = {x:w.cities[1]!.x,z:w.cities[1]!.z};
+    expect(packProblem(w,0,city)).toContain('other towns');
+    hall.rally = {x:hall.x+100,z:hall.z};
+    const search = vi.spyOn(nav,'findPath');
+    const state = {mover:nav.mover,heavy:nav.heavy,lastExpanded:nav.lastExpanded};
+    expect(packProblem(w,0,city)).toBe('');
+    expect(packProblem(w,0,city)).toBe('');
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(nav).toMatchObject(state);
+    search.mockReturnValue(null);
+    w.issue({kind:'moveCamp',player:0,city:city.id,seasonal:false});
+    w.step();
+    expect(city.migration).toBeUndefined();
+    nav.version++;
+    expect(packProblem(w,0,city)).toContain('No wagon route');
+    search.mockRestore();
+  });
   it('uses a real moving cart, pausing the camp until people and gers arrive', () => {
     const {w,city,hall,house,pit,pasture} = camp();
     const x = hall.x, z = hall.z;

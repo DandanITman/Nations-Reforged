@@ -25,7 +25,7 @@ type Order = Extract<Command,{kind:'moveCamp'}>;
 const fixed = (b: Building) => b.fort !== null || b.type === 'woodcutter' || b.type === 'mine' ||
   b.type === 'wonder' || BUILDINGS[b.type].kind !== 'normal';
 
-export function packProblem(world: World, player: number, city: City): string {
+function readyCamp(world: World, player: number, city: City, target?: Vec2): {hall:Building; goal:Vec2} | string {
   if (city.owner !== player || world.players[player]?.nation !== 'mongols') return 'Only your Mongol camps can migrate';
   if (journeys.get(world)?.some(({b}) => b.city === city.id)) return 'Wait for the workshop wagon to arrive';
   if (city.migration || city.ruined || city.freeCity || city.fortLayout || world.player(player).defeated) return 'Requires an unwalled camp';
@@ -33,8 +33,9 @@ export function packProblem(world: World, player: number, city: City): string {
   if ((city.campReadyAt ?? 0) > world.time) return 'Ready in ' + Math.ceil(city.campReadyAt! - world.time) + ' s';
   const hall = world.getBuilding(city.townHall);
   if (!hall || hall.state !== 'done' || hall.owner !== player || hall.integrity < hall.maxIntegrity * .8) return 'Repair the Town Hall first';
-  if (!hall.rally) return 'Right-click open ground to set the camp destination first';
-  if (Math.hypot(hall.x - hall.rally.x, hall.z - hall.rally.z) < 45) return 'Set the rally flag at least 45 m away';
+  const goal = target ?? hall.rally;
+  if (!goal) return 'Right-click open ground to set the camp destination first';
+  if (Math.hypot(hall.x - goal.x, hall.z - goal.z) < 45) return 'Set the rally flag at least 45 m away';
   for (const b of world.buildings) {
     if (b.city !== city.id) continue;
     if (b.type === 'wonder' || b.fort) return 'A camp with permanent walls or wonders must stay settled';
@@ -44,7 +45,7 @@ export function packProblem(world: World, player: number, city: City): string {
     if (world.time - b.hitAt < 15) return 'Under attack. Wait 15 s after the last hit';
   }
   if (world.relics.some(r => r.temple >= 0 && world.getBuilding(r.temple)?.city === city.id)) return 'Move the relic first';
-  return '';
+  return {hall, goal};
 }
 
 function fits(world: World, owner: number, b: Building, x: number, z: number, lots: Lot[]): boolean {
@@ -107,25 +108,54 @@ export function orderMigration(world: World, order: Order): void {
   if (why) world.events.push({kind:'refused',owner:player,reason:why},world.tick);
 }
 
-function startMigration(world: World, city: City, seasonal: boolean): string {
+/** Both the rally preview and the actual move require room for every lot and a route for a heavy cart. */
+function planMove(world: World, city: City, hall: Building, goal: Vec2) {
   const owner = city.owner;
-  const why = packProblem(world, owner, city);
-  if (why) return why;
-  const hall = world.getBuilding(city.townHall)!;
-  const lots = campLayout(world,city,hall.rally!);
-  const fast = policy(world,owner,'migration');
+  const lots = campLayout(world,city,goal);
   if (!lots) return 'Choose open ground away from other towns for the whole camp';
   const {x,z} = lots[0]!;
   const origin = {x:0,z:0};
   doorOf(world,hall,3,origin);
   if (!nearestFor(world,owner,origin.x,origin.z,16,origin)) return 'No road out of camp';
-  const nav = world.map.nav, prev = nav.mover, heavy = nav.heavy;
-  nav.mover = owner;
-  nav.heavy = true;
-  const path = nav.findPath(origin,{x,z});
-  nav.mover = prev;
-  nav.heavy = heavy;
-  if (!path?.length || Math.hypot(path.at(-1)!.x-x,path.at(-1)!.z-z) > 7) return 'No wagon route to this site';
+  const nav = world.map.nav, prev = nav.mover, heavy = nav.heavy, expanded = nav.lastExpanded;
+  try {
+    nav.mover = owner;
+    nav.heavy = true;
+    const path = nav.findPath(origin,{x,z});
+    if (!path?.length || Math.hypot(path.at(-1)!.x-x,path.at(-1)!.z-z) > 7) return 'No wagon route to this site';
+    return {lots, origin, path};
+  } finally {
+    nav.mover = prev;
+    nav.heavy = heavy;
+    nav.lastExpanded = expanded;
+  }
+}
+
+// The marker and both buttons share a preview. Never reuse a preview to execute an order.
+const previews = new WeakMap<City, {x:number; z:number; version:number; until:number; why:string}>();
+export function packProblem(world: World, player: number, city: City, target?: Vec2): string {
+  const ready = readyCamp(world,player,city,target);
+  if (typeof ready === 'string') return ready;
+  const {hall, goal} = ready;
+  const cached = previews.get(city);
+  const version = world.map.nav.version;
+  if (cached && cached.x === goal.x && cached.z === goal.z && cached.version === version && world.time < cached.until) return cached.why;
+  const plan = planMove(world,city,hall,goal);
+  const reason = typeof plan === 'string' ? plan : '';
+  previews.set(city, {x:goal.x, z:goal.z, version, until:world.time+.5, why:reason});
+  return reason;
+}
+
+function startMigration(world: World, city: City, seasonal: boolean): string {
+  const owner = city.owner;
+  const ready = readyCamp(world,owner,city);
+  if (typeof ready === 'string') return ready;
+  const {hall, goal} = ready;
+  const plan = planMove(world,city,hall,goal);
+  if (typeof plan === 'string') return plan;
+  const {lots, origin, path} = plan;
+  const {x,z} = lots[0]!;
+  const fast = policy(world,owner,'migration');
   const st = econOf(world);
   const people: number[] = [];
   for (const lot of lots) {

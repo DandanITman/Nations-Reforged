@@ -63,7 +63,7 @@ export const BUILD_ORDER: readonly BuildingTypeId[] = [
 ];
 
 export function buildOrderFor(nation: NationId, types: readonly BuildingTypeId[] = BUILD_ORDER): readonly BuildingTypeId[] {
-  return types.filter(type => supportsSite(nation, type));
+  return types.filter(type => supportsSite(nation, type) && !localService(nation, type));
 }
 
 /** Buttons with no panel key (play-test round 10b): the keys after the House's belong to other panels. */
@@ -118,7 +118,9 @@ export interface BuildMenuDeps {
 /** Why `type` cannot be built now ('' when it can). */
 export function buildBlockReason(world: World, player: number, ps: PlayerState, type: BuildingTypeId, production?: PausedProduction): string {
   const def = BUILDINGS[type];
-  if (!supportsSite(nationOf(world, player), type)) return BARRACKS_HINT;
+  const nation = nationOf(world, player);
+  if (!supportsSite(nation, type)) return BARRACKS_HINT;
+  if (localService(nation, type)) return introductions[nation] ?? 'Commission this building in town';
   if (def.kind === 'camp') return 'Generals pitch siege camps';
   if (ps.age < def.minAge) return needsAgeText(def.minAge);
   if (cityfortOrder(world, player, type)) return CITYFORT_HINT;
@@ -224,7 +226,6 @@ export class BuildMenu {
       return rows;
     };
     const add = (rows: HTMLElement, type: BuildingTypeId, wonder: WonderDef | null = null): void => {
-      if (localService(nation,type)) return;
       const key = BUILD_KEYS.get(type) ?? '';
       const code = this.cityId >= 0 && deps.selection.ui.isMenuToggleKey(key) ? '' : key;
       const label = wonder?.name ?? buildLabel(type, nation);
@@ -255,16 +256,19 @@ export class BuildMenu {
     if (this.cityId >= 0) {
       if (isRus(deps.world, deps.player)) {
         const inside = group('Cityfort');
-        for (const type of CITYFORT_TYPES) add(inside, type);
+        for (const type of buildOrderFor(nation, CITYFORT_TYPES)) add(inside, type);
         this.summary.append(
           el('strong', 'rw-build-title', deps.world.getCity(this.cityId)?.name ?? 'Cityfort'),
           el('span', '', 'Buildings and walls rise automatically. Includes 15 timber for walls.'),
         );
         return;
       }
-      const inside = group('Inside the fort');
+      const civic = buildOrderFor(nation, SQUARE_CIVIC);
+      if (civic.length) {
+        const inside = group('Inside the fort');
+        for (const type of civic) add(inside, type);
+      }
       const outside = group('Beyond the moat');
-      for (const type of SQUARE_CIVIC) add(inside, type);
       // A captured square fort can belong to a nation with a different roster.
       for (const type of buildOrderFor(nation, SQUARE_OUTSIDE)) add(outside, type);
       this.summary.append(

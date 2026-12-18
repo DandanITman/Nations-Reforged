@@ -18,6 +18,7 @@ import type { Building, FormationKind, Squad } from '../sim/types';
 import type { UnitTypeDef } from '../data/units';
 import { squadLayout, type GroupSlot } from '../sim/units/formation';
 import type { World } from '../sim/World';
+import { packProblem } from '../sim/nations/migration';
 import type { Selection } from '../input/Selection';
 import { squadVisibility, type SquadVisibility } from './fog/visibility';
 import { drawnOnWall, type WalkPoint } from './forts/wallWalks';
@@ -101,6 +102,8 @@ const RALLY_POP = 0.25;
 const RALLY_PENDING = 0.6;
 const RALLY_POLE_COLOR = 0xf2efe6;
 const RALLY_RING_COLOR = 0xf4faff;
+const CAMP_READY = 0x45ff75;
+const CAMP_BLOCKED = 0xff3f37;
 const RALLY_LINE_OPACITY = 0.55;
 
 /** Structure attack outline: dashes around the footprint grown by this margin (m), dash and gap (m, close range). */
@@ -120,10 +123,10 @@ const TRAP_RING_DASHES = 24;
 const TRAP_RING_WIDTH = 0.18;
 const TRAP_RING_MIN_R = 1.2;
 
-/** True when a building trains units (and so has a rally point). */
-function trainsUnits(b: Building): boolean {
+/** Workshops also accept rally points for their Move wagon command. */
+function acceptsRally(b: Building): boolean {
   const def = BUILDINGS[b.type];
-  return def.trainsLines.length > 0 || def.trainsRoles.length > 0;
+  return !!b.service?.startsWith('mo_') || def.trainsLines.length > 0 || def.trainsRoles.length > 0;
 }
 
 /** A pennant in the local xy plane, hanging off the pole top toward +x. */
@@ -363,15 +366,13 @@ export class Markers {
   private readonly rallyFlag = new THREE.Group();
   private readonly rallyPennant: THREE.Mesh;
   private readonly rallyPennantMat: THREE.MeshBasicMaterial;
-  private readonly rallyRing: THREE.Mesh;
+  private readonly rallyRing: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly rallyLine: InstanceLayer;
   private readonly rallyLineRgb = new THREE.Color(0xffffff);
   /** A rally point just set: shown until the sim confirms it, and its pop animation clock. */
   private rallyPendingId = -1;
-  private rallyPendingX = 0;
-  private rallyPendingZ = 0;
+  private readonly rallyPending = { x: 0, z: 0 };
   private rallyAge = RALLY_PENDING;
-  private rallyColorOwner = -2;
 
   /** Enemy structures the selected squads attack: a steady dashed outline; the newest order also pulses. */
   private readonly outlineMat: THREE.MeshBasicMaterial;
@@ -474,8 +475,8 @@ export class Markers {
    */
   showRally(buildingId: number, x: number, z: number): void {
     this.rallyPendingId = buildingId;
-    this.rallyPendingX = x;
-    this.rallyPendingZ = z;
+    this.rallyPending.x = x;
+    this.rallyPending.z = z;
     this.rallyAge = 0;
   }
 
@@ -662,33 +663,22 @@ export class Markers {
     this.rallyAge += dt;
     const id = selection.building;
     const b = id >= 0 ? this.world.getBuilding(id) : undefined;
-    let x = 0;
-    let z = 0;
-    let show = false;
-    if (b && b.owner === this.humanPlayer && b.state !== 'razed' && trainsUnits(b)) {
-      if (this.rallyPendingId === id && this.rallyAge < RALLY_PENDING) {
-        x = this.rallyPendingX;
-        z = this.rallyPendingZ;
-        show = true;
-      } else if (b.rally) {
-        x = b.rally.x;
-        z = b.rally.z;
-        show = true;
-      }
-    }
-    if (!b || !show) {
+    const target = this.rallyPendingId === id && this.rallyAge < RALLY_PENDING ? this.rallyPending : b?.rally;
+    if (!b || !target || b.owner !== this.humanPlayer || b.state === 'razed' || !acceptsRally(b)) {
       this.rallyFlag.visible = false;
       this.rallyRing.visible = false;
       this.rallyLine.hide();
       return;
     }
-    if (this.rallyColorOwner !== this.humanPlayer) {
-      this.rallyColorOwner = this.humanPlayer;
-      const p = this.world.players.find((pl) => pl.id === this.humanPlayer);
-      this.rallyPennantMat.color.setHex(p ? p.color : OWN_RING);
-      this.rallyLineRgb.setHex(p ? p.color : OWN_RING).lerp(this.ownRgb, 0.45);
-    }
-    const k = this.sizeFactor(x, z);
+    const {x,z} = target;
+    const p = this.world.players[this.humanPlayer];
+    const camp = b.type === 'town_hall' && p?.nation === 'mongols' ? this.world.getCity(b.city) : undefined;
+    const color = camp ? (packProblem(this.world,b.owner,camp,target) ? CAMP_BLOCKED : CAMP_READY) : p?.color ?? OWN_RING;
+    this.rallyPennantMat.color.setHex(color);
+    this.rallyRing.material.color.setHex(camp ? color : RALLY_RING_COLOR);
+    this.rallyLineRgb.setHex(color);
+    if (!camp) this.rallyLineRgb.lerp(this.ownRgb, 0.45);
+    const k = this.sizeFactor(x, z) * (camp ? 1.45 : 1);
     const pop = this.rallyPendingId === id ? 1 + 0.4 * (1 - smoothstep(0, RALLY_POP, this.rallyAge)) : 1;
     const y = markerSurfaceAt(this.map, x, z);
     const flag = this.rallyFlag;

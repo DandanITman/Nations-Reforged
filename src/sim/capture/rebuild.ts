@@ -4,6 +4,7 @@
 // build them with the full build time.
 
 import { BUILDINGS } from '../../data/buildings';
+import { localService } from '../../data/legacy';
 import { RESOURCES, type Cost } from '../../data/resources';
 import { collapseOf } from '../demolish';
 import { basePriceOf } from '../economy/construction';
@@ -32,6 +33,8 @@ export function foundationsOf(world: World, city: City, out: Building[]): Buildi
   for (let i = 0; i < list.length; i++) {
     const b = list[i]!;
     if (b.state !== 'razed' || b.owner !== city.owner) continue;
+    // Replace a lost workshop through the Great Tent. Rebuild must not duplicate a cart in transit.
+    if (world.players[city.owner]?.nation === 'mongols' && localService('mongols', b.type)) continue;
     // Play-test round 11: a deleted building coming down (sim/demolish) is not a foundation.
     if (collapseOf(world, b.id) !== undefined) continue;
     if (heightAt(map, b.x, b.z) < map.waterLevel) continue;
