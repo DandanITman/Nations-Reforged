@@ -80,6 +80,12 @@ body {
 .rw-clock {
   min-width: 56px;
 }
+.rw-peace {
+  color: #a8e998;
+  font-weight: 600;
+  font-size: 11px;
+}
+.rw-peace.ending { color: #ffd279; }
 .rw-ico {
   display: inline-flex;
   flex: none;

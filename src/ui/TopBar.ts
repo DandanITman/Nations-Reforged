@@ -48,6 +48,8 @@ export class TopBar {
   private readonly ageIcon: HTMLSpanElement;
   private readonly ageText: HTMLSpanElement;
   private readonly clock: HTMLSpanElement;
+  private readonly peace: HTMLSpanElement;
+  private lastPeace = -1;
   private readonly pop: HTMLDivElement;
   private readonly popText: HTMLSpanElement;
   private readonly govLabel: HTMLSpanElement;
@@ -98,7 +100,12 @@ export class TopBar {
     const clockIcon = el('span', 'rw-ico');
     clockIcon.innerHTML = CLOCK_ICON;
     this.clock = el('span', 'rw-val', '00:00');
-    clockItem.append(clockIcon, this.clock);
+    const times = el('div', 'rw-res-num');
+    this.peace = el('span', 'rw-peace');
+    this.peace.hidden = true;
+    this.peace.title = 'Peace time remaining. Scout, build and train. Combat and capture unlock when the timer runs out.';
+    times.append(this.clock, this.peace);
+    clockItem.append(clockIcon, times);
 
     this.governorButton = el('button', 'rw-gov-btn');
     this.governorButton.type = 'button';
@@ -117,11 +124,18 @@ export class TopBar {
   }
 
   /** Update the clock from sim seconds. Touches the DOM once per second at most. */
-  setTime(seconds: number): void {
+  setTime(seconds: number, peaceRemaining = 0): void {
     const sec = Math.floor(seconds);
-    if (sec === this.lastSecond) return;
-    this.lastSecond = sec;
-    this.clock.textContent = formatClock(sec);
+    if (sec !== this.lastSecond) {
+      this.lastSecond = sec;
+      this.clock.textContent = formatClock(sec);
+    }
+    const left = Math.max(0, Math.ceil(peaceRemaining - 1e-6));
+    if (left === this.lastPeace) return;
+    this.lastPeace = left;
+    this.peace.hidden = left === 0;
+    this.peace.classList.toggle('ending', left <= 60);
+    this.peace.textContent = left ? `Peace ${formatClock(left)}` : '';
   }
 
   /** Show a resource amount. */

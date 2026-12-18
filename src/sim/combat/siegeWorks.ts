@@ -10,6 +10,7 @@ import { isHeavy } from '../nav/heavy';
 import type { Fieldwork, Squad, Sweep } from '../types';
 import { motionOf } from '../units/motion';
 import type { World } from '../World';
+import { atPeace } from '../peace';
 import { RETARGET_INTERVAL, SIEGE_APPROACH } from './constants';
 import { len } from './scan';
 import { engineStandRange, face, releaseSiege, siegeMove, siegeRole, stopPath } from './siege';
@@ -38,6 +39,7 @@ export function fieldworkTarget(sq: Squad): number {
  * an attack move (sweep.ts) passes its `sweep`, which stays on the hold.
  */
 export function orderAttackFieldwork(world: World, squads: readonly Squad[], id: number, sweep?: Sweep): void {
+  if (atPeace(world)) return;
   const f = world.getFieldwork(id);
   if (f === undefined || f.state === 'razed') return;
   const list = siegeStateOf(world).workSquads;

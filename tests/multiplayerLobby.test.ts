@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Lobby, REJOIN_MS, validVersion, type StoredRoom } from '../backend/Lobby';
 import worker, { iceServers } from '../backend/worker';
-import { onlineState } from '../src/multiplayer/onlineLobby';
+import { onlineOptions, onlineState } from '../src/multiplayer/onlineLobby';
 import type { Access, ClientMessage, ServerMessage } from '../src/multiplayer/protocol';
 
 function client(server: Lobby, id: string, restoring = false) {
@@ -126,6 +126,72 @@ describe('lobby admission', () => {
 });
 
 describe('lobby authority', () => {
+  it('publishes host truce and raid settings and keeps them identical for both seats', async () => {
+    const server = new Lobby();
+    const host = client(server, 'host');
+    const guest = client(server, 'guest');
+    const rules = { peaceMinutes: 10, raiders: false };
+    expect(host.last('list').supportsCombatRules).toBe(true);
+    await host.send({ type: 'create', name: 'Host', title: 'Truce', access: 'open', capacity: 2,
+      state: { ...onlineState('Host', 2), ...rules } });
+    expect(guest.last('list').rooms[0]).toMatchObject(rules);
+    await guest.send({ type: 'join', name: 'Guest', code: host.room().code, supportsCombatRules: true });
+    await guest.send({ type: 'settings', capacity: 2, state: { ...guest.room().state, peaceMinutes: 0, raiders: true } });
+    expect(host.room().state).toMatchObject(rules);
+    await guest.send({ type: 'ready', ready: true });
+    await host.send({ type: 'settings', capacity: 2, state: { ...host.room().state, peaceMinutes: 30 } });
+    expect(guest.room().members[1].ready).toBe(false);
+    await guest.send({ type: 'ready', ready: true });
+    await host.send({ type: 'start' });
+    expect(guest.room().started).toBe(true);
+    expect(onlineOptions(guest.room()).rules).toMatchObject({ peaceMinutes: 30, raiders: false });
+    expect(onlineOptions(guest.room())).toEqual(onlineOptions(host.room()));
+  });
+
+  it('keeps legacy guests on default rules and checks support again on join and resume', async () => {
+    const server = new Lobby();
+    const { host, code } = await create(server);
+    const old = client(server, 'old');
+    await old.send({ type: 'join', code, name: 'Old client' });
+    expect(host.room().humans).toBe(2);
+    const change = { type: 'settings', capacity: 2, state: { ...host.room().state, raiders: false } } as const;
+    await host.send(change);
+    expect(host.inbox.at(-1)).toMatchObject({ type: 'error', message: expect.stringMatching(/update/i) });
+    expect(host.room().state.raiders).toBe(true);
+    await old.send({ type: 'leave' });
+    await host.send(change);
+    expect(host.room().state.raiders).toBe(false);
+    await old.send({ type: 'join', code, name: 'Old client' });
+    expect(old.inbox.at(-1)).toMatchObject({ type: 'error', message: expect.stringMatching(/update/i) });
+    expect(host.room().humans).toBe(1);
+    const modern = client(server, 'modern');
+    await modern.send({ type: 'join', code, name: 'Guest', supportsCombatRules: true });
+    const token = modern.last('joined').token;
+    server.disconnect('modern');
+    await old.send({ type: 'resume', code, token });
+    expect(old.inbox.at(-1)).toMatchObject({ type: 'error', message: expect.stringMatching(/update/i) });
+    expect(host.room().members[1].connected).toBe(false);
+    const reconnect = client(server, 'reconnect');
+    await reconnect.send({ type: 'resume', code, token, supportsCombatRules: true });
+    expect(reconnect.room().state.raiders).toBe(false);
+  });
+
+  it('defaults older clients and rejects malformed timing and raid fields before changing the room', async () => {
+    const server = new Lobby();
+    const host = client(server, 'old');
+    const state = onlineState('Host', 2);
+    delete state.peaceMinutes;
+    delete state.raiders;
+    await host.send({ type: 'create', name: 'Host', title: 'Older room', access: 'open', capacity: 2, state });
+    expect(host.room().state).toMatchObject({ peaceMinutes: 0, raiders: true });
+    for (const fields of [{ peaceMinutes: -1 }, { peaceMinutes: 7 }, { peaceMinutes: 61 }, { peaceMinutes: '5' },
+      { peaceMinutes: null }, { raiders: 0 }, { raiders: 'false' }]) {
+      await host.send({ type: 'settings', capacity: 2, state: { ...state, ...fields } as typeof state });
+      expect(host.inbox.at(-1)?.type).toBe('error');
+    }
+    expect(host.room().state).toMatchObject({ peaceMinutes: 0, raiders: true });
+  });
+
   it('merges only the guest faction, resets readiness, and enforces start rules', async () => {
     const lobby = new Lobby();
     const { code, host } = await create(lobby);

@@ -1,6 +1,7 @@
 import { AGES, ageDef, LAST_AGE } from '../data/ages';
 import { MAP_KINDS, MAPS, MAX_PLAYERS } from '../data/maps';
 import { PLAYER_COLORS } from '../data/players';
+import { combatControls } from '../menu/combatRules';
 import { factionPicker } from '../menu/factionPicker';
 import {
   cloneLobby, DIFFICULTIES, DIFFICULTY_NAMES, EXPERT_NOTE, parseSeed, rerollSeed, RESOURCE_CHOICES, RESOURCE_NAMES,
@@ -60,9 +61,10 @@ export class RoomSetup {
 
   update(room: Room): void {
     this.room = room;
-    const mapKey = JSON.stringify([room.host, { ...room.state, players: undefined }]);
+    const olderPlayer = room.members.some(m => !m.supportsCombatRules);
+    const mapKey = JSON.stringify([room.host, olderPlayer, { ...room.state, players: undefined }]);
     if (this.previousMap !== mapKey) {
-      this.battlefield();
+      this.battlefield(olderPlayer);
       this.previousMap = mapKey;
     }
     this.preview.update(room.state);
@@ -153,7 +155,7 @@ export class RoomSetup {
     this.players.replaceChildren(title, head, rows, el('div', 'rw-setup-ai-note', note));
   }
 
-  private battlefield(): void {
+  private battlefield(olderPlayer: boolean): void {
     const s = this.room.state;
     const options: MapChoice[] = [...MAP_KINDS, 'random'];
     const map = select('Map type', options, s.map, v => v === 'random' ? 'Random map' : MAPS[v].name,
@@ -194,7 +196,10 @@ export class RoomSetup {
       row.append(el('span', '', title), toggle);
       wins.append(row);
     }
-    this.map.replaceChildren(map, this.preview.root, rules, seedRow, wins);
+    const combat = combatControls(s, patch => this.edit(next => Object.assign(next, patch)));
+    const supported = s.peaceMinutes !== undefined && s.raiders !== undefined;
+    combat.supported(supported && !olderPlayer, supported && olderPlayer);
+    this.map.replaceChildren(map, this.preview.root, rules, combat.root, seedRow, wins);
     if (!this.host) {
       for (const control of this.map.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input,select')) control.disabled = true;
     }

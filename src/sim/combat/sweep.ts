@@ -24,6 +24,7 @@ import type { Building, Command, Squad, Sweep } from '../types';
 import { motionOf } from '../units/motion';
 import { orderMove, type MoveCommand } from '../units/orders';
 import type { World } from '../World';
+import { atPeace } from '../peace';
 import { ATTACKER_REACH, MELEE_ACQUIRE, SWEEP_ARRIVE, SWEEP_CHASE, SWEEP_LEASH, SWEEP_SKIP } from './constants';
 // orderAttack lives in index.ts, which imports targeting.ts, which imports this file. The cycle is
 // safe: the function is only called during the combat step, never while modules load.
@@ -46,6 +47,7 @@ const shy = { x: 0, z: 0 };
 
 /** The 'attackMove' command: military squads move to the target with a sweep on their orders. */
 export function orderAttackMove(world: World, squads: readonly Squad[], cmd: Extract<Command, { kind: 'attackMove' }>): void {
+  if (atPeace(world)) return;
   const list = squads.filter((sq) => sq.type.role === 'military' && !sq.destroyed && sq.garrison < 0);
   if (list.length === 0) return;
   // Round 16b (weigh): a goal under enemy towers the squads are too weak for stops out of their reach (towerShy.ts).

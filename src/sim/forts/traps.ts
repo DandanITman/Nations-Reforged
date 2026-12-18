@@ -13,6 +13,7 @@ import { hitShare, struck } from '../combat/damage';
 import { combatStateOf } from '../combat/state';
 import type { Building, Command, Trap } from '../types';
 import type { World } from '../World';
+import { atPeace } from '../peace';
 import { lacking, nationOf, notEnough, payCost, refuse } from './common';
 import { hostileMasks, squadBounds } from './scan';
 import { GROUND, pointKind } from './terrain';
@@ -272,7 +273,7 @@ export function stepTraps(world: World, dt: number): void {
       t.timer = Math.max(0, t.timer - dt);
       continue;
     }
-    if ((t.id + tick) % TRAP_SCAN_TICKS !== 0) continue;
+    if ((t.id + tick) % TRAP_SCAN_TICKS !== 0 || atPeace(world)) continue;
     const def = getTrap(t.type);
     if (def === undefined) continue;
     scanTrap(world, t, def, masks[t.owner] ?? 0);

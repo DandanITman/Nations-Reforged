@@ -86,7 +86,7 @@ export class Multiplayer {
       this.view?.status('');
       if (this.resume) {
         this.restoring = true;
-        this.send({type:'resume', ...this.resume, fresh:!this.session});
+        this.send({type:'resume', ...this.resume, fresh:!this.session, supportsCombatRules:true});
       } else this.send({type:'list'});
       const ping = () => this.send({type:'ping',time:Date.now()});
       ping();

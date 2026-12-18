@@ -13,6 +13,7 @@
 import type { Selection } from '../input/Selection';
 import type { RTSCamera } from '../render/camera/RTSCamera';
 import type { World } from '../sim/World';
+import { peaceRemaining } from '../sim/peace';
 import type { Command } from '../sim/types';
 import { ArmiesBar } from './ArmiesBar';
 import { ArmyLabels } from './ArmyLabels';
@@ -83,6 +84,7 @@ export class Hud {
   readonly outcome: OutcomeOverlay;
   private readonly debug: DebugReadout | null;
   private acc = REFRESH_INTERVAL;
+  private lastPeace = 0;
   private uiDirty = true;
   /** Listener removers for the UI state and the selection (dispose). */
   private readonly offs: (() => void)[] = [];
@@ -181,7 +183,14 @@ export class Hud {
 
     const { world, humanPlayer } = this.deps;
     const ps = this.production.queues.player(humanPlayer);
-    this.topBar.setTime(world.time);
+    const peace = peaceRemaining(world);
+    this.topBar.setTime(world.time, peace);
+    if (!world.outcome && this.lastPeace > 0 && !peace) {
+      this.notifications.add(toastNote('Peace has ended. Combat and capture are now open.', 'info'));
+    } else if (!world.outcome && this.lastPeace > 60 && peace > 0 && peace <= 60) {
+      this.notifications.add(toastNote('Peace ends in one minute.', 'info'));
+    }
+    this.lastPeace = peace;
     if (ps) {
       this.topBar.update(ps, ageName(ps.age));
       this.governor.update(ps, world);

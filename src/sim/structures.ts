@@ -9,6 +9,7 @@ import { footMask } from './cities/geometry';
 import { REPAIR_AFTER_HIT, REPAIR_AFTER_TORCH } from './economy/tuning';
 import type { Building, City, StructureHitCause } from './types';
 import type { World } from './World';
+import { atPeace } from './peace';
 
 /** Milestone 4 fields of a new Building of `type` (its type's footprint size, no fort info). */
 export function structureDefaults(type: BuildingTypeId): Pick<Building, 'w' | 'd' | 'fort' | 'concealed' | 'hitAt' | 'variant' | 'researchQueue'> {
@@ -74,7 +75,7 @@ export function damageBuilding(
   z: number,
   by = -1,
 ): boolean {
-  if (b.state === 'razed' || !(amount > 0)) return false;
+  if (atPeace(world) || b.state === 'razed' || !(amount > 0)) return false;
   const before = b.integrity;
   b.integrity = Math.max(0, b.integrity - amount);
   b.hitAt = world.time;

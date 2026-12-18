@@ -26,6 +26,7 @@ import { isTarget } from '../structures';
 import type { Building, Squad, Sweep } from '../types';
 import { motionOf } from '../units/motion';
 import type { World } from '../World';
+import { atPeace } from '../peace';
 import {
   ATTACKED_MEMORY,
   FACE_SLACK,
@@ -112,6 +113,7 @@ const SIDE_MAX = Math.PI / 3;
  * or tower takes the nearest wall piece of that enemy within LADDER_SEARCH of it.
  */
 export function orderAttackBuilding(world: World, squads: readonly Squad[], target: number, sweep?: Sweep, keepQueue = false): void {
+  if (atPeace(world)) return;
   const b0 = world.getBuilding(target);
   if (b0 === undefined || b0.state === 'razed' || b0.concealed || !isTarget(b0)) return;
   for (let q = 0; q < squads.length; q++) {

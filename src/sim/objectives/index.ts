@@ -11,6 +11,7 @@
 import type { Cost } from '../../data/resources';
 import type { Command, Objective, Relic, Squad } from '../types';
 import type { World } from '../World';
+import { atPeace } from '../peace';
 import { applyCommand, offerFor } from './commands';
 import { stepDam } from './dam';
 import { stepEffects } from './effects';
@@ -54,8 +55,8 @@ export function stepObjectives(world: World, dt: number): void {
   if (st.ready) {
     if (tick % EFFECT_TICKS === EFFECT_PHASE) stepFreeCities(world, st);
     stepEvents(world, st, dt);
-    st.holdAcc += dt;
-    if (tick % HOLD_TICKS === 0) {
+    if (!atPeace(world)) st.holdAcc += dt;
+    if (st.holdAcc > 0 && tick % HOLD_TICKS === 0) {
       stepHold(world, st, st.holdAcc);
       st.holdAcc = 0;
     }

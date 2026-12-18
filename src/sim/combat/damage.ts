@@ -12,6 +12,7 @@ import { cuttingIn } from '../abilities/hooks';
 import { hostile } from '../cities/sides';
 import type { DeathCause, Soldier, Squad } from '../types';
 import type { World } from '../World';
+import { atPeace } from '../peace';
 import { HIT_DUR, KNOCKDOWN_DUR, RANK_KILLS } from './constants';
 import { aliveMen, healthScale } from './health';
 import { heroSpare } from '../heroes/buffs';
@@ -157,6 +158,7 @@ export function hurtSquad(
   fromZ: number,
   force: number,
 ): number {
+  if (atPeace(world)) return 0;
   const n = takeHp(world, vsq, dmg);
   if (n > 0) {
     const nx = victim !== null ? victim.pos.x : fromX;
@@ -189,7 +191,7 @@ export function hitShare(
 
 /** A hit that killed no one: event `wound` (the renderer's flinch, alerts, sound) and the short `hit` flinch. */
 export function struck(world: World, cs: CombatState, victim: Soldier, vsq: Squad, cause: DeathCause): void {
-  if (!victim.alive) return;
+  if (atPeace(world) || !victim.alive) return;
   world.events.push({ kind: 'wound', soldier: victim.id, squad: vsq.id, cause }, world.tick);
   flinch(world, cs, victim);
 }

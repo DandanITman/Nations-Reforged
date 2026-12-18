@@ -7,6 +7,7 @@ import { STANDALONE } from '../../data/forts';
 import { hostile } from '../cities/sides';
 import type { Building, City } from '../types';
 import type { World } from '../World';
+import { atPeace } from '../peace';
 
 /** The non-ruined city hostile to `owner` nearest to (x, z), or undefined. */
 function nearestEnemyCity(world: World, owner: number, x: number, z: number): City | undefined {
@@ -29,7 +30,7 @@ function nearestEnemyCity(world: World, owner: number, x: number, z: number): Ci
 export function revealCastle(world: World, b: Building): void {
   if (!b.concealed) return;
   b.concealed = false;
-  const city = nearestEnemyCity(world, b.owner, b.x, b.z);
+  const city = atPeace(world) ? undefined : nearestEnemyCity(world, b.owner, b.x, b.z);
   if (city !== undefined) {
     const r2 = STANDALONE.revealRadius * STANDALONE.revealRadius;
     const squads = world.squads;

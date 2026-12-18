@@ -315,6 +315,17 @@ describe('offers, quests and exploring', () => {
     expect(costKey({})).toBe('');
   });
 
+  it('does not promise raid quests when the match rules prevent them', () => {
+    const w = objWorld();
+    const cs = objective(w, 'cityState', 10, 10, { owner: NEUTRAL });
+    w.rules.peaceMinutes = 5;
+    expect(questText(w, cs, 0)).toBe('Raid quests begin after peace ends');
+    w.time = 300;
+    expect(questText(w, cs, 0)).toBe('Raiders may march on it at any time');
+    w.rules.raiders = false;
+    expect(questText(w, cs, 0)).toBe('Neutral raiders are disabled');
+  });
+
   it('describes the quest and the camp cooldown', () => {
     const w = objWorld();
     const cs = objective(w, 'cityState', 10, 10, { owner: NEUTRAL });

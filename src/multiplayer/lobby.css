@@ -37,8 +37,11 @@
 .rw-online-directory .rw-setup-cols { grid-template-columns: minmax(320px, 39%) minmax(0,1fr); }
 .rw-online-directory .rw-setup-formats { min-height: var(--control); }
 .rw-online-directory .rw-setup-format { padding-inline: 8px; }
-.rw-online .rw-setup-field { display: flex; flex-direction: column; align-items: stretch; }
+.rw-online .rw-setup-field:not([hidden]) { display: flex; flex-direction: column; align-items: stretch; }
 .rw-online-fields { display: grid; gap: var(--gap); }
+.rw-online .rw-setup-combat { grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); }
+.rw-online .rw-setup-truce { flex-direction: column; align-items: stretch; gap: 6px; }
+.rw-online .rw-setup-peace { flex: none; }
 .rw-online-list {
   display: flex;
   flex-direction: column;
@@ -122,6 +125,10 @@
 .rw-online-dialog[open] { display: grid; gap: 14px; width: min(395px, 92vw); }
 .rw-online-dialog .rw-menu-heading { font-size: 18px; }
 .rw-online-dialog .rw-menu-btn { padding: 9px 14px; min-width: 85px; }
+/* On short laptops let the map shrink before the new rules push chat and victories below the fold. */
+@media (min-width: 761px) {
+  .rw-online .rw-mapprev { min-height: 128px; }
+}
 @media (max-width: 930px) {
   .rw-online:not(.rw-online-directory) .rw-online-network { display: none; }
   .rw-online .rw-setup-section-heading { flex-wrap: wrap; }

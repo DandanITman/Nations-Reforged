@@ -407,6 +407,7 @@ function strongestNear(world: World, neutral: number, x: number, z: number, r: n
  * player leaving or falling, and the end of the raid deciding it.
  */
 export function stepQuest(world: World, st: ObjState, rec: ObjRec, dt: number): void {
+  if (world.rules.raiders === false) return;
   const o = rec.o;
   const city = cityOf(world, o);
   if (city === undefined || city.ruined || city.owner !== st.neutral || city.freeCity) {

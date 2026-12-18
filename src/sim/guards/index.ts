@@ -21,6 +21,7 @@ import { hiddenFrom } from '../heroes/buffs';
 import { orderMove, orderStop } from '../units/orders';
 import type { City, Command, Squad } from '../types';
 import type { World } from '../World';
+import { atPeace } from '../peace';
 
 /** A city's kennel and its pack. */
 export interface Kennel {
@@ -311,7 +312,7 @@ export function stepGuards(world: World, dt: number): void {
     refill(world, k, sq);
     if (!think) continue;
     if (world.time >= k.measureAt) measure(world, k);
-    if (sq !== undefined) hunt(world, k, sq);
+    if (sq !== undefined && !atPeace(world)) hunt(world, k, sq);
   }
 }
 

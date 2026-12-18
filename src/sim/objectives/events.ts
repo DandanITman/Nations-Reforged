@@ -9,6 +9,7 @@ import { EVENT_ANNOUNCE, GOLD_RUSH, RAIDERS } from '../../data/events';
 import { GOLD } from '../../data/objectives';
 import type { City, MapEvent } from '../types';
 import type { World } from '../World';
+import { atPeace, peaceDuration } from '../peace';
 import { announceRaid, stepRaids } from './raiders';
 import type { ObjState } from './state';
 
@@ -172,7 +173,7 @@ export function stepEvents(world: World, st: ObjState, dt: number): void {
     stepRushes(world, st, dt);
     return;
   }
-  if (time >= st.nextRaid) {
+  if (time >= st.nextRaid && world.rules.raiders !== false && !atPeace(world)) {
     st.nextRaid = time + st.rng.range(RAIDERS.min, RAIDERS.max);
     scheduleRaid(world, st);
   }
@@ -186,6 +187,7 @@ export function stepEvents(world: World, st: ObjState, dt: number): void {
 
 /** Sim times of the first raid and gold rush for a match starting now. */
 export function scheduleEvents(world: World, st: ObjState): void {
-  st.nextRaid = Math.max(world.time, RAIDERS.first);
+  // Keep the same preparation time after a treaty. Gold rushes run on their usual clock.
+  st.nextRaid = Math.max(world.time, peaceDuration(world) + RAIDERS.first);
   st.nextRush = world.objectives.some((o) => o.kind === 'goldMine') ? Math.max(world.time, GOLD_RUSH.first) : Infinity;
 }

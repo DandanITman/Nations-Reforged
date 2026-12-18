@@ -1,3 +1,4 @@
+import { DEFAULT_COMBAT_RULES, type CombatRules } from '../src/data/maps';
 import { lobbyProblems } from '../src/menu/lobby';
 import { PROTOCOL, type ClientMessage, type Listing, type Member, type Room, type ServerMessage } from '../src/multiplayer/protocol';
 import { equalSecret, faction, Invalid, label, requireThat, secret, settings, uniqueName, verifier } from './validation';
@@ -7,6 +8,7 @@ export const REJOIN_MS = 60_000;
 const SILENT_MS = 120_000;
 export const MAX_MESSAGE = 32_768;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const customCombat = (rules: CombatRules) => Boolean(rules.peaceMinutes) || rules.raiders === false;
 const code = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), n => alphabet[n % alphabet.length]).join('');
 
 export function validVersion(url: URL): boolean {
@@ -47,6 +49,8 @@ export class Lobby {
 
   constructor(private readonly options: LobbyOptions = {}) {
     this.rooms = new Map(options.rooms);
+    // Rooms saved by the previous Worker predate the two optional match rules.
+    for (const { room } of this.rooms.values()) room.state = { ...DEFAULT_COMBAT_RULES, ...room.state };
   }
 
   connect(id: string, peer: Connection, restoring = false): void {
@@ -72,9 +76,12 @@ export class Lobby {
     for (const { room } of this.rooms.values()) {
       const { code, title, access, humans, capacity, map } = room;
       if (access === 'invite' || room.started || !room.members.some(m => m.seat === room.host && m.connected)) continue;
-      rooms.push({ code, title, access, humans, capacity, map });
+      const listing: Listing = { code, title, access, humans, capacity, map };
+      if (room.state.peaceMinutes) listing.peaceMinutes = room.state.peaceMinutes;
+      if (room.state.raiders === false) listing.raiders = false;
+      rooms.push(listing);
     }
-    const msg: ServerMessage = { type: 'list', rooms, online: this.peers.size };
+    const msg: ServerMessage = { type: 'list', rooms, online: this.peers.size, supportsCombatRules: true };
     if (only) this.send(only, msg);
     else for (const id of this.peers.keys()) if (!this.membership(id)) this.send(id, msg);
   }
@@ -193,6 +200,12 @@ export class Lobby {
     const ice = await this.options.ice?.() ?? [{ urls: 'stun:stun.cloudflare.com:3478' }];
     if (!this.peers.has(id)) return;
     const { room, claims } = entry;
+    // Old v1 clients silently ignore custom combat rules. Check after the last await
+    // and before taking a seat, including on reconnect or a future host transfer.
+    const supportsCombatRules = msg.type === 'create'
+      ? msg.state.peaceMinutes !== undefined || msg.state.raiders !== undefined
+      : msg.supportsCombatRules === true;
+    requireThat(supportsCombatRules || !customCombat(room.state), 'Update your game to join this room with custom peace or raider settings.');
     if (msg.type === 'create') {
       requireThat(this.rooms.size < 100, 'The lobby is busy. Please try again later.');
       while (this.rooms.has(room.code)) room.code = code();
@@ -220,6 +233,7 @@ export class Lobby {
       room.members.push(member);
       room.members.sort((a, b) => a.seat - b.seat);
     }
+    member.supportsCombatRules = supportsCombatRules;
     member.connected = true;
     const token = msg.type === 'resume' ? msg.token : secret();
     claims[member.seat] = { socket: id, token };
@@ -270,7 +284,10 @@ export class Lobby {
         requireThat(!room.started);
         if (host) {
           requireThat(room.members.every(m => m.seat < msg.capacity), 'That seat is occupied.');
-          room.state = settings(msg.state, msg.capacity);
+          const state = settings(msg.state, msg.capacity);
+          requireThat(!customCombat(state) || room.members.every(m => m.supportsCombatRules),
+            'All players must update their game to change peace time or raiders.');
+          room.state = state;
           room.capacity = msg.capacity;
         } else {
           const p = faction(msg.state?.players?.[seat]);

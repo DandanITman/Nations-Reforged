@@ -4,6 +4,7 @@
 // the Game is built on it and handed to the player (src/game/load.ts). Saves live in IndexedDB (localStorage or memory when it fails); the
 // slots are cached so the load list can draw at once (listSaves) and refresh after (refreshSaves).
 
+import { validCombatRules } from '../data/maps';
 import type { GameOptions } from '../game/Game';
 import type { Command } from '../sim/types';
 import type { CommandRecord, World } from '../sim/World';
@@ -119,6 +120,8 @@ export function checkSave(save: unknown): string {
   }
   if (s.version > SAVE_VERSION) return 'This save was made by a newer version of the game. It cannot be loaded.';
   if (typeof s.options !== 'object' || s.options === null) return damaged;
+  const rules = (s.options as GameOptions).rules;
+  if (rules !== undefined && (!rules || typeof rules !== 'object' || !validCombatRules(rules))) return damaged;
   if (typeof s.tick !== 'number' || !Number.isFinite(s.tick) || s.tick < 0) return damaged;
   if (!Array.isArray(s.log)) return damaged;
   for (const r of s.log as unknown[]) {

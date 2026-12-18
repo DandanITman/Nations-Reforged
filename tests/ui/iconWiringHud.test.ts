@@ -81,6 +81,24 @@ describe('HUD painted icons', () => {
     expect(painted(CLOSE_ICON, 'hud', 'close')).toBe(true);
   });
 
+  it('counts truce seconds up to expiry alongside the normal clock', () => {
+    const parent = new FakeEl('div');
+    const bar = new TopBar(asHtml(parent));
+    const peace = parent.find('rw-peace')[0]!;
+    bar.setTime(0);
+    expect(peace.hidden).toBe(true);
+    bar.setTime(0, 300);
+    expect(peace.textContent).toBe('Peace 05:00');
+    bar.setTime(240.1, 59.9);
+    expect(peace.classList.contains('ending')).toBe(true);
+    expect(peace.textContent).toBe('Peace 01:00');
+    bar.setTime(299.95, .05);
+    expect(peace.textContent).toBe('Peace 00:01');
+    bar.setTime(300);
+    expect(peace.hidden).toBe(true);
+    expect(parent.find('rw-clock')[0]!.textContent).toContain('05:00');
+  });
+
   it('the top bar shows the age icon beside the age name and follows the player age', () => {
     const parent = new FakeEl('div');
     const bar = new TopBar(asHtml(parent));

@@ -37,8 +37,23 @@ export const MAX_PLAYERS = 4;
 export type StartResources = 'low' | 'normal' | 'high';
 export const START_RESOURCE_SCALE: Record<StartResources, number> = { low: 0.5, normal: 1, high: 2.5 };
 
+/** Match setup offers these lengths in game minutes. Zero starts play without a truce. */
+export const PEACE_MINUTES: readonly number[] = [0, 5, 10, 15, 20, 30, 45, 60];
+export interface CombatRules {
+  peaceMinutes?: number;
+  /** Neutral raiding parties only. Gold rushes and rival armies have their own rules. */
+  raiders?: boolean;
+}
+export const DEFAULT_COMBAT_RULES = { peaceMinutes: 0, raiders: true };
+
+/** Fields can be absent in older saves and rooms. Reject strings, nulls and unsupported durations. */
+export function validCombatRules(rules: CombatRules): boolean {
+  return (rules.peaceMinutes === undefined || PEACE_MINUTES.includes(rules.peaceMinutes)) &&
+    (rules.raiders === undefined || typeof rules.raiders === 'boolean');
+}
+
 /** Match rules from the lobby, kept on the World (World.rules). */
-export interface GameRules {
+export interface GameRules extends CombatRules {
   map: MapKind;
   size: MapSize;
   /** Age everyone starts in (1 to the last age). */
@@ -54,6 +69,7 @@ export interface GameRules {
 }
 
 export const DEFAULT_RULES: GameRules = {
+  ...DEFAULT_COMBAT_RULES,
   map: 'nileValley',
   size: 'normal',
   startAge: 1,
