@@ -28,10 +28,10 @@ const cached = new WeakMap<BuildingModel, Resident[]>();
  * This grid is local to a model and has no connection to the simulation's pathfinder. */
 function yard(model: BuildingModel) {
   // The first body of a stepped ceremonial building is its open upper platform.
-  const stepped = (model.type === 'town_hall' || model.type === 'temple')
+  const stepped = model.type === 'temple'
     && (model.nation === 'mexica' || model.nation === 'inca' || model.nation === 'khmer');
   const floor = stepped ? model.bodies[4]! - PAD_Y :
-    model.nation === 'byzantines' && model.type !== 'town_hall'
+    model.nation === 'byzantines'
       ? Math.max(0, serviceLook(model.variant)?.base ?? model.variant) * BYZANTINE_FLOOR_Y : 0;
   const cols = 1 + Math.floor((model.w - MARGIN * 2) / STEP);
   const rows = 1 + Math.floor((model.d - MARGIN * 2) / STEP);
@@ -81,7 +81,7 @@ export function residents(model: BuildingModel): readonly Resident[] {
   const market = type === 'market';
   // The twin awnings on these markets screen the rows behind them from the camera.
   const frontStalls = market && (model.nation === 'mexica' || model.nation === 'khmer');
-  const hall = type === 'town_hall' || type === 'castra' || type === 'royal_keep';
+  const hall = type === 'castra' || type === 'royal_keep';
   const study = type === 'library' || type === 'university' || type === 'temple';
   const supply = type === 'stable' || type === 'royal_stables' || type === 'relay_station' ||
     type === 'barracks' || type === 'siege_works' || type === 'supply_fort';
@@ -156,13 +156,6 @@ export function residents(model: BuildingModel): readonly Resident[] {
   if (market || hall) {
     lane(market ? 'sack' : 'basket', 5, 11);
     lane(market ? 'seller' : 'talk', 4, 4, 'talk');
-  }
-  if (!people.length && type === 'town_hall' && model.nation === 'japan') {
-    // A fully enclosed keep has only the paved strip under the gate.
-    for (const side of [-1, 1]) people.push({
-      role: side < 0 ? 'scribe' : 'talk', x: .53 * side, y: PAD_Y + .048,
-      z: 5.49 * model.fit, facing: -side * 1.18, dx: 0, dz: 0, length: 0,
-    });
   }
   if (!people.length) lane(speaker, 0, 0);
   return people;

@@ -65,6 +65,7 @@ import { legacyService } from '../../data/legacy';
 import { residents } from './courtyard';
 import { Townspeople } from './townspeople';
 import { TemplePaths } from './TemplePaths';
+import { Pasture } from './Pasture';
 
 /** Pop when a building finishes or changes era (s) and how much it swells. */
 const POP_TIME = 0.5;
@@ -175,6 +176,7 @@ export class BuildingRenderer {
   private readonly group = new THREE.Group();
   private readonly visitors = new Townspeople(this.group);
   private paths?: TemplePaths;
+  private pasture?: Pasture;
   private readonly courtyards: BState[] = [];
   private readonly eye = new THREE.Vector3();
   private readonly cache = new ModelCache();
@@ -445,6 +447,7 @@ export class BuildingRenderer {
     for (const b of this.batches) n += b.count;
     if (this.bridges) n -= this.bridges.deck.count + this.bridges.links.count;
     if (this.paths) n -= this.paths.batch.count;
+    if (this.pasture) for (const batch of this.pasture.batches) n -= batch.count;
     return n;
   }
 
@@ -509,6 +512,7 @@ export class BuildingRenderer {
     this.camps.dispose();
     this.visitors.dispose();
     this.paths?.dispose();
+    if (this.pasture) for (const batch of this.pasture.batches) batch.mesh.geometry.dispose();
     this.materials.main.dispose();
     this.materials.site.dispose();
     this.materials.depth.dispose();
@@ -831,7 +835,7 @@ export class BuildingRenderer {
       this.sphere.radius=Math.hypot(host.x-s.x,host.y-s.y,host.z-s.z)*.5+4;
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
       const city=this.world.getCity(t.b.city);
-      const walk=this.uniforms.uPropFade.value>0 && !city?.bell && !city?.ruined &&
+      const walk=this.uniforms.uPropFade.value>0 && !city?.capital && !city?.bell && !city?.ruined &&
         this.eye.distanceToSquared(this.sphere.center)<255**2 && this.now-Math.max(s.b.hitAt,t.b.hitAt)>=8;
       this.paths.add(this.world,host.b,s.b,this.hostile.fogged(this.viewer,s.owner)?this.viewer:-1,
         this.visitors,this.now,this.ownerColor[s.owner]??NEUTRAL_COLOR,walk,host.y,s.y);
@@ -873,20 +877,30 @@ export class BuildingRenderer {
     // Touching farm plots share a boundary. Pop upwards only so the fields never overlap.
     const width = s.type === 'farm' ? 1 : k;
     batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, width * s.kx, k, width * s.kz, s.gx, s.gz, col.r, col.g, col.b, fire);
-    if (s.type === 'farm' && hasCropRows(s.nation) && !serviceLook(s.variant)?.additions.includes('cn_silk') && this.uniforms.uPropFade.value > 0) this.drawCrop(s, k);
-    if (s.fog === Fog.Live && !s.scaffold && !s.pop && this.uniforms.uPropFade.value > 0 &&
-        this.visitors.visible < 96 && this.now - s.b.hitAt >= 8) this.drawResidents(s);
+    if (this.uniforms.uPropFade.value <= 0) return;
+    if (s.type === 'farm' && hasCropRows(s.nation) && !serviceLook(s.variant)?.additions.includes('cn_silk')) this.drawCrop(s, k);
+    if (s.fog !== Fog.Live || s.scaffold || s.pop) return;
+    if (s.type === 'farm') {
+      if (s.nation !== 'mongols') return;
+      if (!this.pasture) {
+        this.pasture = new Pasture(this.group, this.materials);
+        for (const batch of this.pasture.batches) this.track(batch);
+      }
+      this.pasture.add(s, col, this.now);
+    } else if (this.visitors.visible < 96 && this.now - s.b.hitAt >= 8) {
+      this.drawResidents(s);
+    }
   }
 
   /** No simulation entities, selection or navigation. Use the same clock and
    * rotation as the displayed model so a pause freezes both work and footsteps. */
   private drawResidents(s: BState): void {
+    const city = this.world.getCity(s.b.city);
+    if (s.type === 'town_hall' || city?.capital || city?.bell || city?.ruined) return;
     const d2 = (this.eye.x - s.x) ** 2 + (this.eye.y - s.y) ** 2 + (this.eye.z - s.z) ** 2;
     if (d2 > 255 ** 2) return;
     const people = residents(s.model);
     if (!people.length) return;
-    const city = this.world.getCity(s.b.city);
-    if (city?.bell || city?.ruined) return;
     const color = this.ownerColor[s.owner] ?? NEUTRAL_COLOR;
     const nation = this.world.players[s.owner]?.nation;
     const costume = nation && !this.looks.neutral(s.owner) ? nation : s.nation;
