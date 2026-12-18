@@ -259,7 +259,8 @@ export class DefenseMenu {
     if (code) top.append(el('kbd', '', keyLabel(code)));
     btn.append(top);
     const ob: OfferButton = { offer, action: null! };
-    const price = v.cost ? `\n${costText(v.cost)}, ${formatDuration(v.time)} of work for one citizen.` : '';
+    const labor = nation === 'kievan_rus' ? 'of automatic construction' : 'of work for one citizen';
+    const price = v.cost ? `\n${costText(v.cost)}, ${formatDuration(v.time)} ${labor}.` : '';
     const title = `${v.name}${v.style ? `: ${v.style}` : ''}. ${v.help}${price}`;
     ob.action = this.actions.add(
       btn,

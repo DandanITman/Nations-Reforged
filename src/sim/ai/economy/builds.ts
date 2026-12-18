@@ -23,7 +23,7 @@ import { localService } from '../../../data/legacy';
 import { checkPlacement, hostile, houseLimit, mineDepositAt, nationBuildingProblem, wonderProblem } from '../../cities';
 import { squareManaged } from '../../cities/placement';
 import { squareSite } from '../../cities/squareBuild';
-import { cityfortOrder, urbanCost } from '../../cities/urban';
+import { cityfortOrder, cityfortSite, urbanCost } from '../../cities/urban';
 import { basePriceOf, builderCapFor, countJobs, hallCost } from '../../economy';
 import type { Building, Squad } from '../../types';
 import type { EconCtx } from './ctx';
@@ -506,7 +506,7 @@ export class BuildPlanner {
     let wonderHave = 0;
     for (let i = 0; i < list.length; i++) {
       const b = list[i]!;
-      if (b.owner !== ctx.player || b.state !== 'site') continue;
+      if (b.owner !== ctx.player || b.state !== 'site' || cityfortSite(b)) continue;
       const isPiece = b.fort !== null;
       if (!isPiece && b.type !== 'wonder') continue;
       // Not while its city shelters from a raid.
@@ -564,7 +564,7 @@ export class BuildPlanner {
     for (let i = 0; i < ctx.view.count; i++) if (ctx.view.cities[i]!.city.bell) return;
     for (const [id, at] of this.placedAt) {
       const b = world.getBuilding(id);
-      if (b === undefined || b.state !== 'site' || b.owner !== ctx.player) {
+      if (b === undefined || b.state !== 'site' || b.owner !== ctx.player || cityfortSite(b)) {
         this.placedAt.delete(id);
         this.helpedAt.delete(id);
         continue;

@@ -606,7 +606,7 @@ export interface Building {
   council?: { wardens: number[]; due?: number };
   /** Kievan Rus stable upgraded independently at the frontier. */
   sich?: boolean;
-  /** A municipally staffed project. The mark is cleared on completion. */
+  /** A municipally staffed project. Only Cityfort sites exclude citizens. Cleared on completion. */
   municipal?: 'cityfort' | 'curtain' | 'annex';
   /** English square gate crossing. Lift runs from 0 (down) to 1 (up). */
   drawbridge?: { gate: number; lift: number; raised: boolean };

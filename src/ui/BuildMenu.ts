@@ -258,7 +258,7 @@ export class BuildMenu {
         for (const type of CITYFORT_TYPES) add(inside, type);
         this.summary.append(
           el('strong', 'rw-build-title', deps.world.getCity(this.cityId)?.name ?? 'Cityfort'),
-          el('span', '', 'No builder needed. Includes 15 timber for walls. Assign citizens to speed construction.'),
+          el('span', '', 'Buildings and walls rise automatically. Includes 15 timber for walls.'),
         );
         return;
       }

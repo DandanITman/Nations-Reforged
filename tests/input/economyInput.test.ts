@@ -149,6 +149,10 @@ describe('work orders', () => {
     expect(workerRole(barracks)).toBe('citizen');
     expect(workerSlots(farm)).toBe(2);
     expect(workerSlots(barracks)).toBe(0);
+    barracks.municipal = 'cityfort';
+    expect(acceptsWorker(barracks, 'citizen')).toBe(false);
+    expect(workerRole(barracks)).toBeNull();
+    expect(builderSlots(barracks)).toBe(0);
     expect(civilUnitFor('egypt', 'citizen')!.id).toBe('eg_citizen');
   });
 

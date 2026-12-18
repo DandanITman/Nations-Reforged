@@ -9,6 +9,7 @@ import { isSimpleRoster, trainingLines } from '../../../data/roster';
 import { RESOURCES, type Resource } from '../../../data/resources';
 import { UNIT_TYPES, type UnitLine, type UnitRole, type UnitTypeDef } from '../../../data/units';
 import type { Building, City, Squad } from '../../types';
+import { cityfortSite } from '../../cities/urban';
 import { campHasTree, countJobs, queuedAt } from '../../economy';
 import type { World } from '../../World';
 
@@ -76,9 +77,9 @@ export class EconView {
   /** Buildings of each type over all cities and forts. */
   readonly placed = new Int16Array(TYPES.length);
   readonly done = new Int16Array(TYPES.length);
-  /** Unfinished own normal sites (not wall pieces). */
+  /** Normal sites and wonders that need citizens. */
   sites = 0;
-  /** Unfinished own wall pieces, and wonder sites. */
+  /** Wall pieces and wonder sites that need citizens. */
   pieceSites = 0;
   wonderSites = 0;
 
@@ -272,6 +273,8 @@ export class EconView {
         if (!done && def.kind === 'normal') cv.sites++;
       }
       if (!done) {
+        // Count the building above, but don't recruit for work the Cityfort supplies.
+        if (cityfortSite(b)) continue;
         if (def.kind === 'normal' || def.kind === 'wonder') this.sites++;
         if (def.kind === 'piece') this.pieceSites++;
         else if (def.kind === 'wonder') this.wonderSites++;

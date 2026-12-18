@@ -11,6 +11,8 @@ export const CITYFORT_TYPES: readonly BuildingTypeId[] = [
 export const CITYFORT_HINT = 'Select a Cityfort and choose Build (B). The town builds its own streets and walls.';
 export const CITYFORT_FIELD = 43;
 export const CITYFORT_LEVY = 15;
+export const WALL_CREW_SECONDS = 30;
+export const CITYFORT_CONSTRUCTION = 'The Cityfort builds this automatically. No citizens needed.';
 export const PLAZA_MIN = 56;
 export const PLAZA_REACH = 96;
 export const DISTRICT_RADIUS = 52;
@@ -29,6 +31,16 @@ export function cityBuildMenu(world: World, city: City): boolean {
 export function cityfortOrder(world: World, owner: number, type: BuildingTypeId): boolean {
   return isRus(world, owner) && CITYFORT_TYPES.includes(type);
 }
+
+/** The Cityfort supplies the entire crew, including on rebuilt and captured foundations. */
+export function staffCityfortSite(world: World, b: Building): void {
+  if (b.state !== 'site' || !isRus(world, b.owner)) return;
+  if (BUILDINGS[b.type].kind === 'piece' || (b.city >= 0 && CITYFORT_TYPES.includes(b.type))) {
+    b.municipal = 'cityfort';
+  }
+}
+
+export const cityfortSite = (b: Building): boolean => b.state === 'site' && b.municipal === 'cityfort';
 
 /** The wall levy pays the Rus town crew. It is charged once at order time, including under pause. */
 export function urbanCost(world: World, owner: number, type: BuildingTypeId): Cost {

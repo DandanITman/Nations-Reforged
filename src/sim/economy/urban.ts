@@ -1,4 +1,4 @@
-import { CHARTERS, CHARTER_COST, CITY_TIERS, isImperial, isRus, tierCost, tierDuration } from '../cities/urban';
+import { CHARTERS, CHARTER_COST, CITY_TIERS, isImperial, isRus, tierCost, tierDuration, WALL_CREW_SECONDS } from '../cities/urban';
 import type { Building, Command } from '../types';
 import type { World } from '../World';
 import { buildTimeOf, finishBuilding, siteDamage, siteIntegrity } from './construction';
@@ -82,16 +82,20 @@ function finishTier(world: World, b: Building): void {
   if (b.type === 'house') refreshPlayer(world, b.owner);
 }
 
-/** A Rus site needs 150% of one citizen's build time. Voluntary builders still contribute.
- * Ring sites are built in parallel by the municipality. Cancelled or razed parts stay missing. */
+/** Cityfort blocks take 150% of a single builder's time. Walls rise in parallel.
+ * Attached buildings keep their shorter construction time, including in a Cityfort. */
 export function stepMunicipal(world: World, st: EconState, b: Building, dt: number): void {
-  const city = world.getCity(b.city);
-  if (!city || city.ruined || city.owner !== b.owner || world.getBuilding(city.townHall)?.state !== 'done') return;
+  const wall = b.fort !== null;
+  // A border wall between two standalone forts has no parent city.
+  if (!wall || b.city >= 0) {
+    const city = world.getCity(b.city);
+    if (!city || city.ruined || city.owner !== b.owner || world.getBuilding(city.townHall)?.state !== 'done') return;
+  }
   const time = buildTimeOf(b);
-  const wall = b.municipal === 'curtain';
   if (b.municipal !== 'annex' && !isRus(world, b.owner) && !(wall && isImperial(world, b.owner))) return;
   const damage = siteDamage(b);
-  b.progress += (wall ? time / 30 : b.municipal === 'annex' ? time / 22 : 2 / 3) * dt * (st.players[b.owner]?.fx.buildMul ?? 1);
+  const rate = wall ? time / WALL_CREW_SECONDS : b.annexOf !== undefined ? time / 22 : 2 / 3;
+  b.progress += rate * dt * (st.players[b.owner]?.fx.buildMul ?? 1);
   b.integrity = Math.max(1, siteIntegrity(b) - damage);
   if (b.progress + 1e-7 >= time) finishBuilding(world, st, b);
 }

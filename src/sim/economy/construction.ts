@@ -25,7 +25,7 @@ import { nationOf, rebuildTerritory, refreshPlayer, refund } from './players';
 import type { EconState } from './state';
 import { SITE_INTEGRITY, SITE_REFUND_STARTED } from './tuning';
 import { builderDone, endJob, needsBuilders } from './work';
-import { cityfortOrder, imperialEncloses, isImperial } from '../cities/urban';
+import { cityfortOrder, imperialEncloses, isImperial, staffCityfortSite } from '../cities/urban';
 
 /** One-night castle (GDD 8.9): trees counted within this distance of a Japanese siege fort (m). */
 export const CASTLE_FOREST_RADIUS = STANDALONE.forestRadius;
@@ -96,6 +96,7 @@ export function placeBuilding(
   variant: string | null = null,
 ): Building {
   const b = prepareBuilding(world, owner, type, x, z, rot, city, done, variant);
+  staffCityfortSite(world, b);
   registerBuilding(world,b);
   return b;
 }

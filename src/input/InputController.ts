@@ -54,6 +54,7 @@ import {
 import { visibleBuilding } from './visibleBuilding';
 import { approachPoint, pickBuildingOnRay } from './buildingPick';
 import { acceptsWorker, idleIds, nextInCycle } from './civilQueries';
+import { CITYFORT_CONSTRUCTION, cityfortSite } from '../sim/cities/urban';
 import { ATTACK_MOVE_REFUSAL, attackMoveCommand, attackMoves, firstRanged, holdFireToggle, manWallOrder, nextStance, shownStance, toggleAttackMove } from './combatOrders';
 import { anyShootsWorks, attackFieldworkCommand, enemyFieldworkAt, FIELDWORK_ORDERS, shootsWorks } from './fieldworkPick';
 import { routeKey } from './hotkeys';
@@ -1110,20 +1111,27 @@ export class InputController {
 
   /**
    * Right click on an own building: the selected civil units that can work there go to work; the other own
-   * squads move to the clicked point. False when none of the selection can work there.
+   * squads move to the clicked point. Citizens ignore automatic Cityfort projects.
    */
   private issueWork(b: Building, queue = false): boolean {
     const squads = this.ownSelected();
     if (squads.length === 0) return false;
+    // A rejected work click must not turn into a move order that interrupts gathering.
+    const automatic = cityfortSite(b);
+    let skippedCitizens = false;
     const workers: number[] = [];
     const rest: Squad[] = [];
     for (const sq of squads) {
-      if (acceptsWorker(b, sq.type.role)) workers.push(sq.id);
+      if (automatic && sq.type.role === 'citizen') skippedCitizens = true;
+      else if (acceptsWorker(b, sq.type.role)) workers.push(sq.id);
       else rest.push(sq);
     }
-    if (workers.length === 0) return false;
-    const player = this.deps.humanPlayer;
-    this.deps.issue(queue ? { kind: 'work', player, squadIds: workers, building: b.id, queue: true } : { kind: 'work', player, squadIds: workers, building: b.id });
+    if (skippedCitizens) this.deps.selection.ui.toast(CITYFORT_CONSTRUCTION);
+    if (workers.length === 0 && !skippedCitizens) return false;
+    if (workers.length > 0) {
+      const player = this.deps.humanPlayer;
+      this.deps.issue(queue ? { kind: 'work', player, squadIds: workers, building: b.id, queue: true } : { kind: 'work', player, squadIds: workers, building: b.id });
+    }
     if (rest.length > 0 && this.rightAValid) {
       const target = { x: this.rightA.x, z: this.rightA.z };
       this.issueMove(rest, target, null, null, planGroupMove(rest, target, null, null), queue);
