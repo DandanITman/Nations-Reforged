@@ -7,7 +7,10 @@ import { Replay } from '../../src/save/replay';
 import { trainProblem } from '../../src/sim/economy/training';
 import { FORT_PLAYERS, flat } from './fortsHelpers';
 import { SIM_DT, World } from '../../src/sim/World';
-import { placeBuilding, finishBuilding } from '../../src/sim/economy/construction';
+import { EconView } from '../../src/sim/ai/economy/view';
+import { buildTimeOf, placeBuilding, finishBuilding } from '../../src/sim/economy/construction';
+import { reopenSite } from '../../src/sim/economy/ownership';
+import { builderCapFor, needsBuilders } from '../../src/sim/economy/work';
 import { foundCity } from '../../src/sim/economy/growth';
 import { econOf } from '../../src/sim/economy/state';
 import { applyEconomyCommand, stepEconomy, transferBuilding } from '../../src/sim/economy';
@@ -51,8 +54,76 @@ describe('Cityfort', () => {
     expect(city.curtain?.sections.length).toBeGreaterThan(0);
     expect(city.farmSlots.length).toBeGreaterThan(1);
     world.issue({ kind: 'build', player: 0, building: 'house', squadIds: [], autoCity: city.id, x: 0, z: 0, rot: 0 });
-    world.step();
-    expect(world.buildings.find(b => b.city === city.id && b.type === 'house')?.municipal).toBe('cityfort');
+    for (let i = 0; i < 3 / SIM_DT; i++) world.step();
+    const house = world.buildings.find(b => b.city === city.id && b.type === 'house')!;
+    const sites = [house, ...city.curtain!.sections.map(id => world.getBuilding(id)!)];
+    for (const site of sites) {
+      expect(site.municipal).toBe('cityfort');
+      expect(site.progress).toBeGreaterThan(0);
+      expect(site.workers).toHaveLength(0);
+      expect(builderCapFor(site)).toBe(0);
+      expect(needsBuilders(site)).toBe(false);
+    }
+  });
+
+  it('keeps rural jobs and queues intact through Cityfort orders, direct work and Shift-clicks', () => {
+    const { w, city } = make('kievan_rus');
+    stepCityWalls(w);
+    const citizen = w.spawnSquad(0, 'kr_citizen', { x: 220, z: 250 }, 0);
+    const stable = placeBuilding(w, 0, 'stable', 225, 250, 0, city.id, false);
+    const farm = placeBuilding(w, 0, 'farm', 225, 270, 0, city.id, false);
+    const squadIds = [citizen.id];
+    const work = (building: number, queue?: true) =>
+      applyEconomyCommand(w, { kind: 'work', player: 0, squadIds, building, queue });
+    work(stable.id);
+    work(farm.id, true);
+    applyEconomyCommand(w, { kind: 'build', player: 0, building: 'house', squadIds, autoCity: city.id, x: 0, z: 0, rot: 0 });
+    applyTradition(w, { kind: 'tradition', player: 0, building: city.townHall, choice: 'attach_market' });
+    const house = w.buildings.find(b => b.type === 'house')!;
+    const market = w.buildings.find(b => b.type === 'market')!;
+    const wall = w.buildings.find(b => b.type === 'wall')!;
+    const view = new EconView('kievan_rus');
+    view.refresh(w, 0);
+    expect(view.sites).toBe(2); // Only the farm and stable need builders.
+    expect(view.pieceSites).toBe(0);
+    for (const b of [house, market, wall, w.buildings.find(b => b.type === 'gate')!]) {
+      work(b.id, true);
+      work(b.id);
+      expect(b.workers).toHaveLength(0);
+      expect(citizen.job).toEqual({ kind: 'build', building: stable.id });
+      expect(citizen.jobQueue).toEqual([farm.id]);
+    }
+    runWorks(w, 5);
+    expect(house.progress).toBeCloseTo(5 * 2 / 3);
+    expect(market.progress).toBeCloseTo(buildTimeOf(market) * 5 / 22);
+    expect(wall.progress).toBeCloseTo(buildTimeOf(wall) * 5 / 30);
+    runWorks(w, 25);
+    expect(wall.state).toBe('done');
+    wall.integrity -= 10;
+    work(wall.id);
+    expect(citizen.job).toEqual({ kind: 'build', building: wall.id });
+  });
+
+  it('builds standalone wall lines and rebuilt foundations without citizens, until ownership changes', () => {
+    const { w, city } = make('kievan_rus');
+    const a = placeBuilding(w, 0, 'watch_fort', 320, 120, 0, -1, true);
+    const b = placeBuilding(w, 0, 'watch_fort', 320, 280, 0, -1, true);
+    applyFortCommand(w, { kind: 'borderWall', player: 0, from: a.id, to: b.id });
+    const line = w.buildings.filter(piece => piece.fort && piece.city === -1);
+    expect(line.length).toBeGreaterThan(1);
+    expect(line.some(needsBuilders)).toBe(false);
+    runWorks(w, 31);
+    expect(line.every(piece => piece.state === 'done')).toBe(true);
+    const wall = w.buildings.find(piece => piece.city === city.id && piece.type === 'wall')!;
+    razeBuilding(w, wall);
+    reopenSite(w, wall, {});
+    expect(needsBuilders(wall)).toBe(false);
+    runWorks(w, 1);
+    expect(wall.progress).toBeGreaterThan(0);
+    transferBuilding(w, wall, 1);
+    expect(needsBuilders(wall)).toBe(true);
+    transferBuilding(w, wall, 0);
+    expect(needsBuilders(wall)).toBe(false);
   });
 
   it('unlocks Cossacks independently at a paid Age IV Frontier Stable upgrade', () => {

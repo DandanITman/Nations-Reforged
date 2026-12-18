@@ -45,7 +45,7 @@ function survey(world: World, c: City): void {
   blockBatch(world, () => {
     for (const d of drafts) {
       const b = placePiece(world, owner, c.id, d, ring, layout, era, style, empire ? 1 : 0.7);
-      b.municipal = 'curtain';
+      b.municipal ??= 'curtain';
       // The town's existing construction levy funds these pieces. No extra cancel refunds.
       econ.sitePaid.set(b.id, {});
       sections.push(b.id);

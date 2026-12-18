@@ -16,6 +16,7 @@ import { GATHER_RATE } from '../../data/resources';
 import { WONDER_CREW } from '../../data/wonders';
 import { hallRepairLock } from '../capture/hall';
 import { mineDepositAt } from '../cities/placement';
+import { cityfortSite } from '../cities/urban';
 import { buildingFire, douseFire } from '../combat/torches';
 import { nileFood } from '../nations/egypt';
 import { graze } from '../nations/pasture';
@@ -85,7 +86,8 @@ export const builderCap = (def: BuildingDef): number => buildersFor(def.buildTim
  * Builders the governor sends to the placed building `b` (a wall piece by its own build time; a
  * wonder takes a full WONDER_CREW, GDD 13.2).
  */
-export const builderCapFor = (b: Building): number => (b.type === 'wonder' ? WONDER_CREW : buildersFor(buildTimeOf(b)));
+export const builderCapFor = (b: Building): number =>
+  cityfortSite(b) ? 0 : b.type === 'wonder' ? WONDER_CREW : buildersFor(buildTimeOf(b));
 
 const buildersFor = (buildTime: number): number =>
   Math.min(BUILDERS_MAX, Math.max(BUILDERS_MIN, Math.round(buildTime / BUILDER_SECONDS)));
@@ -102,7 +104,7 @@ export function canGather(sq: Squad, b: Building): boolean {
  * siege camp: its general's men pitch it (sim/camps) and it is not repaired.
  */
 export const needsBuilders = (b: Building): boolean =>
-  b.type !== 'siege_camp' && (b.state === 'site' || (b.state === 'done' && b.integrity < b.maxIntegrity));
+  b.type !== 'siege_camp' && !cityfortSite(b) && (b.state === 'site' || (b.state === 'done' && b.integrity < b.maxIntegrity));
 
 /**
  * A finished building still on fire (play-test round 15): its builders stay to beat the fire out even
@@ -481,6 +483,7 @@ function claim(world: World, st: EconState, sq: Squad, c: CivState, b: Building)
 
 /** Give a civil unit a job at `b` (any old job is released first). Ends the squad's order queue. */
 export function assignJob(world: World, st: EconState, sq: Squad, b: Building, kind: 'gather' | 'build'): void {
+  if (cityfortSite(b)) return;
   const c = civOf(st, sq);
   clearWork(world, st, sq, c);
   sq.queue.length = 0;
@@ -669,6 +672,10 @@ function stepWorker(world: World, st: EconState, sq: Squad, c: CivState, dt: num
   if (b === undefined || b.owner !== sq.owner || b.state === 'razed') {
     // The building is gone (razed or captured): flee home.
     endJob(world, st, sq, true);
+    return;
+  }
+  if (cityfortSite(b)) {
+    endJob(world, st, sq, false);
     return;
   }
   if (c.building !== b.id) {

@@ -1,13 +1,13 @@
 // Buildings that change hands or come back (docs/TECH.md section 23.2): a captured city's buildings
 // go to the new owner with their workers sent home and their queues, repeat and research dropped
-// (no refund); a razed foundation becomes a site again at the Rebuild price and citizens build it
-// with the full build time.
+// (no refund). A razed foundation becomes a site again at the Rebuild price with the full build time.
 
 import { legacyService } from '../../data/legacy';
 import { eraOfAge } from '../../data/ages';
 import { BUILDINGS } from '../../data/buildings';
 import type { Cost } from '../../data/resources';
 import { setFootprint } from '../cities';
+import { staffCityfortSite } from '../cities/urban';
 import { setGate } from '../structures';
 import type { Building } from '../types';
 import type { World } from '../World';
@@ -79,6 +79,7 @@ export function transferBuilding(world: World, b: Building, to: number): void {
   delete b.council;
   if (b.type === 'castra' && world.players[to]?.nation === 'haudenosaunee') b.council = { wardens: [] };
   b.owner = to;
+  staffCityfortSite(world, b);
   if (gate) setGate(world, b, true);
   if (b.fort === null) b.era = eraOfAge(world.player(to).age);
   if (b.state === 'site') st.sitePaid.set(b.id, {});
@@ -87,13 +88,14 @@ export function transferBuilding(world: World, b: Building, to: number): void {
 
 /**
  * Turn a razed foundation back into a site (Rebuild, GDD 7.2): `paid` is what the owner paid for it
- * (its cancel refund). A solid footprint blocks the nav grid at once; citizens build it from 0 with
- * the full build time. Event `buildingPlaced`.
+ * (its cancel refund). A solid footprint blocks the nav grid at once. Construction starts from 0
+ * with the usual crew for this owner and site. Event `buildingPlaced`.
  */
 export function reopenSite(world: World, b: Building, paid: Cost): void {
   if (b.state !== 'razed') return;
   const st = econOf(world);
   b.state = 'site';
+  staffCityfortSite(world, b);
   b.progress = 0;
   b.integrity = b.maxIntegrity * SITE_INTEGRITY;
   b.queue.length = 0;

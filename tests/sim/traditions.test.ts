@@ -221,7 +221,7 @@ describe('Local building traditions',()=>{
     const sites = w.buildings.filter(b=>b.annexOf===host.id);
     expect(sites).toHaveLength(1);
     expect(sites[0]!.type).toBe(service);
-    expect(sites[0]!.municipal).toBe('annex');
+    expect(sites[0]!.municipal).toBe(nation === 'kievan_rus' ? 'cityfort' : 'annex');
   });
 });
 

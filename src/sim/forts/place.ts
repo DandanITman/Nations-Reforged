@@ -20,7 +20,7 @@ import {
 } from '../../data/forts';
 import type { Cost } from '../../data/resources';
 import { blockBatch, planFarmSlots } from '../cities';
-import { imperialNetwork, isImperial, isRus } from '../cities/urban';
+import { imperialNetwork, isImperial, isRus, staffCityfortSite } from '../cities/urban';
 import { pointInRect, rectsOverlap } from '../cities/geometry';
 import { structureDefaults } from '../structures';
 import type { Building, City, Command } from '../types';
@@ -224,6 +224,7 @@ export function placePiece(
       height: d.height,
     },
   };
+  staffCityfortSite(world, b);
   world.addBuilding(b);
   trackPiece(world, b, d.seal);
   return b;

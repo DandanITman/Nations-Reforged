@@ -7,6 +7,7 @@ import { BUILDINGS } from '../data/buildings';
 import type { NationId } from '../data/nations';
 import { UNIT_TYPES, type UnitRole, type UnitTypeDef } from '../data/units';
 import { joinsArmies } from '../sim/armies';
+import { cityfortSite } from '../sim/cities/urban';
 import type { Building, Squad } from '../sim/types';
 import type { World } from '../sim/World';
 
@@ -85,7 +86,7 @@ export function gatherRole(b: Building): UnitRole | null {
 
 /** The civil role the building's plus button sends: builders to a site, else its gatherers, or null. */
 export function workerRole(b: Building): UnitRole | null {
-  return b.state === 'site' ? 'citizen' : gatherRole(b);
+  return b.state === 'site' && !cityfortSite(b) ? 'citizen' : gatherRole(b);
 }
 
 /**
@@ -93,6 +94,7 @@ export function workerRole(b: Building): UnitRole | null {
  * gatherers gather (scholars study at the university), and caravans take a trade route at a finished market.
  */
 export function acceptsWorker(b: Building, role: UnitRole): boolean {
+  if (cityfortSite(b)) return false;
   if (role === 'citizen' && (b.state === 'site' || (b.state === 'done' && b.integrity < b.maxIntegrity))) return true;
   if (role === 'caravan') return b.type === 'market' && b.state === 'done';
   return role !== 'military' && gatherRole(b) === role;
@@ -110,7 +112,7 @@ export const MIN_WORK_SPOTS = 8;
 
 /** Most builders a work order can put on a site: one per work spot (the sim refuses more). */
 export function builderSlots(b: Building): number {
-  return Math.max(gatherLimit(b), MIN_WORK_SPOTS);
+  return cityfortSite(b) ? 0 : Math.max(gatherLimit(b), MIN_WORK_SPOTS);
 }
 
 /** The squad that joined `b` last and still works there (gathering or building), or null. */

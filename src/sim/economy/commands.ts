@@ -10,7 +10,7 @@ import { getWonder } from '../../data/wonders';
 import { hallRepairLock, repairLockReason } from '../capture/hall';
 import { checkPlacement, claimFarmSlot, farmSiteAt, nationBuildingProblem, wonderProblem, type FarmSite } from '../cities';
 import { squareSite } from '../cities/squareBuild';
-import { cityfortOrder, townSpacing, urbanCost } from '../cities/urban';
+import { CITYFORT_CONSTRUCTION, cityfortSite, townSpacing, urbanCost } from '../cities/urban';
 import { improveDistrict } from './urban';
 import { holdExamination } from './examinations';
 import type { Building, Command, Squad } from '../types';
@@ -280,13 +280,13 @@ function build(world: World, st: EconState, c: Extract<Command, { kind: 'build' 
   pay(ps, cost);
   const b = placeBuilding(world, p, def.id, x, z, rot, cityId, false, wonder?.id ?? null);
   // A cancel refunds only what was paid.
-  const rus = c.autoCity !== undefined && cityfortOrder(world, p, def.id);
-  if (free || rus || cost !== def.cost) st.sitePaid.set(b.id, { ...cost });
-  if (rus) b.municipal = 'cityfort';
+  if (free || cost !== def.cost) st.sitePaid.set(b.id, { ...cost });
   if (farm !== undefined) claimFarmSlot(world, farm, b);
   world.events.push({ kind: 'buildingPlaced', building: b.id, owner: p }, world.tick);
+  // Even an order carrying a selection must leave its existing jobs and queues alone.
+  if (cityfortSite(b)) return;
   const auto = c.autoCity !== undefined && c.squadIds.length === 0;
-  const crew = auto && !rus ? cityBuilders(world, b) : ownSquads(world, p, c.squadIds);
+  const crew = auto ? cityBuilders(world, b) : ownSquads(world, p, c.squadIds);
   for (const sq of crew) {
     if (sq.type.role !== 'citizen' || sq.retreating) continue;
     // Shift and Town Hall orders keep existing construction jobs ahead of this site.
@@ -323,6 +323,10 @@ function work(world: World, st: EconState, c: Extract<Command, { kind: 'work' }>
   const p = c.player;
   const b = ownBuilding(world, p, c.building);
   if (b === undefined) return;
+  if (cityfortSite(b)) {
+    refuse(world, p, CITYFORT_CONSTRUCTION);
+    return;
+  }
   const squads = ownSquads(world, p, c.squadIds);
   const def = BUILDINGS[b.type];
   let full = false;

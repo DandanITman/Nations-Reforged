@@ -4,7 +4,7 @@ import { districtName } from '../data/districts';
 // (docs/TECH.md section 23.4, GDD 7 and 8). Plain functions over sim data, no DOM, so they are easy to test.
 
 import { SIGNATURES } from '../data/signatures';
-import { imperialName } from '../sim/cities/urban';
+import { imperialName, WALL_CREW_SECONDS } from '../sim/cities/urban';
 import { fromKits } from '../data/nations';
 import { isSimpleRoster } from '../data/roster';
 import { eraOfAge } from '../data/ages';
@@ -183,7 +183,7 @@ export function fortifyOfferView(
     style: style === name ? '' : style,
     help: plan?.palace ? `Upgrade the capital’s keep. +${RENKAKU_PALACE.integrity} maximum integrity.` : LAYOUTS[layout].help,
     cost: plan ? plan.cost : null,
-    time: plan ? plan.buildTime : 0,
+    time: !plan ? 0 : nation === 'kievan_rus' ? WALL_CREW_SECONDS : plan.buildTime,
     detail: plan?.palace && !plan.pieces.length ? 'Upgrade in place. No new walls.' : plan
       ? `${Math.round(plan.wallLength)} m of wall, ${plural(plan.towers, 'tower', 'towers')}, ` +
         plural(plan.gates, 'gate', 'gates')

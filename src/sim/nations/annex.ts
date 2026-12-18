@@ -92,7 +92,7 @@ export function annexSite(w: World, b: Building, type: BuildingTypeId) {
 export function startAnnex(w: World, b: Building, c: LegacyChoice, at: {x:number;z:number;rot:number}) {
   const child = placeBuilding(w,b.owner,c.site!,at.x,at.z,at.rot,b.city,false);
   child.annexOf = b.id;
-  child.municipal = 'annex';
+  child.municipal ??= 'annex';
   econOf(w).sitePaid.set(child.id,{...c.cost});
   w.events.push({kind:'buildingPlaced', building:child.id, owner:b.owner}, w.tick);
 }

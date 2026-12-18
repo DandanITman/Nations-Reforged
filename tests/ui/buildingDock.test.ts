@@ -33,6 +33,24 @@ function dock(nation: NationId, type: BuildingTypeId) {
 }
 
 describe('building dock', () => {
+  it('keeps Cancel and hides the builder button on automatic Cityfort sites only', () => {
+    const { b, root, panel, sent } = dock('kievan_rus', 'barracks');
+    b.state = 'site';
+    b.municipal = 'cityfort';
+    panel.refresh();
+    expect(root.textContent).toContain('Automatic construction');
+    expect(root.textContent).not.toContain('Needs builders');
+    expect(root.find('rw-workers')[0]!.find('rw-sbtn-sm')).toHaveLength(0);
+    root.find('rw-cancel-site')[0]!.dispatch('click');
+    expect(sent).toEqual([{ kind: 'cancelSite', player: 0, building: b.id }]);
+
+    const rural = dock('kievan_rus', 'stable');
+    rural.b.state = 'site';
+    rural.panel.refresh();
+    expect(rural.root.find('rw-workers')[0]!.find('rw-sbtn-sm')).toHaveLength(1);
+    expect(rural.root.textContent).toContain('Needs builders');
+  });
+
   it('shows every charter, training and city command while keeping traps and wall options in separate trays', () => {
     const { root, deps, panel, selection } = dock('byzantines', 'town_hall');
     const defense = new DefenseMenu(asHtml(root), deps);

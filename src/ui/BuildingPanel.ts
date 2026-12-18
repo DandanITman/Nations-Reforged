@@ -68,7 +68,7 @@ import { activeOffice, examProblem, EXAM_COST, EXAM_INTERVAL, OFFICES, type Offi
 import { castleHas, castleIcon, castleJob, castleKey, castleTitle } from './castleText';
 import { campBare, countJobs, lineOfResearch, lineResearchId, lineUpgradeFor, marketPrice, queuedAt, researchItems, researchOffer, researchProblem, scholarsInside } from '../sim/economy';
 import { econOf } from '../sim/economy/state';
-import { CHARTER_COST, CHARTERS, CITY_TIERS, cityBuildMenu, isRus, tierCost, tierDuration, tierEffect } from '../sim/cities/urban';
+import { CHARTER_COST, CHARTERS, CITY_TIERS, cityBuildMenu, cityfortSite, isRus, tierCost, tierDuration, tierEffect } from '../sim/cities/urban';
 import { improveProblem, SICH_COST, sichProblem } from '../sim/economy/urban';
 import { needsBuilders } from '../sim/economy/work';
 import { campArmy } from '../sim/camps/state';
@@ -320,7 +320,7 @@ const RESEARCH_HINT = `Click to queue, up to ${RESEARCH_QUEUE_MAX} at a time. Ea
 const AUTO_FARMS_TITLE = 'Auto Farms places one farm per click on the best free slot.';
 const FORTIFY_TITLE = 'Fortify: choose a wall ring for this city. Hover a layout to see its ghost and price.';
 const TRAPS_TITLE = 'Traps: hidden defenses with a few charges. Place them on the ground, on gates or on towers.';
-const REBUILD_TITLE = 'Rebuild: every razed foundation of this city becomes a site at half its price. Citizens build them again.';
+const REBUILD_TITLE = 'Rebuild every razed foundation in this city at half its price.';
 const DITCH_TITLE =
   'Dig ditch: a trench 6 m outside the walls, with a causeway before each gate. Foot soldiers cross it slowly; horses, carts and siege engines must use the causeways. Enemy foot can fill it. Citizens dig it.';
 const MOAT_TITLE = 'Flood moat: let the river into the ditch. A moat stops everyone but at the causeways, and takes three times as long to fill.';
@@ -855,7 +855,7 @@ export class BuildingPanel {
     }
     if (b.state === 'site') {
       const row = el('div', 'rw-binfo-row');
-      const label = el('span', 'rw-binfo-key', own ? 'Under construction' : 'Being built');
+      const label = el('span', 'rw-binfo-key', !own ? 'Being built' : cityfortSite(b) ? 'Automatic construction' : 'Under construction');
       if (own && needsBuilders(b)) this.siteStatus = { row, label };
       this.progressText = el('span', 'rw-binfo-val');
       row.append(label, this.progressText);
@@ -1008,11 +1008,15 @@ export class BuildingPanel {
     const box = el('div', 'rw-bsection');
     box.append(sectionHead('Construction'));
     const row = el('div', 'rw-binfo-row rw-workers');
-    row.append(svgSpan('rw-mico', WORKER_ICON), el('span', 'rw-binfo-key', 'Builders'));
-    this.workersText = el('span', 'rw-binfo-val');
-    const plus = workerButton('+', 'workerAdd', 'Send the nearest idle citizen to build');
-    row.append(this.workersText, plus);
-    this.actions.add(plus, 'Send the nearest idle citizen to build', () => this.addWorkerReason(), () => this.addWorker());
+    if (cityfortSite(b)) {
+      row.append(el('span', 'rw-binfo-key', 'No citizens needed'));
+    } else {
+      row.append(svgSpan('rw-mico', WORKER_ICON), el('span', 'rw-binfo-key', 'Builders'));
+      this.workersText = el('span', 'rw-binfo-val');
+      const plus = workerButton('+', 'workerAdd', 'Send the nearest idle citizen to build');
+      row.append(this.workersText, plus);
+      this.actions.add(plus, 'Send the nearest idle citizen to build', () => this.addWorkerReason(), () => this.addWorker());
+    }
     if (b.fort?.greatWall !== undefined) {
       box.append(row);
       this.body.append(box);
@@ -2057,7 +2061,8 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     }
     setText(d.rebuildBadge, String(offer.count));
     d.rebuildBadge.hidden = false;
-    this.actions.retitle(d.rebuild, `${view.label}: every razed foundation of this city becomes a site at half its price. Citizens build them again.\n${costText(view.cost)}.`);
+    const staffing = this.nation() === 'kievan_rus' ? 'Cityfort buildings and walls rebuild automatically.' : 'Citizens build them again.';
+    this.actions.retitle(d.rebuild, `${view.label}: every razed foundation of this city becomes a site at half its price. ${staffing}\n${costText(view.cost)}.`);
   }
 
   /** Rebuild the queue rows when the queue changed, else move the first bar. */
