@@ -102,8 +102,8 @@
   --tile-edge: #91d878;
 }
 .rw-bldpanel .bp-grid .bp-general {
-  --tile-tint: linear-gradient(#775297, #4f336f 55%, #322143);
-  --tile-edge: #c79be5;
+  --tile-tint: linear-gradient(#78638a, #544165 55%, #35293e);
+  --tile-edge: #bea8cf;
 }
 .rw-bottom .rw-bldpanel .bp-grid .rw-ibtn.bp-tile:is(.rw-upbtn,.bp-general) {
   background: var(--tile-tint);
