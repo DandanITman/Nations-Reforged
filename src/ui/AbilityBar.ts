@@ -1,7 +1,7 @@
 // Squad ability buttons (play-test round 10b, docs/IDEAS_round10.md sections 3 to 5): in the squad bar
 // beside the stance buttons, one button per ability that a selected own squad has (data/abilities.ts),
 // in the registry's order. A click uses it on every selected squad that has it (a toggle switches on, or
-// off when all are on); a right click switches its auto-cast for them (the "A" mark in the corner,
+// off when all are on); a right click switches it for all matching squads (the "A" mark in the corner,
 // as the general skills). The cooldown shows as the general skills' shade with the seconds left (the
 // soonest of the squads); a toggle that is on lights up. The first two buttons take 0 and Shift + 0
 // (ABILITY_KEYS). Icons: painted abilities/<id>.png, else the SVG below.
@@ -144,7 +144,7 @@ interface AbilityButton {
   /** What the last patch showed, to skip unchanged writes. */
   pct: number;
   state: number;
-  autoState: number;
+  autoState: boolean | null;
   reason: string;
 }
 
@@ -152,7 +152,6 @@ interface AbilityButton {
 interface Tally {
   squads: number;
   on: number;
-  auto: number;
   /** Seconds until the soonest squad is ready again (0: one is ready now). */
   left: number;
   cooldown: number;
@@ -170,7 +169,7 @@ export class AbilityBar {
   private shown: AbilityButton[] = [];
   private own: readonly Squad[] = [];
   private readonly hotkeys = new Map<string, HotkeyAction>();
-  private readonly tally: Tally = { squads: 0, on: 0, auto: 0, left: 0, cooldown: 0, ready: [], reason: '' };
+  private readonly tally: Tally = { squads: 0, on: 0, left: 0, cooldown: 0, ready: [], reason: '' };
 
   constructor(parent: HTMLElement, deps: AbilityBarDeps) {
     this.deps = deps;
@@ -183,7 +182,7 @@ export class AbilityBar {
       const time = el('span', 'rw-skill-time');
       ib.root.append(fill, time);
       const auto = el('span', 'rw-skill-auto', 'A');
-      auto.title = `Auto-cast ${def.name}: right-click the button to switch.`;
+      auto.title = `Auto-cast ${def.name} for all your matching squads, including new recruits.`;
       box.append(ib.root, auto);
       box.hidden = true;
       const id = def.id;
@@ -194,7 +193,7 @@ export class AbilityBar {
       });
       auto.addEventListener('click', () => this.toggleAuto(id));
       this.root.append(box);
-      this.buttons.set(id, { id, box, root: ib.root, kbd: ib.kbd, fill, time, auto, key: '', pct: -1, state: -1, autoState: -1, reason: '\u0000' });
+      this.buttons.set(id, { id, box, root: ib.root, kbd: ib.kbd, fill, time, auto, key: '', pct: -1, state: -1, autoState: null, reason: '\u0000' });
     }
     parent.append(this.root);
   }
@@ -217,9 +216,14 @@ export class AbilityBar {
       b.box.hidden = !has;
       b.pct = -1;
       b.state = -1;
-      b.autoState = -1;
+      b.autoState = null;
       b.reason = '\u0000';
       if (!has) continue;
+      // Reconcile old squad-local flags only on selection, through the recorded command path.
+      if (this.autoEnabled(def.id) && world.squads.some(sq =>
+        sq.owner === this.deps.humanPlayer && !sq.destroyed && slotFor(world, sq, def.id)?.auto === false)) {
+        this.setAuto(def.id, true);
+      }
       const key = ABILITY_KEYS[this.shown.length] ?? '';
       this.shown.push(b);
       b.key = key;
@@ -247,11 +251,10 @@ export class AbilityBar {
         b.root.classList.toggle('on', state === 1);
         b.root.classList.toggle('some', state === 2);
       }
-      const autoState = t.auto === 0 ? 0 : t.auto === t.squads ? 1 : 2;
+      const autoState = this.autoEnabled(b.id);
       if (autoState !== b.autoState) {
         b.autoState = autoState;
-        b.auto.classList.toggle('on', autoState !== 0);
-        b.auto.style.opacity = autoState === 2 ? '0.6' : '';
+        b.auto.classList.toggle('on', autoState);
       }
       const reason = t.ready.length > 0 || t.on > 0 ? '' : t.reason;
       if (reason === b.reason) continue;
@@ -260,7 +263,7 @@ export class AbilityBar {
       const def = ABILITIES.find((d) => d.id === b.id)!;
       const key = b.key !== '' ? ` (${keyLabel(b.key)})` : '';
       const kind = def.kind === 'toggle' ? ' Click to switch on or off.' : ` Cooldown ${formatDuration(def.cooldown)}.`;
-      b.root.title = `${def.name}${key}: ${def.help}${kind} Right-click: auto-cast.` + (reason !== '' ? `\n${reason}` : '');
+      b.root.title = `${def.name}${key}: ${def.help}${kind} Right-click to switch auto-cast for all matching squads.` + (reason !== '' ? `\n${reason}` : '');
     }
   }
 
@@ -270,7 +273,6 @@ export class AbilityBar {
     const t = this.tally;
     t.squads = 0;
     t.on = 0;
-    t.auto = 0;
     t.left = Infinity;
     t.cooldown = 0;
     t.ready.length = 0;
@@ -281,7 +283,6 @@ export class AbilityBar {
       if (slot === undefined) continue;
       t.squads++;
       if (slot.on) t.on++;
-      if (slot.auto) t.auto++;
       t.cooldown = slot.def.cooldown;
       t.left = Math.min(t.left, Math.max(0, slot.readyAt - world.time));
       const why = abilityProblem(world, sq, slot);
@@ -318,12 +319,23 @@ export class AbilityBar {
     issue({ kind: 'ability', player: humanPlayer, squadIds: ids.slice(), ability: id, mode });
   }
 
-  /** Right click: switch auto-cast for the squads that have it (all on goes off, else all on). */
+  /** A mixed legacy group shows Auto if any matching squad has it, even outside the selection. */
+  private autoEnabled(id: AbilityId): boolean {
+    const { world, humanPlayer } = this.deps;
+    return world.squads.some(sq => sq.owner === humanPlayer && !sq.destroyed && slotFor(world, sq, id)?.auto);
+  }
+
   private toggleAuto(id: AbilityId): void {
+    this.setAuto(id, !this.autoEnabled(id));
+  }
+
+  private setAuto(id: AbilityId, enabled: boolean): void {
     const { humanPlayer, issue } = this.deps;
-    const t = this.count(id);
-    if (t.squads === 0) return;
-    issue({ kind: 'ability', player: humanPlayer, squadIds: this.idsWith(id), ability: id, mode: t.auto === t.squads ? 'manual' : 'auto' });
+    // One matching source identifies the command. The sim expands it independently of roster size.
+    const source = this.idsWith(id)[0];
+    if (source === undefined) return;
+    issue({ kind: 'ability', player: humanPlayer, playerWide: true, squadIds: [source],
+      ability: id, mode: enabled ? 'auto' : 'manual' });
   }
 
   private idsWith(id: AbilityId): number[] {

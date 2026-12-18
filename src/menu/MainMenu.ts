@@ -40,6 +40,7 @@ export class MainMenu {
   private readonly title: HTMLDivElement;
   private readonly card: HTMLDivElement;
   private readonly note: HTMLDivElement;
+  private readonly sound = el('button', 'rw-menu-sound');
   private setup: SkirmishSetup | null = null;
   private multiplayer: MultiplayerPage | null = null;
   private settings: SettingsScreen | null = null;
@@ -61,10 +62,13 @@ export class MainMenu {
     list.append(
       this.button('Skirmish', 'menu', 'skirmish', () => this.open('skirmish'), 'rw-menu-btn-primary'),
       this.multiplayerButton(),
-      this.button('Tutorial', 'menu', 'tutorial', () => this.open('tutorial')),
       this.button('Load Game', 'menu', 'loadGame', () => this.open('load')),
+      this.button('Tutorial', 'menu', 'tutorial', () => this.open('tutorial')),
+    );
+    const secondary = el('div', 'rw-menu-secondary');
+    secondary.append(
       this.button('Settings', 'hud', 'settings', () => this.open('settings')),
-      this.button('Quit', 'menu', 'quit', () => this.open('title')),
+      this.button('Return to title', 'menu', 'quit', () => this.open('title')),
     );
     this.note = el('div', 'rw-menu-note');
     this.note.hidden = true;
@@ -78,7 +82,10 @@ export class MainMenu {
     credits.target = '_blank';
     credits.rel = 'noopener';
     footer.append(discord, credits);
-    this.home.append(this.logo(), list, this.note, footer);
+    this.sound.type = 'button';
+    this.sound.setAttribute('aria-keyshortcuts', 'M');
+    this.sound.addEventListener('click', () => this.toggleSound());
+    this.home.append(this.logo(), list, this.note, secondary, footer, this.sound);
 
     this.title = el('div', 'rw-menu-title');
     this.title.append(this.logo(), el('div', 'rw-menu-prompt', 'Click or press any key'));
@@ -128,6 +135,11 @@ export class MainMenu {
     this.note.hidden = text === '';
   }
 
+  private toggleSound(): void {
+    updateSettings({ muted: !settings.muted });
+    this.sound.textContent = settings.muted ? 'Unmute' : 'Mute';
+  }
+
   private key(e: KeyboardEvent): void {
     if (this.view === 'title') {
       if (e.repeat) return;
@@ -137,7 +149,7 @@ export class MainMenu {
     }
     // M mutes here too (in a match the effects audio owns the key), as the settings screen says.
     if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target)) {
-      updateSettings({ muted: !settings.muted });
+      this.toggleSound();
       return;
     }
     if (e.code !== 'Escape') return;
@@ -181,6 +193,7 @@ export class MainMenu {
       this.tutorials = new TutorialList(this.card, { debug: this.debug, onStart: this.onStart, onBack: () => this.open('home') });
       this.tutorials.firstButton?.focus({ preventScroll: true });
     } else if (view === 'home') {
+      this.sound.textContent = settings.muted ? 'Unmute' : 'Mute';
       this.home.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
     }
   }

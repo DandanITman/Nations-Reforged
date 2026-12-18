@@ -280,6 +280,11 @@ export class BuildingRenderer {
     compile(this.dust.mesh);
   }
 
+  refreshGround(): void {
+    for (const s of this.list) this.place(s);
+    this.forts.refreshGround();
+  }
+
   /** Draw every building for this frame (construction progress, morphs, fades in strategic zoom). */
   sync(alpha: number, dt: number, camera: THREE.Camera, strategicT: number): void {
     this.now = this.world.time - (1 - alpha) * SIM_DT;

@@ -36,6 +36,7 @@ import { hostile } from '../sim/cities/sides';
 import { TUTORIALS, TutorialHud } from '../tutorial';
 import type { Command } from '../sim/types';
 import type { MapGeneration } from '../sim/map/types';
+import { takeRaisedGround } from '../sim/forts/earthwork';
 import { SIM_DT, type World } from '../sim/World';
 import { Hud } from '../ui/Hud';
 import { PausedProduction } from '../ui/pausedProduction';
@@ -673,6 +674,11 @@ export class Game {
     this.renderer.setFocus(t.x, t.y, t.z);
     this.renderer.setStrategic(st);
     this.terrain.setStrategic(st);
+    const raised = takeRaisedGround(this.world);
+    if (raised?.length) {
+      this.terrain.refreshGround(raised);
+      this.buildings.refreshGround();
+    }
     this.terrain.update(this.time, dt);
     this.units.sync(alpha, dt, this.camera.camera, st);
     this.guns.sync(alpha, dt, this.camera.camera, st);

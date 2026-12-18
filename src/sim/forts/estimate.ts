@@ -13,7 +13,10 @@ import { cityGeo, makeCtx, ringOpts, type CityGeo, type P2 } from './citygeo';
 import { styleOf } from './common';
 import type { FortPlan } from './index';
 import {
+  cataractOpts,
   cataractShape,
+  ridgeCut,
+  ridgeOpts,
   innerLine,
   keepSpots,
   keepTowerArc,
@@ -32,6 +35,7 @@ import { samplePolyline, wrapArc } from './line';
 import { gatherObstacles, type Obstacles } from './obstacles';
 import { piecesPrice, planSignature } from './plan';
 import { roughOutline } from './rough';
+import { regionOutline } from './raster';
 import { measureOpen, measureRing, type Ctx, type RingMeasure, type RingOpts } from './ring';
 import { fortsOf } from './state';
 import { CLEAR, GATE_DEPTH_MIN } from './tuning';
@@ -224,17 +228,20 @@ function tally(world: World, ctx: Ctx, geo: CityGeo, layout: FortLayout): Tally 
     }
     case 'renkaku': {
       const f = ridgeFrame(world, geo);
-      if (f === null) return TERRAIN;
-      for (const count of [3, 2]) {
+      for (const count of f.raised ? [2] : [3, 2]) {
         const run = ridgeRun(f, count);
         if (run === null) continue;
         const poly = [ridgeAt(f, run.b0, f.p0), ridgeAt(f, run.b1, f.p0), ridgeAt(f, run.b1, f.p1), ridgeAt(f, run.b0, f.p1)].flatMap((v) => [v.x, v.z]);
         // Obstacles round the box, then the cross walls where they fit (as the planner shifts them).
-        const outline = outlineOf(world, ctx, geo, poly, 'carve', true);
+        // A raised yard has only one cross wall. Use the planner's exact outline so a narrow
+        // gap around a mine or a shoreline cannot change the price by an entire yard.
+        if (f.raised) ctx = makeCtx(world, geo);
+        const outline = f.raised
+          ? regionOutline(ctx.o, { poly, hull: geo.hull, grow: ctx.thick * 0.5, coreGrow: ctx.thick * 0.5 + CLEAR, mode: 'carve', overSlots: true, seed: geo.door })
+          : outlineOf(world, ctx, geo, poly, 'carve', true);
         const cuts: number[] = [];
         for (let k = 1; k < count; k++) {
-          const ideal = run.b0 + (run.len * k) / count;
-          const room = run.len / (2 * count) - 4;
+          const { ideal, room } = ridgeCut(f, run, count, k);
           // At most one cut per k, as the planner (a cut that fits nowhere is left out).
           let found = false;
           for (let d = 0; d <= room && !found; d += 2) {
@@ -252,7 +259,8 @@ function tally(world: World, ctx: Ctx, geo: CityGeo, layout: FortLayout): Tally 
         if (cuts.length === 0) continue;
         const junctions: P2[] = [];
         for (const c of cuts) junctions.push(ridgeAt(f, c, f.p0), ridgeAt(f, c, f.p1));
-        const m = ring(world, ctx, geo, poly, 'tight', [], junctions, outline);
+        const opts = ridgeOpts(world, ctx, geo, f, junctions);
+        const m = ring(world, ctx, geo, poly, 'tight', [], junctions, outline, opts);
         if (m === null) continue;
         const t = ofRing(m);
         let cross = 0;
@@ -270,7 +278,8 @@ function tally(world: World, ctx: Ctx, geo: CityGeo, layout: FortLayout): Tally 
     case 'cataract': {
       const shape = cataractShape(world, geo);
       if (shape === null) return TERRAIN;
-      const m = ring(world, ctx, geo, shape.flat, 'tight', [shape.toWater]);
+      const opts = cataractOpts(world, ctx, geo, shape);
+      const m = ring(world, ctx, geo, shape.flat, 'tight', [shape.toWater], [], undefined, opts);
       if (m === null) return null;
       const t = ofRing(m);
       const spans = gateSpans(ctx, m);

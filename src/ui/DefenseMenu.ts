@@ -11,7 +11,7 @@
 import { eraOfAge } from '../data/ages';
 import type { NationId } from '../data/nations';
 import type { Cost } from '../data/resources';
-import { getTrap, trapsFor } from '../data/traps';
+import { TRAP_ARM_TIME, trapsFor } from '../data/traps';
 import type { Selection } from '../input/Selection';
 import { keyLabel, PANEL_KEYS, type DefenseMenu as MenuKind, type HotkeyAction } from '../input/UiState';
 import { fortifyOffers, upgradeOffer, warmFortify, type FortifyOffer } from '../sim/forts';
@@ -29,7 +29,8 @@ import {
   upgradeView,
 } from './cityText';
 import { CLOSE_ICON, el, isolatePointer, setText } from './dom';
-import { costText, formatDuration, shortfallText } from './econText';
+import { costText, formatDuration, MAX_AGE, needsAgeText, shortfallText } from './econText';
+import { romanNumeral } from './trainGrid';
 import { iconOr } from './iconFiles';
 import { REBUILD_ICON, TRAP_ICON } from './icons';
 import { ActionSet, costRow, panelButton, svgSpan, timeTag, type Action } from './panelKit';
@@ -63,6 +64,10 @@ export class DefenseMenu {
   private readonly headIcon: HTMLSpanElement;
   private readonly hint: HTMLSpanElement;
   private readonly grid: HTMLDivElement;
+  private readonly reading = el('div', 'rw-defense-reading');
+  private readonly options: Action[] = [];
+  private readingAction: Action | null = null;
+  private readonly problem = el('div', 'rw-defense-problem');
   private readonly actions: ActionSet;
   private readonly hotkeys = new Map<string, HotkeyAction>();
   private readonly offerButtons: OfferButton[] = [];
@@ -78,6 +83,7 @@ export class DefenseMenu {
     this.deps = deps;
     this.actions = new ActionSet(deps.toast);
     this.root = el('div', 'rw-panel rw-defmenu');
+    this.root.id = 'rw-defense-options';
     this.root.hidden = true;
     const head = el('div', 'rw-build-head');
     this.title = el('span', 'rw-build-title');
@@ -98,7 +104,7 @@ export class DefenseMenu {
       this.setHovered(this.mode === 'fortify' && t ? this.layoutOf(t.dataset.layout) : null);
     });
     this.root.addEventListener('mouseleave', () => this.setHovered(null));
-    this.root.append(head, this.grid);
+    this.root.append(head, this.grid, this.reading);
     isolatePointer(this.root);
     parent.append(this.root);
   }
@@ -149,6 +155,34 @@ export class DefenseMenu {
       if (key !== this.builtKey) this.buildTraps(key);
     }
     this.actions.patch();
+    // The fixed reading pane takes the place of a floating tooltip that would
+    // cover the neighboring buttons and the wall preview on the battlefield.
+    for (const a of this.options) {
+      if (!a.root.title) continue;
+      a.root.setAttribute('aria-description', a.root.title);
+      a.root.title = '';
+    }
+    setText(this.problem, this.readingAction?.reason ?? '');
+  }
+
+  private inspect(action: Action, name: string, help: string, detail: string, cost: Cost | null, time?: number): void {
+    const btn = action.root;
+    btn.setAttribute('aria-label', name);
+    const preview = () => {
+      this.readingAction?.root.classList.remove('inspected');
+      this.readingAction = action;
+      btn.classList.add('inspected');
+      const top = el('div', 'rw-defense-title');
+      top.append(el('strong', '', name));
+      if (cost) top.append(costRow(cost));
+      if (time) top.append(timeTag(time));
+      this.reading.replaceChildren(top, el('div', '', help), el('div', 'rw-defense-detail', detail), this.problem);
+      setText(this.problem, action.reason);
+    };
+    btn.addEventListener('mouseenter', preview);
+    btn.addEventListener('focus', preview);
+    this.options.push(action);
+    if (this.options.length === 1 || btn.dataset.layout === this.hovered) preview();
   }
 
   // ---- Fortify ----
@@ -190,6 +224,9 @@ export class DefenseMenu {
     const { world, humanPlayer } = this.deps;
     this.builtKey = key;
     this.actions.clear();
+    this.options.length = 0;
+    this.reading.replaceChildren();
+    this.root.classList.remove('rw-traps-open');
     this.hotkeys.clear();
     this.offerButtons.length = 0;
     this.grid.replaceChildren();
@@ -199,7 +236,7 @@ export class DefenseMenu {
     const era = eraOfAge(ps.age);
     setText(this.title, city ? `Fortify ${city.name}` : 'Fortify');
     this.headIcon.innerHTML = iconOr('commands', 'fortify', BUILDING_ICONS.wall);
-    setText(this.hint, 'Hover a layout to see its ring. Citizens build gates and towers first.');
+    setText(this.hint, 'Hover to preview the walls');
     if (offers.length === 0) this.grid.append(el('div', 'rw-binfo-hint', 'No wall layouts can be offered here.'));
     for (const offer of offers) this.grid.append(this.offerButton(offer, nation, era));
     if (city) {
@@ -221,12 +258,6 @@ export class DefenseMenu {
     const code = this.nextKey();
     if (code) top.append(el('kbd', '', keyLabel(code)));
     btn.append(top);
-    if (v.style) btn.append(el('span', 'rw-rbtn-sub', v.style));
-    btn.append(el('span', 'rw-rbtn-effect', v.help));
-    if (v.detail) btn.append(el('span', 'rw-rbtn-detail', v.detail));
-    const bottom = el('span', 'rw-tbtn-bottom');
-    if (v.cost) bottom.append(costRow(v.cost), timeTag(v.time));
-    btn.append(bottom);
     const ob: OfferButton = { offer, action: null! };
     const price = v.cost ? `\n${costText(v.cost)}, ${formatDuration(v.time)} of work for one citizen.` : '';
     const title = `${v.name}${v.style ? `: ${v.style}` : ''}. ${v.help}${price}`;
@@ -240,6 +271,7 @@ export class DefenseMenu {
     );
     if (code) this.hotkeys.set(code, (shift) => this.actions.press(ob.action, shift));
     btn.dataset.layout = offer.layout;
+    this.inspect(ob.action, v.name, v.help, [v.style, v.detail].filter(Boolean).join(' · '), v.cost, v.time);
     this.offerButtons.push(ob);
     return btn;
   }
@@ -251,16 +283,14 @@ export class DefenseMenu {
     const code = this.nextKey();
     if (code) top.append(el('kbd', '', keyLabel(code)));
     const style = styleOf(nation, era);
-    btn.append(top, el('span', 'rw-rbtn-effect', effect));
-    const bottom = el('span', 'rw-tbtn-bottom');
-    bottom.append(costRow(cost));
-    btn.append(bottom);
+    btn.append(top);
     const action = this.actions.add(
       btn,
       `Upgrade walls: ${effect}\nNew walls of this era: ${style.tightName} or ${style.roomyName}. ${costText(cost)}.`,
       () => this.upgradeReason(),
       () => this.deps.issue({ kind: 'upgradeWalls', player: this.deps.humanPlayer, city: this.city }),
     );
+    this.inspect(action, 'Upgrade walls', effect, `${style.tightName} or ${style.roomyName}`, cost);
     if (code) this.hotkeys.set(code, (shift) => this.actions.press(action, shift));
     return btn;
   }
@@ -328,6 +358,8 @@ export class DefenseMenu {
     const { world, humanPlayer } = this.deps;
     this.builtKey = key;
     this.actions.clear();
+    this.options.length = 0;
+    this.root.classList.add('rw-traps-open');
     this.hotkeys.clear();
     this.offerButtons.length = 0;
     this.grid.replaceChildren();
@@ -335,30 +367,34 @@ export class DefenseMenu {
     const nation = nationOf(world, humanPlayer);
     setText(this.title, 'Traps');
     this.headIcon.innerHTML = iconOr('commands', 'traps', TRAP_ICON);
-    setText(this.hint, 'Hidden until they fire. Step traps go on your land; the others on your gates and towers.');
-    for (const def of trapsFor(nation, ps.age)) {
+    setText(this.hint, 'Hidden until triggered');
+    const groups = { step: el('div', 'rw-trap-group'), gate: el('div', 'rw-trap-group'), tower: el('div', 'rw-trap-group') };
+    for (const kind of ['step', 'gate', 'tower'] as const) {
+      groups[kind].append(el('div', 'rw-trap-heading', {step: 'Ground', gate: 'Gates', tower: 'Towers'}[kind]));
+      this.grid.append(groups[kind]);
+    }
+    for (const def of trapsFor(nation, MAX_AGE)) {
       const btn = panelButton('rw-rbtn rw-trapbtn');
       const top = el('span', 'rw-rbtn-top');
       top.append(svgSpan('rw-bico', iconOr('traps', def.id, TRAP_ICON)), el('span', 'rw-rbtn-name', def.name));
-      const code = this.nextKey();
+      const locked = ps.age < def.age;
+      const code = locked ? '' : this.nextKey();
       if (code) top.append(el('kbd', '', keyLabel(code)));
-      const bottom = el('span', 'rw-tbtn-bottom');
-      bottom.append(costRow(def.cost));
+      if (locked) top.append(el('span', 'rw-trap-age', romanNumeral(def.age)));
       const trigger = TRIGGER_NAMES[def.trigger];
-      btn.append(top, el('span', 'rw-rbtn-sub', trigger), el('span', 'rw-rbtn-effect', trapStatsText(def)), bottom);
+      btn.append(top);
       const id = def.id;
       const action = this.actions.add(
         btn,
         `${def.name} (${trigger.toLowerCase()}): ${trapStatsText(def)}\n` +
           `${costText(def.cost)}. Re-arm: ${costText(def.rearmCost)}.`,
-        () => {
-          const t = getTrap(id);
-          return t ? shortfallText(t.cost, this.deps.world.player(this.deps.humanPlayer).resources) : 'Unknown trap';
-        },
+        () => ps.age < def.age ? needsAgeText(def.age) : shortfallText(def.cost, world.player(humanPlayer).resources),
         () => this.deps.selection.ui.setPlacingTrap(id),
       );
+      this.inspect(action, def.name, `${trigger} · ${trapStatsText(def)}`,
+        `${def.cooldown} s cooldown. Rearm for ${costText(def.rearmCost)}.`, def.cost, TRAP_ARM_TIME);
       if (code) this.hotkeys.set(code, (shift) => this.actions.press(action, shift));
-      this.grid.append(btn);
+      groups[def.trigger].append(btn);
     }
     this.deps.selection.ui.setHotkeys('defense', this.hotkeys);
   }

@@ -15,7 +15,7 @@ import { arcDist, pointAt, samplePolygon, samplePolyline, wrapArc, type Samples 
 import { rectBlocked } from './obstacles';
 import { buildOpenWork, buildRingWork, nearestPoint, type Built, type Ctx, type RingOpts } from './ring';
 import { barrierAlong, findRidge, FREE, GROUND, nearestWater, onHill, openRadius, pointKind } from './terrain';
-import { BROW_REACH, EDGE_EXTEND, EDGE_MIN_SPAN, EDGE_REACH, HILL_RADIUS, KEEP_MIN, KEEP_SIDE, RIDGE_STEP, SPUR_GAP, SPUR_MAX } from './tuning';
+import { BROW_REACH, EDGE_EXTEND, EDGE_MIN_SPAN, EDGE_REACH, HILL_RADIUS, KEEP_MIN, KEEP_SIDE, RIDGE_MAX_HALF, RIDGE_STEP, SPUR_GAP, SPUR_MAX } from './tuning';
 import { fortsOf } from './state';
 import { runAll, type Work } from './work';
 
@@ -371,8 +371,14 @@ function innerWall(ctx: Ctx, ring: Built, pts: P2[], gate: boolean, towers: numb
   return buildOpenWork(ctx, samplePolyline(innerLine(ring.line, pts)), { gate, towers, endMargin: ctx.tower * 0.5 + 2 });
 }
 
+/** An artificial hill has just one way through the outer wall. Internal gates still connect the yards. */
+function earthGates(opts: RingOpts, raised: boolean): RingOpts {
+  return raised ? { ...opts, gateMin: 1, gateMax: 1 } : opts;
+}
+
 /** Renkaku's frame (GDD 8.4): the ridge axes from the Town Hall and the box of the city's hull across them, grown by the Tight margin. */
 export interface RidgeFrame {
+  raised: boolean;
   /** Unit axis along the ridge and across it. */
   ax: number;
   az: number;
@@ -388,10 +394,24 @@ export interface RidgeFrame {
   limit: number;
 }
 
-/** The ridge frame through the Town Hall, or null when there is no ridge (GDD 8.4). */
-export function ridgeFrame(world: World, geo: CityGeo): RidgeFrame | null {
-  const ridge = findRidge(world.map, geo.th.x, geo.th.z);
-  if (ridge === null) return null;
+/** Orient a built ridge toward the clearest approach. All yards sit between town and gate. */
+function approach(world: World, geo: CityGeo) {
+  let best = -1, ax = 1, az = 0;
+  for (const dir of [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }]) {
+    const reach = barrierAlong(world.map, geo.th.x, geo.th.z, dir.x, dir.z, RIDGE_MAX_HALF + RIDGE_STEP);
+    if (reach > best) {
+      best = reach;
+      ax = dir.x;
+      az = dir.z;
+    }
+  }
+  return { ax, az, half: RIDGE_MAX_HALF };
+}
+
+/** Use the natural ridge when available. */
+export function ridgeFrame(world: World, geo: CityGeo): RidgeFrame {
+  const natural = findRidge(world.map, geo.th.x, geo.th.z);
+  const ridge = natural ?? approach(world, geo);
   const o = geo.th;
   const ax = ridge.ax;
   const az = ridge.az;
@@ -412,7 +432,7 @@ export function ridgeFrame(world: World, geo: CityGeo): RidgeFrame | null {
     pmax = Math.max(pmax, p);
   }
   const m = RING_MARGIN.tight;
-  return { ax, az, px, pz, o, a0: amin - m, a1: amax + m, p0: pmin - m, p1: pmax + m, limit: ridge.half + RIDGE_STEP };
+  return { raised: !natural, ax, az, px, pz, o, a0: amin - m, a1: amax + m, p0: pmin - m, p1: pmax + m, limit: ridge.half + RIDGE_STEP };
 }
 
 /** The point at a along the ridge and p across it. */
@@ -421,6 +441,12 @@ export const ridgeAt = (f: RidgeFrame, a: number, p: number): P2 => ({ x: f.o.x 
 /** Where `count` enclosures run along the ridge (b0 to b1, len long), or null when they do not fit on it. */
 export function ridgeRun(f: RidgeFrame, count: number): { b0: number; b1: number; len: number } | null {
   const width = f.p1 - f.p0;
+  if (f.raised) {
+    // Splitting the city itself would leave an enclosed yard behind the Town Hall with no exit.
+    const yard = Math.max(18, Math.min(28, width * 0.75));
+    const b1 = f.a1 + (count - 1) * yard;
+    return b1 <= f.limit ? { b0: f.a0, b1, len: b1 - f.a0 } : null;
+  }
   const len = Math.max(f.a1 - f.a0, count * width * 0.85);
   if (len > 2 * f.limit) return null;
   let b0 = (f.a0 + f.a1) * 0.5 - len * 0.5;
@@ -431,21 +457,29 @@ export function ridgeRun(f: RidgeFrame, count: number): { b0: number; b1: number
   return { b0, b1, len };
 }
 
+export function ridgeCut(f: RidgeFrame, run: { b0: number; b1: number; len: number }, count: number, k: number) {
+  if (f.raised) return { ideal: f.a1 + (run.b1 - f.a1) * (k - 1) / (count - 1), room: 0 };
+  return { ideal: run.b0 + run.len * k / count, room: run.len / (2 * count) - 4 };
+}
+
+export function ridgeOpts(world: World, ctx: Ctx, geo: CityGeo, f: RidgeFrame, junctions: P2[]): RingOpts {
+  const dirs = f.raised ? [{ x: f.ax, z: f.az }] : [];
+  return earthGates({ ...ringOpts(world, ctx, geo, 'tight', dirs, junctions), overSlots: true }, f.raised);
+}
+
 /** Renkaku (GDD 8.4): 2 or 3 enclosures in a row along a ridge, sharing their cross walls. */
 function* renkaku(world: World, ctx: Ctx, geo: CityGeo, banned: P2[]): Work<Layout | null> {
   const f = ridgeFrame(world, geo);
-  if (f === null) return null;
   const { p0, p1 } = f;
   const at = (a: number, p: number): P2 => ridgeAt(f, a, p);
-  for (const count of [3, 2]) {
+  for (const count of f.raised ? [2] : [3, 2]) {
     const run = ridgeRun(f, count);
     if (run === null) continue;
-    const { b0, b1, len } = run;
+    const { b0, b1 } = run;
     // Cross walls: where each fits (shifted a little when buildings are in the way).
     const cuts: number[] = [];
     for (let k = 1; k < count; k++) {
-      const ideal = b0 + (len * k) / count;
-      const room = len / (2 * count) - 4;
+      const { ideal, room } = ridgeCut(f, run, count, k);
       for (let d = 0; d <= room; d += 2) {
         let done = false;
         for (const sign of d === 0 ? [1] : [1, -1]) {
@@ -468,7 +502,7 @@ function* renkaku(world: World, ctx: Ctx, geo: CityGeo, banned: P2[]): Work<Layo
     const junctions: P2[] = [];
     for (const c of cuts) junctions.push(at(c, p0), at(c, p1));
     // Free farm slots along the ridge do not cut the box short: the walls run over them.
-    const ring = yield* buildRingWork(ctx, poly, { ...ringOpts(world, ctx, geo, 'tight', [], junctions), overSlots: true }, banned);
+    const ring = yield* buildRingWork(ctx, poly, ridgeOpts(world, ctx, geo, f, junctions), banned);
     if (ring === null) continue;
     const cross: Built[] = [];
     for (const c of cuts) {
@@ -488,7 +522,7 @@ function* renkaku(world: World, ctx: Ctx, geo: CityGeo, banned: P2[]): Work<Layo
       probes.push(spotIn(ctx, box, mid.x, mid.z));
     }
     yield 'layout:cross';
-    return { ring, extra: cross, probes };
+    return { ring, extra: cross, probes, raised: f.raised };
   }
   ctx.why ??= WHY_CROSS;
   return null;
@@ -521,13 +555,14 @@ function* spurFrom(ctx: Ctx, line: Built['line'], s: number): Work<Built | null>
   return yield* buildOpenWork(ctx, samplePolyline(pts), { gate: false });
 }
 
-/** Cataract's shape (GDD 8.5): the Tight ring pushed out to the brow of the hill, and the way to the water. Null off a hill or far from water. */
-export function cataractShape(world: World, geo: CityGeo): { flat: number[]; water: P2; toWater: P2 } | null {
+/** Cataract's shape (GDD 8.5): the Tight ring pushed out to the brow of the hill, and the way to the water. The workers provide a hill on level ground. */
+export function cataractShape(world: World, geo: CityGeo): { flat: number[]; water: P2; toWater: P2; raised: boolean } | null {
   const map = world.map;
   const { th, c } = geo;
-  if (!onHill(map, th.x, th.z)) return null;
   const water = nearestWater(map, th.x, th.z);
   if (water === null) return null;
+  const toWater = unit(water.x - c.x, water.z - c.z);
+  if (!onHill(map, th.x, th.z)) return { flat: grown(geo, RING_MARGIN.tight), water, toWater, raised: true };
   const h0 = heightAt(map, th.x, th.z);
   let mean = 0;
   for (let k = 0; k < 16; k++) {
@@ -547,7 +582,7 @@ export function cataractShape(world: World, geo: CityGeo): { flat: number[]; wat
     sm.x[i] = x0 + sm.nx[i]! * best;
     sm.z[i] = z0 + sm.nz[i]! * best;
   }
-  return { flat: flatOf(sm), water, toWater: unit(water.x - c.x, water.z - c.z) };
+  return { flat: flatOf(sm), water, toWater, raised: false };
 }
 
 /**
@@ -598,6 +633,12 @@ export function* spursAt<T>(
   return out;
 }
 
+/** Keep the only approach on land, outside the spur walls that end at the river. */
+export function cataractOpts(world: World, ctx: Ctx, geo: CityGeo, shape: { toWater: P2; raised: boolean }): RingOpts {
+  const dir = shape.raised ? { x: -shape.toWater.x, z: -shape.toWater.z } : shape.toWater;
+  return earthGates(ringOpts(world, ctx, geo, 'tight', [dir]), shape.raised);
+}
+
 /**
  * Cataract (GDD 8.5): a Tight ring pushed out to the brow of the hill, a water gate on the side facing
  * the river, and 1 or 2 spur walls from the ring down into the water.
@@ -606,7 +647,7 @@ function* cataract(world: World, ctx: Ctx, geo: CityGeo, banned: P2[]): Work<Lay
   const shape = cataractShape(world, geo);
   if (shape === null) return null;
   yield 'layout:brow';
-  const ring = yield* buildRingWork(ctx, shape.flat, ringOpts(world, ctx, geo, 'tight', [shape.toWater]), banned);
+  const ring = yield* buildRingWork(ctx, shape.flat, cataractOpts(world, ctx, geo, shape), banned);
   if (ring === null) return null;
   const line = ring.line;
   const gates = ring.spans.filter((sp) => sp.type === 'gate');
@@ -616,7 +657,7 @@ function* cataract(world: World, ctx: Ctx, geo: CityGeo, banned: P2[]): Work<Lay
     ctx.why = WHY_SPURS;
     return null;
   }
-  return { ring, extra: spurs, probes: [] };
+  return { ring, extra: spurs, probes: [], raised: shape.raised };
 }
 
 /** A spot for Castle-and-Town's keep: the ring corner P, the keep's ends A and B on the ring, and its inner corner Q. */

@@ -1,23 +1,23 @@
-// The army panel (docs/TECH.md sections 24.7 and 32, GDD 10): shown above the squad panel while the selected
-// squads all belong to one army. Left: its name, general mark, squads and soldiers, and label. Middle: the
+// The army dock (docs/TECH.md sections 24.7 and 32, GDD 10) sits below the squad panel. The order slots
+// stay visible for free squads. Left: army name, general mark, squads and soldiers, and label. Middle: the
 // order menu (every army order as an icon, target picking, Retreat among them). Right: the doctrine as three
 // joined icons, then Reinforce (a switch), Leave Army for part of an army, and Disband. A retreating army
 // shows it with the rw-army-retreating class. Play-test round 8: every button shows its key cap
 // (input/commandKeys.ts) and the panel binds the order keys while it shows; one key cycles the doctrine.
 // Play-test round 10: the middle shows every army's orders only; the orders that need a general (Conquer
-// City, Chain Conquest, Siege, Front Line) sit in their own small group beside them, shown only while the
-// army has a general (hidden, not greyed). Their keys stay bound: without a general they say why.
+// City, Chain Conquest, Siege, Front Line) stay visible beside them and explain when a general is needed.
 
 import { DOCTRINES, type Doctrine } from '../data/armies';
 import type { Selection } from '../input/Selection';
 import { hasGeneral } from '../input/armyCommand';
-import { ARMY_PANEL_KEYS, SQUAD_BUTTON_KEYS } from '../input/commandKeys';
+import { ARMY_PANEL_KEYS } from '../input/commandKeys';
 import type { HotkeyAction } from '../input/UiState';
 import type { Command } from '../sim/types';
 import type { World } from '../sim/World';
-import { armySoldiers, armyStateText, selectedArmy } from './armyText';
+import { armyCandidates, armySoldiers, armyStateText, selectedArmy } from './armyText';
+import { aliveCount, woundedCount } from './squadStatus';
 import { auraLine, auraOutside, auraTitle, auraView } from './generalAura';
-import { DISBAND_ICON, DOCTRINE_ICONS, LEAVE_ICON, REINFORCE_ICON } from './commandIcons';
+import { DISBAND_ICON, DOCTRINE_ICONS, REINFORCE_ICON } from './commandIcons';
 import { cssColor, el, isolatePointer, playerColor, setText } from './dom';
 import { iconOr } from './iconFiles';
 import { ARMY_ICON, GENERAL_ICON, MEN_ICON } from './icons';
@@ -36,6 +36,9 @@ export interface ArmyPanelDeps {
 
 const DOCTRINE_ORDER: readonly Doctrine[] = ['bold', 'methodical', 'raider'];
 
+const forceSize = (squads: number, troops: number): string =>
+  `${squads} ${squads === 1 ? 'squad' : 'squads'} · ${troops} ${troops === 1 ? 'troop' : 'troops'}`;
+
 export class ArmyPanel {
   readonly root: HTMLDivElement;
   private readonly deps: ArmyPanelDeps;
@@ -43,14 +46,14 @@ export class ArmyPanel {
   private readonly name: HTMLSpanElement;
   private readonly general: HTMLSpanElement;
   private readonly size: HTMLSpanElement;
+  private readonly wounded = el('div', 'rw-army-wounded');
   private readonly label: HTMLDivElement;
   /** Play-test round 12: the general's aura and how many squads stand in it (hidden without a general). */
   private readonly aura: HTMLDivElement;
   private auraTip = '';
-  private readonly leave: HTMLButtonElement;
   private readonly disband: HTMLButtonElement;
   private readonly menu: OrderMenu;
-  /** The general's orders (play-test round 10), shown while the army has a general. */
+  /** The general's orders stay visible as the army gains or loses an officer. */
   private readonly genMenu: OrderMenu;
   private readonly genBox: HTMLDivElement;
   private readonly doctrineButtons = new Map<Doctrine, HTMLButtonElement>();
@@ -77,13 +80,12 @@ export class ArmyPanel {
     this.label = el('div', 'rw-army-label');
     this.aura = el('div', 'rw-army-aura');
     this.aura.hidden = true;
-    this.id.append(title, sizeRow, this.aura, this.label);
+    this.id.append(title, sizeRow, this.aura, this.wounded, this.label);
 
     const menuDeps = { world: deps.world, selection: deps.selection, player: deps.humanPlayer, issue: deps.issue };
     this.menu = new OrderMenu(menuDeps, 'rw-ordermenu-army', 'army');
     this.genMenu = new OrderMenu(menuDeps, 'rw-ordermenu-gen', 'general');
     this.genBox = el('div', 'rw-army-gencmds');
-    this.genBox.hidden = true;
     this.genBox.title = "The general's orders: they need a general in the army.";
     this.genBox.append(svgSpan('rw-army-gencmds-ico', iconOr('commands', 'generalOrders', GENERAL_ICON)), this.genMenu.root);
 
@@ -111,12 +113,6 @@ export class ArmyPanel {
       if (a) this.settings({ reinforce: !a.reinforce });
     };
     this.reinforce.addEventListener('click', toggleReinforce);
-    // Leave Army is the squad bar's command too: the squad bar binds Z, this cap only shows it.
-    const leave = iconButton('rw-ibtn-sm rw-leave-btn', LEAVE_ICON, 'Leave Army');
-    setKeyCap(leave.kbd, SQUAD_BUTTON_KEYS.leaveArmy);
-    this.leave = leave.root;
-    this.leave.title = 'Leave Army: take the selected squads out of the army.';
-    this.leave.addEventListener('click', () => this.leaveArmy());
     const disband = iconButton('rw-ibtn-sm rw-danger rw-disband-btn', DISBAND_ICON, 'Disband');
     setKeyCap(disband.kbd, ARMY_PANEL_KEYS.disband);
     this.disband = disband.root;
@@ -125,7 +121,7 @@ export class ArmyPanel {
       if (this.army >= 0) deps.issue({ kind: 'disbandArmy', player: deps.humanPlayer, army: this.army });
     };
     this.disband.addEventListener('click', disbandArmy);
-    acts.append(this.reinforce, this.leave, this.disband);
+    acts.append(this.reinforce, this.disband);
     side.append(docRow, acts);
     for (const [code, run] of this.menu.hotkeys()) this.hotkeys.set(code, run);
     for (const [code, run] of this.genMenu.hotkeys()) this.hotkeys.set(code, run);
@@ -153,16 +149,21 @@ export class ArmyPanel {
     const { world, selection, humanPlayer } = this.deps;
     const a = selectedArmy(world, selection.selected, humanPlayer);
     const id = a ? a.id : -1;
-    if (id === this.army) return;
+    const show = a !== null || armyCandidates(world, selection.selected, humanPlayer).length > 0;
+    if (id === this.army && this.root.hidden === !show) return;
     this.army = id;
-    this.root.hidden = id < 0;
+    this.root.hidden = !show;
+    this.root.classList.toggle('rw-no-army', id < 0);
+    if (id < 0) {
+      this.root.classList.remove('rw-army-retreating');
+      this.reinforce.classList.remove('on');
+      for (const button of this.doctrineButtons.values()) button.classList.remove('on');
+    }
     selection.ui.setHotkeys(ARMY_KEYS_OWNER, id >= 0 ? this.hotkeys : null);
     this.menu.setArmy(id);
     this.genMenu.setArmy(id);
-    if (a) {
-      this.root.style.setProperty('--rw-player', cssColor(playerColor(world.players, a.owner)));
-      this.refresh();
-    }
+    if (a) this.root.style.setProperty('--rw-player', cssColor(playerColor(world.players, a.owner)));
+    if (show) this.refresh();
   }
 
   /** Patch names, counts, settings and the order buttons (about 10 Hz). */
@@ -170,14 +171,37 @@ export class ArmyPanel {
     // Squads join and leave armies between selection events.
     this.dirty = true;
     this.sync();
+    if (this.root.hidden) return;
     const a = this.currentArmy();
-    if (!a) return;
-    const { world, selection } = this.deps;
+    const { world, selection, humanPlayer } = this.deps;
+    if (!a) {
+      const ids = armyCandidates(world, selection.selected, humanPlayer);
+      const mixed = ids.some(id => world.getSquad(id)!.army >= 0);
+      const troops = ids.reduce((n, id) => n + aliveCount(world.getSquad(id)!), 0);
+      this.idTitle = '';
+      this.id.title = 'Select an army, or press Enter to form one from the selected squads.';
+      this.general.hidden = true;
+      this.aura.hidden = true;
+      this.wounded.hidden = true;
+      setText(this.name, mixed ? 'Selection' : 'Unassigned');
+      setText(this.size, forceSize(ids.length, troops));
+      setText(this.label, mixed ? 'Select an army' : 'Form an army');
+      this.menu.refresh();
+      this.genMenu.refresh();
+      return;
+    }
     const general = hasGeneral(world, a);
     const soldiers = armySoldiers(world, a);
+    let wounded = 0;
+    for (const id of a.squads) {
+      const sq = world.getSquad(id);
+      if (sq && !sq.destroyed) wounded += woundedCount(sq);
+    }
+    this.wounded.hidden = false;
+    setText(this.wounded, 'Wounded · ' + wounded);
     setText(this.name, a.name);
     setGeneralMark(this.general, general ? world.getSquad(a.general) : undefined);
-    setText(this.size, `${a.squads.length} · ${soldiers}`);
+    setText(this.size, forceSize(a.squads.length, soldiers));
     const state = armyStateText(a);
     setText(this.label, state);
     // Play-test round 12: the aura line, amber while squads stand outside it.
@@ -197,15 +221,11 @@ export class ArmyPanel {
       this.idTitle = title;
       this.id.title = title;
     }
-    let part = false;
-    for (const id of a.squads) if (!selection.has(id)) part = true;
-    this.leave.hidden = !part;
     for (const [d, b] of this.doctrineButtons) b.classList.toggle('on', d === a.doctrine);
     this.root.classList.toggle('rw-army-retreating', a.order.kind === 'retreat');
     this.reinforce.classList.toggle('on', a.reinforce);
     this.menu.refresh();
-    this.genBox.hidden = !general;
-    if (general) this.genMenu.refresh();
+    this.genMenu.refresh();
   }
 
   private currentArmy(): ReturnType<World['getArmy']> {
@@ -232,13 +252,4 @@ export class ArmyPanel {
     this.settings({ doctrine: DOCTRINE_ORDER[(i + 1) % DOCTRINE_ORDER.length]! });
   }
 
-  private leaveArmy(): void {
-    const { world, selection, humanPlayer, issue } = this.deps;
-    const ids: number[] = [];
-    for (const id of selection.selected) {
-      const sq = world.getSquad(id);
-      if (sq && sq.owner === humanPlayer && sq.army === this.army) ids.push(id);
-    }
-    if (ids.length > 0) issue({ kind: 'armyRemove', player: humanPlayer, squadIds: ids });
-  }
 }

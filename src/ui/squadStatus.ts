@@ -224,7 +224,7 @@ export const GUARDED_TIP = `Guarded: no enemy can target him while his troops st
  * Tooltip of a squad tile: "Name: Nation (enemy)", then soldiers, wounded, kills and rank, then the state,
  * the formation or job and the stance, then the click help (own squads only).
  */
-export function tileTip(sq: Squad, nationName: string, enemy: boolean, job: string | null): string {
+export function tileTip(sq: Squad, nationName: string, enemy: boolean, job: string | null, showClickHelp = true): string {
   const alive = aliveCount(sq);
   const wounded = woundedCount(sq);
   const kills = Math.max(0, Math.floor(sq.kills));
@@ -246,6 +246,6 @@ export function tileTip(sq: Squad, nationName: string, enemy: boolean, job: stri
     lines.push('The front rank kneels after firing. The rear fires over it, then both reload.');
     lines.push('Bayonets defend the line in melee. Plug Bayonets adds bracing against charges.');
   }
-  if (!enemy) lines.push('Click: select only this squad. Shift+click: remove it.');
+  if (!enemy && showClickHelp) lines.push('Click: select only this squad. Shift+click: remove it.');
   return lines.join('\n');
 }

@@ -41,8 +41,8 @@ const NEEDS: Record<FortLayout, string> = {
   tight: 'No room for walls here',
   roomy: 'No room for walls here',
   teikaku: 'Needs a cliff or river edge',
-  renkaku: 'Needs a ridge',
-  cataract: 'Needs a hill near a river',
+  renkaku: 'No room for the ridge and cross walls',
+  cataract: 'Needs nearby water',
   castleTown: 'No room for walls here',
   squareFort: 'No room for a square around the Town Hall',
 };
@@ -250,6 +250,11 @@ export function fortify(world: World, cmd: Extract<Command, { kind: 'fortify' }>
     for (const d of drafts) placePiece(world, p, city.id, d, ring, cmd.layout, era, style, mul, plan.buildTime);
   });
   city.fortLayout = cmd.layout;
+  if (plan.earthwork) {
+    // Replacing a cancelled ring resumes its existing foundation.
+    if (city.earthwork?.stage) city.earthwork.ring = ring;
+    else city.earthwork = { ...plan.earthwork, ring, stage: 0 };
+  }
   if (cmd.layout === 'squareFort') squareMoat(world, city, ring);
   city.fortEra = era;
   city.fortStep = step;

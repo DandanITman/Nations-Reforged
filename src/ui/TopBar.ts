@@ -2,6 +2,7 @@
 // capped; population used and cap; the age; the game clock; and the Economy Governor button.
 
 import { HOUSE_POP } from '../data/buildings';
+import { NATIONS, type NationId } from '../data/nations';
 import type { Resource } from '../data/resources';
 import type { GovernorFocus, PlayerState } from '../sim/types';
 import { el, isolatePointer, setText } from './dom';
@@ -60,7 +61,7 @@ export class TopBar {
   private oilShown: boolean | null = null;
   private focus: GovernorFocus | null = null;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, nation?: NationId) {
     this.root = el('div', 'rw-panel rw-topbar');
     for (const r of RESOURCES) {
       const root = el('div', 'rw-res');
@@ -79,7 +80,6 @@ export class TopBar {
     // Oil shows from the Industrial age.
     this.byId.get('oil')!.root.hidden = true;
 
-    this.root.append(el('div', 'rw-sep'));
     this.pop = el('div', 'rw-pop');
     this.pop.title = `Population used and cap. Each house raises the cap by ${HOUSE_POP}.`;
     const popIcon = el('span', 'rw-ico');
@@ -94,6 +94,15 @@ export class TopBar {
     this.ageText = el('span', 'rw-age-name', 'Ancient Age');
     this.age.append(this.ageIcon, this.ageText);
     this.setAgeIcon(1);
+    if (nation) {
+      const crest = el('span', 'rw-nation-crest');
+      crest.innerHTML = iconOr('nations', nation, '');
+      const identity = el('div', 'rw-nation');
+      const caption = el('div', 'rw-nation-caption');
+      caption.append(el('strong', 'rw-nation-name', NATIONS[nation].name), this.age);
+      identity.append(crest, caption);
+      this.root.append(identity);
+    } else this.root.append(this.age);
 
     const clockItem = el('div', 'rw-clock');
     clockItem.title = 'Game time';
@@ -115,10 +124,11 @@ export class TopBar {
     const govIcon = el('span', 'rw-ico');
     govIcon.innerHTML = GOVERNOR_ICON;
     this.govLabel = el('span', 'rw-gov-label', 'Balanced');
-    this.governorButton.append(govIcon, this.govLabel);
+    const focus = el('span', 'rw-focus');
+    focus.append(this.govLabel, el('small', '', 'Governor'));
+    this.governorButton.append(govIcon, focus);
 
-    const sep = (): HTMLDivElement => el('div', 'rw-sep');
-    this.root.append(this.pop, sep(), this.age, sep(), clockItem, sep(), this.governorButton);
+    this.root.append(this.pop, this.governorButton, clockItem);
     isolatePointer(this.root);
     parent.append(this.root);
   }
@@ -182,7 +192,11 @@ export class TopBar {
       const capped = ps.capped[item.id];
       if (perMin === item.perMin && cap === item.cap && capped === item.capped) continue;
       if (capped !== item.capped) item.root.classList.toggle('capped', capped);
-      if (perMin !== item.perMin) setText(item.rate, formatRate(perMin));
+      if (perMin !== item.perMin) {
+        setText(item.rate, formatRate(perMin));
+        item.rate.hidden = perMin === 0;
+        item.rate.classList.toggle('negative', perMin < 0);
+      }
       item.perMin = perMin;
       item.cap = cap;
       item.capped = capped;

@@ -325,6 +325,7 @@ export class InputController {
       },
       buildingAt: (px, py) => this.buildingAt(px, py),
       attackMoveAt: (px, py, g) => this.attackMoveAt(px, py, g),
+      showRally: (building, x, z) => markers.showRally(building, x, z),
       armyIssued: (army, order, point) => this.commandFeedback.expect(army, order, point),
     });
     selection.ui.setToolPicker((x, z, button) => this.tool.pickPoint(x, z, button));
@@ -1304,7 +1305,8 @@ export class InputController {
         this.jumpLastAlert();
         return;
       case 'finishTool':
-        if (this.tool.finish()) e.preventDefault();
+        if (this.tool.finish() || (!this.deps.selection.ui.tool && !this.placement.active &&
+          !e.shiftKey && this.deps.selection.ui.runHotkey('Enter', false))) e.preventDefault();
         return;
       case 'rotateGhost':
         this.placement.rotate(r.n);

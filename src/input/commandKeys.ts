@@ -35,14 +35,14 @@ export const SQUAD_BUTTON_KEYS = {
 /** The selected hero's war cry (SkillBar, the general's group). */
 export const WAR_CRY_KEY = 'Backslash';
 
-/** Make Army and Send All on the armies bar. */
-export const ARMIES_BAR_KEYS = { makeArmy: 'Backquote', sendAll: shiftKey('Backquote') } as const;
+/** Toggle the army roster. Enter forms an army unless it is confirming a target. */
+export const ARMIES_BAR_KEYS = { roster: 'Backquote' } as const;
 
 /** Order menu entry key: the order kind, with ':push' for Front Line's push mode (OrderEntry.push). */
 export const orderEntryKey = (kind: ArmyOrderKind, push: boolean): string => (push ? `${kind}:push` : kind);
 
 /**
- * Army order keys (army panel and the Send All popover). The plain layer has the orders players use most;
+ * Army panel order keys. The plain layer has the orders players use most;
  * the rest sit on Shift. Idle shows H: Stop on the whole army ends its order and leaves it idle (manual.ts),
  * so H and Idle do the same.
  */

@@ -178,6 +178,8 @@ export class BuildMenu {
   private readonly detail = el('div', 'rw-build-detail');
   private readonly price = el('span', 'rw-build-price');
   private readonly chosenName = el('strong', 'rw-build-chosen');
+  private readonly portrait = el('span', 'rw-build-portrait');
+  private readonly duration = el('span', 'rw-build-duration');
   private readonly hint = el('span', 'rw-build-note');
   private preview: Button | null = null;
 
@@ -195,7 +197,7 @@ export class BuildMenu {
     close.ariaLabel = 'Close build menu';
     close.innerHTML = CLOSE_ICON;
     close.addEventListener('click', () => deps.selection.ui.setBuildMenu(false));
-    this.detail.append(this.chosenName, this.price, this.hint);
+    this.detail.append(this.chosenName, this.portrait, this.price, this.duration, this.hint);
     this.detail.hidden = true;
     footer.append(this.summary, this.detail, close);
     grid.addEventListener('pointerleave', () => this.showDetail(null));
@@ -213,11 +215,12 @@ export class BuildMenu {
     grid.replaceChildren();
     this.summary.replaceChildren();
     const nation = nationOf(deps.world, deps.player);
-    const group = (name: string): HTMLDivElement => {
+    this.root.classList.toggle('rw-builder-palette', this.cityId < 0);
+    const group = (name: string, container = grid): HTMLDivElement => {
       const section = el('div', 'rw-build-group');
       const rows = el('div', 'rw-build-tiles');
       section.append(el('span', 'rw-build-caption', name), rows);
-      grid.append(section);
+      container.append(section);
       return rows;
     };
     const add = (rows: HTMLElement, type: BuildingTypeId, wonder: WonderDef | null = null): void => {
@@ -231,6 +234,8 @@ export class BuildMenu {
       b.tabIndex = -1;
       b.ariaLabel = label;
       b.dataset.building = wonder?.id ?? type;
+      const age = wonder?.minAge ?? BUILDINGS[type].minAge;
+      b.dataset.era = ['','I','II','III','IV','V','VI','VII','VIII'][age] ?? String(age);
       if (wonder) b.classList.add('rw-wbtn');
       if (wonder?.era === 0) b.classList.add('rw-great');
       if (type === SIGNATURES[nation].id) b.classList.add('rw-sigbtn');
@@ -278,10 +283,13 @@ export class BuildMenu {
     if (nation === 'byzantines') this.summary.append(el('span', '', 'Link new plazas inside the green band.'));
     if (isSimpleRoster(nation)) this.summary.append(el('span', '', BARRACKS_HINT));
     // Two rows keep every choice one click away. Grouping is independent of the original key assignments.
-    const village = group('Village');
-    const civic = group('Civic');
-    const army = group('Military');
-    const forts = group('Forts');
+    const town = el('div', 'rw-build-band');
+    const field = el('div', 'rw-build-band');
+    grid.append(town, field);
+    const village = group('Village', town);
+    const civic = group('Civic', town);
+    const army = group('Military', field);
+    const forts = group('Forts', field);
     for (const type of buildOrderFor(nation)) {
       if (BUILDINGS[type].kind === 'fort') add(forts, type);
       else if (['library', 'university', 'temple'].includes(type)) add(civic, type);
@@ -291,8 +299,12 @@ export class BuildMenu {
     add(civic, SIGNATURES[nation].id);
     const wonders = wonderOffer(deps.world, deps.player);
     if (wonders.length) {
-      const landmarks = group('Wonders');
+      const landmarks = group('Wonders', field);
       for (const w of wonders) add(landmarks, 'wonder', w);
+    }
+    for (const band of [town, field]) {
+      const cells = Array.from(band.children).reduce((n, g) => n + g.children[1]!.children.length, 0);
+      band.style.setProperty('--plots', String(Math.max(1, cells)));
     }
   }
 
@@ -401,6 +413,9 @@ export class BuildMenu {
     this.detail.hidden = b === null;
     if (!b) return;
     setText(this.chosenName, b.label);
+    this.portrait.innerHTML = b.wonder ? wonderIcon(b.wonder.id) : buildingIcon(b.type, nationOf(this.deps.world, this.deps.player));
+    const time = b.wonder ? b.wonder.buildTime / WONDER_CREW : BUILDINGS[b.type].buildTime;
+    setText(this.duration, formatDuration(time * (cityfortOrder(this.deps.world, this.deps.player, b.type) ? 1.5 : 1)));
     this.price.replaceChildren(b.cost);
     this.hint.classList.toggle('blocked', !!b.reason);
     setText(this.hint, b.reason || b.wonder?.help || buildingRole(b.type, nationOf(this.deps.world, this.deps.player)));

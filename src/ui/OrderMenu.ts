@@ -53,6 +53,7 @@ export const orderKeyOf = (e: OrderEntry): string => ARMY_ORDER_KEYS[orderEntryK
 export class OrderMenu {
   readonly root: HTMLDivElement;
   private readonly deps: OrderMenuDeps;
+  private readonly singleArmy: boolean;
   private readonly buttons: OrderButton[] = [];
   /** Order hotkeys on panel keys (Idle's H is the Stop key: the input controller runs it). */
   private readonly keys = new Map<string, HotkeyAction>();
@@ -63,6 +64,7 @@ export class OrderMenu {
 
   constructor(deps: OrderMenuDeps, className = '', group: OrderGroup = 'all') {
     this.deps = deps;
+    this.singleArmy = group !== 'all';
     this.root = el('div', `rw-ordermenu ${className}`.trim());
     // Buttons in ORDER_ENTRIES order (refresh walks them so); the DOM lays them out by the group's rows.
     const byKey = new Map<string, HTMLButtonElement>();
@@ -124,7 +126,7 @@ export class OrderMenu {
         b.shown = whole;
         setKeyCap(b.kbd, whole ? b.code : '');
       }
-      const reason = army ? orderEntryReason(world, army, e) : sendAllEntryReason(world, player, e);
+      const reason = army ? orderEntryReason(world, army, e) : this.singleArmy ? 'Select or form an army' : sendAllEntryReason(world, player, e);
       const waiting = tool !== null && tool.kind === 'army' && tool.army === this.army && tool.order === e.kind && tool.push === e.push;
       const on = waiting || (army !== undefined && entryActive(army, e));
       if (on !== b.on) {
@@ -136,7 +138,7 @@ export class OrderMenu {
       b.reason = reason;
       b.root.classList.toggle('off', reason !== '');
       const hint = e.mode === 'none' ? 'Click to give the order.' : `Click, then: ${lower(targetHint(e.kind))}.`;
-      const gen = e.needsGeneral ? ' Needs a general.' : '';
+      const gen = e.needsGeneral && !this.singleArmy ? ' Needs a general.' : '';
       // "Front Line: Hold" reads "Front Line (Hold)" so the tooltip's name ends at the first colon.
       const name = e.name.replace(/^(.+): (.+)$/, '$1 ($2)');
       b.root.title = `${name}: ${e.help}${gen}\n${hint}` + (reason !== '' ? `\n${reason}` : '');
@@ -147,7 +149,7 @@ export class OrderMenu {
     const { world, player, selection, issue } = this.deps;
     const army = this.army >= 0 ? world.getArmy(this.army) : undefined;
     const e = b.entry;
-    const reason = army ? orderEntryReason(world, army, e) : this.army < 0 ? sendAllEntryReason(world, player, e) : 'That army is gone';
+    const reason = army ? orderEntryReason(world, army, e) : this.singleArmy ? 'Select or form an army' : this.army < 0 ? sendAllEntryReason(world, player, e) : 'That army is gone';
     if (reason !== '') {
       selection.ui.toast(reason);
       b.root.classList.remove('deny');

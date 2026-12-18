@@ -2,7 +2,7 @@
 // general is selected, or an army with a general. One icon button per skill (Rally, Inspire, Forced March)
 // with its cooldown as a dark shade that drains from the top and the seconds left, greyed while it cools
 // down; a click casts it (generalSkill). Each has a small "A" auto-cast switch in its corner for the
-// general's army (armySettings autoSkills).
+// player's current and future armies (armySettings autoSkills).
 // Play-test round 5: a fourth button, Siege Camp (no auto-cast switch), that reads Strike Camp while the
 // general has a camp. Each button has a panel key while the bar shows (SKILL_KEYS).
 // Icon wiring (2026-10-29): painted skill icons; the Siege Camp button shows skills/strikeCamp.png while the camp stands.
@@ -17,7 +17,7 @@ import type { Selection } from '../input/Selection';
 import { keyLabel, shiftKey, type HotkeyAction } from '../input/UiState';
 import type { Command, Squad } from '../sim/types';
 import type { World } from '../sim/World';
-import { selectedGeneral, SKILL_ORDER, skillViews } from './armyText';
+import { armyCandidates, selectedGeneral, SKILL_ORDER, skillViews } from './armyText';
 import { HERO_CRY_ICON, heroCryIcon, SKILL_ICONS, STRIKE_CAMP_ICON } from './commandIcons';
 import { el, isolatePointer, setText } from './dom';
 import { formatDuration } from './econText';
@@ -87,6 +87,7 @@ export class SkillBar {
   private readonly cry: CryButton;
   private general = -1;
   private dirty = true;
+  private selectionChanged = true;
   private readonly hotkeys = new Map<string, HotkeyAction>();
 
   constructor(parent: HTMLElement, deps: SkillBarDeps) {
@@ -111,6 +112,10 @@ export class SkillBar {
       const time = el('span', 'rw-skill-time');
       b.append(fill, time);
       b.addEventListener('click', () => this.cast(skill));
+      if (autoSkill(skill)) b.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        this.toggleAuto(skill);
+      });
       // Play-test round 12: the ground ring shows this skill's radius while the pointer is over it.
       b.addEventListener('pointerenter', () => setAuraHover(deps.selection, skill));
       b.addEventListener('pointerleave', () => setAuraHover(deps.selection, null));
@@ -118,8 +123,12 @@ export class SkillBar {
       const auto = el('input');
       auto.type = 'checkbox';
       auto.tabIndex = -1;
-      auto.addEventListener('change', () => this.setAuto(skill, auto.checked));
-      autoRow.title = `Auto-cast ${def.name} (Shift + ${keyLabel(code)}): the army uses it on its own when it helps. Click to switch.`;
+      auto.addEventListener('change', () => {
+        this.setAuto(skill, auto.checked);
+        // A focused input consumes game hotkeys, including the next Shift + skill key.
+        if (document.activeElement === auto) auto.blur();
+      });
+      autoRow.title = `Auto-cast ${def.name} (Shift + ${keyLabel(code)}): switch automatic use for all your current and future armies.`;
       autoRow.append(auto, el('span', '', 'A'));
       box.append(b, autoRow);
       row.append(box);
@@ -143,6 +152,7 @@ export class SkillBar {
     parent.append(this.root);
     deps.selection.onChange(() => {
       this.dirty = true;
+      this.selectionChanged = true;
     });
   }
 
@@ -156,17 +166,41 @@ export class SkillBar {
     const id = g ? g.id : -1;
     const h = this.heroFor(g);
     const hid = h ? h.id : -1;
-    if (id === this.general && hid === this.cry.hero) return;
+    const show = id >= 0 || hid >= 0 || armyCandidates(world, selection.selected, humanPlayer).length > 0;
+    const changed = id !== this.general || hid !== this.cry.hero || this.root.hidden === show;
     this.general = id;
+    // Reconcile legacy army-local settings once on selection, never by casting a skill.
+    if (this.selectionChanged && g && g.army >= 0) {
+      for (const skill of AUTO_SKILLS) {
+        if (this.autoEnabled(skill) && world.armies.some(a => a.owner === humanPlayer && !a.autoSkills[skill])) {
+          this.setAuto(skill, true);
+        }
+      }
+    }
+    this.selectionChanged = false;
+    if (!changed) return;
     this.cry.hero = hid;
     // A button hidden under the pointer sends no pointerleave: drop the hovered skill's ring.
     setAuraHover(selection, null);
-    this.root.hidden = id < 0 && hid < 0;
-    selection.ui.setHotkeys(SKILL_KEYS_OWNER, this.root.hidden ? null : this.hotkeys);
+    this.root.hidden = !show;
+    selection.ui.setHotkeys(SKILL_KEYS_OWNER, id >= 0 || hid >= 0 ? this.hotkeys : null);
     for (const b of this.buttons) {
       b.reason = '\u0000';
       b.pct = -1;
       b.box.hidden = id < 0;
+      if (id < 0 && hid < 0 && show) {
+        b.box.hidden = b.skill === 'nagashino';
+        b.autoRow.hidden = true;
+        b.root.classList.add('off');
+        b.root.title = GENERAL_SKILLS[b.skill].name + ': Select a general or an army led by one.';
+        b.fill.style.height = '0%';
+        setText(b.time, '');
+        if (b.strike) {
+          b.ico.innerHTML = SKILL_ICONS.siegeCamp;
+          b.root.classList.remove('strike');
+          b.strike = false;
+        }
+      }
     }
     this.cry.reason = '\u0000';
     this.cry.pct = -1;
@@ -212,8 +246,9 @@ export class SkillBar {
       setText(b.time, v.left > 0 ? formatDuration(v.left) : '');
       b.box.hidden = !v.shown;
       b.autoRow.hidden = v.auto === null;
-      b.autoRow.classList.toggle('on', v.auto === true);
-      if (v.auto !== null && b.auto.checked !== v.auto) b.auto.checked = v.auto;
+      const enabled = v.auto !== null && autoSkill(v.skill) && this.autoEnabled(v.skill);
+      b.autoRow.classList.toggle('on', enabled);
+      if (b.auto.checked !== enabled) b.auto.checked = enabled;
       if (v.reason === b.reason && v.strike === b.strike) continue;
       b.reason = v.reason;
       b.strike = v.strike;
@@ -279,13 +314,14 @@ export class SkillBar {
     issue({ kind: 'heroAbility', player: humanPlayer, squad: h.id });
   }
 
-  /** Shift + skill key: switch the skill's auto-cast (the general's army only). */
+  private autoEnabled(skill: AutoSkill): boolean {
+    const { world, humanPlayer } = this.deps;
+    return world.armies.some(a => a.owner === humanPlayer && a.autoSkills[skill]);
+  }
+
+  /** Shift + skill key and A only change Auto, even while the skill is cooling down. */
   private toggleAuto(skill: GeneralSkill): void {
-    const { world } = this.deps;
-    const g = this.general >= 0 ? world.getSquad(this.general) : undefined;
-    const army = g && g.army >= 0 ? world.getArmy(g.army) : undefined;
-    if (!army || !autoSkill(skill)) return;
-    this.setAuto(skill, !army.autoSkills[skill]);
+    if (autoSkill(skill)) this.setAuto(skill, !this.autoEnabled(skill));
   }
 
   private setAuto(skill: GeneralSkill, on: boolean): void {
@@ -294,6 +330,7 @@ export class SkillBar {
     if (!g || g.army < 0) return;
     issue({
       kind: 'armySettings',
+      playerWide: true,
       player: humanPlayer,
       army: g.army,
       doctrine: null,

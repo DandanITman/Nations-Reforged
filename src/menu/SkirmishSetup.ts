@@ -4,7 +4,8 @@
 // action footer, with a preview of the exact map the match will play (MapPreviewPanel).
 
 import { ageDef, LAST_AGE } from '../data/ages';
-import { MAP_KINDS, MAP_SIDE, MAPS, START_RESOURCE_SCALE } from '../data/maps';
+import { MAP_SIDE, START_RESOURCE_SCALE } from '../data/maps';
+import { BattlefieldPicker } from './BattlefieldPicker';
 import { factionPicker } from './factionPicker';
 import { combatControls } from './combatRules';
 import { HORIZON, isExpansion } from '../data/nations';
@@ -37,7 +38,6 @@ import {
   teamName,
   type LobbyPlayer,
   type LobbyState,
-  type MapChoice,
 } from './lobby';
 import type { GameOptions } from '../game/Game';
 import { MapPreviewPanel } from './MapPreviewPanel';
@@ -94,7 +94,7 @@ export class SkirmishSetup {
   private readonly rules: HTMLElement;
   private readonly battlefield: HTMLElement;
   private readonly problems: HTMLDivElement;
-  private readonly sizeLabel = el('span', 'rw-setup-distance');
+  private readonly picker: BattlefieldPicker;
   private readonly formats: HTMLButtonElement[];
   private reserves: LobbyPlayer[] = [];
   private readonly playerCount: HTMLSpanElement;
@@ -113,7 +113,11 @@ export class SkirmishSetup {
   constructor(parent: HTMLElement, state: LobbyState, deps: SkirmishSetupDeps) {
     this.deps = deps;
     this.state = cloneLobby(state);
-    this.root = el('div', 'rw-menu-page rw-setup');
+    this.root = el('div', 'rw-menu-page rw-setup rw-skirmish');
+    this.picker = new BattlefieldPicker(this.state, (map) => {
+      this.state.map = map;
+      this.check();
+    });
     const header = el('header', 'rw-setup-header');
     const heading = withIcon(el('h2', 'rw-menu-heading', 'Skirmish'), 'menu', 'skirmish');
     const formats = el('div', 'rw-setup-formats');
@@ -157,15 +161,15 @@ export class SkirmishSetup {
       this.renderPlayers();
     });
     playersHeading.append(this.addBtn);
-    const note = el('div', 'rw-setup-ai-note', 'Easy and Normal attack in smaller waves. Hard plays fair. Expert gets small bonuses.');
-    players.append(playersHeading, head, this.rows, note);
+    head.children[4]!.setAttribute('title', 'Easy and Normal attack in smaller waves. Hard plays fair. Expert gets small bonuses.');
+    players.append(playersHeading, head, this.rows);
 
     this.battlefield = el('section', 'rw-setup-section rw-setup-battlefield');
     this.preview = new MapPreviewPanel();
     const right = el('div', 'rw-setup-right');
     this.rules = el('section', 'rw-setup-section rw-setup-rules');
     right.append(players, this.rules);
-    cols.append(this.battlefield, right);
+    cols.append(right, this.battlefield);
     this.root.append(cols);
 
     this.problems = el('div', 'rw-setup-problems');
@@ -176,7 +180,7 @@ export class SkirmishSetup {
     back.setAttribute('aria-label', 'Back');
     back.addEventListener('click', () => deps.onBack(cloneLobby(this.state)));
     const status = el('div', 'rw-setup-status');
-    status.append(this.preview.caption, this.problems);
+    status.append(this.problems);
     this.startBtn = el('button', 'rw-menu-btn rw-menu-btn-primary', 'Start match');
     this.startBtn.type = 'button';
     this.startBtn.addEventListener('click', () => this.start());
@@ -191,6 +195,7 @@ export class SkirmishSetup {
 
   /** Let Escape dismiss the topmost control before leaving the setup screen. */
   dismissOverlay(): boolean {
+    if (this.picker.dismiss()) return true;
     const picker = this.root.querySelector<HTMLDialogElement>('dialog.rw-faction-dialog[open]');
     if (picker) { picker.close(); return true; }
     if (this.preview.dismiss()) return true;
@@ -224,7 +229,6 @@ export class SkirmishSetup {
     const list = lobbyProblems(this.state);
     this.problems.textContent = list[0] ?? '';
     this.startBtn.disabled = list.length > 0;
-    this.sizeLabel.textContent = `${MAP_SIDE[this.state.size]} m`;
     const players = this.state.players;
     FORMATS.forEach(({ teams }, i) => {
       const active = teams.length === players.length && teams.every((team, slot) => players[slot]!.team === team);
@@ -325,35 +329,12 @@ export class SkirmishSetup {
     const r = this.rules;
     r.replaceChildren(el('h3', 'rw-settings-title', 'Match rules'));
     const battlefield = this.battlefield;
-    const choices: MapChoice[] = [...MAP_KINDS, 'random'];
-    const maps = choices.map(k => option(k, k === 'random' ? 'Random map' : MAPS[k].name, s.map === k));
-    const map = select('rw-setup-map', maps, (v) => {
-      s.map = v as MapChoice;
+    const sizes = select('rw-setup-size', SIZES.map(z => option(z, `${SIZE_NAMES[z]} · ${MAP_SIDE[z]} m`, s.size === z)), (v) => {
+      s.size = v as LobbyState['size'];
       this.check();
     });
-    map.setAttribute('aria-label', 'Map type');
-    const cycle = (step: number) => {
-      const arrow = el('button', 'rw-setup-cycle', step > 0 ? '›' : '‹');
-      arrow.type = 'button';
-      arrow.setAttribute('aria-label', step > 0 ? 'Next map type' : 'Previous map type');
-      arrow.addEventListener('click', () => {
-        s.map = choices[(choices.indexOf(s.map) + step + choices.length) % choices.length]!;
-        map.value = s.map;
-        this.check();
-      });
-      return arrow;
-    };
-    const heading = el('div', 'rw-setup-map-heading');
-    heading.append(cycle(-1), map, cycle(1));
-    const sizes = this.field(
-      'Map size',
-      this.segment(SIZES.map(z => [z, SIZE_NAMES[z]]), () => s.size, (v) => {
-        s.size = v;
-        this.check();
-      }),
-    );
-    sizes.append(this.sizeLabel);
-    battlefield.replaceChildren(heading, this.preview.root, sizes);
+    battlefield.replaceChildren(el('h3', 'rw-settings-title', 'Battlefield'), this.picker.root,
+      this.preview.root, this.preview.teams, this.preview.caption, this.field('Map size', sizes));
 
     const ageOptions = (max: number, sel: number): HTMLOptionElement[] => {
       const out: HTMLOptionElement[] = [];
@@ -384,17 +365,12 @@ export class SkirmishSetup {
       last.innerHTML = iconOr('ages', `age_${s.lastAge}`, '');
     };
     syncAges();
-    const scale = el('span', 'rw-setup-scale');
-    const setResources = (v: LobbyState['resources']) => {
-      s.resources = v;
-      scale.textContent = `${START_RESOURCE_SCALE[v]}×`;
-    };
-    setResources(s.resources);
-    const resources = this.field('Starting resources',
-      this.segment(RESOURCE_CHOICES.map(c => [c, RESOURCE_NAMES[c]]), () => s.resources, setResources));
-    resources.append(scale);
-    r.append(resources);
-    r.append(combatControls(s, patch => Object.assign(s, patch)).root);
+    const resources = select('rw-setup-resources', RESOURCE_CHOICES.map(c =>
+      option(c, `${RESOURCE_NAMES[c]} · ${START_RESOURCE_SCALE[c]}×`, s.resources === c)),
+    (v) => { s.resources = v as LobbyState['resources']; });
+    r.append(this.field('Starting resources', resources));
+    const conditions = el('div', 'rw-setup-conditions');
+    conditions.append(combatControls(s, patch => Object.assign(s, patch)).root);
 
     const wins = el('div', 'rw-setup-wins');
     wins.title = 'Win by conquering enemy capitals or completing any enabled objective.';
@@ -407,7 +383,8 @@ export class SkirmishSetup {
       this.check2('Relics', s.relicVictory, (on) => (s.relicVictory = on), 'relic'),
       this.check2('Wonder', s.wonderVictory, (on) => (s.wonderVictory = on), 'wonder'),
     );
-    r.append(this.field('Ways to win', wins));
+    conditions.append(this.field('Ways to win', wins));
+    r.append(conditions);
 
     const seedRow = el('div', 'rw-setup-seed');
     const seed = el('input', 'rw-input rw-setup-seed-input');
@@ -460,26 +437,6 @@ export class SkirmishSetup {
     else { control.setAttribute('role', 'group'); control.setAttribute('aria-label', label); }
     f.append(el('span', 'rw-settings-label', label), control);
     return f;
-  }
-
-  private segment<T extends string>(items: [T, string][], get: () => T, set: (v: T) => void): HTMLDivElement {
-    const seg = el('div', 'rw-seg');
-    const buttons = items.map(([v, text]) => {
-      const b = el('button', 'rw-seg-btn', text);
-      b.type = 'button';
-      b.addEventListener('click', () => {
-        set(v);
-        sync();
-      });
-      seg.append(b);
-      return b;
-    });
-    const sync = (): void => items.forEach(([v], i) => {
-      buttons[i]!.classList.toggle('on', get() === v);
-      buttons[i]!.setAttribute('aria-pressed', String(get() === v));
-    });
-    sync();
-    return seg;
   }
 
   /** A checkbox with its label, and the victory icon (victory/<icon>.png) between them when given. */

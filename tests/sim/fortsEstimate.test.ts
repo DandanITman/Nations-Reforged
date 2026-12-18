@@ -176,10 +176,10 @@ describe('fortifyEstimate', () => {
     const w = makeWorld(flat(400));
     w.player(0).age = 3;
     const c = town(w, 0, 200, 200);
-    for (const layout of ['teikaku', 'renkaku'] as FortLayout[]) {
-      expect(fortifyEstimate(w, c.id, layout), layout).toBeNull();
-      expect(estimateEntry(w, c, layout).final, layout).toBe(true);
-    }
+    expect(fortifyEstimate(w, c.id, 'teikaku')).toBeNull();
+    expect(estimateEntry(w, c, 'teikaku').final).toBe(true);
+    // Workers can supply a ridge, even on this flat map.
+    expect(fortifyEstimate(w, c.id, 'renkaku')).not.toBeNull();
     expect(fortifyEstimate(w, c.id, 'tight')).not.toBeNull();
     c.ruined = true;
     expect(fortifyEstimate(w, c.id, 'tight')).toBeNull();

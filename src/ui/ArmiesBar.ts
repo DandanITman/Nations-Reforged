@@ -1,28 +1,27 @@
-// The armies bar (docs/TECH.md sections 24.7 and 32, GDD 10.1): a compact row at the bottom left, above the
-// squad panel. Make Army (from the selected military squads) and Send All (an order menu that gives one order
-// to every army) as icon buttons, then a one-line chip per own army with its name, general mark, squad count
-// and its order as an icon (the label is in the tooltip). A click on a
-// chip selects the army's squads, a double click jumps the camera there, a right click adds the selected
-// squads to it. Play-test round 8: Make Army (backquote) and Send All (Shift + backquote) show their key
-// caps; while the Send All menu is open its order keys (the army panel's) give the order to every army.
-
+// The army dock groups the player's available squads by army. The same headers are quick
+// selection buttons when the roster is closed and nothing is selected.
+import { abilitiesOf } from '../data/abilities';
+import { NATIONS } from '../data/nations';
 import type { Selection } from '../input/Selection';
-import { armiesOf, hasGeneral } from '../input/armyCommand';
-import { ARMIES_BAR_KEYS } from '../input/commandKeys';
-import { SEND_ALL_KEYS, type HotkeyAction } from '../input/UiState';
+import { armiesOf } from '../input/armyCommand';
+import { ARMIES_BAR_KEYS, SQUAD_BUTTON_KEYS } from '../input/commandKeys';
+import type { HotkeyAction } from '../input/UiState';
 import { groupCentre } from '../input/squadQueries';
 import type { RTSCamera } from '../render/camera/RTSCamera';
-import type { Army, Command } from '../sim/types';
+import { slotOf } from '../sim/abilities';
+import { joinsArmies } from '../sim/armies';
+import { squadHealth } from '../sim/combat/health';
+import type { Army, Command, Squad } from '../sim/types';
 import type { World } from '../sim/World';
 import { armyCandidates, armySquadIds, armyTitle, makeArmyReason, selectedArmy } from './armyText';
-import { ORDER_ICONS, orderIconKey } from './commandIcons';
+import { unitTypeIconUrl } from './badge';
+import { JOIN_ICON } from './commandIcons';
 import { cssColor, el, isolatePointer, playerColor, setText } from './dom';
-import { ARMY_ICON, GENERAL_ICON, PLUS_ICON, SEND_ICON } from './icons';
-import { OrderMenu } from './OrderMenu';
-import { iconButton, panelButton, setKeyCap, setGeneralMark, svgSpan } from './panelKit';
-
-/** Hotkey owner of Make Army and Send All. */
-const ARMIES_KEYS_OWNER = 'armies';
+import { healthCss, healthLine } from './healthBar';
+import { iconOr } from './iconFiles';
+import { ARMY_ICON, PLUS_ICON } from './icons';
+import { iconButton, panelButton, setKeyCap } from './panelKit';
+import { aliveCount, hurtShare, tileTip } from './squadStatus';
 
 export interface ArmiesBarDeps {
   world: World;
@@ -32,152 +31,257 @@ export interface ArmiesBarDeps {
   issue: (cmd: Command) => void;
 }
 
-interface Chip {
-  army: number;
+interface Portrait {
   root: HTMLButtonElement;
-  name: HTMLSpanElement;
   count: HTMLSpanElement;
-  general: HTMLSpanElement;
-  state: HTMLSpanElement;
-  stateKey: string;
-  title: string;
+  fill: HTMLSpanElement;
+  wound: HTMLSpanElement;
+}
+
+interface Regiment {
+  root: HTMLDivElement;
+  header: HTMLButtonElement;
+  total: HTMLSpanElement;
+  tiles: Portrait[];
 }
 
 export class ArmiesBar {
-  readonly root: HTMLDivElement;
-  private readonly deps: ArmiesBarDeps;
+  readonly root = el('div', 'rw-panel rw-armies');
   private readonly make: HTMLButtonElement;
-  private readonly send: HTMLButtonElement;
-  private readonly sendBox: HTMLDivElement;
-  private readonly sendMenu: OrderMenu;
-  private readonly list: HTMLDivElement;
-  private readonly chips: Chip[] = [];
-  private listKey = '';
-  private makeReason = '\u0000';
-  private sendOpen = false;
+  private readonly toggle: HTMLButtonElement;
+  private readonly join: HTMLButtonElement;
+  private choosingArmy = false;
+  private readonly list = el('div', 'rw-armies-list');
+  private readonly groups: Regiment[] = [];
   private readonly centre = { x: 0, z: 0 };
-  /** Make Army and Send All keys, bound while the bar shows. */
   private readonly hotkeys = new Map<string, HotkeyAction>();
-  private keysBound = false;
+  private readonly deps: ArmiesBarDeps;
+  private expanded = false;
+  private makeReason = '\u0000';
+  private listKey = '';
 
   constructor(parent: HTMLElement, deps: ArmiesBarDeps) {
     this.deps = deps;
-    this.root = el('div', 'rw-panel rw-armies');
     this.root.hidden = true;
-    this.make = armiesButton(PLUS_ICON, 'Make Army', ARMIES_BAR_KEYS.makeArmy);
+    const toggle = iconButton('rw-roster-btn', iconOr('commands', 'generalOrders', ARMY_ICON), 'Armies');
+    this.toggle = toggle.root;
+    setKeyCap(toggle.kbd, ARMIES_BAR_KEYS.roster);
+    this.toggle.title = 'Armies: switch between your full roster and the selected squads.';
+    this.toggle.addEventListener('click', () => this.toggleRoster());
+    const make = iconButton('rw-armies-btn', iconOr('commands', 'makeArmy', PLUS_ICON), 'Make Army', 'Enter');
+    this.make = make.root;
     this.make.addEventListener('click', () => this.makeArmy());
-    this.hotkeys.set(ARMIES_BAR_KEYS.makeArmy, () => this.makeArmy());
-
-    const sendWrap = el('div', 'rw-armies-send');
-    this.send = armiesButton(SEND_ICON, 'Send All', ARMIES_BAR_KEYS.sendAll);
-    this.send.title = 'Send All: give one order to every army. While it is open the order keys go to every army.';
-    this.send.addEventListener('click', () => this.setSendOpen(!this.sendOpen));
-    this.hotkeys.set(ARMIES_BAR_KEYS.sendAll, () => this.setSendOpen(!this.sendOpen));
-    this.sendBox = el('div', 'rw-panel rw-armies-pop');
-    this.sendBox.hidden = true;
-    this.sendBox.append(el('div', 'rw-bsection-head', 'Send all armies'));
-    this.sendMenu = new OrderMenu({ world: deps.world, selection: deps.selection, player: deps.humanPlayer, issue: deps.issue }, 'rw-ordermenu-all');
-    this.sendMenu.setArmy(-1);
-    this.sendMenu.onChosen = () => this.setSendOpen(false);
-    this.sendBox.append(this.sendMenu.root);
-    sendWrap.append(this.send, this.sendBox);
-
-    this.list = el('div', 'rw-armies-list');
-    this.root.append(this.make, sendWrap, this.list);
+    const join = iconButton('rw-assign-btn', JOIN_ICON, 'Join an army');
+    this.join = join.root;
+    setKeyCap(join.kbd, SQUAD_BUTTON_KEYS.addToArmy);
+    this.join.addEventListener('click', () => this.chooseArmy());
+    const launch = el('div', 'rw-armies-launch');
+    launch.append(this.toggle);
+    this.root.append(launch, this.make, this.join, this.list);
     isolatePointer(this.root);
     parent.append(this.root);
+    this.hotkeys.set(ARMIES_BAR_KEYS.roster, shift => { if (!shift) this.toggleRoster(); });
+    deps.selection.ui.addCloser(() => {
+      if (!this.expanded || this.root.hidden) return false;
+      if (this.choosingArmy) this.choosingArmy = false;
+      else this.expanded = false;
+      this.refresh();
+      return true;
+    });
   }
 
-  /** Close the Send All menu. True when it was open. */
-  closeMenu(): boolean {
-    if (!this.sendOpen) return false;
-    this.setSendOpen(false);
-    return true;
+  private chooseArmy(): void {
+    if (this.join.hidden) return;
+    if (!armiesOf(this.deps.world, this.deps.humanPlayer).length) {
+      return this.deps.selection.ui.toast('Form an army first');
+    }
+    this.choosingArmy = !this.choosingArmy;
+    this.expanded = true;
+    if (this.choosingArmy) this.deps.selection.ui.toast('Choose an army to join', 'info');
+    this.refresh();
   }
 
-  /** Rebuild the chips when the armies change, patch counts and labels (about 10 Hz). */
+  private toggleRoster(): void {
+    const { selection, world, humanPlayer } = this.deps;
+    if (!armyCandidates(world, selection.selected, humanPlayer).length) {
+      const army = armiesOf(world, humanPlayer)[0];
+      if (army) this.selectArmy(army.id);
+      else selection.select(this.reserves().map(sq => sq.id));
+      this.expanded = true;
+    } else {
+      this.expanded = !this.expanded;
+    }
+    this.refresh();
+  }
+
+  private reserves(): Squad[] {
+    const { world, humanPlayer } = this.deps;
+    return world.squads.filter(sq => sq.owner === humanPlayer && sq.army < 0 && sq.garrison < 0 && !sq.destroyed && joinsArmies(sq));
+  }
+
+  /** Patch the portraits in place. A membership or unit type change rebuilds their groups. */
   refresh(): void {
     const { world, selection, humanPlayer } = this.deps;
     const armies = armiesOf(world, humanPlayer);
     const candidates = armyCandidates(world, selection.selected, humanPlayer);
-    const show = armies.length > 0 || candidates.length > 0;
-    if (this.root.hidden === show) this.root.hidden = !show;
-    if (this.keysBound !== show) {
-      this.keysBound = show;
-      selection.ui.setHotkeys(ARMIES_KEYS_OWNER, show ? this.hotkeys : null);
+    const idle = !selection.size && selection.building < 0 && selection.trap < 0 && selection.objective < 0 && selection.rare < 0;
+    const show = candidates.length > 0 || (idle && (armies.length > 0 || this.reserves().length > 0));
+    if (this.root.hidden === show) {
+      this.root.hidden = !show;
+      selection.ui.setHotkeys('armies', show ? this.hotkeys : null);
     }
-    if (!show) {
-      if (this.sendOpen) this.setSendOpen(false);
-      return;
-    }
-    let key = '';
-    for (const a of armies) key += `${a.id},`;
-    if (key !== this.listKey) this.rebuild(armies, key);
+    if (!show || idle) this.expanded = false;
+    if (!this.expanded) this.choosingArmy = false;
+    if (!show) return;
+    if (selection.ui.tool?.kind === 'armyPick') this.expanded = true;
+    this.root.classList.toggle('rw-roster-open', this.expanded);
+    this.toggle.classList.toggle('on', this.expanded);
+    this.toggle.setAttribute('aria-expanded', String(this.expanded));
     const current = selectedArmy(world, selection.selected, humanPlayer);
-    for (let i = 0; i < this.chips.length; i++) {
-      const chip = this.chips[i]!;
-      const a = armies[i]!;
-      setText(chip.name, a.name);
-      setText(chip.count, String(a.squads.length));
-      setGeneralMark(chip.general, hasGeneral(world, a) ? world.getSquad(a.general) : undefined);
-      const k = orderIconKey(a.order.kind, a.order.kind === 'frontLine' && a.order.push);
-      if (k !== chip.stateKey) {
-        chip.stateKey = k;
-        chip.state.innerHTML = a.order.kind === 'none' ? '' : ORDER_ICONS[k];
-      }
-      chip.root.classList.toggle('on', current !== null && current.id === a.id);
-      const title = armyTitle(world, a);
-      if (title !== chip.title) {
-        chip.title = title;
-        chip.root.title = title;
-      }
-    }
+    const free = candidates.length > 0 && candidates.every(id => world.getSquad(id)?.army === -1);
+    this.join.hidden = !free;
+    this.join.classList.toggle('off', !armies.length);
+    this.join.title = armies.length ? 'Join an army: choose its name or a portrait.' : 'Join an army: form an army first.';
+    if (free && !this.hotkeys.has(SQUAD_BUTTON_KEYS.addToArmy)) this.hotkeys.set(SQUAD_BUTTON_KEYS.addToArmy, () => this.chooseArmy());
+    if (!free || !armies.length) this.choosingArmy = false;
+    if (!free) this.hotkeys.delete(SQUAD_BUTTON_KEYS.addToArmy);
+    this.join.classList.toggle('on', this.choosingArmy);
+    this.root.classList.toggle('rw-choosing-army', this.choosingArmy);
     const reason = makeArmyReason(world, selection.selected, humanPlayer);
     if (reason !== this.makeReason) {
       this.makeReason = reason;
       this.make.classList.toggle('off', reason !== '');
-      this.make.title = 'Make Army: a new army from the selected military squads.' + (reason !== '' ? `\n${reason}` : '');
+      this.make.title = 'Make Army: form a new army from the selected military squads.' + (reason ? '\n' + reason : '');
+      if (!reason) this.hotkeys.set('Enter', () => this.makeArmy());
+      else this.hotkeys.delete('Enter');
     }
-    this.send.classList.toggle('off', armies.length === 0);
-    if (this.sendOpen) this.sendMenu.refresh();
+    this.make.hidden = idle || (current !== null && reason !== '');
+    const groups: { army?: Army; members: Squad[] }[] = [];
+    if (this.expanded) {
+      const reserves = this.reserves();
+      if (reserves.length) groups.push({ members: reserves });
+    }
+    for (const army of armies) {
+      const members: Squad[] = [];
+      for (const id of armySquadIds(world, army)) {
+        const sq = world.getSquad(id);
+        if (!sq || sq.destroyed || sq.owner !== humanPlayer) continue;
+        if (id === army.general) members.unshift(sq);
+        else members.push(sq);
+      }
+      groups.push({ army, members });
+    }
+    const key = groups.map(({ army, members }) => String(army?.id ?? -1) + ':' +
+      (this.expanded ? members.map(s => s.id + '/' + s.type.id).join(',') : '')).join('|');
+    if (key !== this.listKey) {
+      this.listKey = key;
+      this.groups.length = 0;
+      for (const { army, members } of groups) this.groups.push(this.buildGroup(army, members));
+      this.list.replaceChildren(...this.groups.map(g => g.root));
+    }
+    for (const [i, group] of this.groups.entries()) {
+      const { army, members } = groups[i]!;
+      let total = 0;
+      for (const [j, sq] of members.entries()) {
+        const alive = aliveCount(sq);
+        total += alive;
+        if (this.expanded) this.patchPortrait(group.tiles[j]!, sq, alive);
+      }
+      setText(group.total, total + (total === 1 ? ' troop' : ' troops'));
+      group.header.classList.toggle('on', army ? army.id === current?.id : candidates.every(id => world.getSquad(id)?.army === -1));
+      group.header.title = army ? armyTitle(world, army) : 'Select all unassigned troops.';
+    }
   }
 
-  private rebuild(armies: readonly Army[], key: string): void {
-    this.listKey = key;
-    this.chips.length = 0;
-    const nodes: HTMLElement[] = [];
-    const color = cssColor(playerColor(this.deps.world.players, this.deps.humanPlayer));
-    for (const a of armies) {
-      const root = panelButton('rw-achip');
-      root.style.setProperty('--rw-player', color);
-      const name = el('span', 'rw-achip-name');
-      const general = svgSpan('rw-achip-gen', GENERAL_ICON);
-      const count = el('span', 'rw-achip-count');
-      const state = el('span', 'rw-achip-state');
-      root.append(svgSpan('rw-achip-ico', ARMY_ICON), name, general, count, state);
-      const id = a.id;
-      root.addEventListener('click', () => this.selectArmy(id));
-      root.addEventListener('dblclick', () => this.jumpTo(id));
-      root.addEventListener('contextmenu', (e) => {
+  private buildGroup(army: Army | undefined, members: Squad[]): Regiment {
+    const root = el('div', 'rw-regiment');
+    const header = panelButton(army ? 'rw-achip' : 'rw-achip rw-reserves');
+    const total = el('span', 'rw-achip-count');
+    const row = el('div', 'rw-roster-portraits');
+    const tiles: Portrait[] = [];
+    const id = army?.id ?? -1;
+    header.append(el('span', 'rw-achip-name', army?.name ?? 'Unassigned'), total);
+    header.addEventListener('click', () => {
+      if (army && this.choosingArmy) this.addSelected(id);
+      else if (army) this.selectArmy(id);
+      else this.deps.selection.select(this.reserves().map(s => s.id));
+    });
+    if (army) {
+      header.addEventListener('dblclick', () => this.jumpTo(id));
+      header.addEventListener('contextmenu', e => {
         e.preventDefault();
         this.addSelected(id);
       });
-      nodes.push(root);
-      this.chips.push({ army: id, root, name, count, general, state, stateKey: '', title: '' });
     }
-    this.list.replaceChildren(...nodes);
+    root.append(header, row);
+    if (this.expanded) {
+      const color = playerColor(this.deps.world.players, this.deps.humanPlayer);
+      for (const sq of members) {
+        const tile = panelButton('rw-roster-unit');
+        tile.dataset.id = String(sq.id);
+        tile.style.setProperty('--rw-player', cssColor(color));
+        const icon = el('img');
+        icon.draggable = false;
+        icon.alt = '';
+        icon.src = unitTypeIconUrl(color, sq.type);
+        const count = el('span', 'rw-tile-count');
+        const bar = el('span', 'rw-tile-bar');
+        const fill = el('span', 'rw-tile-fill');
+        const wound = el('span', 'rw-tile-wound');
+        bar.append(fill, wound);
+        tile.append(icon, count, bar);
+        row.append(tile);
+        const squadId = sq.id;
+        tile.addEventListener('click', e => this.pickPortrait(squadId, e.shiftKey));
+        tiles.push({ root: tile, count, fill, wound });
+      }
+    }
+    return { root, header, total, tiles };
   }
 
-  private setSendOpen(open: boolean): void {
-    if (open && armiesOf(this.deps.world, this.deps.humanPlayer).length === 0) {
-      this.deps.selection.ui.toast('You have no armies');
-      return;
-    }
-    this.sendOpen = open;
-    this.sendBox.hidden = !open;
-    this.send.classList.toggle('on', open);
-    this.deps.selection.ui.setHotkeys(SEND_ALL_KEYS, open ? this.sendMenu.hotkeys() : null);
-    if (open) this.sendMenu.refresh();
+  private patchPortrait(tile: Portrait, sq: Squad, alive: number): void {
+    const { selection } = this.deps;
+    const h = squadHealth(sq);
+    const percent = Math.round(h.share * 100);
+    const wounded = Math.min(100 - percent, Math.round(hurtShare(sq) * 100));
+    const auto = abilitiesOf(sq.type).filter(def => slotOf(sq, def.id)?.auto);
+    const tool = selection.ui.tool;
+    const pick = this.choosingArmy && sq.army >= 0 ? 'Join this army.'
+      : tool?.kind === 'armyPick' ? (tool.add ? 'Add to army.' : 'Remove from army.') + ' Hold Shift to keep picking.'
+      : 'Click to select this squad. Shift+click to add or remove it from the selection.';
+    tile.root.classList.toggle('on', selection.has(sq.id));
+    tile.root.classList.toggle('rw-automatic', auto.length > 0);
+    setText(tile.count, sq.type.special === 'general' || sq.type.special === 'hero' ? '★' : String(alive));
+    tile.fill.style.width = percent + '%';
+    tile.fill.style.background = healthCss(h.share);
+    tile.wound.hidden = !wounded;
+    tile.wound.style.left = percent + '%';
+    tile.wound.style.width = wounded + '%';
+    const names = auto.map(def => def.name).join(', ');
+    const tip = tileTip(sq, NATIONS[sq.type.nation].name, false, null, false) + '\n' + healthLine(h.hp, h.max)
+      + (names ? '\nAuto: ' + names : '') + '\n' + pick;
+    if (tile.root.title !== tip) tile.root.title = tip;
+  }
+
+  /** The Add and Remove tools work on roster portraits as well as in the field. */
+  private pickPortrait(id: number, shift: boolean): void {
+    const { world, humanPlayer, selection, issue } = this.deps;
+    const sq = world.getSquad(id);
+    if (!sq || sq.owner !== humanPlayer || sq.destroyed) return;
+    if (this.choosingArmy && sq.army >= 0) return this.addSelected(sq.army);
+    const t = selection.ui.tool;
+    if (t?.kind === 'armyPick') {
+      if (t.add) {
+        if (sq.army === t.army) return selection.ui.toast('That squad is in this army');
+        if (!joinsArmies(sq) || sq.garrison >= 0) return selection.ui.toast('That squad cannot join this army');
+        issue({ kind: 'armyAdd', player: humanPlayer, army: t.army, squadIds: [id] });
+      } else {
+        if (sq.army < 0 || (t.army >= 0 && sq.army !== t.army)) return selection.ui.toast('Select a squad in this army');
+        issue({ kind: 'armyRemove', player: humanPlayer, squadIds: [id] });
+      }
+      if (!shift) selection.ui.setTool(null);
+    } else if (shift) selection.toggle([id]);
+    else selection.select([id]);
   }
 
   private makeArmy(): void {
@@ -216,13 +320,6 @@ export class ArmiesBar {
       return;
     }
     issue({ kind: 'armyAdd', player: humanPlayer, army: id, squadIds: ids });
+    this.choosingArmy = false;
   }
-}
-
-/** A small icon button of the bar with its key cap; its hidden name keeps the tutorial's "Make Army" match. */
-function armiesButton(icon: string, label: string, code: string): HTMLButtonElement {
-  const b = iconButton('rw-ibtn-sm rw-armies-btn', icon, label);
-  b.name.classList.add('rw-btn-label');
-  setKeyCap(b.kbd, code);
-  return b.root;
 }

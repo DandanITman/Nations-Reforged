@@ -22,17 +22,15 @@ import { functionMark } from './functionMark';
 // Play-test round 5: a Castle section on finished wall pieces and shooting forts (castle upgrades).
 // Milestone 7: a wonder shows what it gives. Last round (TECH 30): a city-state's Town Hall leaves its capture
 // bar to the objective card beside it, so the capture state shows once.
-// Compact HUD (TECH 32): every button is a 34 px icon tile (class rw-ptile) with its name as hidden text, a key
-// badge and a count badge; costs, times and effects live in the tooltip (HudTip). The Market is a small grid.
-// Play-test round 8 (train-grid, trainGrid.ts): train, line upgrade and research tiles share one grid of
-// larger square tiles (bronze units, teal research, age pips, the key bottom right, a queue count), and the
-// unit and research queues are small icon strips to the right of the grid instead of a side column.
+// Square tiles keep a name for screen readers, with a key, a count and a tooltip (HudTip).
+// The production queues stay under the portrait so a busy queue never displaces a command.
 // Play-test icons (2026-10-29): painted building, wonder, age and command icons (iconFiles.ts), the flat
 // SVGs as fallback.
 // The DOM is rebuilt when the building or its offer changes; numbers are patched in place at about 10 Hz.
 
 import { queueTime, unitCost } from '../sim/economy/training';
 import { ageDef } from '../data/ages';
+import { KENNELS } from '../data/guards';
 import { TOWN_BELL } from '../data/alerts';
 import { BUILDINGS, HOUSE_POP, type BuildingDef } from '../data/buildings';
 import { EXTENSION_POP } from '../data/districts';
@@ -75,7 +73,6 @@ import { needsBuilders } from '../sim/economy/work';
 import { campArmy } from '../sim/camps/state';
 import { RESEARCH_QUEUE_MAX, TRAIN_QUEUE_MAX } from '../sim/economy/tuning';
 import { guardOffer, kennelOf } from '../sim/guards';
-import { isStructure } from '../sim/structures';
 import type { World } from '../sim/World';
 import type { Building, City, Command, PlayerState, Trap } from '../sim/types';
 import { unitTypeIconUrl } from './badge';
@@ -126,7 +123,7 @@ import { MARKET_SHIFT_LOTS, marketReason, marketTitle } from './marketText';
 import { tradeDirectory } from './objectives/FreeCities';
 import { pendingCaravan } from '../sim/economy/production';
 import { campPanel } from './CampPanel';
-import { ActionSet, bar, countBadge, panelButton, smallButton, svgSpan, type Action } from './panelKit';
+import { ActionSet, bar, costRow, countBadge, panelButton, smallButton, svgSpan, type Action } from './panelKit';
 import { buildSignatureSection, type SignatureSection } from './signaturePanel';
 import { buildingDeleteButton, DELETE_KEY, type BuildingDelete } from './deleteButton';
 import { unitRoleText } from './unitRoleText';
@@ -179,7 +176,7 @@ interface QueueRow {
   shown: number;
 }
 
-/** The train and research area: the tile grid and, to its right, the queue strips. */
+/** Train and research share a tile grid. Their queues sit under the building portrait. */
 interface ProdArea {
   box: HTMLDivElement;
   grid: HTMLDivElement;
@@ -241,7 +238,7 @@ interface MarketRow {
   sellPrice: number;
 }
 
-/** A 34 px icon tile of the building panel: icon (SVG or an element), hidden name, key badge. */
+/** Building panel tile: icon (SVG or an element), hidden name, key badge. */
 function ptile(className: string, icon: string | HTMLElement, label: string, code: string): { root: HTMLButtonElement; name: HTMLSpanElement } {
   const root = panelButton(`rw-ibtn rw-ptile ${className}`);
   const ico = svgSpan('rw-ibtn-ico', typeof icon === 'string' ? icon : '');
@@ -473,10 +470,10 @@ export class BuildingPanel {
   private progressText: HTMLSpanElement | null = null;
   private siteStatus: { row: HTMLDivElement; label: HTMLSpanElement } | null = null;
   private integrity: { root: HTMLDivElement; fill: HTMLDivElement; text: HTMLSpanElement } | null = null;
-  /** Structures show integrity even when whole. */
-  private integrityAlways = false;
+  private sheltered: HTMLSpanElement | null = null;
   private workersText: HTMLSpanElement | null = null;
   private farm: { action: Action; badge: HTMLSpanElement } | null = null;
+  private rally: HTMLButtonElement | null = null;
   private routeText: HTMLSpanElement | null = null;
   /** The research in progress: its bar, the hidden time text and the strip item whose tooltip says the time. */
   private researchRow: { fill: HTMLDivElement; text: HTMLSpanElement; item: HTMLButtonElement | null; label: string } | null = null;
@@ -591,13 +588,15 @@ export class BuildingPanel {
 
   private buildExaminations(hall: Building): void {
     const { world, humanPlayer, issue } = this.deps;
-    const box = el('div', 'rw-bsection rw-projects');
+    const box = el('div', 'rw-bsection rw-projects rw-prefects');
     const row = el('div', 'rw-district-row');
     const post = world.getCity(hall.city)?.prefect;
     const current = activeOffice(world, hall);
     const status = post ? OFFICES[post.office].name + (current ? ' · ' + OFFICES[current].effect : ' · Needs a staffed hall')
       : 'Assign a scholar to appoint one city prefect.';
-    box.append(sectionHead('Examination'));
+    const title = sectionHead('City prefect');
+    title.append(costRow(EXAM_COST));
+    box.append(title);
     for (const office of Object.keys(OFFICES) as Office[]) {
       const { name, effect } = OFFICES[office];
       const tile = districtTile(office, name, EXAM_COST);
@@ -709,9 +708,10 @@ export class BuildingPanel {
     this.progressText = null;
     this.siteStatus = null;
     this.integrity = null;
-    this.integrityAlways = false;
+    this.sheltered = null;
     this.workersText = null;
     this.farm = null;
+    this.rally = null;
     this.routeText = null;
     this.researchRow = null;
     this.prod = null;
@@ -746,6 +746,7 @@ export class BuildingPanel {
     const own = b.owner === humanPlayer;
     this.root.style.setProperty('--rw-player', cssColor(playerColor(world.players, b.owner)));
     this.root.classList.toggle('rw-enemy', !own);
+    this.root.classList.toggle('rw-hall', b.type === 'town_hall');
     this.buildInfo(b, def, own);
     if (own && b.fort?.greatWall !== undefined) {
       const project = greatWallOf(world, humanPlayer);
@@ -764,11 +765,11 @@ export class BuildingPanel {
       else if (def.trainsLines.length > 0 || def.trainsRoles.length > 0) this.buildTraining(b, def, ps, nation);
       if (b.type === 'university' && nation === 'chinese') this.buildExaminations(b);
       if (def.research) this.buildResearch(b, ps);
-      // Play-test round 10: the next age is researched at the Town Hall (its tile after the citizens).
+      // Reserve the research queue before assembling the City controls.
       const age = b.type === 'town_hall' ? this.buildAgeUp(b, ps) : null;
       if (!isSimpleRoster(nation) && def.trainsLines.length > 0 && b.type !== 'siege_camp') this.buildUpgrades(b, def, ps, nation);
       if (b.type === 'town_hall') {
-        this.buildAutoFarms(b);
+        this.buildAutoFarms(b, age);
         const city = world.getCity(b.city);
         if (city && !city.ruined) this.buildDefense(city);
         // Auto Farms takes its key after Defense's, so the Fortify and Traps letters stay where they were;
@@ -867,7 +868,7 @@ export class BuildingPanel {
       row.append(el('span', 'rw-binfo-key', k), el('span', 'rw-binfo-val', v));
       this.info.append(row);
     }
-    // Integrity shows when damaged, always for structures and enemy buildings.
+    // Keep integrity visible, even at full strength, so damage never moves the buttons.
     const integ = bar('rw-pbar-hp');
     const text = el('span', 'rw-binfo-val');
     const row = el('div', 'rw-binfo-row');
@@ -876,12 +877,15 @@ export class BuildingPanel {
     box.append(row, integ.root);
     this.info.append(box);
     this.integrity = { root: box, fill: integ.fill, text };
-    this.integrityAlways = !own || isStructure(b);
     // Play-test round 13: the city's border radius and its sources (ui/borderText.ts).
     if (b.type === 'town_hall' && city && !city.ruined) {
-      const border = el('div', 'rw-binfo-row');
-      border.append(el('span', 'rw-binfo-key', 'Border'), el('span', 'rw-binfo-val', borderValue(city)));
-      this.info.append(border, el('div', 'rw-binfo-hint', borderSourcesText(world, city)));
+      head.title += `\nBorder ${borderValue(city)} · ${borderSourcesText(world, city)}`;
+      if (own) {
+        this.sheltered = el('span', 'rw-binfo-val');
+        const shelter = el('div', 'rw-binfo-row');
+        shelter.append(el('span', 'rw-binfo-key', 'Sheltered'), this.sheltered);
+        this.info.append(shelter);
+      }
     }
     if (b.type === 'town_hall' && city) this.buildCaptureRows(b, city, own);
     if (!own) return;
@@ -1031,24 +1035,25 @@ export class BuildingPanel {
    * right. Made on first use, so a building that only researches gets the same grid, and the line upgrades
    * and research of a training building join its units' grid.
    */
-  private prodArea(): ProdArea {
+  private prodArea(title = 'Research'): ProdArea {
     if (this.prod) return this.prod;
     const box = el('div', 'rw-bsection bp-prod');
     const row = el('div', 'bp-prod-row');
     const grid = el('div', 'bp-grid');
     const queues = el('div', 'bp-queues');
-    row.append(grid, queues);
-    box.append(row);
+    row.append(grid);
+    box.append(sectionHead(title), row);
+    this.info.append(queues);
     this.body.append(box);
     this.prod = { box, grid, queues };
     return this.prod;
   }
 
-  /** Train tiles for each line, the extra units and the civil roles; the queue strip beside the grid. */
+  /** Train tiles for each line, the extra units and civil roles. */
   private buildTraining(b: Building, def: BuildingDef, ps: PlayerState, nation: NationId): void {
     const entries = trainList(ps, nation, def);
     if (entries.length === 0) return;
-    const area = this.prodArea();
+    const area = this.prodArea(def.research ? 'Train & research' : 'Train');
     const color = playerColor(this.deps.world.players, this.deps.humanPlayer);
     for (const entry of entries) {
       const type = entry.type;
@@ -1097,9 +1102,8 @@ export class BuildingPanel {
     }
     this.trainNote = el('div', 'rw-binfo-hint bp-note');
     this.trainNote.hidden = true;
-    area.box.append(this.trainNote);
-    // The unit queue: icons (click one to cancel it), the first a large card with its bar. The strip keeps the card's
-    // room while empty (styles.css) so the centred panel does not jump on the first click.
+    this.info.append(this.trainNote);
+    // Click a queue icon to cancel. The first card displays live progress.
     this.queueList = el('div', 'bp-queue bp-tqueue');
     area.queues.append(this.queueList);
   }
@@ -1155,6 +1159,7 @@ export class BuildingPanel {
     const crest = el('span', 'bp-crest');
     crest.innerHTML = iconOr('nations', nation, icon);
     head.append(crest, el('span', 'bp-crest-name', `${NATIONS[nation].name}: ${site} techs`));
+    head.title = head.textContent ?? '';
     grid.append(head);
     const open = own.filter((t) => !ps.techs.includes(t.id) && !queued(t.id));
     if (open.length === 0) {
@@ -1268,7 +1273,6 @@ ${costText(tech.cost)}, ${formatDuration(time)}. ${ageName(spec.age)}.${note ? `
     let action: Action | null = null;
     if (ps.age < MAX_AGE && !queuedAt(b, 'age')) {
       action = this.ageButton(b, ps);
-      this.prodArea().grid.append(action.root);
     }
     this.buildResearchQueue(b, ps);
     return action;
@@ -1351,24 +1355,23 @@ ${costText(cost)}, ${formatDuration(time)}.`,
         const [name, effect] = CHARTERS[city.charter];
         box.append(el('strong', '', name), el('span', 'rw-binfo-hint', effect));
       } else {
-        const select = el('select', 'rw-district-select');
-        select.ariaLabel = 'Choose district specialty';
-        for (const [key, [name, effect]] of Object.entries(CHARTERS)) {
-          const option = el('option', '', name);
-          option.value = key;
-          option.title = effect;
-          select.append(option);
+        const art: Record<keyof typeof CHARTERS, [string, string]> = {
+          commercial: ['resources', 'wealth'], academic: ['units', 'by_scholar'],
+          housing: ['buildings', 'house'], military: ['units', 'by_knight'],
+          production: ['commands', 'build'], religious: ['buildings', 'temple'],
+          administration: ['districts', 'charter'], entertainment: ['districts', 'festival'],
+        };
+        const row = el('div', 'rw-prow rw-charters');
+        for (const charter of Object.keys(CHARTERS) as (keyof typeof CHARTERS)[]) {
+          const [name, effect] = CHARTERS[charter];
+          const tile = ptile('rw-rbtn', iconOr(...art[charter], BUILD_ICON), name, '');
+          tile.root.setAttribute('aria-label', 'Adopt ' + name + ' charter');
+          this.actions.add(tile.root, `${name} charter\n${effect}. Permanent choice.\n${costText(CHARTER_COST)}`,
+            () => improveProblem(world, humanPlayer, b, charter) || shortfallText(CHARTER_COST, this.ps().resources),
+            () => issue({ kind: 'improveDistrict', player: humanPlayer, building: b.id, charter }));
+          row.append(tile.root);
         }
-        select.value = 'commercial';
-        const chosen = () => select.value as keyof typeof CHARTERS;
-        const hint = el('span', 'rw-binfo-hint', CHARTERS[chosen()][1]);
-        select.onchange = () => setText(hint, CHARTERS[chosen()][1]);
-        const tile = districtTile('charter', 'Adopt charter', CHARTER_COST);
-        this.actions.add(tile.button, 'Adopt charter\nPermanently choose this specialty for the district.\n' + tile.quote,
-          () => improveProblem(world, humanPlayer, b, chosen()),
-          () => issue({ kind: 'improveDistrict', player: humanPlayer, building: b.id, charter: chosen() }));
-        tile.details.append(select);
-        box.append(tile.root, hint);
+        box.append(row);
       }
     } else {
       const tiers = CITY_TIERS[b.type];
@@ -1404,10 +1407,11 @@ ${costText(cost)}, ${formatDuration(time)}.`,
   }
 
   /** Town Hall: Auto Farms, one farm per click on the city's next best free slot, and the bell. */
-  private buildAutoFarms(b: Building): void {
-    const box = el('div', 'rw-bsection');
+  private buildAutoFarms(b: Building, age: Action | null): void {
+    const box = el('div', 'rw-bsection rw-city-actions');
     box.append(sectionHead('City'));
     const row = el('div', 'rw-prow');
+    if (age) row.append(age.root);
     const city = this.deps.world.getCity(b.city);
     if (city && cityBuildMenu(this.deps.world, city) && !city.ruined) {
       const ui = this.deps.selection.ui;
@@ -1436,6 +1440,13 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     this.farm = { action, badge };
     row.append(tile.root);
     if (city && !city.ruined) row.append(this.buildBell(b, city));
+    const flag = ptile('rw-rbtn rw-rally-btn', iconOr('markers', 'rally', BUILD_ICON), 'Rally point', '');
+    const ui = this.deps.selection.ui;
+    this.actions.add(flag.root, 'Set the rally point for new units. Click the map or minimap to place the flag.', () => '', () => {
+      ui.setTool(ui.tool?.kind === 'rallyPoint' ? null : { kind: 'rallyPoint', building: b.id });
+    });
+    this.rally = flag.root;
+    row.append(flag.root);
     if (city?.noCurtain || city?.curtain) {
       box.append(el('span', 'rw-binfo-hint', city.curtain ? 'Expanding walls' : 'Walls need clear ground'));
     }
@@ -1470,7 +1481,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
    * Hall shows only Rebuild (`rebuildOnly`).
    */
   private buildDefense(city: City, rebuildOnly = false): void {
-    const box = el('div', 'rw-bsection');
+    const box = el('div', 'rw-bsection rw-defense-actions');
     box.append(sectionHead('Defense'));
     const row = el('div', 'rw-prow');
     const menuButton = (menu: DefenseMenu, icon: string, label: string, title: string): { action: Action; badge: HTMLSpanElement } => {
@@ -1514,11 +1525,17 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     const ditch = rebuildOnly ? null : earthwork(iconOr('commands', 'digDitch', BUILDING_ICONS.ditch), 'Dig ditch', DITCH_TITLE, () => this.ditchReason(city.id), 'digDitch');
     const moat = rebuildOnly ? null : earthwork(iconOr('commands', 'floodMoat', BUILDING_ICONS.dam), 'Flood moat', MOAT_TITLE, () => this.moatReason(city.id), 'floodMoat');
     const guards = rebuildOnly ? null : this.buildGuards(city.id);
-    if (fortify) row.append(fortify.action.root);
+    for (const [label, entry] of [['Fortify', fortify], ['Traps', traps]] as const) {
+      if (!entry) continue;
+      const section = el('div', 'rw-bsection rw-defense-opener');
+      entry.action.root.setAttribute('aria-label', label);
+      entry.action.root.setAttribute('aria-controls', 'rw-defense-options');
+      section.append(sectionHead(label), entry.action.root);
+      this.side.append(section);
+    }
     if (ditch) row.append(ditch.root);
     if (moat) row.append(moat.root);
     if (guards) row.append(guards.action.root);
-    if (traps) row.append(traps.action.root);
     row.append(rebuild.root);
     box.append(row);
     this.body.append(box);
@@ -1539,7 +1556,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
   private buildGuards(cityId: number): { action: Action; badge: HTMLSpanElement } {
     const nation = this.nation();
     const key = this.nextKey();
-    const tile = ptile('rw-rbtn rw-defbtn', iconOr('guards', nation, PAW_ICON), guardLabel(nation), key);
+    const tile = ptile('rw-rbtn rw-defbtn', iconOr('units', KENNELS[nation].unit, PAW_ICON), guardLabel(nation), key);
     const badge = countBadge();
     tile.root.append(badge);
     tile.root.hidden = true;
@@ -1795,8 +1812,6 @@ ${costText(cost)}, ${formatDuration(time)}.`,
         this.integrity.fill.style.width = `${(v / max) * 100}%`;
         this.integrity.fill.classList.toggle('low', v < max * 0.35);
         setText(this.integrity.text, `${v} / ${Math.round(max)}`);
-        // Own buildings show integrity only when damaged; structures always.
-        this.integrity.root.hidden = !this.integrityAlways && v >= max;
       }
     }
     if (this.workersText) {
@@ -1891,6 +1906,11 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     if (this.capture) this.patchCapture(b);
     if (this.defense) this.patchDefense();
     if (this.bell) this.patchBell();
+    if (this.rally) {
+      const placing = this.deps.selection.ui.tool?.kind === 'rallyPoint';
+      this.rally.classList.toggle('on', placing);
+      this.rally.setAttribute('aria-pressed', String(placing));
+    }
     if (this.shelterText) setText(this.shelterText, `${shelteredCount(world, b.id)}/${shelterCapacity(world, b)}`);
     if (this.castle) this.patchCastle(b);
     if (this.tier && b.floorProgress !== undefined) {
@@ -1954,7 +1974,11 @@ ${costText(cost)}, ${formatDuration(time)}.`,
       rows.broken.hidden = !broken || h.lock <= 0;
       if (broken && h.lock > 0) setText(rows.broken, `Broken: no repair for ${lockClock(h.lock)}`);
     }
-    if (rows.upkeep) setText(rows.upkeep, upkeepText(world.player(this.deps.humanPlayer).upkeep));
+    if (rows.upkeep) {
+      const upkeep = world.player(this.deps.humanPlayer).upkeep;
+      setText(rows.upkeep, upkeepText(upkeep));
+      if (rows.upkeep.parentElement) rows.upkeep.parentElement.hidden = upkeep <= 0;
+    }
     if (rows.hint) {
       const problem = v.ruined ? 'Ruined' : captureProblem(world, this.deps.humanPlayer, city.id);
       const hint = rows.hintProblemOnly ? (problem ?? '') : captureHint(problem, city.capital);
@@ -1973,6 +1997,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     const cap = hall ? shelterCapacity(world, hall) : TOWN_BELL.capacity;
     const full = hall ? townHallArrows(world, hall, cap) : 0;
     const n = shelteredCount(world, row.hall);
+    if (this.sheltered) setText(this.sheltered, `${n} / ${cap}`);
     const v = bellView(c.bell, n, arrows, full, STRUCTURE_FIRE.town_hall?.period ?? 3, cap);
     setText(row.label, v.label);
     setText(row.badge, `${n}/${cap}`);
@@ -1990,6 +2015,7 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     if (d.fortify) {
       this.actions.retitle(d.fortify, `${FORTIFY_TITLE}\nNow: ${wallStateText(city, nationOf(world, humanPlayer))}.`);
       d.fortify.root.classList.toggle('on', ui.defenseMenu === 'fortify' && ui.defenseCity === city.id);
+      d.fortify.root.setAttribute('aria-expanded', String(ui.defenseMenu === 'fortify' && ui.defenseCity === city.id));
     }
     if (d.traps && d.trapsBadge) {
       const traps = trapCount(world, humanPlayer);
@@ -1997,15 +2023,16 @@ ${costText(cost)}, ${formatDuration(time)}.`,
       d.trapsBadge.hidden = traps === 0;
       this.actions.retitle(d.traps, `${TRAPS_TITLE}\n${traps > 0 ? `${traps} placed.` : 'None placed yet.'}`);
       d.traps.root.classList.toggle('on', ui.defenseMenu === 'traps' && ui.defenseCity === city.id);
+      d.traps.root.setAttribute('aria-expanded', String(ui.defenseMenu === 'traps' && ui.defenseCity === city.id));
     }
     if (d.ditch) {
       const o = ditchOffer(world, city.id);
-      d.ditch.root.hidden = o === null;
-      if (o !== null) this.actions.retitle(d.ditch, `${DITCH_TITLE}\n${Math.round(o.length)} m in ${o.pieces} pieces: ${costText(o.cost)}.`);
+      d.ditch.root.hidden = false;
+      this.actions.retitle(d.ditch, o ? `${DITCH_TITLE}\n${Math.round(o.length)} m in ${o.pieces} pieces: ${costText(o.cost)}.` : DITCH_TITLE);
     }
     if (d.guards) {
       const o = guardOffer(world, city.id);
-      d.guards.action.root.hidden = o === null;
+      d.guards.action.root.hidden = false;
       const k = o !== null && o.bought ? kennelOf(world, city.id) : undefined;
       const pack = k !== undefined ? world.getSquad(k.squad) : undefined;
       const alive = pack !== undefined && !pack.destroyed ? pack.soldiers.filter((so) => so.alive).length : 0;
@@ -2015,13 +2042,17 @@ ${costText(cost)}, ${formatDuration(time)}.`,
     }
     if (d.moat) {
       const o = moatOffer(world, city.id);
-      d.moat.root.hidden = o === null;
-      if (o !== null) this.actions.retitle(d.moat, `${MOAT_TITLE}\n${costText(o.cost)}, ${DITCH.floodTime} s.`);
+      d.moat.root.hidden = false;
+      this.actions.retitle(d.moat, o ? `${MOAT_TITLE}\n${costText(o.cost)}, ${DITCH.floodTime} s.` : MOAT_TITLE);
     }
     const offer = rebuildOffer(world, city.id);
     const view = rebuildView(offer);
-    d.rebuild.root.hidden = view === null;
-    if (view === null || offer === null) return;
+    d.rebuild.root.hidden = false;
+    d.rebuildBadge.hidden = view === null;
+    if (view === null || offer === null) {
+      this.actions.retitle(d.rebuild, REBUILD_TITLE);
+      return;
+    }
     setText(d.rebuildBadge, String(offer.count));
     d.rebuildBadge.hidden = false;
     this.actions.retitle(d.rebuild, `${view.label}: every razed foundation of this city becomes a site at half its price. Citizens build them again.\n${costText(view.cost)}.`);

@@ -29,6 +29,8 @@ import { cityHealCamp, cityHealCity, cityHealNeed, cityHealState, type CityHealS
 import type { World } from '../sim/World';
 import type { Command, Squad, Stance } from '../sim/types';
 import { AbilityBar } from './AbilityBar';
+import { slotOf } from '../sim/abilities';
+import { abilitiesOf } from '../data/abilities';
 import { DELETE_ICON, DELETE_KEY, DeleteArm } from './deleteButton';
 import { retreatReason, selectedArmy } from './armyText';
 import { unitTypeIconUrl } from './badge';
@@ -187,6 +189,7 @@ export class SelectionPanel {
   private readonly grid: HTMLDivElement;
   private readonly more: HTMLDivElement;
   private readonly orders: HTMLDivElement;
+  private readonly commandRow = el('div', 'rw-cmdrow');
   private readonly formButton: IconButton;
   private formState = -1;
   private readonly stanceButtons: StanceButton[] = [];
@@ -256,7 +259,7 @@ export class SelectionPanel {
     col.append(this.head, this.grid, this.ranks);
     this.orders = el('div', 'rw-cmds');
 
-    const row = el('div', 'rw-cmdrow');
+    const row = this.commandRow;
     const build = iconButton('rw-build-btn', BUILD_ICON, 'Build');
     setKeyCap(build.kbd, ORDER_KEY_CODES.build);
     this.buildButton = build.root;
@@ -316,22 +319,21 @@ export class SelectionPanel {
     this.deleteArm = new DeleteArm(this.deleteButton.root);
     row.append(
       this.buildButton,
-      stop,
       this.attackButton,
+      stop,
       this.areaButton.root,
-      this.formButton.root,
       this.digButton.root,
       this.autoScoutButton.root,
       this.disarmButton.root,
       this.retreatButton.root,
-      this.addButton.root,
-      this.leaveButton.root,
       this.deleteButton.root,
     );
 
     this.stanceBox = this.buildStances();
-    this.abilityBar = new AbilityBar(this.stanceBox, deps);
-    this.orders.append(row, this.stanceBox);
+    const organize = el('div', 'rw-organize');
+    organize.append(this.addButton.root, this.leaveButton.root);
+    this.abilityBar = new AbilityBar(this.orders, deps);
+    this.orders.append(row, this.stanceBox, this.abilityBar.root, organize);
     this.panel.append(col, this.orders);
     this.root.append(this.panel);
     isolatePointer(this.panel);
@@ -456,6 +458,11 @@ export class SelectionPanel {
       if (sq.type.role === 'scout') scouts = true;
     }
     this.buildButton.hidden = !citizens;
+    const troops = this.own.some(joinsArmies);
+    this.panel.classList.toggle('rw-citizens', citizens && !troops);
+    this.panel.classList.toggle('rw-military', troops);
+    // Formation belongs to Tactics for soldiers. Civilians have no stance row.
+    (military ? this.stanceBox : this.commandRow).append(this.formButton.root);
     this.stanceBox.hidden = !military;
     this.abilityBar.setSquads(military ? this.own : []);
     this.attackButton.hidden = !military;
@@ -491,6 +498,10 @@ export class SelectionPanel {
 
   /** One squad: its name. Several: how many squads and soldiers. */
   private patchHead(): void {
+    if (this.own.length && this.all.length === this.own.length && this.own.every(sq => sq.type.role === 'citizen')) {
+      setText(this.head, `Citizens × ${this.own.length}`);
+      return;
+    }
     if (this.all.length === 1) {
       const sq = this.all[0]!;
       const name = sq.owner === this.deps.humanPlayer ? sq.name : `${sq.name} (enemy)`;
@@ -896,6 +907,9 @@ ${reason}` : '');
   }
 
   private patchTile(tile: Tile, sq: Squad): void {
+    if (!tile.enemy && !tile.civil) {
+      tile.root.classList.toggle('rw-automatic', abilitiesOf(sq.type).some(def => slotOf(sq, def.id)?.auto));
+    }
     const alive = aliveCount(sq);
     // Round 13: the wounded stripe is the HP the squad's hurt man has lost (squadStatus hurtShare).
     const wounded = hurtShare(sq);

@@ -83,7 +83,7 @@ const commands: Record<Command['kind'], Fields> = {
   digDitch: city, floodMoat: city, upgradePiece: { ...building, upgrade: key(PIECE_UPGRADES) },
   createArmy: unit, disbandArmy: army, armyAdd: { ...army, ...squads }, armyRemove: unit, retreat: unit,
   armyOrder: { ...army, order }, attackArea: { ...unit, ...region }, sendAllArmies: { ...p, order },
-  armySettings: { ...army, doctrine: nullable(one('bold','methodical','raider')), reinforce: nullable(flag),
+  armySettings: { ...army, playerWide: yes, doctrine: nullable(one('bold','methodical','raider')), reinforce: nullable(flag),
     autoSkills: nullable(v => object(v) && Object.entries(v).every(([k,val]) => skill(k) && flag(val))) },
   generalSkill: { ...p, squad: id, skill }, heroAbility: { ...p, squad: id }, buyGuards: city,
   digIn: { ...squads, facing: nullable(coord) }, disarmTrap: { ...squads, trap: id },
@@ -95,7 +95,7 @@ const commands: Record<Command['kind'], Fields> = {
   tradition: { ...building, choice: name },
   districtProject: { ...building, project: name, target: optional(point) }, signaturePower: building,
   mexicaLevy: { ...building, eligible: x => id(x) && Number(x) >= 2 },
-  ability: { ...unit, ability: one(...ABILITIES.map(a => a.id)), mode: one('use','on','off','auto','manual') },
+  ability: { ...unit, playerWide: yes, ability: one(...ABILITIES.map(a => a.id)), mode: one('use','on','off','auto','manual') },
   deleteBuilding: building, deleteSquads: unit,
 };
 
@@ -106,6 +106,7 @@ export function allowedOrder(world: World, seat: number, raw: unknown): raw is C
   if ('squadIds' in c && c.squadIds.some(n => world.getSquad(n)?.owner !== seat)) return false;
   if ('squad' in c && world.getSquad(c.squad)?.owner !== seat) return false;
   if ('army' in c && world.getArmy(c.army)?.owner !== seat) return false;
+  if (c.kind === 'ability' && c.playerWide && c.mode !== 'auto' && c.mode !== 'manual') return false;
   if (c.kind === 'attack') {
     const target = world.getSquad(c.target);
     return !!target && hostile(world,seat,target.owner) && world.vision.squadVisible(seat,target);

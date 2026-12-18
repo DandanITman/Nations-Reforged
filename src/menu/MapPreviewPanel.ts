@@ -13,7 +13,7 @@ import { drawDepositMarks } from '../ui/minimapDeposits';
 import { renderMinimapTerrain } from '../ui/minimapTerrain';
 import { MINIMAP_CSS } from '../ui/objectives/minimapMarks';
 import { OBJECTIVE_PATHS } from '../ui/objectives/objectiveIcons';
-import { SIZE_NAMES, type LobbyState } from './lobby';
+import { SIZE_NAMES, teamName, type LobbyState } from './lobby';
 import { keyString, PreviewCache, PreviewLoader, previewKeyOf, workerRunner, type PreviewMap } from './mapPreview';
 
 /** Oversample the small view so the same canvas also serves the enlarged view. */
@@ -49,6 +49,7 @@ export class MapPreviewPanel {
   private readonly name: HTMLDivElement;
   private readonly hook: HTMLDivElement;
   readonly caption = el('div', 'rw-mapprev-caption');
+  readonly teams = el('div', 'rw-mapprev-teams');
   private readonly dialog = el('dialog', 'rw-mapprev-dialog');
   private readonly facts: HTMLDivElement;
   /** Null without a 2D canvas (tests): the panel then shows only its text. */
@@ -117,6 +118,16 @@ export class MapPreviewPanel {
   update(state: LobbyState): void {
     const key = previewKeyOf(state);
     this.colors = state.players.map((p) => p.color);
+    const groups = new Map<number, HTMLElement>();
+    state.players.forEach((player, i) => {
+      const group = groups.get(player.team) ?? el('span', 'rw-team', player.team ? teamName(player.team) : 'Solo');
+      const marker = el('span', 'rw-team-marker', String(i + 1));
+      marker.style.background = cssColor(player.color);
+      marker.title = player.name;
+      group.append(marker);
+      groups.set(player.team, group);
+    });
+    this.teams.replaceChildren(...groups.values());
     if (key === null) {
       this.wantKey = '';
       setText(this.name, state.map === 'random' ? 'Random' : MAPS[state.map].name);

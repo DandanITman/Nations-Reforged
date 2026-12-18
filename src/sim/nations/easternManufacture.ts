@@ -13,7 +13,7 @@ interface Recipe {
   price: number;
   benefit: string;
 }
-const RECIPES: Partial<Record<Building['type'], Recipe>> = {
+export const RECIPES: Partial<Record<Building['type'], Recipe>> = {
   library: {key:'cn_paper',name:'Paper',input:{timber:10},price:19,benefit:'Supply one ream for printing and earn 15 knowledge.'},
   market: {key:'cn_porcelain',name:'Porcelain',input:{stone:8},price:20,benefit:'Equip local kitchens for 26 food.'},
   forge: {key:'cn_arms',name:'Weapons',input:{metal:10},price:23,benefit:'Equip your army for +5% melee kill chance.'},
@@ -27,7 +27,7 @@ const OFFICES = {
   trade: ['Commerce','Earn 25% more from outgoing trade.'],
   schools: ['Education','Research and study 20% faster.'],
 };
-const CYCLE = 30;
+export const CYCLE = 30;
 const PAPER_CAP = 12;
 const MINISTRY = 'cn_ministry_';
 const mode = (b: Building) => amount(b,'cnMode');
@@ -110,7 +110,7 @@ export function stepManufacture(w: World, b: Building): void {
       break;
   }
 }
-export function manufactureInfo(w: World, b: Building): string {
+export function manufactureInfo(w: World, b: Building, includeOfficials = true): string {
   if (b.type === 'temple') return 'Ancestral Hall · Six additional homes for families.';
   const messages: string[] = [];
   const r = RECIPES[b.type];
@@ -119,7 +119,7 @@ export function manufactureInfo(w: World, b: Building): string {
     messages.push(label+' · '+(shortage(w,b,r) || amount(b,'cnProgress')+'/'+CYCLE+' s'));
   }
   if (b.type === 'university' || b.type === 'library') messages.push('Paper '+paper(w,b)+'/'+PAPER_CAP);
-  if (b.type === 'university') {
+  if (b.type === 'university' && includeOfficials) {
     const offices = ministries(b);
     const n = officials(w,b);
     messages.push('Officials '+Math.min(n,offices.length)+'/'+n);
