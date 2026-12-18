@@ -253,6 +253,9 @@ export type GovernorFocus = 'boom' | 'military' | 'balanced' | 'custom' | 'off';
 
 /** Per-player economy state (GDD 6). */
 export interface PlayerState {
+  /** Explicit Auto preferences, including off. Absent in older replays. */
+  autoAbilities?: Partial<Record<AbilityId, boolean>>;
+  autoSkills?: Partial<Record<AutoSkill, boolean>>;
   legacy?: Record<string, number>;
   prestige?: number;
   /** The Mexica final levy is spent for the whole empire, even if its hall falls. */
@@ -361,6 +364,8 @@ export interface City {
   patriotAge: number;
   /** Layout of the city's newest wall ring, or null when it has no walls. */
   fortLayout: FortLayout | null;
+  /** Raised by workers on the first artificial ridge or hill, retained after the walls fall. */
+  earthwork?: import('./forts/earthwork').Foundation & { ring: number; stage: number };
   /** Art era of the newest ring's style (upgrades raise it), 0 when no walls. */
   fortEra: number;
   /** England's extra Medieval wall steps taken (GDD 8.6), 0 to 2. */
@@ -935,7 +940,7 @@ export type Command =
   | { kind: 'attackArea'; player: number; squadIds: number[]; x: number; z: number; r: number }
   /** The same order to every army of the player (GDD 10.1). */
   | { kind: 'sendAllArmies'; player: number; order: ArmyOrder }
-  | { kind: 'armySettings'; player: number; army: number; doctrine: Doctrine | null; reinforce: boolean | null; autoSkills: Partial<Record<GeneralSkill, boolean>> | null }
+  | { kind: 'armySettings'; playerWide?: true; player: number; army: number; doctrine: Doctrine | null; reinforce: boolean | null; autoSkills: Partial<Record<GeneralSkill, boolean>> | null }
   /** Cast a general skill by hand. */
   | { kind: 'generalSkill'; player: number; squad: number; skill: GeneralSkill }
   /** Play-test round 4: a hero's war cry (sim/heroes, data/heroes.ts). */
@@ -979,7 +984,7 @@ export type Command =
   | { kind: 'signaturePower'; player: number; building: number }
   // ---- Play-test round 10b: squad abilities ----
   /** Use a squad ability (data/abilities.ts, sim/abilities): cast it, switch a toggle on or off, or set its auto-cast. */
-  | { kind: 'ability'; player: number; squadIds: number[]; ability: AbilityId; mode: AbilityMode }
+  | { kind: 'ability'; playerWide?: true; player: number; squadIds: number[]; ability: AbilityId; mode: AbilityMode }
   // ---- Play-test round 11: delete ----
   /** Pull down an own building: razed at once, gone after a collapse, no ruin (sim/demolish). */
   | { kind: 'deleteBuilding'; player: number; building: number }

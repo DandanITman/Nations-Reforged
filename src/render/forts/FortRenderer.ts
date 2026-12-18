@@ -596,6 +596,11 @@ export class FortRenderer {
     return s.fog === FOG_MEMORY;
   }
 
+  refreshGround(): void {
+    this.layoutDirty = true;
+    for (const s of this.list) s.stamp++;
+  }
+
   /** A new height for a piece: its matrix and the joints beside it follow. */
   private setHeight(s: PieceState, h: number): void {
     if (h === s.h) return;

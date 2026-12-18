@@ -1,5 +1,5 @@
-// Add to army and Remove from army on the squad bar (play-test round 10): both sit right of Retreat with
-// key caps whenever an army squad is selected. Remove takes selected squads out, or with the whole army
+// Add to army and Remove from army share the Organize section and show their key caps
+// whenever an army squad is selected. Remove takes selected squads out, or with the whole army
 // selected starts a pick; Add takes the selected free squads (priests too) into the army, or with only the
 // army selected starts a pick. Pressed again, a pick ends.
 
@@ -14,6 +14,7 @@ import { army, world } from './armyFixtures';
 import { asHtml, FakeEl, installFakeDom } from './fakeDom';
 
 installFakeDom();
+const { ArmiesBar } = await import('../../src/ui/ArmiesBar');
 const { SelectionPanel } = await import('../../src/ui/SelectionPanel');
 
 function squads(w: World, owner: number, typeId: string, n: number, x = 40): Squad[] {
@@ -32,8 +33,66 @@ function panel(w: World): { root: FakeEl; selection: Selection; sent: Command[];
   return { root, selection, sent, p };
 }
 
+describe('Armies bar', () => {
+  it('toggles grouped portraits with backquote, leaves Shift + backquote inactive and forms an army on Enter', () => {
+    const w = world();
+    const own = squads(w, 0, 'jp_yari_ashigaru', 4);
+    army(w, 0, own.slice(0, 2));
+    const root = new FakeEl('div');
+    const selection = new Selection();
+    const sent: Command[] = [];
+    const bar = new ArmiesBar(asHtml(root), {
+      world: w, selection, humanPlayer: 0, issue: (c) => sent.push(c),
+      camera: { focus() {} } as never,
+    });
+    const ids = own.slice(2).map((s) => s.id);
+    selection.select(ids);
+    bar.refresh();
+    expect(root.find('rw-armies-btn')).toHaveLength(1);
+    expect(root.find('rw-achip')).toHaveLength(1);
+    selection.ui.runHotkey('Backquote', true);
+    expect(sent).toHaveLength(0);
+    expect(root.find('rw-armies-pop')).toHaveLength(0);
+    selection.ui.runHotkey('Backquote', false);
+    expect(sent).toHaveLength(0);
+    expect(root.find('rw-roster-unit')).toHaveLength(4);
+    expect(root.find('rw-regiment')).toHaveLength(2);
+    expect(root.find('rw-roster-unit').filter(b => b.classList.contains('on'))).toHaveLength(2);
+    expect(root.find('rw-automatic')).toHaveLength(0);
+    expect(selection.ui.runHotkey('Enter', false)).toBe(true);
+    expect(sent).toEqual([{ kind: 'createArmy', player: 0, squadIds: ids }]);
+    selection.ui.runHotkey('Backquote', false);
+    expect(root.find('rw-roster-unit')).toHaveLength(0);
+  });
+
+  it('picks reinforcements and removals directly from the roster without changing the active army', () => {
+    const w = world();
+    const own = squads(w, 0, 'jp_yari_ashigaru', 3);
+    const a = army(w, 0, own.slice(0, 2));
+    squads(w, 1, 'en_billman', 1, 200);
+    const { root, selection, sent } = panel(w);
+    const bar = new ArmiesBar(asHtml(root), {
+      world: w, selection, humanPlayer: 0, issue: (c) => sent.push(c),
+      camera: { focus() {} } as never,
+    });
+    selection.selectArmy(a.id, a.squads);
+    selection.ui.setTool({ kind: 'armyPick', army: a.id, add: true });
+    bar.refresh();
+    const portraits = root.find('rw-roster-unit');
+    expect(portraits).toHaveLength(3);
+    portraits[0]!.dispatch('click');
+    expect(sent.at(-1)).toEqual({ kind: 'armyAdd', player: 0, army: a.id, squadIds: [own[2]!.id] });
+    expect(selection.ui.tool).toBeNull();
+    selection.ui.setTool({ kind: 'armyPick', army: a.id, add: false });
+    portraits[1]!.dispatch('click');
+    expect(sent.at(-1)).toEqual({ kind: 'armyRemove', player: 0, squadIds: [own[0]!.id] });
+    expect(selection.ui.tool).toBeNull();
+    expect([...selection.selected]).toEqual(a.squads);
+  });
+});
+
 describe('Add to army and Remove from army buttons', () => {
-  it('show right of Retreat with their key caps only when an army squad is selected', () => {
+  it('show as a pair with their key caps only when an army squad is selected', () => {
     const w = world();
     const own = squads(w, 0, 'jp_yari_ashigaru', 3);
     army(w, 0, own.slice(0, 2));
@@ -48,20 +107,12 @@ describe('Add to army and Remove from army buttons', () => {
     p.sync();
     expect(add.hidden).toBe(false);
     expect(remove.hidden).toBe(false);
-    const plus = add.find('rw-ibtn-ico')[0]!.innerHTML;
-    const minus = remove.find('rw-ibtn-ico')[0]!.innerHTML;
-    expect(plus).toContain('d="M2 8h12M8 2v12"');
-    expect(plus).toContain('stroke="#60ed85"');
-    expect(minus).toContain('d="M2 8h12"');
-    expect(minus).toContain('stroke="#ff6262"');
+    expect(add.find('rw-ibtn-ico')[0]!.innerHTML).toContain('commands/joinArmy.webp');
+    expect(remove.find('rw-ibtn-ico')[0]!.innerHTML).toContain('commands/leaveArmy.webp');
     expect(kbdOf(add)!.textContent).toBe(keyLabel(SQUAD_BUTTON_KEYS.addToArmy));
     expect(kbdOf(remove)!.textContent).toBe('Z');
-    // Right of Retreat, Add first.
-    const row = add.parent!;
-    const order = row.children;
-    const retreat = order.indexOf(root.find('rw-retreat-btn')[0]!);
-    expect(order.indexOf(add)).toBe(retreat + 1);
-    expect(order.indexOf(remove)).toBe(retreat + 2);
+    expect(add.parent!.classList.contains('rw-organize')).toBe(true);
+    expect(add.parent!.children).toEqual([add, remove]);
   });
 
   it('Remove takes part of an army out; with the whole army selected it starts a pick, pressed again it ends', () => {

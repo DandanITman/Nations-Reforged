@@ -2,7 +2,7 @@
 // Governor, corner notifications (alert priority, stacking, mutes, countdowns), the bottom panel (squad
 // cards, the selected building's or trap's panel), the build menu for citizens (with wonders), the Fortify
 // and trap menus of a city, floating capture bars over contested cities, the victory and defeat overlay,
-// and the debug readout. Milestone 5: the armies bar (Make Army, Send All, a chip per army), the army panel
+// and the debug readout. Milestone 5: the armies bar (Make Army and a chip per army), the army panel
 // (order menu with target picking, doctrine, reinforce), general skills, and floating army
 // labels. Last round: toasts of every tone (UiState.toast) and AI messages show as corner cards. Fix round
 // (TECH 31): the rare site card, and the idle merchant card when a rare resource lies free in the land.
@@ -24,6 +24,7 @@ import { CaptureBars } from './CaptureBars';
 import { DebugReadout } from './DebugReadout';
 import { DefenseMenu } from './DefenseMenu';
 import { ageName } from './econText';
+import { nationOf } from './cityText';
 import { el } from './dom';
 import { GovernorPanel } from './GovernorPanel';
 import { HudTip } from './HudTip';
@@ -97,7 +98,19 @@ export class Hud {
     this.workers = new WorkerBadge(root, world, camera);
     this.captureBars = new CaptureBars(root, { world, camera });
     this.armyLabels = new ArmyLabels(root, { world, camera, humanPlayer });
-    this.topBar = new TopBar(root);
+    this.topBar = new TopBar(root, nationOf(world, humanPlayer));
+    // Scale the anchored chrome, leaving world-space labels and pointer coordinates in CSS pixels.
+    const fit = (): void => {
+      const width = root.clientWidth || window.innerWidth;
+      const height = root.clientHeight || window.innerHeight;
+      root.style.setProperty('--rw-scale', String(Math.min(1.25, width / 1600, height / 760)));
+    };
+    if (typeof ResizeObserver !== 'undefined') {
+      fit();
+      const observer = new ResizeObserver(fit);
+      observer.observe(root);
+      this.offs.push(() => observer.disconnect());
+    }
     this.governor = new GovernorPanel(root, { player: humanPlayer, issue, close: () => ui.setGovernor(false) });
     this.topBar.governorButton.addEventListener('click', () => ui.setGovernor(!ui.governor));
     this.notifications = new Notifications(root, {
@@ -130,7 +143,7 @@ export class Hud {
     this.debug = deps.debug ? new DebugReadout(root) : null;
     this.tip = new HudTip(root);
     // Escape closes the small popovers too (after tools and placement, before menus).
-    ui.addCloser(() => this.notifications.closeSettings() || this.armiesBar.closeMenu());
+    ui.addCloser(() => this.notifications.closeSettings());
     this.offs.push(
       ui.onChange(() => {
         this.uiDirty = true;

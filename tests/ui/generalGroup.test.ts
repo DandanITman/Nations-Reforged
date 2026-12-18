@@ -1,5 +1,5 @@
 // Play-test round 10: the army panel shows every army's orders; the orders that need a general sit in
-// their own group, hidden (not greyed) while the army has no general; the general's own abilities (his
+// their own group, disabled while the army has no general; the general's own abilities (his
 // skills, a hero's war cry) are one compact group. Caesar, a hero, counts as the army's general.
 
 import { describe, expect, it } from 'vitest';
@@ -69,23 +69,38 @@ describe('order groups', () => {
 });
 
 describe('army panel general group', () => {
-  it('is hidden while the army has no general and shows when a general leads it', () => {
+  it('keeps orders inert for unassigned troops even when another army exists', () => {
+    const w = world();
+    army(w, 0, [spawn(w, 'jp_yari_ashigaru', 60)]);
+    const free = spawn(w, 'jp_yari_ashigaru', 90);
+    const { root, selection } = panel(w, [free.id]);
+    const orders = root.find('rw-obtn');
+    expect(orders).toHaveLength(ORDER_ENTRIES.length);
+    expect(orders.every(b => b.classList.contains('off') && b.title.includes('Select or form an army'))).toBe(true);
+    orders.find(b => b.dataset.order === 'conquer')!.dispatch('click');
+    expect(selection.ui.tool).toBeNull();
+  });
+
+  it('keeps every general order visible and explains which commands require an officer', () => {
     const w = world();
     const foot = [spawn(w, 'jp_yari_ashigaru', 60), spawn(w, 'jp_yari_ashigaru', 80)];
     const a = army(w, 0, foot);
     const { root, p } = panel(w, foot.map((s) => s.id));
     const box = root.find('rw-army-gencmds')[0]!;
-    expect(box.hidden).toBe(true);
+    expect(box.hidden).toBe(false);
+    expect(box.find('rw-obtn')).toHaveLength(5);
+    expect(box.find('rw-obtn').every(b => b.classList.contains('off') && b.title.includes('Needs a general'))).toBe(true);
     // The army menu never holds a general order (nothing greyed for want of one).
     const main = root.find('rw-ordermenu-army')[0]!;
     expect(main.find('rw-obtn').some((b) => b.dataset.order === 'siege' || b.dataset.order === 'conquer')).toBe(false);
-    // A general joins: the group shows with Siege and Conquer City.
+    // A general joins: commands unlock in the same slots.
     const g = spawn(w, 'jp_taisho', 70);
     a.squads.push(g.id);
     g.army = a.id;
     a.general = g.id;
     p.refresh();
     expect(box.hidden).toBe(false);
+    expect(box.find('rw-obtn').some(b => b.title.includes('Needs a general'))).toBe(false);
     const mark = root.find('rw-army-gen')[0]!;
     expect(mark.innerHTML).toContain(iconFile('generals', g.type.id));
     a.general = -1;
@@ -156,11 +171,13 @@ describe("the general's own group", () => {
     expect(root.find('rw-skill-cry')[0]!.hidden).toBe(true);
   });
 
-  it('is hidden for an army without a general or hero', () => {
+  it('shows the four disabled skills without Auto switches for an army without a commander', () => {
     const w = world();
     const foot = [spawn(w, 'jp_yari_ashigaru', 60)];
     army(w, 0, foot);
     const root = bar(w, foot.map((s) => s.id));
-    expect(root.find('rw-skills')[0]!.hidden).toBe(true);
+    expect(root.find('rw-skills')[0]!.hidden).toBe(false);
+    expect(root.find('rw-skillbtn').filter(b => b.shown && b.classList.contains('off'))).toHaveLength(4);
+    expect(root.find('rw-skill-auto').filter(b => b.shown)).toHaveLength(0);
   });
 });

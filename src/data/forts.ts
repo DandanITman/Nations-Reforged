@@ -17,7 +17,7 @@ export interface LayoutDef {
   /** Short help text for the Fortify menu. */
   help: string;
   /** Terrain the special needs, checked by the planner. 'none' for Tight and Roomy. */
-  needs: 'none' | 'edge' | 'ridge' | 'hillRiver';
+  needs: 'none' | 'edge' | 'water';
   /** Earliest art era (GDD 8.4 to 8.6). */
   minEra: number;
 }
@@ -26,8 +26,8 @@ export const LAYOUTS: Record<FortLayout, LayoutDef> = {
   tight: { id: 'tight', name: 'Tight', help: 'A close ring around the buildings. Cheaper, dense crossfire, no room inside.', needs: 'none', minEra: 1 },
   roomy: { id: 'roomy', name: 'Roomy', help: 'A wider ring with room to grow and a muster yard. Costs more.', needs: 'none', minEra: 1 },
   teikaku: { id: 'teikaku', name: 'Teikaku Ladder', help: 'The keep backs onto a cliff or river; the edge is a free wall.', needs: 'edge', minEra: 2 },
-  renkaku: { id: 'renkaku', name: 'Renkaku Line', help: 'Enclosures in a row along a ridge. Long and deep, weak on the flanks.', needs: 'ridge', minEra: 2 },
-  cataract: { id: 'cataract', name: 'Cataract Fort', help: 'Follows the hilltop, with spur walls down to the river to guard the water.', needs: 'hillRiver', minEra: 1 },
+  renkaku: { id: 'renkaku', name: 'Renkaku Line', help: 'Builds a ridge with one approach on flat ground. Cross walls divide the enclosures.', needs: 'none', minEra: 2 },
+  cataract: { id: 'cataract', name: 'Cataract Fort', help: 'Builds a hill with one approach if needed. Spur walls guard the nearby water.', needs: 'water', minEra: 1 },
   squareFort: { id: 'squareFort', name: 'Square Fort', help: 'Encloses the Town Hall with four corner towers. The first tower fills the moat for free.', needs: 'none', minEra: 1 },
   castleTown: { id: 'castleTown', name: 'Castle-and-Town', help: 'The castle is built into one corner of the town wall.', needs: 'none', minEra: 2 },
 };

@@ -3,7 +3,8 @@
 // Used by the main menu's Load Game and the in-game menu's Load.
 
 import { deleteSave, listSaves, refreshSaves, saveStorageKind, savedAtText, slotOutdated, type SaveSlot } from '../save';
-import { el, setText } from '../ui/dom';
+import { AGES } from '../data/ages';
+import { el, setText, withIcon } from '../ui/dom';
 
 export interface LoadListDeps {
   /** Load this save. Resolves '' once loading has started, else why it cannot (shown in the list). */
@@ -22,6 +23,9 @@ export class LoadList {
   private readonly rows: HTMLDivElement;
   private readonly note: HTMLDivElement;
   private slots: SaveSlot[] = [];
+  private selected = '';
+  private readonly count = el('span');
+  private readonly actions = el('footer', 'rw-menu-actions rw-loadlist-buttons');
   /** The row asking for a confirm, and what for. */
   private asking: { id: string; mode: RowMode } | null = null;
   private busy = false;
@@ -32,18 +36,20 @@ export class LoadList {
   constructor(parent: HTMLElement, deps: LoadListDeps) {
     this.deps = deps;
     this.root = el('div', 'rw-menu-page rw-loadlist');
-    this.root.append(el('h2', 'rw-menu-heading', 'Load Game'));
+    const header = el('header', 'rw-loadlist-heading');
+    const heading = withIcon(el('h2', 'rw-menu-heading', 'Load Game'), 'menu', 'loadGame');
+    const summary = el('div', 'rw-loadlist-summary');
+    summary.append(this.count, el('span', '', 'Newest first'));
     this.status = el('div', 'rw-loadlist-status');
     this.status.hidden = true;
     this.rows = el('div', 'rw-loadlist-rows');
     this.note = el('div', 'rw-settings-note rw-loadlist-note');
     this.note.hidden = true;
-    const actions = el('div', 'rw-menu-actions');
     const back = el('button', 'rw-menu-btn', 'Back');
     back.type = 'button';
     back.addEventListener('click', () => deps.onBack());
-    actions.append(back);
-    this.root.append(this.status, this.rows, this.note, actions);
+    header.append(heading, back);
+    this.root.append(header, summary, this.status, this.rows, this.note, this.actions);
     parent.append(this.root);
 
     // The cached list at once, then a fresh read.
@@ -61,9 +67,9 @@ export class LoadList {
     );
   }
 
-  /** The first button to focus (Load of the newest save, else Back). */
+  /** Restore focus to the selected save, or Back if there are none. */
   get firstButton(): HTMLButtonElement | null {
-    return this.root.querySelector<HTMLButtonElement>('button:not([disabled])');
+    return this.rows.querySelector<HTMLButtonElement>('[aria-pressed=true]') ?? this.root.querySelector('button');
   }
 
   dispose(): void {
@@ -100,40 +106,67 @@ export class LoadList {
   private render(): void {
     const focused = document.activeElement instanceof HTMLElement && this.rows.contains(document.activeElement);
     this.rows.replaceChildren();
-    if (this.slots.length === 0) {
+    this.count.textContent = `On this device · ${this.slots.length} ${this.slots.length === 1 ? 'save' : 'saves'}`;
+    const slot = this.slots.find(s => s.id === this.selected) ?? this.slots[0];
+    this.selected = slot?.id ?? '';
+    if (this.asking?.id !== this.selected) this.asking = null;
+    this.buttons(slot);
+    if (!slot) {
       if (this.loaded) this.rows.append(el('div', 'rw-loadlist-empty', 'No saved games yet. Save from the game menu (Escape) during a match.'));
       return;
     }
-    for (const slot of this.slots) this.rows.append(this.row(slot));
+    for (const item of this.slots) this.rows.append(this.row(item));
     if (focused) this.firstButton?.focus({ preventScroll: true });
   }
 
-  private row(slot: SaveSlot): HTMLDivElement {
-    const row = el('div', 'rw-loadlist-row');
-    const info = el('div', 'rw-loadlist-info');
-    const title = el('div', 'rw-loadlist-name', slot.name);
-    if (slot.autosave) title.append(el('span', 'rw-loadlist-tag', 'Autosave'));
+  private row(slot: SaveSlot): HTMLButtonElement {
+    const row = el('button', 'rw-loadlist-row');
+    row.type = 'button';
+    row.disabled = this.busy;
+    row.setAttribute('aria-pressed', String(this.selected === slot.id));
+    const info = el('span', 'rw-loadlist-info');
+    const title = el('span', 'rw-loadlist-name', slot.name);
+    if (slot.autosave && slot.name !== 'Autosave') title.append(el('span', 'rw-loadlist-tag', 'Autosave'));
+    // Older saves can have an arbitrary summary. Keep it intact if it has no clock suffix.
+    const clock = /, (\d+:\d\d(?::\d\d)?)$/.exec(slot.summary);
+    const detail = clock ? slot.summary.slice(0, clock.index) : slot.summary;
+    const age = AGES.find(a => detail.endsWith(a.name));
+    if (age) withIcon(row, 'ages', `age_${age.age}`);
+    else withIcon(row, 'menu', 'loadGame');
     const outdated = slotOutdated(slot);
-    const meta = el('div', 'rw-loadlist-meta', [savedAtText(slot.savedAt), slot.summary].filter((t) => t !== '').join(' · '));
-    info.append(title, meta);
-    if (outdated) info.append(el('div', 'rw-loadlist-old', 'Made by another version of the game: it cannot be loaded.'));
-    row.append(info);
+    const when = el('span', 'rw-loadlist-clock');
+    when.append(outdated ? el('span', 'rw-loadlist-old', 'Version mismatch') : el('strong', '', clock?.[1] ?? ''),
+      el('span', 'rw-loadlist-meta', savedAtText(slot.savedAt)));
+    row.title = [slot.name, slot.summary, savedAtText(slot.savedAt)].join(' · ');
+    info.append(title, el('span', 'rw-loadlist-meta', detail));
+    row.append(info, when);
+    row.addEventListener('click', () => {
+      this.rows.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+      this.selected = slot.id;
+      row.setAttribute('aria-pressed', 'true');
+      this.asking = null;
+      this.buttons(slot);
+    });
+    return row;
+  }
 
-    const buttons = el('div', 'rw-loadlist-buttons');
-    const mode = this.asking !== null && this.asking.id === slot.id ? this.asking.mode : 'idle';
+  private buttons(slot?: SaveSlot): void {
+    const buttons = this.actions;
+    buttons.replaceChildren();
+    const mode = this.asking?.mode ?? 'idle';
     if (mode === 'idle') {
-      const load = this.button('Load', 'rw-menu-btn-primary', () => {
+      const load = this.button('Load Game', 'rw-menu-btn-primary', () => {
+        if (!slot || slotOutdated(slot)) return;
         if (this.deps.confirmLoad !== undefined) this.ask(slot.id, 'load');
         else void this.load(slot);
       });
-      load.disabled = outdated || this.busy;
-      if (outdated) load.title = 'Made by another version of the game';
-      const del = this.button('Delete', 'rw-menu-btn-danger', () => this.ask(slot.id, 'delete'));
-      del.disabled = this.busy;
-      buttons.append(load, del);
-    } else {
-      row.classList.add('asking');
-      const question = mode === 'delete' ? 'Delete this save?' : (this.deps.confirmLoad ?? 'Load this save?');
+      load.disabled = !slot || slotOutdated(slot) || this.busy;
+      if (slot && slotOutdated(slot)) load.title = 'Made by another version of the game';
+      const del = this.button('Delete…', 'rw-menu-btn-danger', () => { if (slot) this.ask(slot.id, 'delete'); });
+      del.disabled = !slot || this.busy;
+      buttons.append(del, load);
+    } else if (slot) {
+      const question = mode === 'delete' ? `Delete “${slot.name}”?` : (this.deps.confirmLoad ?? 'Load this save?');
       buttons.append(el('span', 'rw-loadlist-ask', question));
       const yes = this.button(mode === 'delete' ? 'Delete' : 'Load', mode === 'delete' ? 'rw-menu-btn-danger' : 'rw-menu-btn-primary', () => {
         this.asking = null;
@@ -142,21 +175,18 @@ export class LoadList {
       });
       const no = this.button(mode === 'delete' ? 'Keep' : 'Cancel', '', () => {
         this.asking = null;
-        this.render();
+        this.buttons(slot);
+        this.firstButton?.focus();
       });
       yes.disabled = this.busy;
       buttons.append(no, yes);
-      queueMicrotask(() => {
-        if (!this.disposed && yes.isConnected) no.focus({ preventScroll: true });
-      });
+      no.focus({ preventScroll: true });
     }
-    row.append(buttons);
-    return row;
   }
 
   private ask(id: string, mode: RowMode): void {
     this.asking = { id, mode };
-    this.render();
+    this.buttons(this.slots.find(s => s.id === id));
   }
 
   private async load(slot: SaveSlot): Promise<void> {

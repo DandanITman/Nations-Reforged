@@ -35,6 +35,7 @@ import { planDrafts } from '../../src/sim/forts/plan';
 import { razeBuilding } from '../../src/sim/structures';
 import type { Building, City, SimEvent } from '../../src/sim/types';
 import type { World } from '../../src/sim/World';
+import { stepEarthworks, syncEarthworks, takeRaisedGround } from '../../src/sim/forts/earthwork';
 import { addBuilding, addCity, flat, fortTicks, makeWorld, ofKind, rich, shapedMap } from './fortsHelpers';
 
 const PIECES = new Set<BuildingTypeId>(['wall', 'gate', 'tower']);
@@ -189,8 +190,8 @@ describe('specials', () => {
     expect(fortifyOffers(w, eg.id).map((o) => o.layout)).toEqual(['tight', 'roomy', 'cataract']);
     expect(offer(w, jp, 'teikaku').problem).toBe('Needs a cliff or river edge');
     expect(offer(w, jp, 'teikaku').plan).toBeNull();
-    expect(offer(w, jp, 'renkaku').problem).toBe('Needs a ridge');
-    expect(offer(w, eg, 'cataract').problem).toBe('Needs a hill near a river');
+    expect(offer(w, jp, 'renkaku').plan?.earthwork).toBeDefined();
+    expect(offer(w, eg, 'cataract').problem).toBe('Needs nearby water');
     // Castle-and-Town needs no terrain, only the Medieval Age. Before its plan is made the menu prices it
     // by the estimate and says so; a special whose terrain test fails asks for no plan.
     w.player(1).age = 3;
@@ -247,6 +248,39 @@ describe('specials', () => {
     const zs = rk!.pieces.map((p) => p.z);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(1.5 * (Math.max(...zs) - Math.min(...zs)));
     checkSealed(w, c, rk!);
+  });
+
+  it('builds a single approach on a flat riverbank as workers make progress', () => {
+    const bank = () => shapedMap(400, x => x > 280 ? -1 : 5);
+    const w = makeWorld(bank());
+    const c = addCity(w, 2, 200, 200);
+    c.level = 3;
+    rich(w, 2);
+    const plan = planFortify(w, c.id, 'cataract')!;
+    expect(plan, offer(w, c, 'cataract').problem ?? '').not.toBeNull();
+    expect(plan.earthwork).toBeDefined();
+    expect(plan.gates).toBe(1);
+    checkSealed(w, c, plan);
+    expect(c.earthwork).toBeUndefined();
+    const center = (200 / w.map.heightRes) * (w.map.hw + 1);
+    applyFortCommand(w, { kind: 'fortify', player: 2, city: c.id, layout: 'cataract' });
+    stepEarthworks(w);
+    expect(w.map.heights[center]).toBe(5);
+    expect(takeRaisedGround(w)).toBeUndefined();
+    const parts = piecesOf(w, c.id);
+    parts[0]!.progress = 6;
+    stepEarthworks(w);
+    expect(w.map.heights[center]).toBeGreaterThan(5);
+    for (const p of parts) p.state = 'done';
+    stepEarthworks(w);
+    expect(w.map.heights[center]).toBe(9.5);
+    expect(takeRaisedGround(w)).toContain(center);
+    expect(w.map.heights[center + 100 / w.map.heightRes]).toBe(-1);
+    const guest = makeWorld(bank());
+    addCity(guest, 2, 200, 200).earthwork = { ...c.earthwork! };
+    syncEarthworks(guest);
+    syncEarthworks(guest);
+    expect(guest.map.heights).toEqual(w.map.heights);
   });
 
   it('Cataract follows a hilltop and runs spur walls down to the water', () => {

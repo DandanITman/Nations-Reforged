@@ -17,6 +17,7 @@ import { refuse, validPlayer } from './common';
 import { digDitch, floodMoat, stepDitches } from './ditch';
 import { setDrawbridge, stepDrawbridges } from './drawbridge';
 import { estimateFor, type FortEstimate } from './estimate';
+import { stepEarthworks, type Foundation } from './earthwork';
 import { stepPieces, stepUpkeep } from './pieces';
 import { stepCityWalls } from './urban';
 import { greatWallCommand, stepGreatWalls } from './greatWall';
@@ -62,6 +63,7 @@ export interface PlannedPiece {
 
 /** A Fortify plan for one city and layout: what the ghost shows and what confirming places. */
 export interface FortPlan {
+  earthwork?: Foundation;
   city: number;
   owner: number;
   layout: FortLayout;
@@ -102,6 +104,7 @@ export function stepForts(world: World, dt: number): void {
   stepGreatWalls(world, dt);
   stepCityWalls(world);
   stepPieces(world);
+  stepEarthworks(world);
   stepDitches(world);
   stepDrawbridges(world, dt);
   stepTraps(world, dt);

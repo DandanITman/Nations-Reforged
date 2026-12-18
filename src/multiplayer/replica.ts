@@ -3,6 +3,7 @@
 import { allied } from '../sim/cities/sides';
 import { setFootprint } from '../sim/cities/footprint';
 import { peekTrees } from '../sim/economy/trees';
+import { syncEarthworks } from '../sim/forts/earthwork';
 import { setGate } from '../sim/structures';
 import type { Building, City, SimEvent } from '../sim/types';
 import type { World } from '../sim/World';
@@ -261,6 +262,7 @@ function install(world: World, viewer: number, rows: View): void {
     else if (b.state !== 'razed') setFootprint(world, b, true, false);
   }
   sync(world.cities, rows.cities);
+  syncEarthworks(world);
   sync(world.armies, rows.armies);
   sync(world.fieldworks, rows.fieldworks);
   sync(world.traps, rows.traps);

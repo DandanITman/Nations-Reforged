@@ -100,6 +100,25 @@ export function useAbility(world: World, sq: Squad, slot: AbilitySlot, want: boo
 export function applyAbilityCommand(world: World, cmd: Command): void {
   if (cmd.kind !== 'ability' || !isAbilityId(cmd.ability)) return;
   const def = abilityDef(cmd.ability);
+  // An explicit scope keeps old command logs squad-local. Manual casts always use the listed ids.
+  if (cmd.playerWide && (cmd.mode === 'auto' || cmd.mode === 'manual')) {
+    const player = world.playerStates[cmd.player];
+    if (!player || !world.players[cmd.player]?.isHuman) return;
+    const hasSource = cmd.squadIds.some(id => {
+      const sq = world.getSquad(id);
+      return sq && !sq.destroyed && sq.owner === cmd.player
+        && abilitiesOfSquad(world, sq).slots.some(slot => slot.def === def);
+    });
+    if (!hasSource) return;
+    const enabled = cmd.mode === 'auto';
+    (player.autoAbilities ??= {})[def.id] = enabled;
+    for (const sq of world.squads) {
+      if (sq.destroyed || sq.owner !== cmd.player) continue;
+      const slot = abilitiesOfSquad(world, sq).slots.find(s => s.def === def);
+      if (slot) slot.auto = enabled;
+    }
+    return;
+  }
   let why = '';
   let done = 0;
   for (const id of cmd.squadIds) {

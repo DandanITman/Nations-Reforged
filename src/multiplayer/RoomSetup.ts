@@ -199,7 +199,7 @@ export class RoomSetup {
     const combat = combatControls(s, patch => this.edit(next => Object.assign(next, patch)));
     const supported = s.peaceMinutes !== undefined && s.raiders !== undefined;
     combat.supported(supported && !olderPlayer, supported && olderPlayer);
-    this.map.replaceChildren(map, this.preview.root, rules, combat.root, seedRow, wins);
+    this.map.replaceChildren(map, this.preview.root, this.preview.teams, rules, combat.root, seedRow, wins);
     if (!this.host) {
       for (const control of this.map.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input,select')) control.disabled = true;
     }

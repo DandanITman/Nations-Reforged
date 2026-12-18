@@ -70,13 +70,13 @@ describe('the ability bar', () => {
     shown[1]!.dispatch('click');
     expect(sent.at(-1)).toEqual({ kind: 'ability', player: 0, squadIds: [shock[0]!.id], ability: 'charge', mode: 'use' });
     shown[1]!.dispatch('contextmenu');
-    expect(sent.at(-1)).toEqual({ kind: 'ability', player: 0, squadIds: [shock[0]!.id], ability: 'charge', mode: 'auto' });
+    expect(sent.at(-1)).toEqual({ kind: 'ability', player: 0, squadIds: [shock[0]!.id], ability: 'charge', mode: 'auto', playerWide: true });
     // Kirikomi has no key; with no enemy in reach a click sends nothing, a right click switches its auto-cast.
     const n = sent.length;
     shown[2]!.dispatch('click');
     expect(sent).toHaveLength(n);
     shown[2]!.dispatch('contextmenu');
-    expect(sent.at(-1)).toEqual({ kind: 'ability', player: 0, squadIds: [shock[0]!.id], ability: 'kirikomi', mode: 'auto' });
+    expect(sent.at(-1)).toEqual({ kind: 'ability', player: 0, squadIds: [shock[0]!.id], ability: 'kirikomi', mode: 'auto', playerWide: true });
     // Civil squads only: no buttons, and the keys are let go.
     const cit = spawn(w, 0, 'jp_citizen', 1, 200);
     selection.select([cit[0]!.id]);

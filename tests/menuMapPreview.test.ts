@@ -249,30 +249,37 @@ describe('setup screen', () => {
     expect(parent.find('rw-swatch').map((e) => e.textContent)).toEqual(['1', '2']);
 
     const battlefield = parent.find('rw-setup-battlefield')[0]!;
-    const mapSelect = battlefield.all().find((e) => e.tagName === 'SELECT')! as FakeEl & { value: string };
-    mapSelect.value = 'lakelands';
-    mapSelect.dispatch('change');
+    const maps = battlefield.find('rw-battlefield');
+    const lake = maps.find(b => b.textContent === 'Lakelands')!;
+    lake.dispatch('pointerenter');
+    const landscape = battlefield.find('rw-landscape')[0]!;
+    expect(landscape.children[0]!.src).toContain('lakelands');
+    expect(landscape.textContent).toContain(MAPS.lakelands.hook);
+    expect(setup.snapshot().map).toBe(s.map);
+    lake.dispatch('click');
     expect(text('rw-mapprev-name')).toBe('Lakelands');
     expect(text('rw-mapprev-hook')).toBe(MAPS.lakelands.hook);
 
-    battlefield.all().find((e) => e.tagName === 'BUTTON' && e.textContent === 'Large')!.dispatch('click');
+    const size = battlefield.find('rw-setup-size')[0]! as FakeEl & { value: string };
+    size.value = 'large';
+    size.dispatch('change');
     expect(text('rw-mapprev-facts')).toContain('800 m');
     expect(setup.snapshot().size).toBe('large');
 
-    mapSelect.value = 'random';
-    mapSelect.dispatch('change');
+    maps.find(b => b.textContent === 'Random map')!.dispatch('click');
     expect(text('rw-mapprev-name')).toBe(MAPS[lobbyRules(setup.snapshot()).map].name);
     expect(text('rw-mapprev-facts')).toContain('Random pick from the seed');
     setup.dispose();
   });
 
-  it('switches presets, restores custom opponents, cycles maps and pins a typed seed until a reroll', async () => {
+  it('switches presets, shows team assignments, restores custom opponents and pins a typed seed until a reroll', async () => {
     const { SkirmishSetup } = await import('../src/menu/SkirmishSetup');
     const parent = new FakeEl('div');
     const setup = new SkirmishSetup(asHtml(parent), defaultLobby(), { onBack() {}, onStart() {}, debug: false });
     const [duel, pairs, free] = parent.find('rw-setup-format');
     pairs!.dispatch('click');
     expect(setup.snapshot().players.map(p => p.team)).toEqual([1, 2, 1, 2]);
+    expect(parent.find('rw-team').map(t => t.textContent)).toEqual(['Team 113', 'Team 224']);
     const name = parent.find('rw-setup-name')[3]! as FakeEl & { value: string };
     name.value = 'Custom opponent';
     name.dispatch('input');
@@ -281,11 +288,7 @@ describe('setup screen', () => {
     free!.dispatch('click');
     expect(setup.snapshot().players.map(p => p.team)).toEqual([0, 0, 0, 0]);
     expect(setup.snapshot().players[3]!.name).toBe(name.value);
-    const [prev, next] = parent.find('rw-setup-cycle');
-    prev!.dispatch('click');
-    expect(setup.snapshot().map).toBe('random');
-    next!.dispatch('click');
-    expect(setup.snapshot().map).toBe('nileValley');
+    expect(parent.find('rw-team').map(t => t.textContent)).toEqual(['Solo1234']);
     const seed = parent.find('rw-setup-seed-input')[0]! as FakeEl & { value: string };
     seed.value = '0';
     seed.dispatch('input');

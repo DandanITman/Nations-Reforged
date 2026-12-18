@@ -90,7 +90,7 @@ export function createArmy(world: World, player: number, ids: readonly number[])
     label: 'Idle',
     path: [],
     reinforce: false,
-    autoSkills: { rally: true, inspire: true, forcedMarch: true },
+    autoSkills: { rally: true, inspire: true, forcedMarch: true, ...world.playerStates[player]?.autoSkills },
     strength0: 0,
   };
   // A stance chosen on the selection before Make Army should carry through too.
@@ -268,7 +268,14 @@ export function applyArmyCommand(world: World, cmd: Command): void {
         for (const k of Object.keys(cmd.autoSkills) as GeneralSkill[]) {
           const v = cmd.autoSkills[k];
           // Skills without an auto-cast toggle (Siege Camp, Nagashino Volley) are skipped.
-          if (Object.prototype.hasOwnProperty.call(GENERAL_SKILLS, k) && k !== 'siegeCamp' && k !== 'nagashino' && typeof v === 'boolean') a.autoSkills[k] = v;
+          if (!Object.hasOwn(GENERAL_SKILLS, k) || k === 'siegeCamp' || k === 'nagashino' || typeof v !== 'boolean') continue;
+          if (cmd.playerWide && world.players[cmd.player]?.isHuman) {
+            (world.player(cmd.player).autoSkills ??= {})[k] = v;
+            for (const army of world.armies) if (army.owner === cmd.player) army.autoSkills[k] = v;
+          } else {
+            // Existing saves and scripted per-army orders have no playerWide flag.
+            a.autoSkills[k] = v;
+          }
         }
       }
       return;

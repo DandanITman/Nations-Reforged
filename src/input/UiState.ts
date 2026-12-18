@@ -94,6 +94,7 @@ const MENU_OWNERS: readonly string[] = [MENU_TOGGLES, 'defense', 'build', SEND_A
  */
 export type Tool =
   | { kind: 'plantForest'; building: number }
+  | { kind: 'rallyPoint'; building: number }
   | { kind: 'army'; army: number; order: ArmyOrderKind; push: boolean }
   | { kind: 'digIn' }
   | { kind: 'disarm' }
@@ -403,6 +404,7 @@ export class UiState {
 function sameTool(a: Tool, b: Tool): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === 'plantForest' && b.kind === 'plantForest') return a.building === b.building;
+  if (a.kind === 'rallyPoint' && b.kind === 'rallyPoint') return a.building === b.building;
   if (a.kind !== 'army' || b.kind !== 'army') return true;
   return a.army === b.army && a.order === b.order && a.push === b.push;
 }

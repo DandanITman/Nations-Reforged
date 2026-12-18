@@ -4,6 +4,10 @@ The project's original code, documentation, artwork and music are licensed under
 
 The following third-party material retains its own licenses. The project MIT license does not replace these licenses.
 
+## Interface typefaces
+
+[Alegreya SC](licenses/imperial-standard/alegreyasc-OFL.txt) and [Source Sans 3](licenses/imperial-standard/sourcesans3-OFL.txt) are distributed under the SIL Open Font License 1.1.
+
 ## Three.js
 
 The game uses Three.js 0.186.1, licensed under MIT. Its full copyright and permission notice is included in [licenses/three-LICENSE.txt](licenses/three-LICENSE.txt).

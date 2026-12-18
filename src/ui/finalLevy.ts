@@ -11,13 +11,14 @@ import { panelButton } from './panelKit';
 export function finalLevy(parent: HTMLElement, deps: BuildingPanelDeps, hall: Building): () => void {
   const { world, humanPlayer, issue, production, toast } = deps;
   const box = el('div', 'rw-bsection rw-projects rw-levy');
-  const open = panelButton('rw-levy-open');
+  const open = panelButton('rw-ibtn rw-ptile rw-levy-open');
+  open.setAttribute('aria-label', 'Final Levy');
   const art = el('img');
   art.alt = '';
   art.draggable = false;
   const unit = getUnitType(levyPreview(world, hall).typeId);
   art.src = unitTypeIconUrl(playerColor(world.players, humanPlayer), unit);
-  open.append(art, el('strong', '', 'Final Levy'));
+  open.append(art);
   const offer = el('div', 'rw-levy-offer');
   const total = el('strong', 'rw-levy-total');
   const status = el('div', 'rw-levy-status');
@@ -27,7 +28,7 @@ export function finalLevy(parent: HTMLElement, deps: BuildingPanelDeps, hall: Bu
   cancel.setAttribute('aria-label', 'Cancel Final Levy');
   confirm.setAttribute('aria-label', 'Confirm Final Levy');
   choices.append(cancel, confirm);
-  box.append(open, offer, total, status, choices);
+  box.append(el('div', 'rw-bsection-head', 'Final Levy'), open, offer, total, status, choices);
   parent.append(box);
 
   let armed: number | null = null;

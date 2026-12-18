@@ -1191,7 +1191,7 @@ export class UnitRenderer {
       return a.workTurn;
     }
     if (job !== null && bld !== undefined && bld.state !== 'razed') {
-      const w = jobWork(job, bld);
+      const w = jobWork(job, bld, this.world);
       const k = w === null ? Work.None : w === 'read' ? Work.Read : workOfBeat(w);
       // A citizen takes the tool for the job as he sets out for it.
       if (a.set!.kind === 'tool') {

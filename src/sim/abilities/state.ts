@@ -74,10 +74,12 @@ export function abilitiesOfSquad(world: World, sq: Squad): SquadAbilities {
   const defs = abilitiesOf(sq.type);
   if (defs.length === 0 && s === undefined) return NONE;
   const auto = autoByDefault(world, sq.owner);
+  const preferences = world.playerStates[sq.owner]?.autoAbilities;
   const slots: AbilitySlot[] = [];
   for (let i = 0; i < defs.length; i++) {
     const old = s?.slots.find((x) => x.def === defs[i]);
-    slots.push(old ?? newSlot(defs[i]!, auto || defs[i]!.autoOn === true));
+    const def = defs[i]!;
+    slots.push(old ?? newSlot(def, preferences?.[def.id] ?? (auto || def.autoOn === true)));
   }
   s = { typeId: sq.type.id, slots };
   states.set(sq, s);

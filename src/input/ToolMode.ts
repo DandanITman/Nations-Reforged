@@ -62,6 +62,7 @@ export interface ToolDeps {
   buildingAt: (px: number, py: number) => Building | null;
   /** Attack Move click at canvas pixel (px, py), ground `g` (px NaN: a minimap click). Closes the tool. */
   attackMoveAt: (px: number, py: number, g: Vec2) => void;
+  showRally?: (building: number, x: number, z: number) => void;
   /** Capture a sent target click for feedback after the simulation accepts it. */
   armyIssued?: (army: number, order: ArmyOrder, point: Vec2) => void;
 }
@@ -141,7 +142,7 @@ export class ToolMode {
   sync(): void {
     const ui = this.deps.selection.ui;
     let t = ui.tool;
-    if (t?.kind === 'plantForest') {
+    if (t?.kind === 'plantForest' || t?.kind === 'rallyPoint') {
       const b = this.deps.world.getBuilding(t.building);
       if (!b || b.state !== 'done' || b.owner !== this.deps.player || this.deps.selection.building !== t.building) {
         ui.setTool(null);
@@ -218,6 +219,7 @@ export class ToolMode {
       case 'point':
         if (!g) return;
         if (t.kind === 'attackMove') this.deps.attackMoveAt(px, py, g);
+        else if (t.kind === 'rallyPoint') this.pickRally(t.building, g.x, g.z);
         else if (t.kind === 'plantForest') this.pickForest(t.building, g.x, g.z);
         else if (t.kind === 'disarm') this.pickTrap(g.x, g.z);
         else this.completeArmy({ mode: 'point', ...xz(objectivePoint(world, g.x, g.z)) }, g);
@@ -323,6 +325,10 @@ export class ToolMode {
       }
       case 'point':
         if (t.kind === 'disarm') return false;
+        if (t.kind === 'rallyPoint') {
+          this.pickRally(t.building, x, z);
+          return true;
+        }
         if (t.kind === 'plantForest') {
           this.pickForest(t.building, x, z);
           return true;
@@ -374,6 +380,12 @@ export class ToolMode {
   }
 
   // ---- Picks ----
+
+  private pickRally(building: number, x: number, z: number): void {
+    this.deps.issue({ kind: 'setRally', player: this.deps.player, building, x, z });
+    this.deps.showRally?.(building, x, z);
+    this.cancel();
+  }
 
   private pickForest(building: number, x: number, z: number): void {
     const { world, player, selection, issue } = this.deps;
@@ -564,6 +576,10 @@ export class ToolMode {
   private refreshHint(): void {
     const t = this.tool!;
     const { world } = this.deps;
+    if (t.kind === 'rallyPoint') {
+      this.setHint(0, 0, 'Click to set the rally point. Right click cancels.');
+      return;
+    }
     if (t.kind === 'plantForest') {
       if (!this.hasCursor) {
         this.setHint(NaN, 0, 'Choose a clearing inside your borders. Right click cancels');
@@ -673,6 +689,10 @@ export class ToolMode {
       case 'point': {
         const t = this.tool;
         if (!live || !t) return;
+        if (t.kind === 'rallyPoint') {
+          o.circle(this.cx, this.cz, 3);
+          return;
+        }
         if (t.kind === 'plantForest') {
           const valid = typeof this.planting !== 'string';
           o.circle(this.cx, this.cz, FOREST_RADIUS, valid ? '#7eea8a' : OVERLAY_BAD);

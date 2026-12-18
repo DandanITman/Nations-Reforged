@@ -15,6 +15,7 @@ import { addCost, assignTowerWeapon, roundCost, styleOf } from './common';
 import { floodPlanWork } from './flood';
 import type { FortPlan } from './index';
 import { buildLayoutWork, PULL_IN } from './layouts';
+import { foundation } from './earthwork';
 import { WHY_CUT_OFF, WHY_NO_WAY_OUT, type Ctx, type Draft } from './ring';
 import { fortsOf, type FortState, type PlanEntry, type PlanJob } from './state';
 import { PIECE_METERS, PLAN_REACH } from './tuning';
@@ -123,7 +124,9 @@ function* planTries(world: World, city: City, ctx: Ctx, geo: CityGeo, layout: Fo
     }
     if (failed.length === 0 && f.out) {
       ctx.why = '';
-      return assemble(ctx, city, layout, drafts);
+      const plan = assemble(ctx, city, layout, drafts);
+      if (lay.raised) plan.earthwork = foundation(ringDrafts);
+      return plan;
     }
     if (failed.length === 0) {
       ctx.why = WHY_NO_WAY_OUT;

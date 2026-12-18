@@ -29,6 +29,7 @@ export interface CityGeo {
 
 /** Built lines of a layout: the outer ring and the inner or outer extras, plus points that must be reachable. */
 export interface Layout {
+  raised?: boolean;
   ring: Built;
   extra: Built[];
   probes: P2[];

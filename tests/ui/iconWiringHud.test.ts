@@ -186,7 +186,7 @@ describe('menu painted icons', () => {
       ['Tutorial', 'menu', 'tutorial'],
       ['Load Game', 'menu', 'loadGame'],
       ['Settings', 'hud', 'settings'],
-      ['Quit', 'menu', 'quit'],
+      ['Return to title', 'menu', 'quit'],
     ] as const) {
       const b = byText(root, label);
       expect(painted(iconOf(b), cat, id)).toBe(true);

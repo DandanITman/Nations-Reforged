@@ -10,6 +10,7 @@ import { BUILDINGS } from '../../data/buildings';
 import { workAimOf } from '../../sim/economy/work';
 import type { Building, Job, Soldier, Squad } from '../../sim/types';
 import type { World } from '../../sim/World';
+import { EARTHWORK_STAGES } from '../../sim/forts/earthwork';
 import { FORGE_ANVIL_X, FORGE_ANVIL_Z, forgePoint, forgeStrikes } from '../forgeWork';
 import { type BeatKind, BEAT_PERIOD, BEAT_SKIP, strikesIn, workKey } from '../workBeat';
 
@@ -20,6 +21,7 @@ export type WorkKind = BeatKind;
 
 /** The part of World the scan reads. */
 export interface WorkSource {
+  getCity?: World['getCity'];
   readonly buildings: readonly Building[];
   getSquad(id: number): Squad | undefined;
 }
@@ -67,8 +69,12 @@ export function workKindOf(b: Building): WorkKind | null {
  * The work job `job` does at building `b`: the beat of its blows, 'read' (scholars, no blows), or null.
  * Building and repairing hammer (earthworks dig), farms hoe, woodcutters chop and mines pick.
  */
-export function jobWork(job: Job, b: Building): BeatKind | 'read' | null {
-  if (job.kind === 'build') return earthwork(b) ? 'hoe' : 'hammer';
+export function jobWork(job: Job, b: Building, source?: WorkSource): BeatKind | 'read' | null {
+  if (job.kind === 'build') {
+    const hill = b.fort && source?.getCity?.(b.city)?.earthwork;
+    if (hill && hill.ring === b.fort?.ring && hill.stage < EARTHWORK_STAGES) return 'hoe';
+    return earthwork(b) ? 'hoe' : 'hammer';
+  }
   if (job.kind !== 'gather') return null;
   switch (b.type) {
     case 'farm':
@@ -231,7 +237,7 @@ export class WorkScan {
     if (sq === undefined) return false;
     const job = sq.job;
     if (job === null || job.kind === 'trade' || job.kind === 'rare' || job.building !== b.id) return false;
-    const kind = jobWork(job, b);
+    const kind = jobWork(job, b, this.source);
     // Scholars work quietly, and farmers too unless this scan tells farms.
     if (kind === null || kind === 'read' || (kind === 'hoe' && b.type === 'farm' && !this.farms)) return false;
     const so = sq.soldiers[0];

@@ -1,4 +1,4 @@
-import { MAPS } from '../data/maps';
+import { MAP_KINDS, MAPS } from '../data/maps';
 import { combatControls } from '../menu/combatRules';
 import { NAME_MAX } from '../menu/lobby';
 import { el, withIcon } from '../ui/dom';
@@ -26,6 +26,15 @@ export class LobbyView {
   private readonly message = el('div', 'rw-online-message');
   private readonly network = el('span', 'rw-online-network');
   private readonly listings = el('div', 'rw-online-list');
+  private readonly pages = el('div', 'rw-online-pages');
+  private readonly search = input('Search rooms', 80, 'search');
+  private readonly filterMap = select('Filter by map', ['all', ...MAP_KINDS, 'random'] as const, 'all',
+    key => key === 'all' ? 'All maps' : key === 'random' ? 'Random map' : MAPS[key].name);
+  private readonly filterAccess = select('Filter by access', ['all', 'open', 'password'] as const, 'all',
+    key => key === 'all' ? 'All access' : key === 'password' ? 'Password' : 'Open');
+  private readonly hideFull = el('input', 'rw-settings-box');
+  private page = 0;
+  private directoryRooms: Listing[] = [];
   private readonly count = el('span', 'rw-setup-count');
   private readonly name = input('Your name', NAME_MAX);
   private readonly code = input('Room code or invite link', 2048);
@@ -59,6 +68,14 @@ export class LobbyView {
     invitation?: { code: string; invite?: string },
   ) {
     this.message.setAttribute('role', 'status');
+    this.search.placeholder = 'Search by room, code or map';
+    this.hideFull.type = 'checkbox';
+    for (const control of [this.search, this.filterMap, this.filterAccess, this.hideFull]) {
+      control.addEventListener('input', () => {
+        this.page = 0;
+        this.showListings(this.directoryRooms);
+      });
+    }
     this.root.append(this.header, this.body, this.footer);
     parent.append(this.root);
     try { this.name.value = localStorage.getItem(NAME_KEY) ?? ''; } catch { /* Browser storage is optional. */ }
@@ -84,8 +101,9 @@ export class LobbyView {
     this.access.addEventListener('change', syncLock);
     syncLock();
     this.combat.supported(undefined);
-    this.hostFields.append(field('Room name', this.title), field('Human players', this.capacity),
-      field('Access', this.access), lockRow, this.help, this.combat.root);
+    const access = el('div', 'rw-online-access-row');
+    access.append(field('Players', this.capacity), field('Access', this.access));
+    this.hostFields.append(field('Room name', this.title), access, lockRow, this.help, this.combat.root);
     this.joinFields.append(field('Room code or invite link', this.code), this.passwordRow, this.inviteHint);
     const modes = el('div', 'rw-setup-formats');
     modes.append(this.modeHost, this.modeJoin);
@@ -177,16 +195,22 @@ export class LobbyView {
 
   private directory(joining: boolean): void {
     this.root.classList.add('rw-online-directory');
-    this.header.replaceChildren(withIcon(el('h2', 'rw-menu-heading', 'Multiplayer'), 'hud', 'pop'),
-      el('div', 'rw-setup-engraving'), this.network);
+    this.header.replaceChildren(withIcon(el('h2', 'rw-menu-heading', 'Multiplayer'), 'hud', 'pop'), this.back);
+    const left = el('div', 'rw-online-host');
     const right = el('section', 'rw-setup-right');
     const rooms = el('div', 'rw-setup-section-heading');
-    rooms.append(el('h3', 'rw-settings-title', 'Available games'), this.count,
+    rooms.append(el('h3', 'rw-settings-title', 'Available games'), this.network,
       button('Refresh', () => this.send({ type: 'list' })));
-    right.append(rooms, this.listings,
-      el('div', 'rw-online-help', 'Direct peer connections can share your IP address with other players.'));
-    this.body.replaceChildren(this.form, right);
-    this.footer.replaceChildren(this.back, this.message, this.joinButton);
+    const filters = el('div', 'rw-online-filters');
+    const hide = el('label', '', 'Hide full');
+    hide.append(this.hideFull);
+    filters.append(this.search, this.filterMap, this.filterAccess, hide);
+    const columns = el('div', 'rw-online-listing rw-online-columns');
+    for (const label of ['Room', 'Map', 'Access', 'Players', '']) columns.append(el('span', '', label));
+    right.append(rooms, filters, columns, this.listings, this.pages);
+    this.footer.replaceChildren(this.message, this.joinButton);
+    left.append(this.header, this.form, this.footer);
+    this.body.replaceChildren(left, right);
     this.switchMode(joining);
     this.connectionInfo();
   }
@@ -243,18 +267,53 @@ export class LobbyView {
   }
 
   private showListings(rooms: Listing[]): void {
+    this.directoryRooms = rooms;
     this.listings.replaceChildren();
-    this.count.textContent = String(rooms.length);
-    if (!rooms.length) {
+    const query = this.search.value.trim().toLowerCase();
+    const filtered = rooms.filter(r => {
+      if (this.hideFull.checked && r.humans >= r.capacity) return false;
+      if (this.filterMap.value !== 'all' && r.map !== this.filterMap.value) return false;
+      if (this.filterAccess.value !== 'all' && r.access !== this.filterAccess.value) return false;
+      const map = r.map === 'random' ? 'Random map' : MAPS[r.map].name;
+      return `${r.title} ${r.code} ${map}`.toLowerCase().includes(query);
+    });
+    const perPage = 8;
+    const last = Math.max(0, Math.ceil(filtered.length / perPage) - 1);
+    this.page = Math.min(this.page, last);
+    const start = this.page * perPage;
+    const visible = filtered.slice(start, start + perPage);
+    this.pages.replaceChildren();
+    if (!visible.length) {
       const empty = withIcon(el('div', 'rw-online-empty'), 'menu', 'skirmish');
-      empty.append(el('strong', '', 'No rooms yet'), el('span', '', 'Host a game or join with an invite link.'));
+      empty.append(el('strong', '', rooms.length ? 'No matching games' : 'No rooms yet'),
+        el('span', '', rooms.length ? 'Try another map or clear the filters.' : 'Host a game or join with an invite link.'));
       this.listings.append(empty);
+      return;
     }
-    for (const room of rooms) {
+    this.count.textContent = `${start + 1}–${start + visible.length} of ${filtered.length} ${filtered.length === 1 ? 'game' : 'games'}`;
+    this.pages.append(this.count);
+    if (last > 0) {
+      const go = (label: string, page: number) => {
+        const control = button(label, () => {
+          this.page = page;
+          this.listings.scrollTop = 0;
+          this.showListings(rooms);
+        }, 'rw-page-number');
+        control.disabled = page < 0 || page > last;
+        if (page === this.page) control.setAttribute('aria-current', 'page');
+        this.pages.append(control);
+      };
+      const first = Math.max(0, Math.min(last - 4, this.page - 2));
+      go('Previous', this.page - 1);
+      for (let i = first; i <= Math.min(last, first + 4); i++) go(String(i + 1), i);
+      go('Next', this.page + 1);
+    }
+    for (const room of visible) {
       const row = el('div', 'rw-online-listing');
       const info = el('div');
+      info.title = room.title;
       const map = room.map === 'random' ? 'Random map' : MAPS[room.map].name;
-      info.append(el('strong', '', room.title), el('div', 'rw-online-help', `${map} · ${room.code} · ${ACCESS_NAME[room.access]}`));
+      info.append(el('strong', '', room.title), el('div', 'rw-online-help', room.code));
       const rules = [];
       if (room.peaceMinutes) rules.push(`${room.peaceMinutes} min peace`);
       if (room.raiders === false) rules.push('No neutral raiders');
@@ -272,7 +331,8 @@ export class LobbyView {
       });
       action.disabled = full;
       action.setAttribute('aria-label', `${action.textContent} ${room.title}`);
-      row.append(info, el('span', '', `${room.humans} / ${room.capacity}`), action);
+      row.append(info, el('span', '', map), el('span', locked ? 'rw-locked' : 'rw-open', locked ? 'Password' : ACCESS_NAME[room.access]),
+        el('span', '', `${room.humans} / ${room.capacity}`), action);
       this.listings.append(row);
     }
   }
@@ -282,6 +342,7 @@ export class LobbyView {
     const host = room.host === this.seat;
     if (!this.setup) {
       this.root.classList.remove('rw-online-directory');
+      this.root.replaceChildren(this.header, this.body, this.footer);
       this.setup = new RoomSetup(this.body, this.seat, this.send);
     }
     this.connectionInfo();

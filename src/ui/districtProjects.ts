@@ -11,10 +11,10 @@ import { BUILD_ICON } from './commandIcons';
 import { costRow, panelButton, svgSpan, type ActionSet } from './panelKit';
 
 /** Keep the whole illustration clickable. Names and prices stay visible outside the square. */
-export function districtTile(id: string, name: string, cost: Cost, prestige = 0) {
+export function districtTile(id: string, name: string, cost: Cost, prestige = 0, art?: string) {
   const root = el('div', 'rw-district-tile');
   const button = panelButton('rw-ibtn rw-ptile rw-district-btn');
-  button.append(svgSpan('rw-ibtn-ico', legacyPainting(id,iconOr('districts', id, BUILD_ICON))));
+  button.append(svgSpan('rw-ibtn-ico', art || legacyPainting(id,iconOr('districts', id, BUILD_ICON))));
   button.setAttribute('aria-label', name);
   const details = el('div', 'rw-district-details');
   details.append(el('strong', 'rw-district-name', name));
@@ -42,6 +42,10 @@ export function districtProjects(body: HTMLElement, deps: BuildingPanelDeps, b: 
   const list = projectsFor(world, b);
   if (!list.length) return null;
   const box = el('div', 'rw-bsection rw-projects');
+  const title = b.service === 'mx_pyramid' ? 'Ceremonies'
+    : b.type === 'woodcutter' ? 'Forest' : b.type === 'farm' ? 'Cultivation'
+    : b.type === 'market' ? 'Trade' : 'Projects';
+  box.append(el('div', 'rw-bsection-head', title));
   const row = el('div', 'rw-district-row');
   const info = el('div', 'rw-project-state');
   const host = () => deps.production?.queues.getBuilding(b.id) ?? b;
