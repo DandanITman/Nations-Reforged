@@ -4,6 +4,7 @@
 import type { LegacyChoice } from '../../data/legacy';
 import type { Cost } from '../../data/resources';
 import type { UnitTypeDef } from '../../data/units';
+import { isCavalry } from '../economy/rares';
 import type { Building, PlayerState, TradeRoute } from '../types';
 import type { World } from '../World';
 
@@ -99,7 +100,8 @@ export function easternTradeMul(w: World, r: TradeRoute): number {
   }
   return 1;
 }
-const horseman = (t: UnitTypeDef) => t.role === 'military' && t.mount === 'horse' && t.gun === null;
+// A mounted commander rides an individual horse. Only cavalry formations draw remounts.
+const horseman = (t: UnitTypeDef) => isCavalry(t) && t.mount === 'horse' && t.gun === null;
 export function easternTrainMul(w: World, b: Building, t: UnitTypeDef): number {
   const p = w.player(b.owner);
   switch (w.players[b.owner]?.nation) {

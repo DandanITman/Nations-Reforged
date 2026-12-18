@@ -144,6 +144,10 @@ describe('Mobile workshops', () => {
     assignJob(w,st,herder,f,'gather');
     seconds(60);
     expect(amount(ps,'moHorses')).toBe(3);
+    const barracks = site('barracks',85,160), general = getUnitType('mo_taisho');
+    enqueue(w,st,barracks,general);
+    expect(barracks.queue[0]!.time).toBeCloseTo(trainTime(w,0,general));
+    expect(amount(ps,'moHorses')).toBe(3);
     const t = getUnitType('mo_elite');
     enqueue(w,st,b,t);
     expect(b.queue[0]!.time).toBeCloseTo(trainTime(w,0,t)*.75);
