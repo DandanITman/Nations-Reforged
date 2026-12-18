@@ -133,6 +133,7 @@ export function refreshPlayer(world: World, player: number): boolean {
   pe.fx = fx;
   pe.types.clear();
   ps.cityLimit = fx.cityLimit;
+  const nation = world.players[player]?.nation;
   let levels = 0;
   let cap = 0;
   let changed = false;
@@ -140,8 +141,8 @@ export function refreshPlayer(world: World, player: number): boolean {
     if (c.owner !== player || c.ruined) continue;
     const level = Math.max(1, Math.min(5, c.level));
     levels += level;
-    // Finished houses add HOUSE_POP each, up to the city's house limit (play-test round 6).
-    cap += POP_PER_CITY_LEVEL[level]! + fx.popPerCity + housePop(world, c);
+    // The Chinese census scales the city's base only. Research bonuses are additive.
+    cap += POP_PER_CITY_LEVEL[level]! * (nation === 'chinese' ? 1.5 : 1) + fx.popPerCity + housePop(world, c);
     // Play-test round 13: level, ages, research and the city's Temple, University and Wonder (sim/cities/borders.ts).
     const radius = cityBorderRadius(world, c);
     if (c.radius !== radius) {
@@ -167,7 +168,6 @@ export function refreshPlayer(world: World, player: number): boolean {
       if (b.practice === 'garden') cap += 8;
     }
   }
-  const nation = world.players[player]?.nation;
   if (nation === 'inca' || nation === 'khmer' || nation === 'haudenosaunee') {
     for (const b of world.buildings) {
       if (b.owner !== player || b.state !== 'done' || world.getCity(b.city)?.ruined) continue;
@@ -176,7 +176,7 @@ export function refreshPlayer(world: World, player: number): boolean {
       if (nation === 'khmer' && b.annexOf !== undefined && b.type === 'house') cap += 8;
     }
   }
-  ps.popCap = cap + easternPopulation(world, player);
+  ps.popCap = cap + easternPopulation(world, player) + (levels > 0 ? fx.militaryPop : 0);
   pe.houses = finishedHouses(world, player);
   pe.borders = borderSignature(world, player);
   pe.baseCap = (CAP_BASE + CAP_PER_CITY_LEVEL * levels) * fx.capMul;

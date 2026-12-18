@@ -89,11 +89,15 @@ describe('research rules', () => {
 
   it('offers the next level of each track', () => {
     const ps = player();
-    expect(nextTech(ps, 'civic')!.id).toBe('civic_1');
+    expect(nextTech(ps, 'civic', 'japan')!.id).toBe('civic_1');
     ps.techs.push('civic_1');
-    expect(nextTech(ps, 'civic')!.id).toBe('civic_2');
-    ps.techs.push('civic_2', 'civic_3', 'civic_4');
-    expect(nextTech(ps, 'civic')).toBeNull();
+    expect(nextTech(ps, 'civic', 'japan')!.id).toBe('civic_2');
+    ps.techs.push('civic_2', 'civic_3');
+    expect(nextTech(ps, 'civic', 'japan')).toBeNull();
+    expect(nextTech(ps, 'civic', 'chinese')!.id).toBe('civic_4');
+    expect(nextTech(ps, 'civic', 'rome', id => id === 'civic_4')).toBeNull();
+    ps.techs.push('civic_4');
+    expect(nextTech(ps, 'civic', 'rome')).toBeNull();
   });
 
   it('greys techs and the age-up with a reason', () => {

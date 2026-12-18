@@ -64,6 +64,7 @@ export const MODEL_KEYS = TYPE_IDS.length * NATION_IDS.length * ERAS;
 export const LANDMARK_AGES = 5;
 /** Town Hall looks (play-test round 10): city levels 1 to 5, each plain or ornate. */
 export const HALL_LEVELS = 5;
+export const CASTLE_PALACE_VARIANT = 2 * HALL_LEVELS;
 /** The level a Town Hall model shows without a variant (tools, tests, the plain model key). */
 export const HALL_DEFAULT_LEVEL = 3;
 /** Variant keys follow the plain ones: every wonder, then landmark ages x nations, then Town Hall looks. */
@@ -80,7 +81,8 @@ function variations(nation: NationId, type: BuildingTypeId): number {
   return nation === 'mongols' && type === 'farm' ? 3 : 1;
 }
 const grassVariant = (v: number) => v >= 2 ? 2 : v >= 1 ? 1 : 0;
-let nextKey = HALL_BASE + NATION_IDS.length * ERAS * 2 * HALL_LEVELS;
+const PALACE_KEY = HALL_BASE + NATION_IDS.length * ERAS * 2 * HALL_LEVELS;
+let nextKey = PALACE_KEY + 1;
 for (const n of EXPANSION_IDS) {
   const keys = new Map<BuildingTypeId, number>();
   districtKeys.set(n, keys);
@@ -179,6 +181,7 @@ export function variantKey(type: BuildingTypeId, nation: NationId, era: number, 
   }
   if (type === 'wonder') return WONDER_BASE + wonderIndex(wonderOf(nation, era, variant).id);
   if (type === 'landmark') return LANDMARK_BASE + (landmarkAge(era, variant) - 1) * NATION_IDS.length + nationIndex(nation);
+  if (type === 'town_hall' && nation === 'japan' && variant === CASTLE_PALACE_VARIANT) return PALACE_KEY;
   if (type === 'town_hall') return HALL_BASE + (nationIndex(nation) * ERAS + clampEra(era) - 1) * 2 * HALL_LEVELS + hallOf(variant);
   if (type === 'signal_tower' || type === 'dam') return modelKey(type, nation, SITE_ERA);
   return modelKey(type, nation, era);
@@ -356,7 +359,9 @@ export function generateRaw(type: BuildingTypeId, nation: NationId, era: number,
   if (type === 'wonder') wonder(m, wonderOf(nation, era, variant), w, d);
   else if (type === 'landmark') landmark(m, nation, landmarkAge(era, variant), w, d);
   else if (type === 'signal_tower' || type === 'dam') GENERATORS[type](m, styleOf(nation, SITE_ERA), w, d);
-  else if (type === 'town_hall') townHall(m, styleOf(nation, clampEra(era)), w, d, hallLevel(variant), hallOrnate(variant));
+  else if (type === 'town_hall' && nation === 'japan' && variant === CASTLE_PALACE_VARIANT) {
+    townHall(m,styleOf('japan',3),w,d,5,true,true);
+  } else if (type === 'town_hall') townHall(m, styleOf(nation, clampEra(era)), w, d, hallLevel(variant), hallOrnate(variant));
   else GENERATORS[type](m, styleOf(nation, clampEra(era)), w, d);
   return m;
 }

@@ -154,6 +154,7 @@ export const POP_PER_CITY_LEVEL: readonly number[] = [0, 30, 40, 50, 60, 70];
 
 /** Population cap each finished House adds (play-test round 6). */
 export const HOUSE_POP = 5;
+export const houseCapacity = (nation?: NationId): number => nation === 'chinese' ? 16 : HOUSE_POP;
 /** Most houses a city takes by level 1 to 5 (sites count); only these many add to the cap. */
 export const HOUSES_PER_LEVEL: readonly number[] = [0, 4, 5, 6, 8, 10];
 

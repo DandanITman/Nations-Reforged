@@ -17,19 +17,15 @@ export interface KennelDef {
   name: string;
   /** One line for the button's tooltip. */
   blurb: string;
+  /** One-time purchase price and seconds per replacement animal. */
+  cost: Cost;
+  respawn: number;
 }
-
-export const KENNELS = fromKits<KennelDef>({
-  england: { unit: 'en_war_mastiff', name: 'Mastiff Kennel', blurb: 'War mastiffs, as Henry VIII sent to war.' },
-  egypt: { unit: 'eg_war_lion', name: 'Lion Pen', blurb: 'War lions, like the lion Ramesses II kept at Kadesh.' },
-  japan: { unit: 'jp_matagi_hound', name: 'Kennel', blurb: 'Matagi hounds, the Akita-type dogs of the northern hunters.' },
-  rome: { unit: 'ro_molossian', name: 'Molossian Kennel', blurb: 'Molossian hounds, the great war dogs of Epirus that Roman armies kept.' },
-}, (base, n) => ({ unit: horizonId(n, base.unit), name: 'City Guard', blurb: 'Trains a pack to protect the Town Hall.' }));
 
 export const GUARDS = {
   /** Earliest age (Classical). */
   minAge: 2,
-  /** Price of the upgrade, once per city. */
+  /** Standard kennel price, once per city. */
   cost: { food: 150, wealth: 100 } as Cost,
   /** Seconds between new animals while the pack is below its size (the unit's squadSize). Free. */
   respawn: 30,
@@ -51,3 +47,15 @@ export const GUARDS = {
   /** The kennel stands this far (m) from the Town Hall's edge. */
   kennelGap: 6,
 } as const;
+
+// A full pack of lions takes as long to replace as six dogs.
+export const KENNELS = fromKits<KennelDef>({
+  england: { unit: 'en_war_mastiff', name: 'Mastiff Kennel', cost: GUARDS.cost, respawn: GUARDS.respawn,
+    blurb: 'The toughest dogs. Strong against archers and siege crews.' },
+  egypt: { unit: 'eg_war_lion', name: 'Lion Pen', cost: { food: 240, wealth: 130 }, respawn: 60,
+    blurb: 'Each lion pounces on one enemy at a time. A full pack can face two Classical infantry squads.' },
+  japan: { unit: 'jp_matagi_hound', name: 'Hound Kennel', cost: { food: 125, wealth: 65 }, respawn: GUARDS.respawn,
+    blurb: 'Fast, lightly built hunters that chase down skirmishers.' },
+  rome: { unit: 'ro_molossian', name: 'Molossian Kennel', cost: { food: 140, wealth: 85 }, respawn: GUARDS.respawn,
+    blurb: 'Sturdy hounds that excel against lightly armoured raiders.' },
+}, (base, n) => ({ ...base, unit: horizonId(n, base.unit) }));

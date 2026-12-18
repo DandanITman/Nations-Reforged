@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS } from '../../src/data/buildings';
 import { BuildingRenderer } from '../../src/render/buildings/BuildingRenderer';
-import { buildModel, type BuildingModel, hallVariant, HALL_LEVELS, KEY_COUNT, NATION_IDS, ornateAge, TYPE_IDS, variantKey } from '../../src/render/buildings/models';
+import { buildModel, type BuildingModel, CASTLE_PALACE_VARIANT, hallVariant, HALL_LEVELS, KEY_COUNT, NATION_IDS, ornateAge, TYPE_IDS, variantKey } from '../../src/render/buildings/models';
 import { cityDefaults, structureDefaults } from '../../src/sim/structures';
 import type { Building, City } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
@@ -85,6 +85,15 @@ function overview(): THREE.PerspectiveCamera {
 
 describe('Town Hall models by city level and age', () => {
   const { w, d } = BUILDINGS.town_hall;
+  it('raises a distinct Japanese palace over the largest standard keep without enlarging its footprint', () => {
+    const keep = buildModel('town_hall','japan',3,hallVariant(5,true));
+    const palace = buildModel('town_hall','japan',3,CASTLE_PALACE_VARIANT);
+    expect(palace.key).not.toBe(keep.key);
+    expect(palace.fit).toBeGreaterThan(.97);
+    expect(palace.height).toBeGreaterThan(keep.height);
+    keep.geometry.dispose();
+    palace.geometry.dispose();
+  });
   for (const nation of NATION_IDS) {
     it(`${nation}: every level and age look builds inside the footprint and grows with the level`, () => {
       for (let era = 1; era <= 4; era++) {

@@ -244,9 +244,15 @@ export class People {
     for (let i = 0; i < view.universities.length; i++) {
       const uni = view.universities[i]!;
       const full = scholarsOfBuilding(ctx.world, uni) >= SCHOLAR.perBuilding;
+      // The age budget reserves Wealth. Make an exception for the first scholars
+      // needed to earn its Knowledge, then let the age savings take precedence.
       const want = !full && ctx.bank.fits(type.cost);
       if (want && uni.repeat !== type.id) this.setRepeat(ctx, uni, type.id);
-      else if (full && uni.repeat === type.id) this.setRepeat(ctx, uni, null);
+      else if (!want && uni.repeat === type.id) this.setRepeat(ctx, uni, null);
+      else if (!want && !full && ctx.ps.age >= 3 && view.scholars + view.queuedScholars < 2 && ctx.bank.has(type.cost)) {
+        if (ctx.issue({ kind: 'train', player: ctx.player, building: uni.id, typeId: type.id, count: 1 })) ctx.bank.take(type.cost);
+        return;
+      }
     }
   }
 

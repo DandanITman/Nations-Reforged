@@ -36,7 +36,7 @@ import { prepareScreens, unscreened } from './screen';
 import { attacksSquads, prepareSiege, releaseSiege, siegeIntents, stepSiege } from './siege';
 import { workIntents } from './siegeWorks';
 import { gearWeapon } from './gear';
-import { combatStateOf, squadCombatOf, type CombatState } from './state';
+import { accuracyOf, combatStateOf, squadCombatOf, type CombatState } from './state';
 import { supplyAim } from './supply';
 import { canisterChance, chanceLabel, mounted, rangedHitChance, shieldBlockOn } from './tables';
 import { updateIntents, updateTargets } from './targeting';
@@ -277,5 +277,5 @@ export function hitChanceLabel(world: World, shooter: Squad, target: Squad): Hit
     rank: shooter.rank,
     led: emboldened(shooter, world.tick, world.time),
   });
-  return chanceLabel(Math.min(0.95, p * squadCombatOf(shooter).accuracy * supplyAim(shooter) * wallAim(shooter)) * (1 - cover) * (1 - block));
+  return chanceLabel(Math.min(0.95, p * accuracyOf(shooter) * supplyAim(shooter) * wallAim(shooter)) * (1 - cover) * (1 - block));
 }

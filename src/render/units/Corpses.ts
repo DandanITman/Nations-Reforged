@@ -81,7 +81,7 @@ export class Corpse {
   fall: ActClip | null = null;
   fallAt = 0;
   drop = 0;
-  /** Signed side of a Kirikomi cut, zero for ordinary falls. */
+  /** Signed side of a Kirikomi cut or lion maul, zero for ordinary falls. */
   cut = 0;
   /** Final pose reached: nothing to update but the decay. */
   settled = false;

@@ -1,6 +1,5 @@
 // Guard animals (play-test round 5, data/guards.ts): the buyGuards command puts a kennel by a walled
-// city's Town Hall and keeps a pack of the nation's animals alive for free (one more every
-// GUARDS.respawn seconds while below the pack size). The pack is the city's guard: it waits at its
+// city's Town Hall and replaces lost animals at the kennel's rate. The pack waits at its
 // post by the kennel, sets on the enemy nearest it inside the leash (foot first) and comes back when
 // the fight is over or runs off the leash. Player orders are clamped to the leash or dropped
 // (takeGuards, called by World before squad orders apply). Guards have their own role ('guard'), so
@@ -125,7 +124,7 @@ function hasWalls(world: World, cityId: number): boolean {
 export function guardOffer(world: World, cityId: number): { cost: typeof GUARDS.cost; problem: string | null; bought: boolean } | null {
   const city = world.getCity(cityId);
   if (city === undefined || !hasWalls(world, cityId)) return null;
-  const cost = GUARDS.cost;
+  const cost = kennelDef(world, city.owner).cost;
   if (kennelOf(world, cityId) !== undefined) return { cost, problem: 'Already built', bought: true };
   return { cost, problem: problemOf(world, city), bought: false };
 }
@@ -137,7 +136,7 @@ function problemOf(world: World, city: City): string | null {
   const ps = world.player(city.owner);
   if (ps.age < GUARDS.minAge) return `Needs the ${ageDef(GUARDS.minAge).name}`;
   if (!wallsFinished(world, city.id)) return 'Needs finished walls';
-  const r = lacking(ps, GUARDS.cost);
+  const r = lacking(ps, kennelDef(world, city.owner).cost);
   return r === null ? null : notEnough(r);
 }
 
@@ -159,7 +158,7 @@ export function applyGuardCommand(world: World, cmd: Extract<Command, { kind: 'b
     refuse(world, p, why);
     return;
   }
-  payCost(world.player(p), GUARDS.cost);
+  payCost(world.player(p), kennelDef(world, p).cost);
   const hall = world.getBuilding(city.townHall)!;
   const k: Kennel = {
     city: city.id,
@@ -304,7 +303,7 @@ export function stepGuards(world: World, dt: number): void {
       k.owner = city.owner;
       k.postX = k.x + Math.sin(k.facing) * 4;
       k.postZ = k.z + Math.cos(k.facing) * 4;
-      k.nextAt = world.time + GUARDS.respawn;
+      k.nextAt = world.time + kennelDef(world, k.owner).respawn;
     }
     let sq = k.squad >= 0 ? world.getSquad(k.squad) : undefined;
     if (sq !== undefined && sq.destroyed) sq = undefined;
@@ -316,16 +315,17 @@ export function stepGuards(world: World, dt: number): void {
   }
 }
 
-/** One more animal every GUARDS.respawn seconds while the pack is below its size. */
+/** Replace one animal at a time while the pack is below its size. */
 function refill(world: World, k: Kennel, sq: Squad | undefined): void {
-  const size = getUnitType(kennelDef(world, k.owner).unit).squadSize;
+  const { unit, respawn } = kennelDef(world, k.owner);
+  const size = getUnitType(unit).squadSize;
   const alive = sq !== undefined ? aliveOf(sq) : 0;
   if (alive >= size) {
     k.nextAt = -1;
     return;
   }
   if (k.nextAt < 0) {
-    k.nextAt = world.time + GUARDS.respawn;
+    k.nextAt = world.time + respawn;
     return;
   }
   if (world.time + 1e-9 < k.nextAt) return;
@@ -333,7 +333,7 @@ function refill(world: World, k: Kennel, sq: Squad | undefined): void {
   const hall = world.getBuilding(world.getCity(k.city)!.townHall);
   if (hall === undefined || hall.state === 'razed') return;
   spawnPack(world, k, 1);
-  k.nextAt = alive + 1 < size ? world.time + GUARDS.respawn : -1;
+  k.nextAt = alive + 1 < size ? world.time + respawn : -1;
 }
 
 /** Distance of a squad's centre from the leash centre. */

@@ -1,11 +1,11 @@
 // Small shared helpers of the forts module: nations, sides, prices and the wall style a player builds.
 
 import { eraOfAge } from '../../data/ages';
-import { BATTERY_SPACING, FORT_STYLES, type FortStyle, type TowerWeapon } from '../../data/forts';
+import { BATTERY_SPACING, FORT_STYLES, type FortLayout, type FortStyle, type TowerWeapon } from '../../data/forts';
 import type { NationId } from '../../data/nations';
 import type { PlayerInfo } from '../../data/players';
 import { RESOURCE_NAMES, RESOURCES, type Cost, type Resource } from '../../data/resources';
-import type { PlayerState } from '../types';
+import type { City, PlayerState } from '../types';
 import type { World } from '../World';
 
 function infoOf(world: World, player: number): PlayerInfo | undefined {
@@ -16,6 +16,10 @@ function infoOf(world: World, player: number): PlayerInfo | undefined {
 /** Nation of a player. */
 export function nationOf(world: World, player: number): NationId {
   return infoOf(world, player)?.nation ?? 'japan';
+}
+
+export function isPalace(world: World, city: City, layout: FortLayout): boolean {
+  return layout === 'renkaku' && city.capital && nationOf(world, city.owner) === 'japan';
 }
 
 /** Lobby team of a player, or a team of its own. */

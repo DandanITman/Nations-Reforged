@@ -6,6 +6,7 @@
 // A tech needs the age shown and its `requires` tech (a track level needs the level before it).
 
 import type { NationId } from './nations';
+import { MILITARY_POP, COMMERCE_WEALTH } from './library';
 import { supportsResearch } from './militarySites';
 import type { Cost } from './resources';
 
@@ -60,7 +61,8 @@ const t = (
   track,
   level,
   name,
-  effect,
+  effect: track === 'military' ? `+${MILITARY_POP} population capacity. ${effect}`
+    : track === 'commerce' && level >= 2 ? `+${COMMERCE_WEALTH} Wealth per minute. ${effect}` : effect,
   minAge,
   cost,
   time,
@@ -134,19 +136,19 @@ export const TECHS: readonly TechDef[] = [
   t('military', 4, 'Combined Arms', 'Accuracy +10 percent.', 5, { food: 900, wealth: 700, knowledge: 400 }, 100),
 
   t('civic', 1, 'Taxation', 'One more city allowed. Population cap +10 per city.', 1, { food: 100, timber: 80 }, 40),
-  border(t('civic', 2, 'Administration', 'One more city allowed. Territory radius +10 m.', 2, { food: 250, timber: 150, wealth: 150 }, 60), 10),
+  border(t('civic', 2, 'Administration', 'One more city allowed. +5 population and +10 m territory per city.', 2, { food: 250, timber: 150, wealth: 150 }, 60), 10),
   t('civic', 3, 'Bureaucracy', 'One more city allowed. Population cap +10 per city.', 4, { food: 500, wealth: 400, knowledge: 150 }, 80),
-  border(t('civic', 4, 'Nation State', 'Two more cities allowed. Territory radius +10 m.', 5, { food: 800, wealth: 700, knowledge: 350 }, 100), 10),
+  border(t('civic', 4, 'Nation State', 'Two more cities allowed. +5 population and +10 m territory per city.', 5, { food: 800, wealth: 700, knowledge: 350 }, 100), 10),
 
   t('commerce', 1, 'Trade Routes', 'Gather caps +25 percent. Caravans earn 15 percent more. Caravans trade with allies on their own.', 1, { timber: 100, wealth: 60 }, 40),
-  t('commerce', 2, 'Coinage', 'Gather caps +25 percent.', 2, { timber: 200, wealth: 150 }, 55),
+  t('commerce', 2, 'Coinage', 'Visiting merchants bring extra Wealth to your towns. Gather caps +25 percent.', 2, { timber: 200, wealth: 150 }, 55),
   t('commerce', 3, 'Banking', 'Gather caps +25 percent. Caravans earn 15 percent more.', 4, { timber: 350, wealth: 300, knowledge: 120 }, 70),
   t('commerce', 4, 'Free Markets', 'Gather caps +25 percent.', 5, { timber: 500, wealth: 500, knowledge: 300 }, 90),
 
   t('science', 1, 'Writing', 'Research 15 percent faster.', 1, { food: 80, wealth: 80 }, 35),
-  t('science', 2, 'Scholarship', 'Scholars gather 25 percent more knowledge.', 2, { wealth: 150, knowledge: 50 }, 50),
+  t('science', 2, 'Scholarship', 'Scholars gather 35 percent more Knowledge.', 2, { wealth: 150, knowledge: 50 }, 50),
   t('science', 3, 'Printing', 'Research 15 percent faster. Age-ups cost 10 percent less.', 4, { wealth: 300, knowledge: 200 }, 70),
-  t('science', 4, 'Scientific Method', 'Scholars gather 25 percent more knowledge. Age-ups cost 10 percent less.', 5, { wealth: 500, knowledge: 400 }, 90),
+  t('science', 4, 'Scientific Method', 'Scholars gather 35 percent more Knowledge.', 5, { wealth: 500, knowledge: 400 }, 90),
 
   // Library upgrades: one-offs (values in sim/economy/tuning.ts UPGRADE_FX).
   u('library', 'wheelbarrow', 'Wheelbarrow', 'Food and timber are gathered 10 percent faster.', 1, { food: 100, timber: 75 }, 35),

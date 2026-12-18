@@ -9,6 +9,7 @@
 
 import { hash01 } from '../../core/rng';
 import { pointInRect } from '../cities/geometry';
+import { repathAround } from '../cities/footprint';
 import { heightAt, terrainAt } from '../map/heightfield';
 import { TerrainKind, type MapData, type TreeInstance } from '../map/types';
 import type { Building } from '../types';
@@ -195,6 +196,7 @@ export function plantTrees(world: World, trees: TreeInstance[], seconds: number)
   world.map.trees.push(...trees);
   const ts = treesOf(world);
   ts.plantedFrom ??= start;
+  let x0=Infinity, x1=-Infinity, z0=Infinity, z1=-Infinity;
   for (let i = start; i < ts.n; i++) {
     const t = world.map.trees[i]!;
     ts.stage[i] = TREE_SAPLING;
@@ -203,8 +205,12 @@ export function plantTrees(world: World, trees: TreeInstance[], seconds: number)
     ts.due[i] = world.time + seconds;
     ts.pending.push(i);
     nav.setTerrainSpeed(nav.index(nav.cellX(t.x), nav.cellZ(t.z)), 0);
+    x0=Math.min(x0,t.x); x1=Math.max(x1,t.x);
+    z0=Math.min(z0,t.z); z1=Math.max(z1,t.z);
     noteChange(ts, i);
   }
+  // Repair existing orders across the new barrier once, after its last cell closes.
+  repathAround(world,x0-nav.cell,z0-nav.cell,x1+nav.cell,z1+nav.cell);
 }
 
 /** True when tree `i` stands full grown (it can be cut). */
@@ -250,6 +256,12 @@ function pickWithin(ts: TreeState, b: Building, x: number, z: number, skip: numb
         const dz = t.z - b.z;
         const d2 = dx * dx + dz * dz;
         if (d2 > r2) continue;
+        // Cut planted thickets from the edge in. Interior trees have nowhere to stand.
+        if (t.planter !== undefined) {
+          const nav = ts.map.nav;
+          if (!nav.isWalkable(t.x + nav.cell, t.z) && !nav.isWalkable(t.x - nav.cell, t.z) &&
+              !nav.isWalkable(t.x, t.z + nav.cell) && !nav.isWalkable(t.x, t.z - nav.cell)) continue;
+        }
         if (ts.groves?.some(g => g.owner === b.owner && (t.x-g.x)**2 + (t.z-g.z)**2 <= 625)) continue;
         const score = Math.sqrt(d2) + Math.hypot(t.x - x, t.z - z) / 3 + ts.users[i]! * TREE.sharePenalty;
         // Ties go to the lower index (the bucket order is fixed, so this is deterministic anyway).

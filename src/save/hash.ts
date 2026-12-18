@@ -167,6 +167,7 @@ function hashBuildings(world: World): string {
     f.str(b.state);
     if (b.additions?.length) f.str(b.additions.join(','));
     if (b.annexOf !== undefined) f.num(b.annexOf);
+    if (b.palace) f.str('palace');
     if (b.legacy) for (const key of Object.keys(b.legacy).sort()) { f.str(key); f.num(b.legacy[key]!); }
     f.num(b.progress);
     if (b.floor || b.floorProgress !== undefined) {
@@ -229,6 +230,15 @@ function hashResources(world: World): string {
     f.bool(ps.defeated);
     if (ps.legacy) for (const key of Object.keys(ps.legacy).sort()) { f.str(key); f.num(ps.legacy[key]!); }
     if (ps.levyUsed) f.str('levyUsed');
+    if (ps.nextMerchant !== undefined) f.num(ps.nextMerchant);
+    const visit = ps.merchantVisit;
+    if (visit) {
+      f.num(visit.buyer.house);
+      f.num(visit.buyer.so.pos.x);
+      f.num(visit.buyer.so.pos.z);
+      f.num(visit.value);
+      f.bool(visit.paid);
+    }
   }
   return f.hex();
 }

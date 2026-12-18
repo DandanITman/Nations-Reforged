@@ -50,14 +50,14 @@ export function transferBuilding(world: World, b: Building, to: number): void {
   const gate = b.type === 'gate' && b.state === 'done';
   if (gate) setGate(world, b, false);
   delete b.municipal;
-  delete b.palace;
   // Local upgrades end on capture. Preserve the fraction of damage and prevent a
   // recaptured stable from stacking the Sich's integrity bonus over and over.
-  if (b.sich || b.floor) {
+  if (b.sich || b.floor || (b.palace && world.players[b.owner]?.nation === 'japan')) {
     const share = b.integrity / b.maxIntegrity;
     b.maxIntegrity = BUILDINGS[b.type].integrity;
     b.integrity = b.maxIntegrity * share;
   }
+  delete b.palace;
   if (b.additions?.includes('in_fortify')) {
     b.maxIntegrity -= 1000;
     b.integrity = Math.min(b.integrity,b.maxIntegrity);

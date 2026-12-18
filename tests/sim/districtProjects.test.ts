@@ -10,7 +10,7 @@ import { refreshPlayer, scaleCost } from '../../src/sim/economy/players';
 import { civilTypeId } from '../../src/sim/economy/skirmish';
 import { civOf, econOf, RES_INDEX } from '../../src/sim/economy/state';
 import { trainTime, unitCost } from '../../src/sim/economy/training';
-import { fellTree, standingNear, stepTrees, treesOf, TREE_SAPLING } from '../../src/sim/economy/trees';
+import { chopTree, fellTree, standingNear, stepTrees, treesOf, TREE_SAPLING } from '../../src/sim/economy/trees';
 import { checkPlacement } from '../../src/sim/cities';
 import { forestPlan, FOREST_GROWTH } from '../../src/sim/nations/woodland';
 import { assignJob, doWork, stepSquads } from '../../src/sim/economy/work';
@@ -190,7 +190,8 @@ describe('District projects', () => {
     const plant = (b: Building, target: typeof at) => applyProject(w, {
       kind: 'districtProject', player: 0, building: b.id, project: 'regrow', target,
     });
-    const check = () => checkPlacement(w, 0, 'woodcutter', at.x, at.z, 0);
+    const edge = {x: at.x - 20, z: at.z};
+    const check = () => checkPlacement(w, 0, 'woodcutter', edge.x, edge.z, 0);
     expect(check().ok).toBe(false);
     act(hall, 'regrow');
     plant(hall, { x: 320, z: 300 });
@@ -214,7 +215,7 @@ describe('District projects', () => {
     stepTrees(w);
     expect(standingNear(w, at.x, at.z, 25)).toBe(ts.n);
     expect(check()).toMatchObject({ok: true});
-    const lodge = addBuilding(w, 'woodcutter', 0, city.id, at.x, at.z);
+    const lodge = addBuilding(w, 'woodcutter', 0, city.id, edge.x, edge.z);
     act(lodge, 'basket');
     const first = ts.n;
     plant(lodge, {x: 135, z: 105});
@@ -230,6 +231,35 @@ describe('District projects', () => {
     for (let i = 0; i < first; i++) fellTree(w, ts, i);
     tick(2);
     expect(ps.resources.wealth).toBe(1001);
+  });
+
+  it('grows a solid defensive thicket and opens a route only as the timber is cut', () => {
+    const { w, hall } = setup('haudenosaunee');
+    const target = { x: 101, z: 139 };
+    const nav = w.map.nav;
+    nav.mover = 1;
+    const a = {x: 77, z: target.z}, b = {x: 125, z: target.z};
+    expect(nav.lineWalkable(a,b)).toBe(true);
+    const scout = w.spawnSquad(1, civilTypeId('england','scout'), a, Math.PI/2);
+    scout.path.push(b);
+    applyProject(w, {kind:'districtProject', player:0, building:hall.id, project:'regrow', target});
+    expect(w.map.trees.length).toBeGreaterThan(80);
+    for (let i = -6; i <= 6; i += 2) for (let j = -6; j <= 6; j += 2) {
+      expect(nav.isWalkable(target.x+i,target.z+j)).toBe(false);
+    }
+    const path = nav.findPath(a,b);
+    expect(path?.some(p => Math.abs(p.z - target.z) >= 10)).toBe(true);
+    expect(scout.path.some(p => Math.abs(p.z-target.z)>=10)).toBe(true);
+    const trees = treesOf(w);
+    w.time = FOREST_GROWTH;
+    stepTrees(w);
+    expect(nav.lineWalkable(a,b)).toBe(false);
+    let wood = 0;
+    for (const [i,t] of w.map.trees.entries()) {
+      if (nav.cellZ(t.z) === nav.cellZ(target.z)) wood += chopTree(w,trees,i,100);
+    }
+    expect(wood).toBeGreaterThan(600);
+    expect(nav.lineWalkable(a,b)).toBe(true);
   });
 
   it('finishes an extension once, grants the population on completion and cancels work on capture', () => {

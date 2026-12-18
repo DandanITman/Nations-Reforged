@@ -3,7 +3,7 @@
 // only that many finished ones add to the cap, so a city that drops a level keeps no extra houses' worth.
 // The bonus belongs to the city's owner: a captured city's houses move with it, razed ones give nothing.
 
-import { HOUSE_POP, HOUSES_PER_LEVEL } from '../../data/buildings';
+import { houseCapacity, HOUSES_PER_LEVEL } from '../../data/buildings';
 import type { City } from '../types';
 import type { World } from '../World';
 
@@ -26,7 +26,7 @@ export function housesIn(world: World, city: number): { placed: number; done: nu
 
 /** Population cap the finished houses of a city add (up to its limit). */
 export function housePop(world: World, city: City): number {
-  return Math.min(housesIn(world, city.id).done, houseLimit(city)) * HOUSE_POP;
+  return Math.min(housesIn(world, city.id).done, houseLimit(city)) * houseCapacity(world.players[city.owner]?.nation);
 }
 
 /** Why a city cannot take another House ('' when it can). */

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { angleDiff, clamp } from '../../../core/math';
 import { hash01 } from '../../../core/rng';
 import type { BeastVisual } from '../../../data/units';
+import { SWING_HIT } from '../../../sim/combat/constants';
 import { surfaceAt } from '../../../sim/map/heightfield';
 import type { SimEvent, Squad } from '../../../sim/types';
 import { SIM_DT, type World } from '../../../sim/World';
@@ -73,7 +74,7 @@ export class BeastRenderer {
   private readonly kennels: KennelProps;
   private readonly piles: BonePiles;
   private opacity = 1;
-  private readonly input: BeastInput = { speed: 0, stride: 0, dt: 0, slope: 0, bite: -1, flinch: -1, down: 0, swipe: false };
+  private readonly input: BeastInput = { speed: 0, stride: 0, dt: 0, slope: 0, bite: -1, flinch: -1, down: 0 };
   private readonly rootV = new Float64Array(6);
   private readonly sphere = new THREE.Sphere();
   private readonly onEvent = (e: SimEvent): void => this.handle(e);
@@ -139,7 +140,7 @@ export class BeastRenderer {
     const spec = SPECS[KINDS[kind]!];
     const map = this.world.map;
     const poser = this.posers[kind]!;
-    const swipe = kind === 1;
+    const lion = sq.type.melee === 'claw';
     const list = sq.soldiers;
     for (let i = 0; i < list.length; i++) {
       const so = list[i]!;
@@ -184,7 +185,16 @@ export class BeastRenderer {
       v.flinch = so.action === 'hit' || so.action === 'block' ? t : -1;
       st.down += ((so.action === 'knockdown' ? 1 : 0) - st.down) * (1 - Math.exp(-this.dt * 6));
       v.down = st.down < 0.01 ? 0 : st.down;
-      v.swipe = swipe;
+      // Aim the muzzle at this foe, then keep that reach through landing even after the foe falls.
+      if (lion && v.bite >= 0 && v.bite <= SWING_HIT && so.foe >= 0) {
+        const foe = this.world.soldier(so.foe);
+        if (foe) {
+          const nose = spec.headZ + spec.skullL / 2 + spec.muzzleL;
+          st.reach = clamp(Math.hypot(foe.pos.x - x, foe.pos.z - z) / k - nose, -0.75, 1.05);
+        }
+      }
+      v.pounce = lion ? st.reach : undefined;
+      v.maul = lion && st.maulStart === so.actionStart;
       poser.pose(st, v);
       if (this.hidden) continue;
       this.write(st, x, y, z, facing);
@@ -245,6 +255,11 @@ export class BeastRenderer {
   }
 
   private handle(e: SimEvent): void {
+    if (e.kind === 'swing' && e.result === 'kill') {
+      const st = this.states[e.attacker];
+      if (st) st.maulStart = this.world.soldier(e.attacker)?.actionStart ?? -1;
+      return;
+    }
     if (e.kind !== 'death') return;
     const sq = this.world.squadOfSoldier(e.soldier);
     if (sq === undefined || sq.type.mount !== 'beast') return;

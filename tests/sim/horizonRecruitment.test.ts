@@ -1,12 +1,83 @@
 import { expect, it } from 'vitest';
+import { hpPerMan } from '../../src/data/counters';
 import { ELITE_OF, HERO_OF } from '../../src/data/heroes';
 import { DEFAULT_RULES } from '../../src/data/maps';
 import { EXPANSION_IDS } from '../../src/data/nations';
-import { EXTRA_UNITS } from '../../src/data/roster';
-import { getUnitType } from '../../src/data/units';
+import { EXTRA_UNITS, unitForAge } from '../../src/data/roster';
+import { UNIT_TYPES, getUnitType } from '../../src/data/units';
+import { costValue } from '../../src/sim/ai/economy/budget';
+import { soldierWeight } from '../../src/sim/armies/strength';
+import { accuracyOf } from '../../src/sim/combat/state';
 import { setupSkirmishPlayer } from '../../src/sim/economy';
+import { applyEconomyCommand } from '../../src/sim/economy/commands';
+import { retype } from '../../src/sim/economy/lines';
+import { refreshPlayer } from '../../src/sim/economy/players';
+import { trainProblem, unitCost } from '../../src/sim/economy/training';
 import { SIM_DT, World } from '../../src/sim/World';
-import { FORT_PLAYERS, addBuilding, flat } from './fortsHelpers';
+import { FORT_PLAYERS, addBuilding, addCity, flat } from './fortsHelpers';
+
+it('keeps the Elephant Guard the most expensive squad even with a sanctuary', () => {
+  const world = new World(flat(), { players: [{...FORT_PLAYERS[0]!, nation: 'khmer'}, FORT_PLAYERS[1]!], seed: 37 });
+  const city = addCity(world, 0, 100, 100);
+  const stable = addBuilding(world, 'stable', 0, city.id, 120, 100);
+  const herd = getUnitType('kh_elite');
+  const ps = world.player(0);
+  ps.age = 2;
+  expect(trainProblem(world, stable, herd.id)).toContain('Medieval');
+  ps.age = 3;
+  refreshPlayer(world, 0);
+  expect(trainProblem(world, stable, herd.id)).toBe('');
+  expect(trainProblem(world, world.getBuilding(city.townHall)!, herd.id)).not.toBe('');
+  const base = unitCost(world, 0, herd, stable);
+  expect(base).toEqual({ food: 480, metal: 200, wealth: 200 });
+  stable.practice = 'sanctuary';
+  const price = unitCost(world, 0, herd, stable);
+  expect(price).toEqual({ food: 360, metal: 150, wealth: 150 });
+  const others = UNIT_TYPES.filter(t => t.id !== herd.id);
+  const raw = (cost: typeof price) => Object.values(cost).reduce((a, b) => a + b, 0);
+  for (const value of [raw, costValue]) {
+    expect(value(price)).toBeGreaterThan(Math.max(...others.map(t => value(t.cost))));
+  }
+  expect(herd.squadSize * hpPerMan(herd)).toBeGreaterThan(Math.max(...others.map(t => t.squadSize * hpPerMan(t))));
+  expect(herd.squadSize * soldierWeight(herd)).toBeGreaterThan(Math.max(...others.map(t => t.squadSize * soldierWeight(t))));
+  Object.assign(ps.resources, price);
+  const order = { kind: 'train' as const, player: 0, building: stable.id, typeId: herd.id, count: 1 };
+  ps.resources.wealth--;
+  applyEconomyCommand(world, order);
+  expect(stable.queue).toHaveLength(0);
+  ps.resources.wealth++;
+  applyEconomyCommand(world, order);
+  expect(stable.queue[0]).toMatchObject({ paid: price, time: 60 });
+  expect(ps.resources).toMatchObject({ food: 0, metal: 0, wealth: 0 });
+});
+
+it('trains five lighter Chinese squads for the cost of four, preserving heroes and specialists', () => {
+  const world = new World(flat(), { players: [{...FORT_PLAYERS[0]!, nation: 'chinese'}, FORT_PLAYERS[1]!], seed: 53 });
+  for (const type of UNIT_TYPES.filter(t => t.nation === 'chinese' && t.role === 'military' && t.id !== 'cn_elite')) {
+    const peer = getUnitType('jp_' + type.id.slice(3));
+    if (type.special) {
+      expect(type.cost).toEqual(peer.cost);
+      expect(hpPerMan(type)).toBe(hpPerMan(peer));
+      continue;
+    }
+    expect(costValue(type.cost) * 5).toBeCloseTo(costValue(peer.cost) * 4);
+    expect(type.trainTime).toBeCloseTo(peer.trainTime * (type.line === 'siege' ? 0.85 : 0.9));
+    expect(hpPerMan(type)).toBeCloseTo(hpPerMan(peer) * 0.88);
+    expect(type.skill).toBeLessThan(peer.skill);
+  }
+  const riders = world.spawnSquad(0, unitForAge('chinese', 'lightCav', 2)!, {x: 100, z: 100}, 0);
+  retype(world, riders, unitForAge('chinese', 'lightCav', 3)!);
+  expect(accuracyOf(riders)).toBeCloseTo(0.86);
+  const city = addCity(world, 0, 100, 100);
+  const barracks = addBuilding(world, 'barracks', 0, city.id, 120, 100);
+  const ps = world.player(0);
+  ps.age = 3;
+  refreshPlayer(world, 0);
+  Object.assign(ps.resources, { food: 240, timber: 240, wealth: 80 });
+  applyEconomyCommand(world, { kind: 'train', player: 0, building: barracks.id, typeId: 'cn_elite', count: 5 });
+  expect(barracks.queue).toHaveLength(5);
+  expect(ps.resources).toMatchObject({ food: 0, timber: 0, wealth: 0 });
+});
 
 it.each(EXPANSION_IDS)('%s trains its named hero and elite through the real queue and moves them', nation => {
   const world = new World(flat(), { players:[{...FORT_PLAYERS[0]!,nation}, FORT_PLAYERS[1]!],

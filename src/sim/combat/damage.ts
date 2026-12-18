@@ -193,7 +193,8 @@ export function hitShare(
 export function struck(world: World, cs: CombatState, victim: Soldier, vsq: Squad, cause: DeathCause): void {
   if (atPeace(world) || !victim.alive) return;
   world.events.push({ kind: 'wound', soldier: victim.id, squad: vsq.id, cause }, world.tick);
-  flinch(world, cs, victim);
+  // A lion already in the air finishes its pounce through a wound. Death and knockdown still stop it.
+  if (vsq.type.melee !== 'claw' || victim.action !== 'swing') flinch(world, cs, victim);
 }
 
 /**
@@ -241,10 +242,14 @@ function die(
   victim.speed = 0;
   victim.gait = 'idle';
   cs.strike[victim.id] = 0;
-  pushDir(fromX, fromZ, victim.pos.x, victim.pos.z, dir);
+  // Lions drag their prey back toward them. Mounted units and other animals keep their own falls.
+  const maul = cause === 'melee' && killer?.type.melee === 'claw' && vsq.type.mount === 'none';
+  if (maul) pushDir(victim.pos.x, victim.pos.z, fromX, fromZ, dir);
+  else pushDir(fromX, fromZ, victim.pos.x, victim.pos.z, dir);
   world.events.push(
     {
       kind: 'death', soldier: victim.id, squad: vsq.id, cause, dirX: dir.x, dirZ: dir.z, force,
+      maul: maul || undefined,
       kirikomi: (cause === 'melee' || cause === 'charge') && killer !== null && cuttingIn(killer, world.time) ? true : undefined,
     },
     world.tick,

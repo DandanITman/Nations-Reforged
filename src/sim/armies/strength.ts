@@ -4,6 +4,7 @@
 import { GENERAL_AURA } from '../../data/armies';
 import { MELEE_COUNTER, RANGED_COUNTER, unitClass, type UnitClass } from '../../data/counters';
 import { STRUCTURE_FIRE, TOWER_FIRE } from '../../data/forts';
+import { CHINESE_TROOP_HEALTH } from '../../data/horizonUnits';
 import type { UnitLine, UnitTypeDef } from '../../data/units';
 import { RANGED } from '../../data/weapons';
 import type { Building, Squad } from '../types';
@@ -39,10 +40,15 @@ export const RETREAT_SHARE = 0.3;
 
 /** Weight of one soldier of `type` (before rank). */
 export function soldierWeight(type: UnitTypeDef): number {
+  // A full pride is worth about two Classical shock squads in a field fight.
+  if (type.role === 'guard') return type.melee === 'claw' ? 10 : type.skill * 2;
   if (type.role !== 'military') return CIVIL_WEIGHT;
   if (type.special === 'general') return GENERAL_WEIGHT;
   if (type.special === 'hero') return HERO_WEIGHT;
+  // A six-elephant herd can fight four squads of eight knights in the open (docs/ARMY_BALANCE.md).
+  if (type.melee === 'tusks') return 16;
   const w = LINE_WEIGHT[type.line];
+  if (type.nation === 'chinese' && !type.special) return w * CHINESE_TROOP_HEALTH;
   return type.mount === 'chariot' ? w * CHARIOT_MULT : w;
 }
 
@@ -129,7 +135,8 @@ export function shootsSquads(t: UnitTypeDef): boolean {
 export const volleys = (t: UnitTypeDef): boolean => t.ranged !== null && t.gun === null && RANGED[t.ranged].volley;
 
 /** True when a squad of this type fights hand to hand in the line (foot and riders). */
-const fightsHand = (t: UnitTypeDef): boolean => t.role === 'military' && t.ranged === null && t.gun === null && t.special !== 'general';
+const fightsHand = (t: UnitTypeDef): boolean => t.role === 'guard' ||
+  (t.role === 'military' && t.ranged === null && t.gun === null && t.special !== 'general');
 
 /**
  * The fighting value of `side` against `other`: every squad's strength times the mean counter of its

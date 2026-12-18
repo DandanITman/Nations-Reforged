@@ -50,15 +50,15 @@ export const HP_PER_MAN: Readonly<Record<UnitClass, number>> = {
   cav: 150,
   siege: 100,
   civil: 100,
-  beast: 60,
+  beast: 120,
 };
 
 /** HP of one heavy cavalry man (line heavyCav on a horse): a knight is worth two men on foot. */
 export const HEAVY_HORSE = 200;
 /** HP of one chariot (fighter, driver and two horses): a squad has only 4. */
 export const CHARIOT_HP = 300;
-/** Lions are big: 3 to a pack. */
-export const BIG_BEAST_HP = 180;
+/** Three lions hold a gate against roughly two Classical infantry squads. */
+export const BIG_BEAST_HP = 630;
 
 /**
  * HP of one man of type `t` in its squad pool: its own `hp`, else the class default. A general (special
@@ -107,7 +107,8 @@ export const RANGED_COUNTER: Readonly<Record<UnitClass, Row>> = {
   spear: {},
   foot: {},
   archer: { spear: 1.25, foot: 1.25, gun: 0.95, civil: 1.25, cav: 0.85 },
-  gun: { cav: 0.35, foot: 1.15, spear: 1.2, archer: 0.92 },
+  // Keep shots on archers at 119.6 base HP to preserve the equal-price bow duel.
+  gun: { cav: 0.35, foot: 1.15, spear: 1.2, archer: 1.04 },
   cav: { spear: 1.15, foot: 1.15, civil: 1.25 },
   siege: { spear: 1.5, foot: 1.5, archer: 1.5, gun: 1.5, cav: 0.75, siege: 1.25 },
   civil: {},
@@ -116,5 +117,7 @@ export const RANGED_COUNTER: Readonly<Record<UnitClass, Row>> = {
 
 /** Damage multiplier of a hit by an attacker of class `atk` on a man of type `def`. */
 export function counter(atk: UnitClass, def: UnitTypeDef, melee: boolean): number {
+  // A wall of spearpoints can bring down elephants even after their initial charge.
+  if (melee && atk === 'spear' && def.melee === 'tusks') return 1.5;
   return (melee ? MELEE_COUNTER : RANGED_COUNTER)[atk][unitClass(def)] ?? 1;
 }

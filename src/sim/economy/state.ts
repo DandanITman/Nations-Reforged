@@ -89,6 +89,9 @@ export interface RouteState {
 /** What a player's research does, worked out once per research (data/techs.ts). */
 export interface TechFx {
   cityLimit: number;
+  /** Empire-wide bonuses. Extra cities and Libraries do not multiply them. */
+  militaryPop: number;
+  commercePerMinute: number;
   /** Population and territory radius each city adds on top of its level (Civic; radius also Theocracy, TechDef.borderBonus). */
   popPerCity: number;
   radiusBonus: number;

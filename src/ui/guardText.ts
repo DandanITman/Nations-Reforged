@@ -1,11 +1,9 @@
 // The guard animal button of an own Town Hall (play-test round 5, sim/guards): its icon, label and
 // tooltip, by the owner's nation.
 
-import { GUARDS, KENNELS } from '../data/guards';
+import { KENNELS } from '../data/guards';
 import type { NationId } from '../data/nations';
 import { getUnitType } from '../data/units';
-
-export { GUARDS };
 
 /** A paw print (16 by 16 view box). */
 export const PAW_ICON =
@@ -21,7 +19,7 @@ export function guardTitle(nation: NationId): string {
   const k = KENNELS[nation];
   const type = getUnitType(k.unit);
   return (
-    `${k.name}: ${type.squadSize} ${type.name.toLowerCase()} guard this city, free. ${k.blurb} ` +
-    `They stay inside or close to the walls and set on enemies there. A lost animal comes back every ${GUARDS.respawn} s. No population.`
+    `${type.squadSize} ${type.name.toLowerCase()} defend this city and stay near its walls. ${k.blurb} ` +
+    `Replaces one lost animal every ${k.respawn} s for free. No population.`
   );
 }

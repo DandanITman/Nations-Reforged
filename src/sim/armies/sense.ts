@@ -100,7 +100,7 @@ function fill(c: Contact, e: Squad, alive: number, now: number): void {
   c.alive = alive;
   c.strength = strengthOf(e, alive);
   c.visible = true;
-  c.military = type.role === 'military';
+  c.military = type.role === 'military' || type.role === 'guard';
   c.cavalry = type.mount !== 'none' && type.mount !== 'cart' && type.role === 'military';
   c.ranged = type.ranged !== null && type.gun === null;
   c.siege = type.gun !== null;

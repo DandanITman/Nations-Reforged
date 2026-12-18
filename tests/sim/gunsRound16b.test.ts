@@ -12,6 +12,7 @@ import { getUnitType } from '../../src/data/units';
 import { RANGED } from '../../src/data/weapons';
 import { slotOf } from '../../src/sim/abilities';
 import { planFarmSlots } from '../../src/sim/cities';
+import { CANISTER_DAMAGE } from '../../src/sim/combat/constants';
 import { CLOSE_VOLLEY, LOF_NEAR, PAST_FRIENDS, cancelAim, lineClear, muzzleClear, volleyStops } from '../../src/sim/combat/ranged';
 import { towerSuppression, volleyAt } from '../../src/sim/combat/siegeCover';
 import { combatStateOf, squadCombatOf } from '../../src/sim/combat/state';
@@ -37,6 +38,13 @@ const gapTo = (a: Squad, b: Squad): number => {
 };
 
 describe('gun numbers (round 16b)', () => {
+  it('reduces artillery hits while retaining wall damage and fortified musket fire', () => {
+    expect(RANGED.cannon).toMatchObject({ damage: 200, structure: 625 });
+    expect(RANGED.bombard).toMatchObject({ damage: 215, structure: 1250 });
+    expect(CANISTER_DAMAGE).toBe(42);
+    expect(RANGED.tower_gun.damage).toBe(130);
+  });
+
   it('gun lines reload slowly after a harder double volley', () => {
     for (const w of [RANGED.musket, RANGED.matchlock]) {
       // About 4 to 5 shots a minute, short of every bow of the age.
@@ -44,14 +52,14 @@ describe('gun numbers (round 16b)', () => {
       expect(w.reloadMax).toBeLessThanOrEqual(13.5);
       expect(w.range).toBe(39);
       expect(w.range).toBeLessThan(RANGED.yumi.range);
-      expect(w.damage).toBe(130);
+      expect(w.damage).toBe(115);
       expect(w.pierce).toBe(0.9);
       expect(w.falloff).toBe(0.60);
     }
     expect(RANGED.musket.accuracy).toBe(0.93);
     expect(RANGED.matchlock.accuracy).toBe(0.9);
     // A pike block is a big mark; horse rides gunners down.
-    expect(RANGED_COUNTER.gun).toEqual({ cav: 0.35, foot: 1.15, spear: 1.2, archer: 0.92 });
+    expect(RANGED_COUNTER.gun).toEqual({ cav: 0.35, foot: 1.15, spear: 1.2, archer: 1.04 });
     expect(RANGED_COUNTER.archer.gun).toBe(0.95);
   });
 

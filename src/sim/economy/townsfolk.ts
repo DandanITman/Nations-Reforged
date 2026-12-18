@@ -35,6 +35,7 @@ export const FOLK_MAN = 0;
 export const FOLK_WOMAN = 1;
 export const FOLK_BOY = 2;
 export const FOLK_GIRL = 3;
+export const FOLK_MERCHANT = 4;
 
 /** Standing (a pause at a stop, or a kid between games). */
 export const FM_STAND = 0;
@@ -242,7 +243,16 @@ function makeFamily(world: World, fw: FolkWorld, b: Building): void {
 
 /** A new townsperson, inside house `b`, out in a few seconds. */
 function person(world: World, fw: FolkWorld, b: Building, nation: NationId, kind: number, parent: number): Folk {
-  const id = fw.nextId++;
+  const f = makeFolk(fw.nextId++, b, nation, kind, parent);
+  // Out of the door one by one, a few seconds apart.
+  f.calmSince = world.time - TOWNSFOLK.calm + fw.rng.range(0.5, 5);
+  fw.list.push(f);
+  fw.byId.set(f.id, f);
+  return f;
+}
+
+/** Visitors share the walking rig but do not belong to a household or use its random stream. */
+export function makeFolk(id: number, b: Building, nation: NationId, kind: number, parent: number): Folk {
   const so: Soldier = {
     id,
     slot: 0,
@@ -263,7 +273,7 @@ function person(world: World, fw: FolkWorld, b: Building, nation: NationId, kind
     fatigue: 0,
     diedAt: -1,
   };
-  const f: Folk = {
+  return {
     id,
     kind,
     kid: kind === FOLK_BOY || kind === FOLK_GIRL,
@@ -288,11 +298,6 @@ function person(world: World, fw: FolkWorld, b: Building, nation: NationId, kind
     homeless: false,
     gone: false,
   };
-  // Out of the door one by one, a few seconds apart.
-  f.calmSince = world.time - TOWNSFOLK.calm + fw.rng.range(0.5, 5);
-  fw.list.push(f);
-  fw.byId.set(id, f);
-  return f;
 }
 
 /** A family loses its house: the dead and those inside are gone, the rest run for shelter elsewhere. */
@@ -896,7 +901,7 @@ function lineClear(world: World, owner: number, ax: number, az: number, bx: numb
 }
 
 /** Walk the path at the person's pace. True once at its end (or with no path). */
-function walkPath(f: Folk, dt: number): boolean {
+export function walkPath(f: Folk, dt: number): boolean {
   const so = f.so;
   const path = f.path;
   if (f.next >= path.length) {

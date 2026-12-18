@@ -28,7 +28,7 @@ const TOWER_S = 1.4;
 /**
  * The Town Hall of `s.nation` in its art era at city `lv` (1 to 5); `orn` in the later age of the era.
  */
-export function townHall(m: Mesher, s: Style, w: number, d: number, lv: number, orn: boolean): void {
+export function townHall(m: Mesher, s: Style, w: number, d: number, lv: number, orn: boolean, palace = false): void {
   const level = Math.max(1, Math.min(5, Math.round(lv)));
   const hw = w / 2;
   const hd = d / 2;
@@ -43,7 +43,7 @@ export function townHall(m: Mesher, s: Style, w: number, d: number, lv: number, 
   if (s.nation === 'japan') {
     if (s.era === 1) japanEarly(m, s, hw, hd, level, orn);
     else if (s.era === 4) japanModern(m, s, hw, hd, level, orn);
-    else japanKeep(m, s, hd, level, orn);
+    else japanKeep(m, s, hd, level, orn, palace);
   } else if (s.nation === 'egypt') {
     if (s.era === 1) egyptEarly(m, s, hw, hd, level, orn);
     else if (s.era === 4) egyptModern(m, s, hw, hd, level, orn);
@@ -493,14 +493,22 @@ function japanEarly(m: Mesher, s: Style, hw: number, hd: number, lv: number, orn
  * one tier (medieval) or two (early modern) at level 1, another at 2 and at 4; lanterns from 2, a gate
  * from 3, and at 5 a walled bailey with corner yagura. Ornate: gold shachihoko and a gold band.
  */
-function japanKeep(m: Mesher, s: Style, hd: number, lv: number, orn: boolean): void {
+function japanKeep(m: Mesher, s: Style, hd: number, lv: number, orn: boolean, palace: boolean): void {
   const cz = -0.5;
   const e3 = s.era === 3;
   const k = [0.8, 0.88, 0.94, 1, 1][lv - 1]!;
-  const base = e3 ? 2.6 : 1.3;
+  const base = palace ? 3.4 : e3 ? 2.6 : 1.3;
   const [w0, d0, w1, d1] = e3 ? [10.6, 10.0, 8.8, 8.4] : [10.2, 9.0, 9.0, 8.0];
   ishigaki(m, s, 0, cz, w0 * k, d0 * k, w1 * k, d1 * k, base);
-  const sizes: readonly (readonly [number, number, number, number, number])[] = e3
+  const sizes: readonly (readonly [number, number, number, number, number])[] = palace
+    ? [
+        [7.9, 7.1, 3.2, .8, 1.55],
+        [6.7, 5.7, 2.4, .82, 1.35],
+        [5.4, 4.6, 2.3, .77, 1.25],
+        [4.2, 3.5, 2.1, .71, 1.18],
+        [3.4, 2.7, 2.3, .82, 1.6],
+      ]
+    : e3
     ? [
         [7.6, 6.8, 2.9, 0.7, 1.4],
         [5.6, 5.0, 2.3, 0.6, 1.2],
@@ -512,14 +520,27 @@ function japanKeep(m: Mesher, s: Style, hd: number, lv: number, orn: boolean): v
         [4.8, 3.8, 2.2, 0.6, 1.6],
         [3.2, 2.6, 1.8, 0.5, 1.3],
       ];
-  const n = (e3 ? 2 : 1) + (lv >= 2 ? 1 : 0) + (lv >= 4 ? 1 : 0);
+  const n = palace ? sizes.length : (e3 ? 2 : 1) + (lv >= 2 ? 1 : 0) + (lv >= 4 ? 1 : 0);
   let y = PAD_Y + base;
   for (let i = 0; i < n; i++) {
     const [tw, td, th, ov, rise] = sizes[i]!;
     const last = i === n - 1;
     const [y1] = tier(m, s, 0, cz, tw * k, td * k, y, th, ov, rise, !last, last, i === 0);
     if (i === 0) m.body((-tw * k) / 2, cz - (td * k) / 2, (tw * k) / 2, cz + (td * k) / 2, y1);
-    if (last && orn) {
+    if (palace) {
+      accentBand(m, s.accent, 0, cz, tw, td, y1-.25);
+      accentBand(m, COMMON.gold, 0, cz, tw, td, y1 - 0.52);
+      if (last) {
+        // The gilded audience chamber looks out over a red balcony on all four sides.
+        m.set(s.accent).block(0,y+.12,cz,tw+.7,.17,td+.7);
+        for (const face of [0,1,2,3] as const) onFace(m,0,cz,tw,td,face,()=>{
+          const span = face%2 ? td : tw;
+          m.set(COMMON.gold).block(0,y+.89,.27,span+.59,.09,.084);
+          for (let j=-3;j<=3;j++) m.set(s.accent).block(j*(span+.51)/6,y+.29,.27,.075,.6,.075);
+        });
+      }
+    }
+    if (last && orn && !palace) {
       accentBand(m, COMMON.gold, 0, cz, tw * k, td * k, y1 - 0.45);
       // Gold shachihoko on the ridge ends (era 3 has them already, in its gold accent).
       if (!e3) shachi(m, tw * k, td * k, ov, y1, rise, cz);

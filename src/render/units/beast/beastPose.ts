@@ -6,13 +6,10 @@
 
 import { clamp, smoothstep } from '../../../core/math';
 import { hash01 } from '../../../core/rng';
+import { SWING_DUR, SWING_HIT } from '../../../sim/combat/constants';
 import type { V3 } from '../visuals/shapes';
 import { compose, M34, mul } from '../mount/mat34';
 import { BB, BEAST_BONES, beastJoints, LEGS, type BeastSpec } from './beastRig';
-
-/** Seconds into a sim swing when the blow lands (sim/combat SWING_HIT) and the swing's length. */
-const BITE_HIT = 0.45;
-const BITE_END = 0.8;
 
 /** Per-animal render state, keyed by soldier id. */
 export class BeastState {
@@ -31,6 +28,8 @@ export class BeastState {
   clock = 0;
   /** Lion swipes with its left (+1) or right (-1) paw. */
   readonly paw: number;
+  reach = 0.2;
+  maulStart = -1;
 
   // Knockdown and death.
   down = 0;
@@ -69,8 +68,10 @@ export interface BeastInput {
   flinch: number;
   /** Lying on its side 0 to 1 (knockdown). */
   down: number;
-  /** Lions swipe a paw as they bite. */
-  swipe: boolean;
+  /** Extra metres to cover in a lion's pounce. Dogs only bite. */
+  pounce?: number;
+  /** The swing killed its target, so the lion shakes it on landing. */
+  maul?: boolean;
 }
 
 const WALK_OFF: readonly number[] = [0, 0.5, 0.75, 0.25];
@@ -118,19 +119,36 @@ export class BeastPoser {
     let jaw = 0.04 + 0.05 * gallop * move;
     let roll = 0;
 
-    // Bite: crouch and draw the head back, lunge as the blow lands, recover.
-    let swipe = 0;
-    if (v.bite >= 0 && v.bite < BITE_END) {
+    let coil = 0, leap = 0, grab = 0, shake = 0;
+    if (v.bite >= 0 && v.bite < SWING_DUR && v.pounce !== undefined) {
+      // Coil low on bent legs, spring up with both paws forward and close on the sim's hit frame.
+      const t = v.bite;
+      coil = smoothstep(0, 0.13, t) * (1 - smoothstep(0.13, 0.22, t));
+      const flight = clamp((t - 0.14) / 0.38, 0, 1);
+      leap = 4 * flight * (1 - flight);
+      grab = smoothstep(0.17, 0.34, t) * (1 - smoothstep(SWING_HIT, 0.6, t));
+      const land = smoothstep(SWING_HIT, 0.54, t) * (1 - smoothstep(0.54, SWING_DUR, t));
+      // On the opening charge the sim carries the body forward. Pull back early on a close target.
+      const strike = smoothstep(0, v.pounce < 0 ? 0.18 : SWING_HIT, t) * (1 - smoothstep(SWING_HIT, SWING_DUR, t));
+      shake = v.maul ? st.paw * land * Math.sin((t - SWING_HIT) * 33) : 0;
+      lunge = v.pounce * strike - 0.22 * coil - (v.maul ? 0.16 * land : 0);
+      bob += 0.37 * leap - 0.12 * coil - 0.09 * land;
+      pitch += (0.98 * flight - 0.7) * leap + 0.1 * land;
+      headPitch += 0.18 * leap + (v.maul ? 0.62 : 0.18) * land;
+      headYaw = headYaw * (1 - Math.max(coil, leap, grab, land)) + 0.62 * shake;
+      jaw = 0.74 * smoothstep(0.12, 0.33, t) * (1 - smoothstep(0.39, SWING_HIT, t));
+      roll += 0.14 * shake;
+      coil += 0.85 * land;
+    } else if (v.bite >= 0 && v.bite < SWING_DUR) {
       const t = v.bite;
       const wind = smoothstep(0, 0.3, t) * (1 - smoothstep(0.3, 0.42, t));
-      const strike = smoothstep(0.3, BITE_HIT, t) * (1 - smoothstep(0.55, BITE_END, t));
+      const strike = smoothstep(0.3, SWING_HIT, t) * (1 - smoothstep(0.55, SWING_DUR, t));
       bob -= 0.04 * k * wind;
       pitch += 0.06 * wind - 0.1 * strike;
       lunge = 0.16 * k * strike - 0.05 * k * wind;
       headPitch += -0.35 * wind + 0.4 * strike;
       headYaw *= 1 - Math.max(wind, strike);
-      jaw = Math.max(jaw, 0.55 * smoothstep(0.1, 0.38, t) * (1 - smoothstep(0.4, BITE_HIT + 0.03, t)));
-      if (v.swipe) swipe = Math.max(wind * 0.7, strike);
+      jaw = Math.max(jaw, 0.55 * smoothstep(0.1, 0.38, t) * (1 - smoothstep(0.4, SWING_HIT + 0.03, t)));
     }
     if (v.flinch >= 0 && v.flinch < 0.3) {
       const f = Math.sin((v.flinch / 0.3) * Math.PI);
@@ -149,7 +167,7 @@ export class BeastPoser {
     this.writeHead(st, headPitch, headYaw, jaw);
     // Tail: dogs wag at rest, lions swish; all stream out behind at a run.
     const wag = (1 - move * 0.7) * Math.sin(st.clock * (s.width > 0.4 ? 1.6 : 7) + st.seed * 4) * (s.width > 0.4 ? 0.3 : 0.4);
-    this.child(st, BB.Body, BB.Tail, -0.25 * gallop * move, wag, 0);
+    this.child(st, BB.Body, BB.Tail, -0.25 * gallop * move + 0.46 * leap, wag - 0.42 * shake, 0);
 
     // Legs.
     const amp = move * (0.3 + 0.42 * gallop);
@@ -160,9 +178,11 @@ export class BeastPoser {
       const front = leg < 2;
       let up = -amp * Math.sin(t);
       let lo = front ? (0.55 + 0.6 * gallop) * lift : -(0.45 + 0.5 * gallop) * lift;
-      if (front && swipe > 0 && (leg === 0) === st.paw > 0) {
-        up = -1.25 * swipe;
-        lo = 0.7 * swipe;
+      if (coil || leap || grab) {
+        const gait = 1 - Math.max(coil, leap, grab);
+        const lead = (leg === 0) === (st.paw > 0);
+        up = up * gait + (front ? 0.48 * coil - (lead ? 1.62 : 1.36) * grab : -0.54 * coil + 0.86 * leap);
+        lo = lo * gait + (front ? -1.24 * coil + 0.24 * grab : 1.12 * coil - 0.28 * leap);
       }
       if (down > 0) {
         up = up * (1 - down) + down * (front ? -0.35 : 0.3) * (leg % 2 === 0 ? 1 : 0.6);

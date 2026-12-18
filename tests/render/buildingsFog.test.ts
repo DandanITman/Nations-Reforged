@@ -9,6 +9,7 @@ import { BUILDINGS, type BuildingTypeId } from '../../src/data/buildings';
 import type { PlayerInfo } from '../../src/data/players';
 import { BuildingRenderer } from '../../src/render/buildings/BuildingRenderer';
 import { footprintVisible } from '../../src/render/buildings/fog';
+import { setFootprint } from '../../src/sim/cities/footprint';
 import { structureDefaults } from '../../src/sim/structures';
 import type { Building } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
@@ -99,6 +100,25 @@ function visibleMesh(scene: THREE.Scene, prefix: string): boolean {
 }
 
 describe('building fog of war', () => {
+  it('joins short Khmer galleries when nav cells at the ends overlap the building pads', () => {
+    const world = new World(flatMap(SIZE), {seed:3,players:[{...PLAYERS[0]!,nation:'khmer'}]});
+    const scene = new THREE.Scene(), r = new BuildingRenderer(scene,world);
+    const temple = add(world,'temple',0,300,300.7);
+    const court = add(world,'stable',0,300,312.35);
+    court.rot = Math.PI;
+    court.annexOf = temple.id;
+    temple.service = 'kh_temple';
+    court.service = 'kh_elephant';
+    for (const b of [temple,court]) setFootprint(world,b,true);
+    expect(world.map.nav.isWalkable(300,305.8)).toBe(false);
+    const cam = overview();
+    cam.position.set(300,55,324);
+    cam.lookAt(300,5,300);
+    r.sync(1,.1,cam,0);
+    expect((scene.getObjectByName('khmer-causeways') as THREE.InstancedMesh).count).toBe(2);
+    r.dispose();
+  });
+
   it('links living Khmer courts over visible ground and withdraws their pilgrims on loss', () => {
     const world = new World(flatMap(SIZE), { seed: 3, players: [PLAYERS[0]!, {...PLAYERS[1]!,nation:'khmer'}] });
     const fog=installFog(world);

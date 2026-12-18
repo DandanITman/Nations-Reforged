@@ -272,6 +272,9 @@ export interface PlayerState {
   age: number;
   /** Researched tech ids (data/techs.ts). */
   techs: string[];
+  /** Commerce II. A null visit also clears a completed visit on guest clients. */
+  nextMerchant?: number;
+  merchantVisit?: import('./economy/visitors').MerchantVisit | null;
   /** Wall and tower upkeep in wealth per minute (milestone 4, GDD 8.1); paid by sim/forts. */
   upkeep: number;
   pop: number;
@@ -741,7 +744,7 @@ export type SimEvent = EventBase &
     /** A new soldier joined a squad resting in an own city, at (x, z) behind it. */
     | { kind: 'reinforced'; soldier: number; squad: number; owner: number; x: number; z: number }
     /** A soldier died. (dirX, dirZ) is the push direction, `force` 0 to 1 how hard (ragdoll impulse). */
-    | { kind: 'death'; soldier: number; squad: number; cause: DeathCause; dirX: number; dirZ: number; force: number; kirikomi?: true }
+    | { kind: 'death'; soldier: number; squad: number; cause: DeathCause; dirX: number; dirZ: number; force: number; kirikomi?: true; maul?: true }
     | { kind: 'knockdown'; soldier: number; squad: number; dirX: number; dirZ: number; force: number }
     /** A charge hit home. `braced` when it ran into set spears. */
     | { kind: 'chargeImpact'; squad: number; target: number; x: number; z: number; force: number; braced: boolean }
@@ -758,7 +761,7 @@ export type SimEvent = EventBase &
     | { kind: 'cityLevel'; city: number; owner: number; level: number }
     /** A trade route has no caravan (repeated every 30 s while missing). */
     | { kind: 'routeMissing'; owner: number; route: number; region: number; x: number; z: number }
-    | { kind: 'tradeArrived'; owner: number; route: number; amount: number; x: number; z: number }
+    | { kind: 'tradeArrived'; owner: number; route: number; amount: number; x: number; z: number; visitor?: boolean }
     /** An order could not be paid or placed; `reason` is short UI text. */
     | { kind: 'refused'; owner: number; reason: string }
     /** A Market bought or sold `lots` lots of a good; `wealth` is what was paid (buy) or earned (sell). */

@@ -212,3 +212,30 @@ describe('AI soak: AI against AI at Normal', () => {
     expect(over / sorted.length).toBeLessThan(0.02);
   }, 300_000);
 });
+
+// Opt-in comparison of progress, independent of victory. Record unfinished ages as missing.
+describe.skipIf(process.env.AGE_PACE !== '1')('Age progression', () => {
+  for (const [a, b, seed, kind] of [
+    ['japan', 'england', 33, 'nileValley'],
+    ['chinese', 'rome', 47, 'openPlains'],
+  ] as const) {
+    for (const nations of [[a, b], [b, a]]) {
+      it(`${kind} ${seed} · ${nations.join(' vs ')}`, () => {
+        const world = match(nations.map(nation => ({ nation, difficulty: 'normal' })), kind, seed);
+        const reached: number[][] = [[0], [0]];
+        for (let i = 0; i < 900 / SIM_DT; i++) {
+          world.step();
+          for (let p = 0; p < nations.length; p++) {
+            if (world.player(p).age > reached[p]!.length) reached[p]!.push(Math.round(world.time));
+          }
+        }
+        check(world);
+        for (const [p, nation] of nations.entries()) {
+          const ps = world.player(p);
+          expect(ps.age).toBeGreaterThanOrEqual(2);
+          console.log('ages', nation, seed, p, reached[p], 'pop', ps.pop, ps.popCap, 'knowledge', Math.round(ps.stats.gathered.knowledge));
+        }
+      }, 300_000);
+    }
+  }
+});

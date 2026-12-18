@@ -8,11 +8,11 @@ import type { TreeInstance } from '../map/types';
 import type { World } from '../World';
 
 export const FOREST_GROWTH = 35;
-export const FOREST_RADIUS = 24;
-const MIN_TREES = 8;
-const MAX_TREES = 18;
+export const FOREST_RADIUS = 20;
+const THICKET = 12;
+const MIN_TREES = 24;
 
-/** Leave a route around every new trunk, including beside gates and existing trees. */
+/** Keep clear of existing sites and paths around obstacles. Adjacent new trunks can touch. */
 function canPlant(world: World, owner: number, x: number, z: number): boolean {
   const map = world.map;
   const { nav } = map;
@@ -25,7 +25,7 @@ function canPlant(world: World, owner: number, x: number, z: number): boolean {
       if (nav.speed[k]! < 191 || nav.hasDitch(k)) return false;
     }
   }
-  if (treeCountNear(world, x, z, 5) || unitInCell(world, cx, cz)) return false;
+  if (treeCountNear(world, x, z, 2)) return false;
   for (const b of world.buildings) {
     if (b.state !== 'razed' && pointInRect(x, z, b.x, b.z, b.w / 2, b.d / 2, b.rot, b.type === 'gate' ? 9 : 4)) return false;
   }
@@ -40,8 +40,8 @@ function canPlant(world: World, owner: number, x: number, z: number): boolean {
   return true;
 }
 
-/** Preview and command use the same snapped planting, without consuming the simulation RNG.
- * The middle stays clear for the 16 x 14 m Grand Council or a Woodland Lodge. */
+/** The centre fills every free nav cell. Irregular stands thin towards the edge.
+ * Keep each tree inside its cell so chopping it reopens exactly that tile. */
 export function forestPlan(world: World, owner: number, target?: Vec2): TreeInstance[] | string {
   if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.z)) return 'Choose a clearing in your territory';
   const { nav, seed } = world.map;
@@ -52,13 +52,24 @@ export function forestPlan(world: World, owner: number, target?: Vec2): TreeInst
     return 'Choose open ground for the clearing';
   const trees: TreeInstance[] = [];
   const key = seed ^ Math.imul(nav.cellX(x), 73856093) ^ Math.imul(nav.cellZ(z), 19349663);
-  for (let i = 0; i < MAX_TREES; i++) {
-    const n = key + i * 5;
-    const angle = (i + hash01(key) + .24 * hash01(n + 1)) * 2 * Math.PI / MAX_TREES;
-    const r = 16 + (FOREST_RADIUS - 17) * hash01(n + 2);
-    const tx = centre(x + Math.cos(angle) * r), tz = centre(z + Math.sin(angle) * r);
-    if (trees.some(t => Math.hypot(t.x - tx, t.z - tz) < 5) || !canPlant(world, owner, tx, tz)) continue;
-    trees.push({ x: tx, z: tz, planter: owner, kind: i % 4 === 0 ? 0 : 1, scale: .85 + hash01(n + 3) * .5, rot: 2 * Math.PI * hash01(n + 4) });
+  const cells = Math.floor(FOREST_RADIUS / nav.cell);
+  for (let j = -cells; j <= cells; j++) for (let i = -cells; i <= cells; i++) {
+    const r = nav.cell * Math.hypot(i, j);
+    if (r >= FOREST_RADIUS) continue;
+    const tx = x + i * nav.cell, tz = z + j * nav.cell;
+    if (unitInCell(world, nav.cellX(tx), nav.cellZ(tz))) {
+      // A skipped cell in the middle would strand the unit among solid trunks.
+      if (r <= THICKET + nav.cell) return 'Move units out of the forest centre first';
+      continue;
+    }
+    const n = key + (j * (2 * cells + 1) + i) * 6;
+    if (r > THICKET && hash01(n) > .5 * (FOREST_RADIUS - r) / (FOREST_RADIUS - THICKET)) continue;
+    if (!canPlant(world, owner, tx, tz)) continue;
+    trees.push({
+      x: tx + (hash01(n+1)-.5)*.8, z: tz + (hash01(n+2)-.5)*.8,
+      planter: owner, kind: hash01(n+3) < .35 ? 0 : 1,
+      scale: .8 + hash01(n+4)*.56, rot: 2 * Math.PI * hash01(n+5),
+    });
   }
-  return trees.length < MIN_TREES ? 'Need room for eight new trees around the clearing' : trees;
+  return trees.length < MIN_TREES ? 'Choose a larger patch of open land' : trees;
 }

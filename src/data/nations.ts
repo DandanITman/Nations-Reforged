@@ -61,7 +61,7 @@ export const HORIZON = {
       "Battambang", "Kampong Thom", "Kampong Cham", "Pursat", "Kampot",
     ],
     hero: "Jayavarman", elite: "Elephant Guard", cry: "Royal Procession",
-    perk: "Temple estates", help: "Temple estates boost rice production on any map. Raise elephants at sanctuaries. Heavy cavalry costs 10% less.", focus: 'heavyCav',
+    perk: "Temple estates", help: "Temple estates boost rice production on any map. Regular heavy cavalry costs 10% less. From Medieval, raise the mighty Elephant Guard. Upgrade its sanctuary to cut training time and cost by 25%.", focus: 'heavyCav',
     wonders: ["East Baray","Bayon","West Baray","Angkor Wat"], troops: ["Lake Archers","Temple Guard","Baray Guard"],
   },
   byzantines: {
@@ -97,7 +97,7 @@ export const HORIZON = {
       "Jinan", "Fuzhou", "Wuchang", "Taiyuan", "Lanzhou",
     ],
     hero: "Wu Zetian", elite: "Repeating Crossbowmen", cry: "Imperial Decree",
-    perk: "Imperial examinations", help: "Appoint city prefects and build the Great Wall. Scholars cost 20% less. Siege crews train 15% faster.", focus: 'siege',
+    perk: "Imperial examinations", help: "Cities hold 50% more people at base and houses add 16. Troops cost 20% less and train 10% sooner (15% for siege), with 12% less health. Scholars cost 20% less. Appoint prefects, build the Great Wall and unlock tier IV at the Library.", focus: 'siege',
     wonders: ["Great Wall","Imperial Academy","Silk Markets","Forbidden City"], troops: ["Palace Archers","Imperial Guard","Provincial Spearmen"],
   },
   persians: {

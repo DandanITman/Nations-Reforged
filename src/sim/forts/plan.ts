@@ -6,12 +6,12 @@
 
 import { BUILDINGS } from '../../data/buildings';
 import { isImperial } from '../cities/urban';
-import { SQUARE_FORT, type FortLayout } from '../../data/forts';
+import { RENKAKU_PALACE, SQUARE_FORT, WALL_LIMIT, type FortLayout } from '../../data/forts';
 import type { Cost } from '../../data/resources';
 import type { City } from '../types';
 import type { World } from '../World';
-import { cityGeo, makeCtx, unit, type CityGeo, type P2 } from './citygeo';
-import { addCost, assignTowerWeapon, roundCost, styleOf } from './common';
+import { cityGeo, compactPalace, makeCtx, unit, type CityGeo, type P2 } from './citygeo';
+import { addCost, assignTowerWeapon, isPalace, roundCost, styleOf } from './common';
 import { floodPlanWork } from './flood';
 import type { FortPlan } from './index';
 import { buildLayoutWork, PULL_IN } from './layouts';
@@ -63,8 +63,12 @@ export function planDrafts(plan: FortPlan): Draft[] | null {
 }
 
 /** Price and worker-seconds of a set of pieces in a style (TECH 23.3: towers and gates count as 12 m). */
-export function piecesPrice(style: Ctx['style'], wall: number, towers: number, gates: number, layout?: FortLayout): { cost: Cost; buildTime: number } {
+export function piecesPrice(style: Ctx['style'], wall: number, towers: number, gates: number, layout?: FortLayout, palace = false): { cost: Cost; buildTime: number } {
   const meters = wall + PIECE_METERS * (towers + gates);
+  if (palace) {
+    const { cost, walls } = RENKAKU_PALACE;
+    return { cost: meters ? addCost(cost, walls.cost) : {...cost}, buildTime: walls.buildPerMeter * meters };
+  }
   if (layout === 'squareFort') return { cost: { ...SQUARE_FORT.cost }, buildTime: SQUARE_FORT.buildPerMeter * meters };
   let cost = addCost({}, style.costPerMeter, wall);
   cost = addCost(cost, style.towerCost, towers);
@@ -83,12 +87,23 @@ function* planWork(world: World, cityId: number, layout: FortLayout, out: { why:
   if (city === undefined || city.ruined || world.playerStates[city.owner] === undefined) return null;
   const geo = cityGeo(world, city);
   const ctx = makeCtx(world, geo);
+  const palace = isPalace(world,city,layout);
+  if (palace && hasPieces(world,cityId)) return assemble(ctx,city,layout,[]);
   try {
-    for (const scale of PULL_IN[layout]) {
+    for (const scale of palace && compactPalace(geo) ? [] : PULL_IN[layout]) {
       const plan = yield* planTries(world, city, ctx, geo, layout, scale);
-      if (plan !== null) return plan;
+      if (plan !== null && (!palace || plan.wallLength <= WALL_LIMIT[city.level]!)) return plan;
       // A special whose land does not fit says so at once (its terrain test leaves no reason).
-      if (ctx.why === undefined) return null;
+      if (ctx.why === undefined) break;
+    }
+    // A developed capital need not clear its streets for a ridge. Try a close
+    // perimeter, or leave the terrain alone and upgrade just the keep.
+    if (palace) {
+      for (const scale of PULL_IN.tight) {
+        const plan = yield* planTries(world,city,ctx,geo,layout,scale,'tight');
+        if (plan && plan.wallLength <= WALL_LIMIT[city.level]!) return plan;
+      }
+      return assemble(ctx,city,layout,[]);
     }
     return null;
   } finally {
@@ -97,12 +112,12 @@ function* planWork(world: World, cityId: number, layout: FortLayout, out: { why:
 }
 
 /** planWork's tries: a ring gate that leads nowhere is banned and the ring planned again. */
-function* planTries(world: World, city: City, ctx: Ctx, geo: CityGeo, layout: FortLayout, scale: number): Work<FortPlan | null> {
+function* planTries(world: World, city: City, ctx: Ctx, geo: CityGeo, layout: FortLayout, scale: number, shape = layout): Work<FortPlan | null> {
   yield 'plan:city';
   const banned: P2[] = [];
   const center = layout === 'squareFort' ? geo.th : geo.c;
   for (let attempt = 0; attempt < 4; attempt++) {
-    const lay = yield* buildLayoutWork(world, ctx, geo, layout, banned, scale);
+    const lay = yield* buildLayoutWork(world, ctx, geo, shape, banned, scale);
     if (lay === null) return null;
     const ringDrafts = lay.ring.drafts;
     const drafts = ringDrafts.concat(...lay.extra.map((b) => b.drafts));
@@ -157,8 +172,10 @@ function assemble(ctx: Ctx, city: City, layout: FortLayout, drafts: Draft[]): Fo
       towers++;
     } else gates++;
   }
-  const price = piecesPrice(ctx.style, wall, towers, gates, layout);
+  const palace = isPalace(ctx.world,city,layout);
+  const price = piecesPrice(ctx.style, wall, towers, gates, layout, palace);
   const plan: FortPlan = {
+    palace,
     city: city.id,
     owner: city.owner,
     layout,
@@ -266,6 +283,7 @@ export function planSignature(world: World, city: City): number {
     mix(s.building);
   }
   mix(styleOf(world, city.owner).era);
+  mix(city.capital ? city.level : 0);
   mix(city.owner);
   mix(fortsOf(world).terrainEpoch);
   if (metropolis) mix(world.map.nav.version);

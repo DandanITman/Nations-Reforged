@@ -64,6 +64,8 @@ export interface PlannedPiece {
 /** A Fortify plan for one city and layout: what the ghost shows and what confirming places. */
 export interface FortPlan {
   earthwork?: Foundation;
+  /** Japan's capital conversion. A walled city keeps its existing pieces. */
+  palace?: boolean;
   city: number;
   owner: number;
   layout: FortLayout;

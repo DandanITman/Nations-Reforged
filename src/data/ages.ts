@@ -1,4 +1,4 @@
-// The 8 ages (GDD section 4). The first two age-ups are cheap and quick; later ones cost more (GDD 13.2).
+// Keep Classical accessible. Each subsequent age takes a larger investment and more time.
 
 import type { Cost } from './resources';
 
@@ -20,9 +20,9 @@ export interface AgeDef {
 export const AGES: readonly AgeDef[] = [
   { age: 1, name: 'Ancient Age', era: 1, cost: {}, time: 0, bonus: {} },
   { age: 2, name: 'Classical Age', era: 1, cost: { food: 250, wealth: 100 }, time: 40, bonus: { food: 100, timber: 100 }, borderBonus: 5 },
-  { age: 3, name: 'Medieval Age', era: 2, cost: { food: 400, timber: 200, wealth: 200 }, time: 55, bonus: { timber: 150, stone: 100 }, borderBonus: 5 },
-  { age: 4, name: 'Gunpowder Age', era: 2, cost: { food: 700, timber: 400, wealth: 400, knowledge: 150 }, time: 70, bonus: { metal: 200, wealth: 150 }, borderBonus: 5 },
-  { age: 5, name: 'Enlightenment Age', era: 3, cost: { food: 1000, timber: 600, wealth: 700, knowledge: 350 }, time: 85, bonus: { knowledge: 200, wealth: 200 }, borderBonus: 5 },
+  { age: 3, name: 'Medieval Age', era: 2, cost: { food: 500, timber: 250, wealth: 250 }, time: 75, bonus: { timber: 150, stone: 100 }, borderBonus: 5 },
+  { age: 4, name: 'Gunpowder Age', era: 2, cost: { food: 900, timber: 500, wealth: 500, knowledge: 200 }, time: 100, bonus: { metal: 200, wealth: 150 }, borderBonus: 5 },
+  { age: 5, name: 'Enlightenment Age', era: 3, cost: { food: 1300, timber: 800, wealth: 900, knowledge: 500 }, time: 130, bonus: { knowledge: 200, wealth: 200 }, borderBonus: 5 },
   { age: 6, name: 'Industrial Age', era: 3, cost: { food: 1400, timber: 800, metal: 600, wealth: 1000, knowledge: 600 }, time: 100, bonus: { metal: 300, oil: 150 }, borderBonus: 5 },
   { age: 7, name: 'Modern Age', era: 4, cost: { food: 1800, metal: 1000, wealth: 1400, knowledge: 900, oil: 400 }, time: 115, bonus: { oil: 300, metal: 300 }, borderBonus: 5 },
   { age: 8, name: 'Information Age', era: 4, cost: { food: 2200, metal: 1400, wealth: 1800, knowledge: 1300, oil: 700 }, time: 130, bonus: { knowledge: 500, wealth: 500 }, borderBonus: 5 },

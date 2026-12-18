@@ -31,7 +31,7 @@ const project = (id:string, name:string, description:string, cost:Cost = {}, pre
   ({ id, name, description, cost, prestige, duration });
 
 export const PLANT_FOREST = project('regrow', 'Plant forest',
-  'Pick open land in your territory. Grow 8 to 18 trees around a clearing in 35 seconds. Plant beside a forest to extend it.', {food:60});
+  'Plant a dense barrier in your territory. Trunks block movement on both sides. In 35 seconds, harvest timber from the edge or cut a path through.', {food:60});
 
 export const PROJECTS: Partial<Record<NationId, Partial<Record<BuildingTypeId, LocalProject[]>>>> = {
   haudenosaunee: {
