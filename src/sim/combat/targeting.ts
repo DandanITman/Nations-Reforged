@@ -7,6 +7,7 @@
 
 import { angleDiff } from '../../core/math';
 import { MELEE, RANGED } from '../../data/weapons';
+import { isHeavy } from '../nav/heavy';
 import type { Squad } from '../types';
 import { motionOf } from '../units/motion';
 import type { World } from '../World';
@@ -684,6 +685,9 @@ function chooseFlank(world: World, sq: Squad, sc: SquadCombat, t: Squad, tc: Squ
   return best;
 }
 
+/** Leave a small margin for movement of the target during setup. */
+const GUN_STOP = 0.96;
+
 function rangedIntent(world: World, sq: Squad, sc: SquadCombat, t: Squad, tc: SquadCombat): void {
   // The range the squad shoots at (Forge gear, a wall), the same one ranged.ts fires with.
   const range = shotRange(sq, sc);
@@ -712,13 +716,19 @@ function rangedIntent(world: World, sq: Squad, sc: SquadCombat, t: Squad, tc: Sq
     const walking = sc.combatPath && sq.path.length > 0;
     const held = time - sc.skirmishAt < SKIRMISH_HOLD || screenHeld(world, sq, sc, time);
     let go: boolean;
-    if (walking) go = gap > RANGED_STOP * range;
+    if (walking) go = gap > (sq.gun ? GUN_STOP : RANGED_STOP) * range;
     else if (gap > range) go = !held;
     // Even a short step resets the entire setup timer. A stopped piece keeps its
     // firing position until the target actually leaves range, including mid-setup.
     else go = !stay && sq.gun === null && gap > RANGED_SLIP * range && time - sc.rangedStandAt >= RANGED_SETTLE && !held;
     if (go) {
       sc.lofStep = false;
+      // Keep an approach that will still bring the piece into range.
+      // Chasing other crews' shifting spacing goals can reverse it every tick.
+      if (sq.gun && walking) {
+        const end = sq.path[sq.path.length - 1]!;
+        if (len(end.x - tc.cx, end.z - tc.cz) <= range * GUN_STOP + tc.radius) return;
+      }
       // Toward the target, to where the gap will be RANGED_APPROACH of the range.
       const k = d > 1e-6 ? (gap - RANGED_APPROACH * range) / d : 0;
       let ox = dx * k;
@@ -737,7 +747,26 @@ function rangedIntent(world: World, sq: Squad, sc: SquadCombat, t: Squad, tc: Sq
       if (go) {
         if (volleys(sq)) approach(world, sq, sc, sq.anchor.x + ox, sq.anchor.z + oz);
         else {
-          spaceOut(world, sq, sc, sq.anchor.x + ox, sq.anchor.z + oz, dx, dz, tmp);
+          const x = sq.anchor.x + ox;
+          const z = sq.anchor.z + oz;
+          spaceOut(world, sq, sc, x, z, dx, dz, tmp);
+          if (sq.gun) {
+            const nav = world.map.nav;
+            nav.mover = sq.owner;
+            nav.heavy = isHeavy(sq.type);
+            // Avoid a sideways detour. If the stand itself falls in water,
+            // path toward the enemy and stop as soon as the shot is in range.
+            if ((x !== tmp.x || z !== tmp.z) && !nav.lineWalkableXZ(sq.anchor.x, sq.anchor.z, tmp.x, tmp.z) &&
+                nav.lineWalkableXZ(sq.anchor.x, sq.anchor.z, x, z)) {
+              tmp.x = x;
+              tmp.z = z;
+            } else if (!nav.isWalkable(tmp.x, tmp.z)) {
+              tmp.x = tc.cx;
+              tmp.z = tc.cz;
+            }
+            nav.mover = -1;
+            nav.heavy = false;
+          }
           approach(world, sq, sc, tmp.x, tmp.z);
         }
         return;
@@ -1002,7 +1031,9 @@ export function approach(world: World, sq: Squad, sc: SquadCombat, gx: number, g
   }
   const nav = world.map.nav;
   nav.mover = sq.owner;
+  nav.heavy = isHeavy(sq.type);
   const clear = nav.lineWalkableXZ(a.x, a.z, gx, gz);
+  nav.heavy = false;
   nav.mover = -1;
   if (clear) {
     const p = sc.goalPoint;

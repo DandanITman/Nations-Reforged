@@ -1,3 +1,6 @@
+import { traditionChoices } from '../sim/nations/traditions';
+import { traditionPanel } from './traditionPanel';
+import { serviceName } from '../data/legacy';
 import { districtName } from '../data/districts';
 import { districtProjects, districtTile } from './districtProjects';
 import { finalLevy } from './finalLevy';
@@ -28,8 +31,7 @@ import { functionMark } from './functionMark';
 // SVGs as fallback.
 // The DOM is rebuilt when the building or its offer changes; numbers are patched in place at about 10 Hz.
 
-import { buildingTrainMul } from '../sim/signature/state';
-import { trainTime, unitCost } from '../sim/economy/training';
+import { queueTime, unitCost } from '../sim/economy/training';
 import { ageDef } from '../data/ages';
 import { TOWN_BELL } from '../data/alerts';
 import { BUILDINGS, HOUSE_POP, type BuildingDef } from '../data/buildings';
@@ -630,6 +632,10 @@ export class BuildingPanel {
       row.append(button);
     };
     if (next) policy('fund', project.paused ? 'Resume' : 'Pause', 'Pause or resume payments for upcoming sections. Paid sections finish automatically.');
+    if (next && project.heading !== undefined) {
+      policy('left','Q ↶','Turn the remaining wall left by 15°. Paid sections stay in place.');
+      policy('right','E ↷','Turn the remaining wall right by 15°. Paid sections stay in place.');
+    }
     const repair = repairGreatWallOffer(world, project);
     if (repair.broken.length) policy('rebuild', 'Rebuild', 'Restore the breached sections for ' + costText(repair.cost));
     policy('hold', 'Hold', 'Keep all wall squads where they are when beacons light.');
@@ -644,6 +650,9 @@ export class BuildingPanel {
     const ps = world.player(this.deps.humanPlayer);
     const def = BUILDINGS[b.type];
     let key = `${b.id}|${b.state}|${b.owner}|${ps.age}|${ps.techs.length}|${b.research ? b.research.id : '-'}`;
+    if (b.owner === this.deps.humanPlayer && b.state === 'done') {
+      key += '|traditions:' + traditionChoices(world,b).map(c=>c.id + Number(c.active ?? false) + (c.prestige ?? 0) + c.name).join(',');
+    }
     if (b.floor) key += '|floor' + b.floor;
     if (b.practice === 'extension') key += '|extended';
     if (b.floorProgress !== undefined) key += '|upgrading';
@@ -669,7 +678,7 @@ export class BuildingPanel {
     if (b.fort !== null) key += `|E${b.fort.era}`;
     if (b.fort?.greatWall !== undefined) {
       const p = greatWallOf(world, b.owner);
-      if (p) key += `|GW${p.next}|${p.paused}|${p.response}|${p.wait}|${p.current.length > 0}|${repairGreatWallOffer(world, p).broken.length}`;
+      if (p) key += `|GW${p.next}|${p.revision}|${p.paused}|${p.response}|${p.wait}|${p.current.length > 0}|${repairGreatWallOffer(world, p).broken.length}`;
     }
     if (hasUpgrades(b)) key += `|C${castleKey(world, b)}`;
     if (b.type === 'gate' || b.type === 'tower') key += `|T${trapsOn(world, b.id, this.trapScratch).length}`;
@@ -750,7 +759,9 @@ export class BuildingPanel {
       const nation = this.nation();
       const bridge = this.bridgeFor(b);
       if (bridge) this.buildBridgeControl(bridge);
-      if (def.trainsLines.length > 0 || def.trainsRoles.length > 0) this.buildTraining(b, def, ps, nation);
+      if (b.additions?.includes('ha_medicine')) this.buildTraining(b,{...def,trainsRoles:['priest']},ps,nation);
+      else if (b.type === 'temple' && b.service === 'in_sun' && ps.age>=2) this.buildTraining(b,{...def,trainsRoles:['priest','scholar']},ps,nation);
+      else if (def.trainsLines.length > 0 || def.trainsRoles.length > 0) this.buildTraining(b, def, ps, nation);
       if (b.type === 'university' && nation === 'chinese') this.buildExaminations(b);
       if (def.research) this.buildResearch(b, ps);
       // Play-test round 10: the next age is researched at the Town Hall (its tile after the citizens).
@@ -777,7 +788,10 @@ export class BuildingPanel {
       if (nation === 'kievan_rus' && b.type === 'stable' && !b.sich) this.buildSich(b);
       if (b.type === 'market') this.patchTradeDirectory = tradeDirectory(this.body, this.deps, this.actions);
       if (nation === 'mongols') this.patchCamp = campPanel(this.body, world, b, this.actions, this.deps.issue);
-      this.patchDistrict = districtProjects(this.body, this.deps, world.getBuilding(b.id)!, this.actions);
+      const live = world.getBuilding(b.id)!;
+      const projects = districtProjects(this.body, this.deps, live, this.actions);
+      const traditions = traditionPanel(this.body, this.deps, live, this.actions);
+      this.patchDistrict = () => { traditions?.(); projects?.(); };
       this.sigPower = buildSignatureSection(world, b, humanPlayer, this.actions, this.deps.issue);
       if (this.sigPower) {
         this.body.append(this.sigPower.root);
@@ -1038,6 +1052,7 @@ export class BuildingPanel {
     const color = playerColor(this.deps.world.players, this.deps.humanPlayer);
     for (const entry of entries) {
       const type = entry.type;
+      if (nation === 'persians' && type.role === 'caravan') continue;
       const code = entry.unlock === 0 ? this.nextKey() : '';
       const spec = unitTileSpec(entry, code);
       const tile = ptile(`${entry.extra ? 'rw-tbtn rw-tbtn-extra' : 'rw-tbtn'} ${tileClass(spec)}`, unitImg(color, type), type.name, code);
@@ -1056,7 +1071,7 @@ export class BuildingPanel {
       area.grid.append(btn);
       const typeId = type.id;
       const unlock = entry.unlock;
-      const seconds = trainTime(this.deps.world, b.owner, type) * buildingTrainMul(b, type);
+      const seconds = queueTime(this.deps.world,b,type);
       const title = trainTip(type, ps, spec.age, SHIFT_COUNT, seconds, unitCost(this.deps.world, b.owner, type, b));
       const action = this.actions.add(
         btn,
@@ -1135,7 +1150,7 @@ export class BuildingPanel {
     if (own.length === 0) return;
     const grid = this.prodArea().grid;
     const icon = BUILDING_ICONS[b.type];
-    const site = districtName(nation, b.type) ?? (b.type === 'forge' ? FORGE_NAMES[nation] : BUILDINGS[b.type].name);
+    const site = serviceName(nation, b.type) ?? districtName(nation, b.type) ?? (b.type === 'forge' ? FORGE_NAMES[nation] : BUILDINGS[b.type].name);
     const head = el('div', 'bp-crest-row');
     const crest = el('span', 'bp-crest');
     crest.innerHTML = iconOr('nations', nation, icon);

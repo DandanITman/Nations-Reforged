@@ -57,7 +57,7 @@ export function noteFor(world: World, e: SimEvent, player: number): NoteSpec | n
         const note = spec('built', `tier:${b.id}`, 'good', `${name} finished`, b.id, b.x, b.z, NOTE_LIFE);
         return withIcon(note, `districts/${b.type}_${b.floor}`);
       }
-      const name = b ? BUILDINGS[b.type].name : 'Building';
+      const name = b ? structureName(b, nationOf(world, b.owner)) : 'Building';
       return spec('built', 'built', 'info', `${name} finished`, e.building, b ? b.x : NaN, b ? b.z : NaN, NOTE_LIFE);
     }
     case 'cityLevel': {
@@ -78,7 +78,7 @@ export function noteFor(world: World, e: SimEvent, player: number): NoteSpec | n
       const b = world.getBuilding(e.building);
       // Quiet: only when the building has nothing more to train.
       if (b && (b.queue.length > 0 || b.repeat !== null)) return null;
-      const name = b ? BUILDINGS[b.type].name : 'Building';
+      const name = b ? structureName(b, nationOf(world, b.owner)) : 'Building';
       const text = `Training done at the ${name}`;
       const n = spec('trained', 'trained', 'quiet', text, e.building, b ? b.x : NaN, b ? b.z : NaN, QUIET_LIFE);
       // The portrait of the unit trained (the squad may be gone already: then no icon).

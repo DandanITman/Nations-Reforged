@@ -173,6 +173,7 @@ export const CITY_CORE = 40;
 export const FIRST_HALL_FREE: readonly Resource[] = ['wealth'];
 
 /** All worker panels and the simulation use the same upgraded capacity. */
-export function gatherLimit(b: {type: BuildingTypeId; gardenSections?: number}):number {
+export function gatherLimit(b: {type: BuildingTypeId; gardenSections?: number; service?:string}):number {
+  if (b.service==='in_sun' && b.type==='temple') return 3;
   return b.gardenSections ? 2 * b.gardenSections : BUILDINGS[b.type].workers;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ABILITIES } from '../../src/data/abilities';
 import { BUILDINGS, type BuildingTypeId } from '../../src/data/buildings';
+import { legacyService } from '../../src/data/legacy';
 import { nationKit, NATIONS } from '../../src/data/nations';
 import { SIGNATURE_POWERS } from '../../src/data/signatures';
 import { TECHS } from '../../src/data/techs';
@@ -36,7 +37,14 @@ describe('new content artwork coverage', () => {
 
   it('covers all buildings and each nation forge variant', () => {
     for (const type of Object.keys(BUILDINGS) as BuildingTypeId[]) painted(buildingIcon(type, null), `buildings/${type}`);
-    for (const nation of Object.values(NATIONS)) painted(buildingIcon('forge', nation.id), `buildings/forge_${nationKit(nation.id)}`);
+    for (const {id} of Object.values(NATIONS)) {
+      const smith = legacyService(id,'forge');
+      painted(buildingIcon('forge',id), smith ? 'legacy/'+smith : 'buildings/forge_'+nationKit(id));
+      for (const type of Object.keys(BUILDINGS) as BuildingTypeId[]) {
+        const service = legacyService(id,type);
+        if (service) painted(buildingIcon(type,id),service==='by_arcade' ? 'districts/market_2' : 'legacy/'+service);
+      }
+    }
   });
 
   it('covers new command and castle slots and uses a tintable supply mask', () => {

@@ -161,7 +161,7 @@ export class Minimap {
     this.canvas.style.width = `${this.cssW}px`;
     this.canvas.style.height = `${this.cssH}px`;
     this.canvas.title =
-      'Click or drag to move the camera. Right click to move the selected squads, or on a rare site to send the selected merchants there. While an army order waits for a target, click to pick it. Grey, dark and gold marks are stone, metal and gold deposits. Raid arrows point from the entry point to the settlement marked in yellow.';
+      'Click or drag to move the camera. Right click to move the selected squads, or on a rare site to send the selected merchants there. While an army order waits for a target, click to pick it. Grey, copper and gold marks are stone, metal and gold deposits. Raid arrows point from the entry point to the settlement marked in yellow.';
     this.ctx = this.canvas.getContext('2d');
     this.frame.append(this.canvas);
     root.append(this.frame);
@@ -915,7 +915,7 @@ export class Minimap {
     const b = world.getBuilding(selection.building);
     if (!b || b.owner !== humanPlayer || b.state === 'razed') return false;
     const def = BUILDINGS[b.type];
-    if (def.trainsLines.length === 0 && def.trainsRoles.length === 0) return false;
+    if (!b.service?.startsWith('mo_') && def.trainsLines.length === 0 && def.trainsRoles.length === 0) return false;
     const p = this.worldAt(e);
     issue({ kind: 'setRally', player: humanPlayer, building: b.id, x: p.x, z: p.z });
     this.deps.markers?.showRally(b.id, p.x, p.z);

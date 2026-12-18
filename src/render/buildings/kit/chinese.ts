@@ -41,7 +41,9 @@ function roof(m: Mesher, w: number, d: number, y: number, rise: number, tiles: R
     };
     const point = (u: number, t: number): P3 => {
       const p = at(u, t);
-      return [p[0], p[1] + .04, p[2]];
+      // Seat each rib in the tiles. The underside of a 65 mm batten
+      // otherwise coincides with the downslope face of a short gate roof.
+      return [p[0], p[1] + .024, p[2]];
     };
     for (let j = 0; j < n; j++) {
       const l = j * 2 / n - 1, r = (j + 1) * 2 / n - 1;
@@ -67,7 +69,7 @@ function roof(m: Mesher, w: number, d: number, y: number, rise: number, tiles: R
   for (const sign of [-1,1]) m.beam([sign*ridge,y+rise,0],[sign*(ridge+.25),y+rise+.34,0],.14);
 }
 
-function lantern(m: Mesher, x: number, z: number, y: number): void {
+export function lantern(m: Mesher, x: number, z: number, y: number): void {
   m.push().move(x,y,z);
   m.sway = (_x, v) => Math.max(0,Math.min(1,-v*.65));
   m.set(timber).cyl(0,0,-.26,0,.026,.026,4);
@@ -81,7 +83,7 @@ function lantern(m: Mesher, x: number, z: number, y: number): void {
 }
 
 /** A raised hall with recessed lattice bays, bracket clusters and a tiled hip. */
-function pavilion(m: Mesher, w: number, d: number, h: number, tiles: RGB, royal = false, plain = false): number {
+export function pavilion(m: Mesher, w: number, d: number, h: number, tiles: RGB, royal = false, plain = false): number {
   m.body(-w/2, -d/2, w/2, d/2, h + .45);
   m.set(stone).frustum(0,0,0,.35,w+.7,d+.7,w+.5,d+.5);
   m.set(cream).block(0,.35,0,w,h-.38,d);

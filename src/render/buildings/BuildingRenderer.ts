@@ -59,9 +59,12 @@ import { DitchView } from '../forts/ditches';
 import { FortRenderer, isPieceType } from '../forts/FortRenderer';
 import { FootprintOutline } from './Outline';
 import { fieldTilt, siteClip, standLevel, type Tilt } from './placement';
-import { woodlandVariant, woodlandVariants } from './woodlandProjects';
+import { woodlandVariants } from './woodlandProjects';
+import { serviceLook, serviceVariant } from './serviceLooks';
+import { legacyService } from '../../data/legacy';
 import { residents } from './courtyard';
 import { Townspeople } from './townspeople';
+import { TemplePaths } from './TemplePaths';
 
 /** Pop when a building finishes or changes era (s) and how much it swells. */
 const POP_TIME = 0.5;
@@ -171,6 +174,8 @@ export class BuildingRenderer {
   private readonly world: World;
   private readonly group = new THREE.Group();
   private readonly visitors = new Townspeople(this.group);
+  private paths?: TemplePaths;
+  private readonly courtyards: BState[] = [];
   private readonly eye = new THREE.Vector3();
   private readonly cache = new ModelCache();
   private readonly uniforms: BuildingUniforms = createUniforms();
@@ -300,6 +305,7 @@ export class BuildingRenderer {
     this.frustum.setFromProjectionMatrix(this.projScreen);
     this.eye.setFromMatrixPosition(camera.matrixWorld);
     this.visitors.begin(this.now);
+    this.courtyards.length = 0;
 
     const batches = this.batches;
     for (let i = 0; i < batches.length; i++) batches[i]!.count = 0;
@@ -321,6 +327,8 @@ export class BuildingRenderer {
       if (s.fog === Fog.Unseen) continue;
       if (s.fog === Fog.Live) this.step(s, dt);
       else this.tick(s, dt);
+      if (b.annexOf !== undefined && s.nation==='khmer' && s.fog===Fog.Live && s.state==='done' &&
+          s.collapse<0 && this.showModels) this.courtyards.push(s);
       this.draw(s);
     }
     // Buildings that left the world: gone, unless the viewer remembers them standing there.
@@ -340,6 +348,7 @@ export class BuildingRenderer {
       this.selDirty = true;
     }
 
+    if (this.courtyards.length) this.drawTemplePaths();
     for (let i = 0; i < batches.length; i++) batches[i]!.commit();
     this.visitors.end(u.uPropFade.value);
     this.forts.sync(dt, this.frustum, this.showModels, this.showBlocks, u.uPropFade.value > 0, u.uCoreFade.value, this.now);
@@ -365,7 +374,10 @@ export class BuildingRenderer {
     const age = this.world.playerStates[owner]?.age ?? 1;
     // A new Town Hall founds a level 1 city.
     const v = type === 'wonder' ? wonderIndex(variant) : type === 'landmark' ? clampAge(age) : type === 'town_hall' ? hallVariant(1, ornateAge(age)) : -1;
-    this.ghost.set(type, this.looks.modelNation(owner, type), eraOfAge(age), x, z, rot, valid, v);
+    const nation = this.world.players[owner]?.nation ?? this.looks.modelNation(owner, type);
+    const service = legacyService(nation, type);
+    this.ghost.set(type, service ? nation : this.looks.modelNation(owner, type), eraOfAge(age), x, z, rot, valid,
+      serviceVariant(nation, type, v, service));
   }
 
   /**
@@ -427,6 +439,7 @@ export class BuildingRenderer {
     let n = this.forts.drawnPieces;
     for (const b of this.batches) n += b.count;
     if (this.bridges) n -= this.bridges.deck.count + this.bridges.links.count;
+    if (this.paths) n -= this.paths.batch.count;
     return n;
   }
 
@@ -490,6 +503,7 @@ export class BuildingRenderer {
     this.bridges?.disposeGeometry();
     this.camps.dispose();
     this.visitors.dispose();
+    this.paths?.dispose();
     this.materials.main.dispose();
     this.materials.site.dispose();
     this.materials.depth.dispose();
@@ -690,10 +704,12 @@ export class BuildingRenderer {
       const target = this.targetEra(b);
       // A Town Hall also follows its city's level and the owner's age within the era (its variant).
       let variant = s.variant;
-      if (s.nation === 'haudenosaunee' && woodlandVariants(s.type) > 1) {
-        // Planting and lodge work advance in place even during the age wave.
-        variant = woodlandVariant(b);
-        if (variant !== s.variant) this.setLook(s, s.nation, s.era, variant);
+      if ((s.nation === 'haudenosaunee' && woodlandVariants(s.type) > 1) ||
+          b.service || b.additions?.length || serviceLook(s.variant)) {
+        // Projects and services update in place even during the age wave.
+        this.lookOf(b, s.flavour, look);
+        variant = look.variant;
+        if (variant !== s.variant || look.nation !== s.nation) this.setLook(s, look.nation, s.era, variant);
       } else if (s.type === 'town_hall' || (s.type === 'farm' && s.nation === 'mongols') || b.floor || b.sich) {
         this.lookOf(b, s.flavour, look);
         variant = look.variant;
@@ -782,6 +798,28 @@ export class BuildingRenderer {
     if (this.showBlocks) this.drawBlock(s);
   }
 
+  /** Both ends must be present and live in this pass, regardless of creation order. */
+  private drawTemplePaths(): void {
+    if (!this.paths) {
+      this.paths = new TemplePaths(this.group,this.materials);
+      this.track(this.paths.batch);
+    }
+    this.paths.begin();
+    for (const s of this.courtyards) {
+      const t=this.byId.get(s.b.annexOf!);
+      if (!t || t.seen!==this.pass || t.fog!==Fog.Live || t.state!=='done' || t.collapse>=0 ||
+          t.b.service!=='kh_temple' || t.owner!==s.owner || t.b.city!==s.b.city || t.nation!=='khmer') continue;
+      this.sphere.center.set((t.x+s.x)/2,(t.y+s.y)/2,(t.z+s.z)/2);
+      this.sphere.radius=Math.hypot(t.x-s.x,t.y-s.y,t.z-s.z)*.5+2;
+      if (!this.frustum.intersectsSphere(this.sphere)) continue;
+      const city=this.world.getCity(t.b.city);
+      const walk=this.uniforms.uPropFade.value>0 && !city?.bell && !city?.ruined &&
+        this.eye.distanceToSquared(this.sphere.center)<255**2 && this.now-Math.max(s.b.hitAt,t.b.hitAt)>=8;
+      this.paths.add(this.world,t.b,s.b,this.hostile.fogged(this.viewer,s.owner)?this.viewer:-1,
+        this.visitors,this.now,this.ownerColor[s.owner]??NEUTRAL_COLOR,walk);
+    }
+  }
+
   private drawModel(s: BState): void {
     const col = this.colorOf(s.owner);
     const k = s.pop > 0 ? 1 + s.popAmp * Math.sin(Math.PI * (1 - s.pop / POP_TIME)) : 1;
@@ -792,7 +830,8 @@ export class BuildingRenderer {
     if (s.state === 'site') {
       const batch = this.siteBatch(s);
       const clip = siteClip(s.model.height, s.progress);
-      batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, k * s.kx, k, k * s.kz, s.gx, s.gz, col.r, col.g, col.b, clip);
+      const width = s.type === 'farm' ? 1 : k;
+      batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, width * s.kx, k, width * s.kz, s.gx, s.gz, col.r, col.g, col.b, clip);
       return;
     }
     // Play-test round 12: char and fire heat ride in the clip of a finished model (effects/burning.ts).
@@ -816,7 +855,7 @@ export class BuildingRenderer {
     // Touching farm plots share a boundary. Pop upwards only so the fields never overlap.
     const width = s.type === 'farm' ? 1 : k;
     batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, width * s.kx, k, width * s.kz, s.gx, s.gz, col.r, col.g, col.b, fire);
-    if (s.type === 'farm' && hasCropRows(s.nation) && this.uniforms.uPropFade.value > 0) this.drawCrop(s, k);
+    if (s.type === 'farm' && hasCropRows(s.nation) && !serviceLook(s.variant)?.additions.includes('cn_silk') && this.uniforms.uPropFade.value > 0) this.drawCrop(s, k);
     if (s.fog === Fog.Live && !s.scaffold && !s.pop && this.uniforms.uPropFade.value > 0 &&
         this.visitors.visible < 96 && this.now - s.b.hitAt >= 8) this.drawResidents(s);
   }

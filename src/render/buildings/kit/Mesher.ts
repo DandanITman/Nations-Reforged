@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { hash32 } from '../../../core/rng';
 import type { RGB } from '../../world/palette';
-import { faceDepth } from './faceDepth';
+import { faceDepth } from '../../faceDepth';
 
 /** What a vertex belongs to: the building, a small prop (hidden early in strategic zoom), or a site extra. */
 // Animated details share the prop fade and construction clipping. Exact
@@ -482,14 +482,12 @@ export class Mesher {
     }
   }
 
-  /** Buildings and wall pieces also need a stable depth order for overlapping faces. */
+  /** Same layout as the smaller meshes used for fieldworks and resource sites. */
   buildArchitecture(): MeshOut {
-    const out = this.build();
-    out.geometry.setAttribute('bDepth', new THREE.BufferAttribute(faceDepth(this.pos), 1));
-    return out;
+    return this.build();
   }
 
-  /** Flat-shaded geometry: position, normal, color and bInfo (paint, layer, sway). */
+  /** Flat-shaded geometry: position, normal, color, depth order, bInfo (paint, layer, sway). */
   build(): MeshOut {
     const n = this.pos.length;
     const pos = new Float32Array(this.pos);
@@ -519,6 +517,7 @@ export class Mesher {
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), 3));
     g.setAttribute('bInfo', new THREE.BufferAttribute(new Float32Array(this.info), 3));
+    g.setAttribute('bDepth', new THREE.BufferAttribute(faceDepth(this.pos), 1));
     const min = new THREE.Vector3();
     const max = new THREE.Vector3();
     this.bounds(min, max);

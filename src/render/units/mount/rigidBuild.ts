@@ -3,6 +3,7 @@
 // bone index, paint mode and shine, so one instanced draw renders every part of every copy.
 
 import * as THREE from 'three';
+import { faceDepth } from '../../faceDepth';
 import type { V3 } from '../visuals/shapes';
 import { RigidPaint } from './rigidMaterial';
 
@@ -111,6 +112,7 @@ export function buildRigid(parts: readonly RigidPart[], joints: readonly V3[]): 
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geometry.setAttribute('rwPart', new THREE.Float32BufferAttribute(rw, 3));
+  geometry.setAttribute('bDepth', new THREE.BufferAttribute(faceDepth(pos, rw), 1));
   return {
     geometry,
     triangles: pos.length / 9,

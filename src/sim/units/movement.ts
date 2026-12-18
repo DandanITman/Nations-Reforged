@@ -44,8 +44,9 @@ const TWO_PI = Math.PI * 2;
 /** Anchor turn rates in radians per second. */
 const WALK_TURN = 90 * DEG;
 const RUN_TURN = 120 * DEG;
-/** Guns traverse slowly while deployed. */
+/** Crews can lay a cannon during setup. The heavier siege rigs turn more slowly. */
 const GUN_TRAVERSE = 20 * DEG;
+const FIELD_TRAVERSE = 54 * DEG;
 /** The anchor slows from full speed at WHEEL_START of remaining turn to WHEEL_MIN at WHEEL_FULL. */
 const WHEEL_START = 15 * DEG;
 const WHEEL_FULL = 60 * DEG;
@@ -284,6 +285,7 @@ function stepAnchor(world: World, q: number, sq: Squad, m: SquadMotion, sc: Squa
   m.prevFacing = sq.facing;
   const type = sq.type;
   const gun = sq.gun;
+  const traverse = gun !== null && type.ranged && RANGED[type.ranged].projectile === 'roundshot' ? FIELD_TRAVERSE : GUN_TRAVERSE;
   // Movement precedes the first attack-move scan. Let a deployed piece see
   // a target it can already hit before a single tick of travel packs it up.
   if (gun?.deployed && type.ranged !== null && sq.order.kind === 'move' && sq.order.sweep && sc.retargetT <= 0 && sq.stance !== 'holdFire') return;
@@ -372,7 +374,7 @@ function stepAnchor(world: World, q: number, sq: Squad, m: SquadMotion, sc: Squa
       assignSlots(sq, a.x, a.z, sq.facing);
       m.jumped = true;
     } else {
-      sq.facing = turnToward(sq.facing, want, (gun !== null ? GUN_TRAVERSE : WALK_TURN) * dt);
+      sq.facing = turnToward(sq.facing, want, (gun !== null ? traverse : WALK_TURN) * dt);
     }
     if (Math.abs(angleDiff(sq.facing, want)) < 1e-6) sq.order = { kind: 'hold' };
   } else if (sc.creep) {
@@ -398,7 +400,7 @@ function stepAnchor(world: World, q: number, sq: Squad, m: SquadMotion, sc: Squa
     if (gun === null && Math.abs(angleDiff(sq.facing, want)) > ABOUT_FACE) {
       aboutFace(sq, m, blockDepth(sq, m));
     } else {
-      sq.facing = turnToward(sq.facing, want, (gun !== null ? GUN_TRAVERSE : WALK_TURN) * dt);
+      sq.facing = turnToward(sq.facing, want, (gun !== null ? traverse : WALK_TURN) * dt);
     }
   }
   // Standing on top of another block: shuffle to the free spot picked (avoid.ts).

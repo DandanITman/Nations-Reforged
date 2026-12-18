@@ -55,7 +55,8 @@ function collectForts(world: World, st: EconState): void {
   const list = world.buildings;
   for (let i = 0; i < list.length; i++) {
     const b = list[i]!;
-    if (b.state !== 'done' || (b.type !== 'supply_fort' && b.type !== 'siege_fort')) continue;
+    if (b.state !== 'done' || (b.type !== 'supply_fort' && b.type !== 'siege_fort' &&
+        !b.additions?.includes('by_cellar_supply') && b.service !== 'mo_armorer')) continue;
     const pe = players[b.owner];
     if (pe === undefined) continue;
     const k = pe.fortCount * 3;
@@ -66,7 +67,7 @@ function collectForts(world: World, st: EconState): void {
     }
     pe.forts[k] = b.x;
     pe.forts[k + 1] = b.z;
-    pe.forts[k + 2] = b.type === 'supply_fort' ? 1 : 0;
+    pe.forts[k + 2] = b.type === 'supply_fort' ? (b.additions?.includes('in_road') ? 2 : 1) : 0;
     pe.fortCount++;
   }
 }
@@ -112,7 +113,7 @@ function nearFort(pe: PlayerEcon, x: number, z: number, heal: boolean): boolean 
     if (heal && f[i * 3 + 2] === 0) continue;
     const dx = f[i * 3]! - x;
     const dz = f[i * 3 + 1]! - z;
-    if (dx * dx + dz * dz <= r2) return true;
+    if (dx * dx + dz * dz <= r2 * (f[i * 3 + 2] === 2 ? 2.25 : 1)) return true;
   }
   return false;
 }

@@ -67,7 +67,9 @@ function wheel(p: RigidParts, bone: number, x: number, d: ChariotDims, s: Style,
   for (let k = 0; k < d.spokes; k++) {
     const a = (k / d.spokes) * Math.PI * 2;
     const tip: V3 = [x, r + Math.cos(a) * (r - 0.06), Math.sin(a) * (r - 0.06)];
-    p.fixed(bone, s.wood, rod([x, r, 0], tip, 0.016, 4));
+    // Seat spokes in the hub instead of stacking eight end caps on the axle.
+    const root: V3 = [x, r + Math.cos(a) * .044, Math.sin(a) * .044];
+    p.fixed(bone, s.wood, rod(root, tip, 0.016, 4));
   }
   p.fixed(bone, s.trim, cyl(0.06, 0.07, 0.18, 6, c, [0, 0, 90]), { shine: 0.5 });
 }

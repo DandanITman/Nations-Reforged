@@ -89,9 +89,9 @@ export function stepMunicipal(world: World, st: EconState, b: Building, dt: numb
   if (!city || city.ruined || city.owner !== b.owner || world.getBuilding(city.townHall)?.state !== 'done') return;
   const time = buildTimeOf(b);
   const wall = b.municipal === 'curtain';
-  if (wall ? !isRus(world, b.owner) && !isImperial(world, b.owner) : !isRus(world, b.owner)) return;
+  if (b.municipal !== 'annex' && !isRus(world, b.owner) && !(wall && isImperial(world, b.owner))) return;
   const damage = siteDamage(b);
-  b.progress += (wall ? time / 30 : 2 / 3) * dt * (st.players[b.owner]?.fx.buildMul ?? 1);
+  b.progress += (wall ? time / 30 : b.municipal === 'annex' ? time / 22 : 2 / 3) * dt * (st.players[b.owner]?.fx.buildMul ?? 1);
   b.integrity = Math.max(1, siteIntegrity(b) - damage);
   if (b.progress + 1e-7 >= time) finishBuilding(world, st, b);
 }

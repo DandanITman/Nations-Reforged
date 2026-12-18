@@ -21,6 +21,8 @@ import { boostAll, nationOf, pay, rebuildTerritory, refreshPlayer, refund, scale
 import { econOf, type EconState } from './state';
 import { RESEARCH_QUEUE_MAX } from './tuning';
 import { TYPE_TECHS } from '../nations/japan';
+import { easternResearchMul } from '../nations/easternRules';
+import { journeys } from '../nations/wagonCargo';
 
 /** Research id of the next age. */
 export const AGE_RESEARCH = 'age';
@@ -71,6 +73,7 @@ export function queuedAt(b: Building, id: string): boolean {
 /** True while any own building has `id` in progress or queued. */
 export function researchPlanned(world: World, player: number, id: string, buildings = world.buildings): boolean {
   for (const b of buildings) if (b.owner === player && queuedAt(b, id)) return true;
+  if (journeys.get(world)?.some(({b}) => b.owner === player && queuedAt(b,id))) return true;
   return false;
 }
 
@@ -206,7 +209,7 @@ function itemTime(world: World, player: number, id: string, fallback: number): n
 /** One tick of a building's research (relics, wonders and the Observatory landmark speed it up); the queue moves up. */
 export function stepResearch(world: World, st: EconState, b: Building, dt: number): void {
   const item = b.research!;
-  const speed = st.players[b.owner]?.bonus.research ?? 1;
+  const speed = (st.players[b.owner]?.bonus.research ?? 1) * easternResearchMul(world, b);
   item.progress = Math.min(item.time, item.progress + dt * speed);
   if (item.progress < item.time) return;
   b.research = null;

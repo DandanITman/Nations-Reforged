@@ -14,6 +14,7 @@ import { fieldStateOf } from './state';
 
 /** Most citizens building `b` shelters when the bell rings (0 when it shelters nobody). */
 export function shelterCapacity(world: World, b: Building): number {
+  if (b.additions?.includes('by_cellar_escape')) return 8;
   if (b.type === 'town_hall') {
     const level = world.getCity(b.city)?.level ?? 0;
     return TOWN_BELL.capacity + TOWN_BELL.perLevel * Math.max(0, level);

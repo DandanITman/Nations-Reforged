@@ -201,7 +201,11 @@ export function stepArtillery(world: World, cs: CombatState, dt: number): void {
         bld = null;
       } else tsq = null;
     }
-    if ((fp === null && tsq === null) || broken || sq.stance === 'holdFire' || !g.deployed || gunner === null) {
+    // Spot a blocked lane while unlimbering. Waiting through setup and two
+    // full aims first forced crews behind infantry to prepare twice.
+    const checkingLane = !g.deployed && w.projectile === 'roundshot' && !sq.path.length &&
+      g.setupLeft > LOF_RETRY && sc.gunReload <= 0 && (sq.order.kind === 'attack' || sq.order.kind === 'attackBuilding');
+    if ((fp === null && tsq === null) || broken || sq.stance === 'holdFire' || (!g.deployed && !checkingLane) || gunner === null) {
       if (gunner !== null && gunner.action === 'aim') cancelAim(cs, gunner);
       continue;
     }
@@ -221,6 +225,15 @@ export function stepArtillery(world: World, cs: CombatState, dt: number): void {
     const d = len(ax - g.pos.x, az - g.pos.z);
     const want = Math.atan2(ax - g.pos.x, az - g.pos.z);
     const laid = Math.abs(angleDiff(g.facing, want)) <= GUN_LAY;
+    const ahead = sq.type.gun !== null ? GUN_MUZZLE[sq.type.gun].ahead : MUZZLE;
+    if (checkingLane) {
+      if (gunner.action === 'aim') cancelAim(cs, gunner);
+      if (inRange && laid && !clearLane(world, cs, sq, g.pos.x + Math.sin(g.facing) * ahead,
+          g.pos.z + Math.cos(g.facing) * ahead, ax, az, fp !== null)) {
+        blockedShot(world, cs, sq, sc, ax, az, bld, w.range, ahead);
+      }
+      continue;
+    }
     if (!inRange || sc.gunReload > 0 || !laid) {
       if (gunner.action === 'aim' && (!laid || !inRange)) cancelAim(cs, gunner);
       continue;
@@ -237,7 +250,6 @@ export function stepArtillery(world: World, cs: CombatState, dt: number): void {
     }
     if (time < gunner.actionStart + gunner.actionDur - 1e-9) continue;
 
-    const ahead = sq.type.gun !== null ? GUN_MUZZLE[sq.type.gun].ahead : MUZZLE;
     const mx = g.pos.x + Math.sin(g.facing) * ahead;
     const mz = g.pos.z + Math.cos(g.facing) * ahead;
     // Stones lob over allies. Flat shots must clear the friendly line.

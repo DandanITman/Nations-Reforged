@@ -19,6 +19,7 @@ export interface RareModel {
   readonly colors: Float32Array;
   /** Building shader info per vertex: paint, layer, sway. */
   readonly info: Float32Array;
+  readonly depth: Uint8Array;
   /** Ground items, ITEM_STRIDE numbers each (RareMesher). */
   readonly items: Float32Array;
   /** Glints, GLINT_STRIDE numbers each (RareMesher). */
@@ -42,6 +43,7 @@ export function buildRareModel(kind: RareKind): RareModel {
   const positions = g.getAttribute('position').array as Float32Array;
   const colors = g.getAttribute('color').array as Float32Array;
   const info = g.getAttribute('bInfo').array as Float32Array;
+  const depth = g.getAttribute('bDepth').array as Uint8Array;
   g.dispose();
   let radius = 0;
   for (let i = 0; i < positions.length; i += 3) radius = Math.max(radius, Math.hypot(positions[i]!, positions[i + 2]!));
@@ -50,6 +52,7 @@ export function buildRareModel(kind: RareKind): RareModel {
     positions,
     colors,
     info,
+    depth,
     items: Float32Array.from(m.items),
     glints: Float32Array.from(m.glints),
     vertices: positions.length / 3,

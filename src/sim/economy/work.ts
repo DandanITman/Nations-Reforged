@@ -34,6 +34,7 @@ import { civOf, peekEcon, PHASE_IDLE, PHASE_WALK, PHASE_WORK, RES_INDEX, type Bu
 import { idleMerchant, releaseRare, stepMerchant } from './rares';
 import { stepScholar } from './scholars';
 import { activeOffice } from './examinations';
+import { easternWorkMul } from '../nations/easternRules';
 import { stepCaravan, freeRoute } from './trade';
 import { chopTree, dropTree, markBare, pickTree, takeTree, TREE, treesOf, TREE_STANDING } from './trees';
 import {
@@ -91,7 +92,7 @@ const buildersFor = (buildTime: number): number =>
 
 /** True when `sq` can gather at the finished building `b` (citizens in the field, scholars study). */
 export function canGather(sq: Squad, b: Building): boolean {
-  const g = BUILDINGS[b.type].gathers;
+  const g = b.service==='in_sun' && b.type==='temple' ? 'knowledge' : BUILDINGS[b.type].gathers;
   if (g === null || b.state !== 'done' || b.resource === null) return false;
   return sq.type.role === 'scholar' ? g === 'knowledge' : sq.type.role === 'citizen' && g !== 'knowledge';
 }
@@ -855,7 +856,7 @@ export function doWork(world: World, st: EconState, sq: Squad, c: CivState, b: B
       if (sq.type.nation === 'chinese' && activeOffice(world, b) === 'agriculture') rate *= 1.2;
     }
     if (r === 'timber' && sq.type.nation === 'haudenosaunee') rate *= 1.15;
-    rate *= lineMulOf(pe.fx, b.type);
+    rate *= lineMulOf(pe.fx, b.type) * easternWorkMul(world, b, false);
     // AIs gather by difficulty: Expert a little faster (GDD 14; the lobby says so), Easy and Normal slower (play-test round 11).
     const info = world.players[sq.owner];
     if (info !== undefined && !info.isHuman && info.difficulty !== undefined) rate *= DIFFICULTY[info.difficulty].gatherMul;
@@ -885,7 +886,7 @@ export function doWork(world: World, st: EconState, sq: Squad, c: CivState, b: B
     const engineering = sq.type.nation === 'chinese' && activeOffice(world, b) === 'works' ? 1.25 : 1;
     const labor = sq.type.nation === 'inca' && program(world, sq.owner, 'mita', b.city) ? 1.7
       : sq.type.nation === 'kievan_rus' && b.type === 'farm' ? 2 : 1;
-    b.progress += dt * buildMulOf(st, sq.owner) * districtSpeed(world, b, 'build') * labor * engineering;
+    b.progress += dt * buildMulOf(st, sq.owner) * districtSpeed(world, b, 'build') * labor * engineering * easternWorkMul(world, b, true);
     const fresh = siteIntegrity(b);
     b.integrity = lost > 0 ? Math.max(1, fresh - lost) : fresh;
     if (b.progress >= buildTimeOf(b)) finishBuilding(world, st, b);

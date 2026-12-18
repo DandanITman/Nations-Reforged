@@ -180,6 +180,7 @@ export function meetThreat(c: Ctx, skip: ((e: Contact) => boolean) | null = null
   let ez = 0;
   let close = false;
   let hit = false;
+  let gunThreat = false;
   let gap = Infinity;
   const list = c.contacts;
   for (let k = 0; k < list.length; k++) {
@@ -192,6 +193,13 @@ export function meetThreat(c: Ctx, skip: ((e: Contact) => boolean) | null = null
       const d = dist(sq.anchor.x, sq.anchor.z, e.x, e.z);
       if (d <= WATCH_R) near = true;
       if (d < gap) gap = d;
+      // Protect a trailing gun on a committed advance before the charge
+      // hits. An uncommitted army must still be free to break off.
+      if (sq.gun && sq.type.ranged && e.sq.moving && e.sq.target === sq.id &&
+          d <= RANGED[sq.type.ranged].range && committed(c)) {
+        gunThreat = true;
+        close = true;
+      }
       const sc = squadCombatOf(sq);
       if (sc.attackedBy === e.id && c.time - sc.attackedAt <= FORCE_HIT) {
         near = true;
@@ -206,7 +214,7 @@ export function meetThreat(c: Ctx, skip: ((e: Contact) => boolean) | null = null
     for (let i = 0; i < c.squads.length && !close; i++) if (dist(c.squads[i]!.anchor.x, c.squads[i]!.anchor.z, e.x, e.z) < CLOSE) close = true;
   }
   if (force.length === 0) return false;
-  if (s < c.strength * FORCE_SHARE && !orphaned(c)) return false;
+  if (!gunThreat && s < c.strength * FORCE_SHARE && !orphaned(c)) return false;
   ex /= force.length;
   ez /= force.length;
   beginFight();

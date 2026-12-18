@@ -99,6 +99,46 @@ function visibleMesh(scene: THREE.Scene, prefix: string): boolean {
 }
 
 describe('building fog of war', () => {
+  it('links living Khmer courts over visible ground and withdraws their pilgrims on loss', () => {
+    const world = new World(flatMap(SIZE), { seed: 3, players: [PLAYERS[0]!, {...PLAYERS[1]!,nation:'khmer'}] });
+    const fog=installFog(world);
+    const scene=new THREE.Scene(), r=new BuildingRenderer(scene,world);
+    r.setViewer(0);
+    const cam=overview();
+    cam.position.set(300,55,324);
+    cam.lookAt(300,5,300);
+    const court=add(world,'house',1,314,300);
+    const temple=add(world,'temple',1,300,300);
+    court.annexOf=temple.id;
+    court.service='kh_housing';
+    temple.service='kh_temple';
+    const draw=()=>{
+      fog.bump();
+      r.sync(1,.1,cam,0);
+      return (scene.getObjectByName('khmer-causeways') as THREE.InstancedMesh | undefined)?.count ?? 0;
+    };
+    expect(draw()).toBe(0);
+    fog.sees=()=>true;
+    const tiles=draw(), people=r.visibleResidents;
+    expect(tiles).toBeGreaterThan(3);
+    expect(people).toBeGreaterThanOrEqual(2);
+    expect(r.drawnModels).toBe(2);
+    fog.sees=x=>x<306 || x>310;
+    expect(draw()).toBe(0);
+    expect(r.visibleResidents).toBe(people-2);
+    fog.sees=x=>x<308;
+    expect(draw()).toBe(0);
+    expect(r.fogOf(court.id)).toBe('memory');
+    fog.sees=()=>true;
+    expect(draw()).toBe(tiles);
+    temple.state='razed';
+    expect(draw()).toBe(0);
+    temple.state='done';
+    court.owner=0;
+    expect(draw()).toBe(0);
+    r.dispose();
+  });
+
   it('hides unseen enemies, keeps them as last seen, follows the sim when seen again', () => {
     const world = makeWorld();
     const fog = installFog(world);

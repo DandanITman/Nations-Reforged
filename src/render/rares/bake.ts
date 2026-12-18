@@ -62,10 +62,12 @@ export class RareBake {
     this.nor = new Float32Array(total * 3);
     const col = new Float32Array(total * 3);
     const info = new Float32Array(total * 3);
+    const depth = new Uint8Array(total);
     for (let k = 0; k < n; k++) {
       const md = places[k]!.model;
       col.set(md.colors, this.starts[k]! * 3);
       info.set(md.info, this.starts[k]! * 3);
+      depth.set(md.depth, this.starts[k]!);
     }
     this.index = new Uint32Array(Math.max(1, total));
     const g = this.geometry;
@@ -77,6 +79,7 @@ export class RareBake {
     g.setAttribute('normal', this.norAttr);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('bInfo', new THREE.BufferAttribute(info, 3));
+    g.setAttribute('bDepth', new THREE.BufferAttribute(depth, 1));
     g.setIndex(this.indexAttr);
     g.setDrawRange(0, 0);
     this.bake(map);

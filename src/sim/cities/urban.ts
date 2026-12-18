@@ -32,6 +32,8 @@ export function cityfortOrder(world: World, owner: number, type: BuildingTypeId)
 
 /** The wall levy pays the Rus town crew. It is charged once at order time, including under pause. */
 export function urbanCost(world: World, owner: number, type: BuildingTypeId): Cost {
+  // Keep enough stone for a first sale after opening the trading court.
+  if (world.players[owner]?.nation === 'khmer' && type === 'temple') return {timber:100,stone:50};
   const price = BUILDINGS[type].cost;
   if (!cityfortOrder(world, owner, type)) return price;
   return { ...price, timber: (price.timber ?? 0) + CITYFORT_LEVY };

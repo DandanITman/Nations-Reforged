@@ -13,6 +13,8 @@ import { assignJob, doorOf, endJob, nearestFor, walkTo } from '../economy/work';
 import { vanish } from '../objectives/util';
 import type { Building, City, Command } from '../types';
 import type { World } from '../World';
+import { journeys } from './wagonCargo';
+import { policy } from './easternRules';
 
 const CAMP_COOLDOWN = 60;
 const SEASON = 300;
@@ -25,6 +27,7 @@ const fixed = (b: Building) => b.fort !== null || b.type === 'woodcutter' || b.t
 
 export function packProblem(world: World, player: number, city: City): string {
   if (city.owner !== player || world.players[player]?.nation !== 'mongols') return 'Only your Mongol camps can migrate';
+  if (journeys.get(world)?.some(({b}) => b.city === city.id)) return 'Wait for the workshop wagon to arrive';
   if (city.migration || city.ruined || city.freeCity || city.fortLayout || world.player(player).defeated) return 'Requires an unwalled camp';
   if (city.capturer >= 0 || city.capture > 0 || city.unrestUntil > world.time || city.bell) return 'Secure the camp and clear the bell first';
   if ((city.campReadyAt ?? 0) > world.time) return 'Ready in ' + Math.ceil(city.campReadyAt! - world.time) + ' s';
@@ -110,6 +113,7 @@ function startMigration(world: World, city: City, seasonal: boolean): string {
   if (why) return why;
   const hall = world.getBuilding(city.townHall)!;
   const lots = campLayout(world,city,hall.rally!);
+  const fast = policy(world,owner,'migration');
   if (!lots) return 'Choose open ground away from other towns for the whole camp';
   const {x,z} = lots[0]!;
   const origin = {x:0,z:0};
@@ -144,6 +148,7 @@ function startMigration(world: World, city: City, seasonal: boolean): string {
   }
   const carts = world.spawnSquad(owner,civilTypeId('mongols','caravan'),origin,hall.rot,Math.min(5,Math.max(2,lots.length)));
   carts.migrationCity = city.id;
+  if (fast) carts.speedMult = 1.4;
   carts.name = city.name + ' migration';
   walkTo(world,carts,x,z,hall.rot);
   const limit = world.time + 90 + path.reduce((n,p,i) => {
@@ -156,7 +161,7 @@ function startMigration(world: World, city: City, seasonal: boolean): string {
     walkTo(world,sq,x,z,hall.rot);
   }
   city.seasonalCamp = seasonal ? {x:city.x,z:city.z} : undefined;
-  city.migration = {cart:carts.id,arrival:{x,z},lots,people,deadline:limit,unpack:6,retryAt:world.time+3};
+  city.migration = {cart:carts.id,arrival:{x,z},lots,people,deadline:limit,unpack:fast ? 3 : 6,retryAt:world.time+3};
   city.farmSlots = [];
   st.routesDirty = true;
   refreshPlayer(world,owner);

@@ -74,10 +74,10 @@ export function siegeRole(sq: Squad): SiegeRole {
   return sq.type.ranged !== null ? 'ranged' : 'melee';
 }
 
-/** Moving engines take a small margin. A deployed one can already fire to its full range
- * (artillery.ts), and even a short step would restart setup. */
+/** Moving engines take a small margin. A stationary piece can use its full
+ * range, including while setting up. A short step would restart setup. */
 export function engineStandRange(sq: Squad, range: number): number {
-  return sq.gun?.deployed ? range : range * SIEGE_IN_RANGE;
+  return sq.gun && (sq.gun.deployed || !sq.path.length) ? range : range * SIEGE_IN_RANGE;
 }
 
 /** Stone throwers, trebuchets and the Warwolf: they only ever shoot structures (TECH 23.2). */
@@ -618,7 +618,12 @@ function standOffGoal(world: World, sq: Squad, st: SiegeSquad, b: Building, fx: 
     dx /= l;
     dz /= l;
   }
-  setGoal(world, sq, st, b, fx + dx * dist, fz + dz * dist);
+  const open = setGoal(world, sq, st, b, fx + dx * dist, fz + dz * dist);
+  // A stand in water can snap back to the near shore outside firing
+  // range. Route toward the face instead. siegeIntents still stops in range.
+  if (sq.gun && sq.type.ranged !== null && (!open || footprintDistance(b, st.goalX, st.goalZ) > RANGED[sq.type.ranged].range)) {
+    setGoal(world, sq, st, b, fx, fz);
+  }
 }
 
 /**
@@ -652,7 +657,7 @@ function contactGoal(world: World, sq: Squad, st: SiegeSquad, b: Building, role:
 }
 
 /** Store the goal for `b`, pulled onto ground the squad's owner can walk. */
-function setGoal(world: World, sq: Squad, st: SiegeSquad, b: Building, gx: number, gz: number): void {
+function setGoal(world: World, sq: Squad, st: SiegeSquad, b: Building, gx: number, gz: number): boolean {
   const nav = world.map.nav;
   nav.mover = sq.owner;
   nav.heavy = isHeavy(sq.type);
@@ -664,6 +669,7 @@ function setGoal(world: World, sq: Squad, st: SiegeSquad, b: Building, gx: numbe
   st.goalX = ok ? tmp.x : gx;
   st.goalZ = ok ? tmp.z : gz;
   st.goalVersion = -1;
+  return ok;
 }
 
 /**

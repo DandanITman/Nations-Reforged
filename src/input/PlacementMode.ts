@@ -203,11 +203,17 @@ export class PlacementMode {
   /** Q (+1) and E (-1): turn the ghost 15 degrees. */
   rotate(steps: number): void {
     if (this.type === null) return;
-    if (this.wall) return this.wall.undo();
+    if (this.wall) return this.wall.rotate(steps);
     this.facing = rotateSteps(this.facing, steps);
     this.snapped = false;
     this.snapAt = -Infinity;
     this.checkedX = Number.NaN;
+  }
+
+  undoWall(): boolean {
+    if (!this.wall) return false;
+    this.wall.undo();
+    return true;
   }
 
   /**

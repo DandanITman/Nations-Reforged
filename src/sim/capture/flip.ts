@@ -7,7 +7,8 @@ import { CAPTURE, PATRIOT_SQUADS } from '../../data/forts';
 import { unitForAge } from '../../data/roster';
 import { getUnitType } from '../../data/units';
 import { cityRadiusOf } from '../cities';
-import { teamOf } from '../cities/sides';
+import { hostile, teamOf } from '../cities/sides';
+import { captureHerd } from '../nations/easternRules';
 import { updateCityLevel } from '../economy/growth';
 import { markRoutesDirty, transferBuilding } from '../economy/ownership';
 import { nationOf, rebuildTerritory, refreshPlayer, spawnFor } from '../economy/players';
@@ -62,9 +63,12 @@ export function flipCity(world: World, city: City, to: number, peaceful = false)
   for (let i = 0; i < list.length; i++) {
     const b = list[i]!;
     if (b.city !== city.id) continue;
+    if (!peaceful && b.type === 'farm' && b.owner === from && hostile(world,from,to)) captureHerd(world,b,to);
     if (!peaceful && isPiece(b) && b.state !== 'razed') razeBuilding(world, b);
     transferBuilding(world, b, to);
   }
+  const hall = world.getBuilding(city.townHall);
+  if (hall && !peaceful && world.players[to]?.nation === 'mexica') hall.legacy = { conquered: 1 };
   city.capture = 0;
   city.capturer = -1;
   clearHall(world, city);

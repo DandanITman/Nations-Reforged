@@ -195,7 +195,7 @@ export class RTSCamera {
 
   /** Wide initial view for frontier projects. The wheel immediately takes over again. */
   surveyView(): void {
-    this.anchorActive = false;
+    this.focus(this.map.width / 2, this.map.depth / 2);
     this.distGoal = MAX_DIST;
   }
 

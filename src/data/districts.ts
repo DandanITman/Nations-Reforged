@@ -52,7 +52,7 @@ export const PROJECTS: Partial<Record<NationId, Partial<Record<BuildingTypeId, L
   },
   inca: {
     market: [
-      project('stock','Store harvest','Save one fifth of local food production, up to 300 food.'),
+      project('stock','Store harvest','Save one fifth of local food. Holds 300 plus 100 per expanded village.'),
       project('distribute','Redistribute','Return the entire reserve to your available food and stop storing.'),
     ],
     town_hall: [project('mita','Organize public works','For 90 seconds local farms give 25% less food and construction runs 70% faster.',{},0,90)],
@@ -71,10 +71,6 @@ export const PROJECTS: Partial<Record<NationId, Partial<Record<BuildingTypeId, L
     farm: [project('rice','Second harvest','Invest in a second crop to gain 15% additional food output.',{timber:50})],
   },
   kievan_rus: { woodcutter: [project('fur','Set a trapline','Earn up to 24 wealth per minute from standing trees within 40 m. Logging reduces the yield.',{timber:45})] },
-  chinese: {
-    library: [project('paper','Make paper','Convert 20 timber per minute to 30 knowledge. Select again to stop.')],
-    market: [project('kiln','Fire porcelain','Convert 15 stone per minute to 36 wealth. Select again to stop.')],
-  },
   persians: { temple:[project('garden','Plant royal gardens','Add eight population spaces to this city.',{timber:80,wealth:60})] },
   mongols: { stable:[project('stud','Breed remounts','Cavalry trained here take 20% less time.',{food:100,timber:60})] },
 };

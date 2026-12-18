@@ -1,3 +1,4 @@
+import { applyTradition, stepTraditions } from './nations/traditions';
 import { applyProject, stepProjects } from './nations/projects';
 import { applyLevy } from './nations/levy';
 import { atPeace, PEACE_REASON } from './peace';
@@ -569,6 +570,7 @@ export class World {
     stepHeroes(this, dt);
     stepSignatures(this, dt);
     stepProjects(this, dt);
+    stepTraditions(this, dt);
     stepNations(this, dt);
     stepGuards(this, dt);
     stepFieldworks(this, dt);
@@ -668,6 +670,9 @@ export class World {
         return;
       case 'heroAbility':
         applyHeroCommand(this, cmd);
+        return;
+      case 'tradition':
+        applyTradition(this, cmd);
         return;
       case 'districtProject':
         applyProject(this, cmd);

@@ -78,6 +78,7 @@ export function nearestIdle(world: World, player: number, role: UnitRole, x: num
 export function gatherRole(b: Building): UnitRole | null {
   if (b.state !== 'done') return null;
   const def = BUILDINGS[b.type];
+  if (b.service==='in_sun' && b.type==='temple') return 'scholar';
   if (def.gathers === null || def.workers <= 0) return null;
   return b.type === 'university' ? 'scholar' : 'citizen';
 }

@@ -1,3 +1,5 @@
+import { westernTraining } from '../nations/western';
+import { easternTrainMul, easternEnqueued } from '../nations/eastern';
 import { program } from '../nations/projects';
 // Training (docs/TECH.md sections 22.2 and 23.1, GDD 6.6): queues paid when an item is queued
 // (refunded on cancel), train time (15 percent less with Military 2), a queue that waits at the
@@ -108,7 +110,9 @@ export function trainProblem(world: World, b: Building, typeId: string, building
   if (type.role === 'military') {
     if (!trainingLines(type.nation, b.type).includes(type.line)) return `${def.name} cannot train that`;
     if (ps.lineUnit[type.line] !== type.id && !keptTrainable(type.nation, type.id, ps.lineUnit[type.line], ps.age)) return 'Not available in this age';
-  } else if (type.role === 'guard' || !def.trainsRoles.includes(type.role)) {
+  } else if (type.role === 'guard' || (!def.trainsRoles.includes(type.role) &&
+      !(type.role === 'priest' && b.additions?.includes('ha_medicine')) &&
+      !(type.role === 'scholar' && b.service==='in_sun' && b.type==='temple' && ps.age>=2))) {
     // Guard animals come from a city's kennel (sim/guards), never from a building's queue.
     return `${def.name} cannot train that`;
   }
@@ -139,12 +143,18 @@ export function unitCost(world: World, player: number, type: UnitTypeDef, b?: Bu
   return k === 1 ? type.cost : scaleCost(type.cost, k);
 }
 
+export function queueTime(world: World, b: Building, type: UnitTypeDef): number {
+  return trainTime(world, b.owner, type) * buildingTrainMul(b, type) * easternTrainMul(world,b,type)
+    * (type.role === 'military' ? westernTraining(world,b) : 1);
+}
+
 /** Queue one item and pay for it. The caller checked trainProblem and the cost. */
 export function enqueue(world: World, st: EconState | null, b: Building, type: UnitTypeDef, ps = world.player(b.owner)): void {
   const cost = unitCost(world, b.owner, type, b);
   pay(ps, cost);
   // Play-test round 10b: Rome's Castra Praetoria trains foot faster (sim/signature).
-  b.queue.push({ typeId: type.id, progress: 0, time: trainTime(world, b.owner, type) * buildingTrainMul(b, type), paid: { ...cost } });
+  b.queue.push({ typeId: type.id, progress: 0, time: queueTime(world,b,type), paid: { ...cost } });
+  if (st) easternEnqueued(world, b, type);
   const pe = st?.players[b.owner];
   if (pe !== undefined) pe.queuedPop += type.pop;
 }

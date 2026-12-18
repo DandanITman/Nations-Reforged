@@ -1,5 +1,5 @@
 // Deposit marks on the minimap (docs/TECH.md 32). Each stone, metal and gold deposit the viewer has explored
-// is a small round dot: pale grey for stone, dark with a copper pip for metal, bright gold with a shine for
+// is a small round dot: pale grey for stone, copper-orange for metal, bright gold with a shine for
 // gold. Rare sites are diamonds, so the shapes tell them apart. The pool is reused: no allocation per draw.
 // Icon round: stone, metal and gold draw the MONO marker silhouettes (src/assets/icons/markers) in the same
 // colours once the files load (stone blocks, a rock, a nugget with a sparkle), a little larger than the dots
@@ -8,7 +8,7 @@
 import { depositShown } from '../sim/cities/deposits';
 import type { Deposit } from '../sim/map/types';
 import type { World } from '../sim/World';
-import { HALO_DARK, HALO_PALE, drawSprite, markerSprite } from './minimapIcons';
+import { HALO_DARK, drawSprite, markerSprite } from './minimapIcons';
 import { markUnit } from './objectives/minimapMarks';
 
 /** One mark: which deposit (index in map.deposits), its kind and where (map meters). */
@@ -54,7 +54,7 @@ export const DEPOSIT_ICON_PX = 9;
 const DEPOSIT_HALO_PX = 1;
 /** Silhouette colours: the dots' own fills. Metal's dark fill gets the pale stone halo so it shows on terrain. */
 const STONE_FILL = '#dcd8cc';
-const METAL_FILL = '#3c4046';
+const METAL_FILL = '#ff7635';
 const GOLD_FILL = '#ffc62a';
 
 /** The marker sprite of a deposit kind at `u` device pixels per CSS pixel, or null (oil, or not loaded). */
@@ -63,7 +63,7 @@ function depositSprite(kind: Deposit['kind'], u: number): HTMLCanvasElement | nu
   const halo = DEPOSIT_HALO_PX * u;
   if (kind === 'stone') return markerSprite('markers', 'deposit_stone', STONE_FILL, px, halo, HALO_DARK);
   if (kind === 'gold') return markerSprite('markers', 'deposit_gold', GOLD_FILL, px, halo, HALO_DARK);
-  if (kind === 'metal') return markerSprite('markers', 'deposit_metal', METAL_FILL, px, halo, HALO_PALE);
+  if (kind === 'metal') return markerSprite('markers', 'deposit_metal', METAL_FILL, px, halo, HALO_DARK);
   return null;
 }
 

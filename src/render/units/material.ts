@@ -11,6 +11,7 @@
 // citizen visual carries the hoe, axe, pick and hammer and each soldier shows the tool of his job.
 
 import * as THREE from 'three';
+import { patchFaceDepth } from '../faceDepth';
 import { BONE_COUNT } from './rig';
 
 /** Texels per soldier: 3 per bone plus one paint texel. */
@@ -93,6 +94,7 @@ export function patchMainShader(shader: { vertexShader: string; fragmentShader: 
   v = replaceOnce(v, '#include <beginnormal_vertex>', 'rwFetchBone();\nvec3 objectNormal = rwDir(normal);');
   v = replaceOnce(v, '#include <begin_vertex>', 'vec3 transformed = rwHidden() ? vec3(0.0) : rwPoint(position);');
   shader.vertexShader = v;
+  patchFaceDepth(shader);
   let f = shader.fragmentShader;
   f = replaceOnce(f, '#include <common>', '#include <common>\nvarying float vRwShine;');
   f = replaceOnce(

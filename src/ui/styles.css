@@ -3830,22 +3830,22 @@ img.rw-picon {
   font-size: 13px;
   line-height: 1.15;
 }
-.rw-bldpanel .rw-district-btn {
+.rw-bldpanel :is(.rw-district-btn, .rw-tradition-action) {
   --tile: clamp(60px, 8vh, 76px);
   width: var(--tile);
   height: var(--tile);
   background: linear-gradient(180deg, #23605a, #133b38);
   border-color: #69ac9e;
 }
-.rw-bldpanel .rw-district-btn .rw-ibtn-ico {
+.rw-bldpanel :is(.rw-district-btn, .rw-tradition-action) .rw-ibtn-ico {
   width: 96%;
   height: 96%;
 }
-.rw-bldpanel .rw-district-btn:not(.off):hover {
+.rw-bldpanel :is(.rw-district-btn, .rw-tradition-action):not(.off):hover {
   background: linear-gradient(180deg, #358378, #1a5049);
   border-color: #b3f3e8;
 }
-.rw-bldpanel .rw-district-btn:is(.active, [aria-pressed="true"]) {
+.rw-bldpanel :is(.rw-district-btn, .rw-tradition-action):is(.active, [aria-pressed="true"]) {
   filter: none;
   border-color: var(--rw-accent);
   box-shadow: inset 0 0 0 1px var(--rw-accent);
@@ -3917,3 +3917,11 @@ img.rw-picon {
   font-size: 11px;
   max-width: 270px;
 }
+
+.rw-tradition-header { display: flex; align-items: center; gap: 6px; color: #fad683; font-size: 12px; }
+.rw-tradition-page { width: 30px; padding: 0; line-height: 20px; font-size: 18px; border-radius: 4px;
+  color: #ffdf8d; background: #443a2d; border: 1px solid #a48b51; cursor: pointer; }
+.rw-tradition-page:hover { background: #695331; }
+.rw-traditions .rw-project-state { max-width: 350px; }
+.rw-traditions .rw-district-name { overflow-wrap: anywhere; white-space: normal; }
+.rw-tradition-hint { color: #ebd8a9; max-width: 380px; white-space: normal; line-height: 1.25; }

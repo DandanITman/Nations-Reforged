@@ -52,6 +52,7 @@ const BUCKET = 8;
 export const TREE_LOG = 1024;
 
 export interface TreeState {
+  groves?: Building[];
   map: MapData;
   /** Trees covered (map.trees.length when last checked). */
   n: number;
@@ -249,6 +250,7 @@ function pickWithin(ts: TreeState, b: Building, x: number, z: number, skip: numb
         const dz = t.z - b.z;
         const d2 = dx * dx + dz * dz;
         if (d2 > r2) continue;
+        if (ts.groves?.some(g => g.owner === b.owner && (t.x-g.x)**2 + (t.z-g.z)**2 <= 625)) continue;
         const score = Math.sqrt(d2) + Math.hypot(t.x - x, t.z - z) / 3 + ts.users[i]! * TREE.sharePenalty;
         // Ties go to the lower index (the bucket order is fixed, so this is deterministic anyway).
         if (score < bestScore || (score === bestScore && i < best)) {

@@ -230,6 +230,7 @@ export interface Squad {
   /** Sim time of the player's last direct move order; the Economy Governor leaves the unit alone for a while after. */
   manualAt: number;
   /** A packed settlement travels under its own orders until it lands. */
+  delivery?: boolean;
   migrationCity?: number;
   /** Shift-queued orders, next first (units/queue.ts). Any order that is not queued clears it. */
   queue: QueuedOrder[];
@@ -252,6 +253,7 @@ export type GovernorFocus = 'boom' | 'military' | 'balanced' | 'custom' | 'off';
 
 /** Per-player economy state (GDD 6). */
 export interface PlayerState {
+  legacy?: Record<string, number>;
   prestige?: number;
   /** The Mexica final levy is spent for the whole empire, even if its hall falls. */
   levyUsed?: boolean;
@@ -577,6 +579,10 @@ export interface ResearchItem {
 export type BuildingState = 'site' | 'done' | 'razed';
 
 export interface Building {
+  service?: string;
+  additions?: string[];
+  legacy?: Record<string, number>;
+  annexOf?: number;
   gardenSections?: number;
   /** A paid local expansion. Existing workers and bonuses stay in service until it finishes. */
   project?: { id: string; progress: number; time: number };
@@ -593,7 +599,7 @@ export interface Building {
   /** Kievan Rus stable upgraded independently at the frontier. */
   sich?: boolean;
   /** A municipally staffed project. The mark is cleared on completion. */
-  municipal?: 'cityfort' | 'curtain';
+  municipal?: 'cityfort' | 'curtain' | 'annex';
   /** English square gate crossing. Lift runs from 0 (down) to 1 (up). */
   drawbridge?: { gate: number; lift: number; raised: boolean };
   id: number;
@@ -901,9 +907,9 @@ export type Command =
   | { kind: 'improveDistrict'; player: number; building: number; charter?: keyof typeof import('./cities/urban').CHARTERS; sich?: true; timed?: true }
   /** A border wall between 2 of the player's standalone forts (GDD 8.7). */
   | { kind: 'borderWall'; player: number; from: number; to: number }
-  | { kind: 'greatWall'; player: number; route: Vec2[] }
+  | { kind: 'greatWall'; player: number; route: Vec2[]; auto?: boolean; turns?: number }
   | { kind: 'examination'; player: number; building: number; office: import('./economy/examinations').Office }
-  | { kind: 'greatWallPolicy'; player: number; policy: 'fund' | 'hold' | 'local' | 'all' | 'rebuild' }
+  | { kind: 'greatWallPolicy'; player: number; policy: 'fund' | 'hold' | 'local' | 'all' | 'rebuild' | 'left' | 'right' }
   /** Place a trap: step traps on the ground in own territory, gate and tower traps on their host. */
   | { kind: 'placeTrap'; player: number; trap: string; x: number; z: number; host: number }
   | { kind: 'rearmTrap'; player: number; trap: number }
@@ -967,6 +973,7 @@ export type Command =
   | { kind: 'manWall'; squadIds: number[]; building: number }
   // ---- Play-test round 10b: signature buildings ----
   /** Cast the power of an own signature building (sim/signature, data/signatures.ts). */
+  | { kind: 'tradition'; player: number; building: number; choice: string }
   | { kind: 'districtProject'; player: number; building: number; project: string; target?: Vec2 }
   | { kind: 'mexicaLevy'; player: number; building: number; eligible: number }
   | { kind: 'signaturePower'; player: number; building: number }

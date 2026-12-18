@@ -14,6 +14,7 @@ import { farmSiteAt, fieldProblem } from './farms';
 import { fortProblem } from './forts';
 import { houseProblem } from './houses';
 import { CITYFORT_HINT, cityfortOrder, districtProblem, isImperial, isRus, townSpacing } from './urban';
+import { journeys } from '../nations/wagonCargo';
 import { hostile } from './sides';
 import { circleHitsRect, footX, footZ, pointInRect, rectDistance, rectsOverlap } from './geometry';
 import { BUILD_CLEARANCE, TIGHT_CLEARANCE, TREE_CLEARANCE, buildingProblem, depositProblem, groundProblem, rareProblem, treesNear } from './site';
@@ -266,10 +267,16 @@ export function checkPlacement(
     if (!allPoints(world, x, z, hw, hd, rot, (o) => o === owner)) return no('Must be in your territory');
     // Ground a border fort outside every city pushed is the player's but no city's: city buildings need a city.
     if (world.territory.cityAt(x, z) < 0) return no('Too far from your cities');
-    if (def.perCity > 0) {
+    if (type==='market' && world.players[owner]?.nation==='persians') {
+      // Inns can follow the roads through a district. Keep guest catchments
+      // apart so a passing cart cannot pay several innkeepers at once.
+      if (world.buildings.some(b=>b.owner===owner && b.type==='market' && b.state!=='razed' &&
+          Math.hypot(x-b.x,z-b.z)<56)) return no('Build at least 56 m from another Caravanserai');
+    } else if (def.perCity > 0) {
       const city = world.territory.cityAt(x, z);
       let n = 0;
       for (const b of world.buildings) if (b.city === city && b.type === type && b.state !== 'razed') n++;
+      if (journeys.get(world)?.some(({b}) => b.city === city && b.type === type)) n++;
       if (n >= def.perCity) return no(def.perCity === 1 ? `Only one ${def.name} per city` : `Only ${def.perCity} per city`);
     }
     // Houses: up to HOUSES_PER_LEVEL a city by its level (play-test round 6).

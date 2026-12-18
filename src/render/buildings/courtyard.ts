@@ -1,6 +1,7 @@
 import { BYZANTINE_FLOOR_Y } from '../forgeWork';
 import { PAD_Y } from './kit/parts';
 import type { BuildingModel } from './models';
+import { serviceLook } from './serviceLooks';
 import type { TownRole } from './townspeople';
 
 /** Local coordinates on the finished model. Stationary residents face their partner.
@@ -30,24 +31,28 @@ function yard(model: BuildingModel) {
   const stepped = (model.type === 'town_hall' || model.type === 'temple')
     && (model.nation === 'mexica' || model.nation === 'inca' || model.nation === 'khmer');
   const floor = stepped ? model.bodies[4]! - PAD_Y :
-    model.nation === 'byzantines' && model.type !== 'town_hall' ? Math.max(0, model.variant) * BYZANTINE_FLOOR_Y : 0;
+    model.nation === 'byzantines' && model.type !== 'town_hall'
+      ? Math.max(0, serviceLook(model.variant)?.base ?? model.variant) * BYZANTINE_FLOOR_Y : 0;
   const cols = 1 + Math.floor((model.w - MARGIN * 2) / STEP);
   const rows = 1 + Math.floor((model.d - MARGIN * 2) / STEP);
   const x0 = (cols - 1) * STEP * -.5, z0 = (rows - 1) * STEP * -.5;
   const y = new Float32Array(cols * rows);
   const p = model.geometry.getAttribute('position').array;
-  // Mesher emits consecutive triangles. Bound their projections conservatively,
-  // leaving headroom under pennants and overhanging trim.
-  for (let i = 0; i < p.length; i += 9) {
-    const high = Math.max(p[i+1]!, p[i+4]!, p[i+7]!);
+  // ModelBatch may already have shared triangle corners. Sample the same
+  // surfaces before or after batching, including the tops of extended floors.
+  const idx = model.geometry.index?.array;
+  const count = idx?.length ?? p.length/3;
+  for (let k = 0; k < count; k += 3) {
+    const a = 3*(idx?.[k] ?? k), b = 3*(idx?.[k+1] ?? k+1), c = 3*(idx?.[k+2] ?? k+2);
+    const high = Math.max(p[a+1]!, p[b+1]!, p[c+1]!);
     if (high < floor + .05) continue;
-    const low = Math.min(p[i+1]!, p[i+4]!, p[i+7]!);
+    const low = Math.min(p[a+1]!, p[b+1]!, p[c+1]!);
     const ground = high < floor + .22;
     if (ground && high - low > .001) continue;
-    const left = Math.min(p[i]!, p[i+3]!, p[i+6]!);
-    const right = Math.max(p[i]!, p[i+3]!, p[i+6]!);
-    const back = Math.min(p[i+2]!, p[i+5]!, p[i+8]!);
-    const front = Math.max(p[i+2]!, p[i+5]!, p[i+8]!);
+    const left = Math.min(p[a]!, p[b]!, p[c]!);
+    const right = Math.max(p[a]!, p[b]!, p[c]!);
+    const back = Math.min(p[a+2]!, p[b+2]!, p[c+2]!);
+    const front = Math.max(p[a+2]!, p[b+2]!, p[c+2]!);
     const overhead = low > floor + 2.2;
     if (overhead && (right - left) * (front - back) < .65) continue;
     const margin = ground || overhead ? 0 : ROOM;

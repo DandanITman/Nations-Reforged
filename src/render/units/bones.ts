@@ -9,6 +9,7 @@
 // shadow (they are flat and small).
 
 import * as THREE from 'three';
+import { patchFaceDepth } from '../faceDepth';
 import { Mesher, type P3 } from '../buildings/kit/Mesher';
 import { lin } from '../world/palette';
 
@@ -142,6 +143,7 @@ export function patchBonesShader(shader: { vertexShader: string; fragmentShader:
   v = replaceOnce(v, '#include <common>', `#include <common>\n${FADE_PARS}`);
   v = replaceOnce(v, '#include <begin_vertex>', '#include <begin_vertex>\nvBoneFade = bFade;');
   shader.vertexShader = v;
+  patchFaceDepth(shader);
   let f = shader.fragmentShader;
   f = replaceOnce(f, '#include <common>', '#include <common>\nvarying float vBoneFade;');
   f = replaceOnce(f, '#include <clipping_planes_fragment>', FADE_TEST);
