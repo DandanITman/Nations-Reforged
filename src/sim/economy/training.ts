@@ -110,7 +110,9 @@ export function trainProblem(world: World, b: Building, typeId: string, building
   if (type.role === 'military') {
     if (!trainingLines(type.nation, b.type).includes(type.line)) return `${def.name} cannot train that`;
     if (ps.lineUnit[type.line] !== type.id && !keptTrainable(type.nation, type.id, ps.lineUnit[type.line], ps.age)) return 'Not available in this age';
-  } else if (type.role === 'guard' || !def.trainsRoles.includes(type.role)) {
+  } else if (type.role === 'guard' || (!def.trainsRoles.includes(type.role) &&
+      !(type.role === 'priest' && b.additions?.includes('ha_medicine')) &&
+      !(type.role === 'scholar' && b.service==='in_sun' && b.type==='temple' && ps.age>=2))) {
     // Guard animals come from a city's kennel (sim/guards), never from a building's queue.
     return `${def.name} cannot train that`;
   }

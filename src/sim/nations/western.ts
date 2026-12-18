@@ -8,6 +8,7 @@ import { civilTypeId } from '../economy/skirmish';
 import { econOf } from '../economy/state';
 import { standingNear, treesOf } from '../economy/trees';
 import { doorOf, walkTo } from '../economy/work';
+import { razeBuilding } from '../structures';
 import { vanish } from '../objectives/util';
 import type { Building, Squad } from '../types';
 import type { World } from '../World';
@@ -53,8 +54,8 @@ export function westernChoices(w: World,b: Building): LegacyChoice[] {
     case 'haudenosaunee':
       if (b.type === 'house') {
         upgrade('ha_family','Family wing','Make space for six more people.',{timber:35});
-        upgrade('ha_medicine','Medicine wing','Heal two resting wounded each second within 32 m.',{food:70,timber:40});
-        upgrade('ha_craft','Craft wing','Weave baskets for 12 wealth per minute. Unlock a Traders’ Camp.',{timber:45});
+        upgrade('ha_medicine','Medicine wing','Train healers, store relics outside the capital and heal two resting wounded each second within 32 m.',{food:70,timber:40});
+        upgrade('ha_craft','Craft wing','Visitors buy baskets, medicine and furs from nearby forests. Unlock a Traders’ Camp.',{timber:45});
         upgrade('ha_elders','Elders’ circle','Earn 10 knowledge per minute. Unlock an Elders’ Hall.',{food:60,timber:50});
         upgrade('ha_bows','Bow makers','Unlock archery and firearm improvements.',{timber:50});
         upgrade('ha_warrior','Warrior wing','Unlock weapons, armour and riding improvements.',{food:40,timber:30});
@@ -71,14 +72,15 @@ export function westernChoices(w: World,b: Building): LegacyChoice[] {
         upgrade('in_expand','Expand village','Six new homes and 100 more food storage in the local Qullqa.',{timber:60,stone:20},'in_village');
         school('in_weave','Woven armour',coats);
       }
-      if (b.type === 'barracks') school('in_sling','Sling school',bows);
+      if (b.type === 'barracks') school('in_sling','Standardized slings',bows);
+      if (b.type === 'castra') upgrade('in_fortify','Stone fortifications','Reinforce the garrison with 1,000 extra integrity.',{stone:120},'in_stone');
       if (b.type === 'castra' || b.type === 'barracks') school('in_stone','Stone blades',blades);
       if (b.type === 'supply_fort') {
         upgrade('in_road','Pave royal road','Increase the supply and healing radius of this Tambo by 50%.',{stone:100});
         school('in_road','Mountain riding',riding);
       }
       if (b.type === 'market') {
-        upgrade('in_share','Share reserves','Automatically release 50 stored food when the empire falls below 100.',{timber:30});
+        upgrade('in_share','Share reserves','Release 50 food in a shortage. Otherwise send 50 reserves to a town with less food every 45 seconds.',{timber:30});
         upgrade('in_exchange','Llama exchange','Every 45s, send 40 surplus food to another town for 35 wealth. Local barter pays 16 wealth with only one city.',{timber:60});
       }
       break;
@@ -90,7 +92,14 @@ export function westernChoices(w: World,b: Building): LegacyChoice[] {
           ['mx_skull','Skull society','Train siege crews 25% faster and unlock mounted combat.',riding],
           ['mx_shield','Shield society','Unlock quilted armour.',coats],
         ] as const) {
-          if (has(b,id)) school(id,name,list);
+          if (has(b,id)) {
+            const count = out.length;
+            school(id,name,list);
+            if (out.length>count && (p.prestige ?? 0)>0 && w.buildings.some(x=>x.owner===b.owner && x.state==='done' && has(x,'mx_stage3'))) {
+              const offer = out[count]!;
+              out.push({...offer,id:offer.id+'_honor',cost:{},prestige:1,name:name+' · Prestige'});
+            }
+          }
           else {
             const prestige = (p.prestige ?? 0)>0;
             out.push({...choice(id,name,desc,prestige ? {} : {food:90,timber:45}),prestige: prestige ? 1 : 0});
@@ -98,14 +107,14 @@ export function westernChoices(w: World,b: Building): LegacyChoice[] {
         }
       }
       if (b.type === 'town_hall' && amount(b,'conquered') && !amount(b,'settled')) {
-        upgrade('mx_tribute','Tributary city','Send tribute to your capital every minute. Protect the bearers en route.',{});
+        upgrade('mx_tribute','Tributary city','Local families collect tribute independently. Defend their homes and escort the bearers to your capital.',{});
         upgrade('mx_colony','Military colony','Train military units 25% faster in this city.',{});
         upgrade('mx_annex','Join the empire','Gain 150 food and 100 timber immediately.',{},'mx_pyramid');
       }
       if (b.type === 'temple') {
         const next = stage(b)+1;
-        const effects = ['','', 'Gain one prestige and 12 knowledge per minute.', 'Gain one prestige and train troops 10% faster.',
-          'Gain one prestige. Tribute increases from 50 to 80 wealth.', 'Unlock the New Fire ceremony and gain two prestige.'];
+        const effects = ['','', 'Unlock festivals. Gain one prestige and 12 knowledge per minute.', 'Unlock society training with prestige. Train troops 10% faster.',
+          'Unlock tributary cities and collect 80 wealth per delivery.', 'Unlock the New Fire ceremony and gain two prestige.'];
         if (next<=5) upgrade('mx_stage'+next,'Great Pyramid · '+next+'/5',effects[next]!,
           {stone:next*45,food:next*30},'mx_pyramid',next-1);
         else out.push({...choice('mx_fire','New Fire','Restore up to 30 wounded per squad and earn 200 knowledge. Recharges in three minutes.',{food:200},'mx_pyramid'),prestige:2});
@@ -128,6 +137,7 @@ export function westernProblem(w: World,b: Building,c: LegacyChoice): string {
     const {used,limit} = counts(w,b);
     if (used>=limit) return 'Expand the enclosure first';
   }
+  if (c.id==='mx_tribute' && !w.buildings.some(x=>x.owner===b.owner && x.state==='done' && has(x,'mx_stage4'))) return 'Build the fourth tier of the Great Pyramid to administer tribute';
   if (c.id.startsWith('mx_stage') && stage(b)===1 && pyramid(w,b)) return 'Another city has the Great Pyramid';
   if (c.id==='mx_fire' && amount(b,'fireReady')>w.time) return 'Ready in '+Math.ceil(amount(b,'fireReady')-w.time)+'s';
   return '';
@@ -151,6 +161,8 @@ export function applyWestern(w: World,b: Building,c: LegacyChoice) {
   }
   add(b,c.id);
   if (c.id.startsWith('mx_stage')) ps.prestige = (ps.prestige ?? 0)+(stage(b)===5 ? 2 : 1);
+  if (c.id==='in_fortify') { b.maxIntegrity+=1000; b.integrity+=1000; }
+  if (c.id==='mx_tribute') stock(b).families = 4;
   if (amount(b,'conquered')) stock(b).settled = 1;
   if (c.id==='mx_annex') { ps.resources.food += 150; ps.resources.timber += 100; }
 }
@@ -159,6 +171,8 @@ export function westernInfo(w: World,b: Building): string {
     const {used,finished,limit} = counts(w,b);
     return used+'/'+limit+' courtyards · '+(raided(w,b) ? 'Pilgrims fled the fighting' : 6*finished+' pilgrim wealth/min');
   }
+  if (has(b,'mx_tribute')) return amount(b,'families')+' tributary families · '+Math.floor(amount(b,'stores'))+'/80 tribute · '+amount(b,'deliveries')+' deliveries';
+  if (has(b,'mx_colony')) return 'Military colony · 25% less training time';
   if (b.service==='mx_pyramid') return 'Pyramid '+stage(b)+'/5 · '+(w.player(b.owner).prestige ?? 0)+' prestige';
   if (b.service==='ha_grove') return standingNear(w,b.x,b.z,25)>=4 ? 'Protected trees · 15 knowledge/min' : 'Plant four trees within 25 m to restore the grove';
   if (b.type==='house' && w.players[b.owner]?.nation==='haudenosaunee') return wingCount(b)+'/2 wings · Specialize each Longhouse';
@@ -175,30 +189,36 @@ export function westernTraining(w:World,b:Building) {
   return mul;
 }
 
-interface Cargo { source: Building; target: Building; money: number; expires: number }
+interface Cargo { source: Building; target: Building; money: number; food:number; expires: number }
 const carts = new WeakMap<World, Map<Squad,Cargo>>();
-function send(w:World,b:Building,target:Building,money:number) {
+function send(w:World,b:Building,target:Building,money:number,food=0) {
   const from = {x:0,z:0}, to = {x:0,z:0};
   doorOf(w,b,3,from);
   doorOf(w,target,3,to);
   const cart = w.spawnSquad(b.owner,civilTypeId(w.players[b.owner]!.nation,'caravan'),from,0);
-  cart.name = b.type==='market' ? 'Llama exchange' : 'Tribute bearers';
+  cart.name = food ? 'Llama supply train' : b.type==='market' ? 'Llama exchange' : 'Tribute bearers';
   cart.levyPop = 0;
   cart.delivery = true;
   if (!walkTo(w,cart,to.x,to.z,target.rot)) { vanish(cart); return false; }
   const list = carts.get(w) ?? new Map<Squad,Cargo>();
   carts.set(w,list);
-  list.set(cart,{source:b,target,money,expires:w.time+90+Math.hypot(b.x-target.x,b.z-target.z)});
+  list.set(cart,{source:b,target,money,food,expires:w.time+90+Math.hypot(b.x-target.x,b.z-target.z)});
   return true;
 }
 function deliver(w:World) {
   const list = carts.get(w);
   if (!list) return;
-  for (const [s,{source,target,money,expires}] of list) {
+  for (const [s,{source,target,money,food,expires}] of list) {
     if (!s.destroyed && ready(w,source) && ready(w,target) && source.owner===s.owner && target.owner===s.owner && w.time < expires) {
       if (Math.hypot(s.anchor.x-target.x,s.anchor.z-target.z)>14) continue;
-      earn(w,s.owner,'wealth',money);
-      stock(source).deliveries = amount(source,'deliveries')+1;
+      if (food) {
+        const stored = Math.min(food,Math.max(0,300-(target.reserve ?? 0)));
+        target.reserve = (target.reserve ?? 0)+stored;
+        w.player(s.owner).resources.food += food-stored;
+      } else {
+        earn(w,s.owner,'wealth',money);
+        stock(source).deliveries = amount(source,'deliveries')+1;
+      }
     }
     if (!s.destroyed) vanish(s);
     list.delete(s);
@@ -211,11 +231,17 @@ export function stepWestern(w:World) {
     if (!ready(w,b)) continue;
     if (b.service==='ha_grove') {
       groves.push(b);
-      if (standingNear(w,b.x,b.z,25)>=4) earn(w,b.owner,'knowledge',.25);
+      const trees = standingNear(w,b.x,b.z,25);
+      if (trees>=4) {
+        stock(b).protected = 1;
+        earn(w,b.owner,'knowledge',.25);
+      } else if (!trees && amount(b,'protected')) {
+        razeBuilding(w,b);
+        continue;
+      }
     }
     if (b.service==='kh_temple' && !raided(w,b)) earn(w,b.owner,'wealth',counts(w,b).finished/10);
     if (!b.additions?.length) continue;
-    if (has(b,'ha_craft')) earn(w,b.owner,'wealth',.2);
     if (has(b,'ha_elders')) earn(w,b.owner,'knowledge',1/6);
     if (has(b,'kh_monastery') || has(b,'ha_medicine')) {
       const kh = has(b,'kh_monastery');
@@ -229,6 +255,22 @@ export function stepWestern(w:World) {
       p.resources.food+=food;
       b.reserve!-=food;
     }
+    if (has(b,'in_share') && (b.reserve ?? 0)>=100 && w.time>=amount(b,'nextShare')) {
+      const other = w.buildings.find(x=>x.owner===b.owner && x.city!==b.city && x.service==='in_store' &&
+        ready(w,x) && (x.reserve ?? 0)<=Math.min(250,b.reserve!-100));
+      if (other && send(w,b,other,0,50)) b.reserve!-=50;
+      stock(b).nextShare = w.time+45;
+    }
+    if (has(b,'mx_tribute')) {
+      // The town's households work from local housing and fields, outside
+      // the governor's workforce. No income reaches the empire before delivery.
+      if (w.getCity(b.city)?.bell || raided(w,b)) continue;
+      const households = stock(b);
+      const capacity = 6 + 2*w.buildings.filter(x=>x.city===b.city && x.owner===b.owner &&
+        (x.type==='house' || x.type==='farm') && x.state==='done').length;
+      const count = households.families = Math.min(16,capacity,amount(b,'families')+(Math.floor(w.time)%20===0 ? 1 : 0));
+      households.stores = Math.min(160,amount(b,'stores')+count/5);
+    }
     if (amount(b,'nextCart')>w.time) continue;
     if (has(b,'in_exchange') && p.resources.food>=140) {
       const dest = w.buildings.find(x=>x.owner===b.owner && x.city!==b.city && x.type==='town_hall' && ready(w,x));
@@ -241,12 +283,14 @@ export function stepWestern(w:World) {
       }
       stock(b).nextCart = w.time+45;
     }
-    if (has(b,'mx_tribute')) {
+    if (has(b,'mx_tribute') && amount(b,'stores')>=80) {
       const dest = w.getCity(p.capital);
       const hall = dest && w.getBuilding(dest.townHall);
       const temple = pyramid(w,b);
-      if (hall && hall!==b && ready(w,hall)) send(w,b,hall,temple && stage(temple)>=4 ? 80 : 50);
-      stock(b).nextCart = w.time+60;
+      if (hall && hall!==b && ready(w,hall) && send(w,b,hall,temple && stage(temple)>=4 ? 80 : 50)) {
+        stock(b).stores = amount(b,'stores')-80;
+        stock(b).nextCart = w.time+60;
+      } else stock(b).nextCart = w.time+10;
     }
   }
   if (groves.length || w.players.some(p=>p.nation==='haudenosaunee')) treesOf(w).groves = groves;

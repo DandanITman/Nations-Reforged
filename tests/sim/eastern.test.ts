@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BuildingTypeId } from '../../src/data/buildings';
 import type { NationId } from '../../src/data/nations';
 import { getUnitType } from '../../src/data/units';
+import { flipCity } from '../../src/sim/capture/flip';
 import { heldCells } from '../../src/sim/cities';
 import { checkPlacement } from '../../src/sim/cities/placement';
 import { placeBuilding } from '../../src/sim/economy/construction';
@@ -11,7 +12,7 @@ import { refreshPlayer } from '../../src/sim/economy/players';
 import { researchPlanned } from '../../src/sim/economy/research';
 import { civilTypeId } from '../../src/sim/economy/skirmish';
 import { econOf } from '../../src/sim/economy/state';
-import { enqueue, trainTime } from '../../src/sim/economy/training';
+import { enqueue, queueTime, trainTime } from '../../src/sim/economy/training';
 import { assignJob, endJob } from '../../src/sim/economy/work';
 import { shelterCapacity } from '../../src/sim/fieldworks/shelter';
 import { applyEastern, easternChoices, easternDelivery, easternProblem, easternTradeMul, stepEastern } from '../../src/sim/nations/eastern';
@@ -52,6 +53,52 @@ function setup(nation: NationId) {
 }
 
 describe('Mobile workshops', () => {
+  it.each(['forge','market','university','temple','library'] as const)('dispatches a %s cart from a Great Tent and deploys it only on arrival', type => {
+    const {w,hall,ps} = setup('mongols');
+    const id = 'mo_dispatch_'+type;
+    const c = easternChoices(w,hall).find(x => x.id===id)!;
+    const order = {kind:'tradition' as const,player:0,building:hall.id,choice:id};
+    const before = ps.resources.timber;
+    w.issue(order);
+    w.step();
+    const trip = cargoOf(w)[0]!;
+    expect(trip.b.type).toBe(type);
+    expect(movingService(w.getSquad(trip.cart)!)).toBe(c.icon);
+    expect(w.getBuilding(trip.b.id)).toBeUndefined();
+    expect(w.getBuilding(hall.id)).toBe(hall);
+    expect(ps.resources.timber).toBe(before-c.cost.timber!);
+    w.issue(order);
+    w.step();
+    expect(cargoOf(w)).toHaveLength(1);
+    expect(ps.resources.timber).toBe(before-c.cost.timber!);
+    for (let i=0;i<1400 && cargoOf(w).length;i++) w.step();
+    expect(w.getBuilding(trip.b.id)).toMatchObject({type,state:'done',service:c.icon,x:trip.target.x,z:trip.target.z});
+    expect(heldCells(w,trip.b.id)?.length).toBeGreaterThan(0);
+    expect(ps.stats.buildings).toBe(1);
+  });
+  it('honours a clear rally flag, refuses occupied ground before payment and salvages a destroyed order once', () => {
+    const {w,hall,ps,site} = setup('mongols');
+    const order = {kind:'tradition' as const,player:0,building:hall.id,choice:'mo_dispatch_forge'};
+    site('stable',170,120);
+    hall.rally = {x:170,z:120};
+    const before = ps.resources.timber;
+    w.issue(order);
+    w.step();
+    expect(cargoOf(w)).toHaveLength(0);
+    expect(ps.resources.timber).toBe(before);
+    hall.rally = {x:180,z:152};
+    w.issue(order);
+    w.step();
+    const trip = cargoOf(w)[0]!;
+    expect(trip.target).toEqual(hall.rally);
+    const paid = before-ps.resources.timber;
+    vanish(w.getSquad(trip.cart)!);
+    w.step();
+    w.step();
+    expect(cargoOf(w)).toHaveLength(0);
+    expect(w.getBuilding(trip.b.id)).toBeUndefined();
+    expect(ps.resources.timber).toBe(before-paid/2);
+  });
   it('moves the smith as an actual wagon, pausing its queue and reserving both plots', () => {
     const {w,site,city} = setup('mongols');
     const b = site('forge');
@@ -106,9 +153,70 @@ describe('Mobile workshops', () => {
     expect(ps.resources.wealth).toBe(before+65);
     expect(act(b,'mo_sell')).toMatch(/two horses/);
   });
+  it('breeds at a worked pasture before a stud, with one Kurultai vote from either the tent or wagon', () => {
+    const {w,site,act,hall,seconds,ps,st} = setup('mongols');
+    const pasture = site('farm'), stable = site('stable',105,158), temple = site('temple',90,120);
+    const t = getUnitType('mo_elite');
+    expect(queueTime(w,stable,t)).toBeCloseTo(trainTime(w,0,t)*1.25);
+    expect(act(hall,'mo_council_breeding')).toBe('');
+    expect(act(temple,'mo_council_war')).toMatch(/Kurultai/);
+    seconds(15);
+    const worker = w.spawnSquad(0,civilTypeId('mongols','citizen'),{x:140,z:120},0);
+    assignJob(w,st,worker,pasture,'gather');
+    seconds(74);
+    expect(amount(ps,'moHorses')).toBe(0);
+    seconds(1);
+    expect(amount(ps,'moHorses')).toBe(1);
+    expect(queueTime(w,stable,t)).toBeCloseTo(trainTime(w,0,t)*.75);
+    expect(act(temple,'mo_council_war')).toBe('');
+    expect(queueTime(w,stable,t)).toBeCloseTo(trainTime(w,0,t)*.75*.85);
+    endJob(w,st,worker,false);
+    seconds(160);
+    expect(amount(ps,'moHorses')).toBe(1);
+  });
+  it('captures a herd once per completed enemy farm and never from peaceful transfers', () => {
+    const {w,ps} = setup('mongols');
+    const target = addCity(w,1,290,250);
+    target.capital = false;
+    placeBuilding(w,1,'farm',269,250,0,target.id,true);
+    placeBuilding(w,1,'farm',310,250,0,target.id,false);
+    flipCity(w,target,0);
+    expect(amount(ps,'moHorses')).toBe(2);
+    flipCity(w,target,1);
+    flipCity(w,target,0);
+    expect(amount(ps,'moHorses')).toBe(2);
+    const peaceful = addCity(w,1,100,290);
+    placeBuilding(w,1,'farm',76,290,0,peaceful.id,true);
+    flipCity(w,peaceful,0,true);
+    expect(amount(ps,'moHorses')).toBe(2);
+  });
 });
 
 describe('Urban choices', () => {
+  it('pays tailors, consumes metal at jewelers and stores the food vault reserve until the bell', () => {
+    const {site,act,ps,seconds,city} = setup('byzantines');
+    const garment = site('house'), jewels = site('house',85,125);
+    expect(act(garment,'by_tailor')).toBe('');
+    expect(act(garment,'by_cellar_food')).toBe('');
+    expect(act(jewels,'by_jeweler')).toBe('');
+    ps.resources.metal = 2;
+    seconds(60);
+    expect(ps.resources.metal).toBe(0);
+    expect(ps.resources.wealth).toBeCloseTo(1016);
+    expect(amount(garment,'byReserve')).toBe(15);
+    seconds(210);
+    expect(amount(garment,'byReserve')).toBe(60);
+    expect(ps.resources.food).toBe(1000);
+    city.bell = true;
+    seconds(5);
+    expect(ps.resources.food).toBe(1060);
+    expect(amount(garment,'byReserve')).toBe(0);
+    city.bell = false;
+    seconds(40);
+    ps.resources.food = 95;
+    seconds(1);
+    expect(ps.resources.food).toBe(105);
+  });
   it('adds one independent shop and one cellar and clears local perks on capture', () => {
     const {w,site,act,ps} = setup('byzantines');
     const b = site('house');

@@ -20,6 +20,17 @@ export function chooseOne(b: Building, prefix: string, id: string): void {
 }
 export const stock = (b: Building | PlayerState) => b.legacy ??= {};
 export const amount = (b: Building | PlayerState | undefined, key: string) => b?.legacy?.[key] ?? 0;
+export const HORSE_LIMIT = 12;
+// A farm's ordinary local perks reset on transfer. Its herd can only be
+// captured once, even if the same plot changes owners several more times.
+const raided = new WeakSet<Building>();
+export function captureHerd(w: World, farm: Building, to: number): void {
+  if (farm.state !== 'done' || raided.has(farm)) return;
+  raided.add(farm);
+  if (w.players[to]?.nation !== 'mongols') return;
+  const ps = w.player(to);
+  stock(ps).moHorses = Math.min(HORSE_LIMIT,amount(ps,'moHorses') + 2);
+}
 export function home(w: World, site: Building): Building | undefined {
   const c = w.getCity(site.city);
   return c?.owner === site.owner && !c.ruined ? w.getBuilding(c.townHall) : undefined;
@@ -94,7 +105,7 @@ export function easternTrainMul(w: World, b: Building, t: UnitTypeDef): number {
   switch (w.players[b.owner]?.nation) {
     case 'mongols':
       if (t.role !== 'military') return 1;
-      return (horseman(t) && amount(p, 'moHorses') >= 1 ? .75 : 1) * (policy(w,b.owner,'war') ? .85 : 1);
+      return (horseman(t) ? (amount(p, 'moHorses') >= 1 ? .75 : 1.25) : 1) * (policy(w,b.owner,'war') ? .85 : 1);
     case 'chinese':
       return t.role === 'military' && minister(w,b,'war') ? .8 : 1;
     case 'persians':

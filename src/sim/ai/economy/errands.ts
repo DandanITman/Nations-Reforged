@@ -43,7 +43,7 @@ export class Errands {
     const list = world.buildings;
     for (let i = 0; i < list.length; i++) {
       const b = list[i]!;
-      if (b.owner !== ctx.player || b.type !== 'temple' || b.state === 'razed') continue;
+      if (b.owner !== ctx.player || (b.type !== 'temple' && !b.additions?.includes('ha_medicine')) || b.state === 'razed') continue;
       const city = world.getCity(b.city);
       if (city === undefined || city.capital) continue;
       if (b.state === 'done') temples.push(b);

@@ -2,6 +2,7 @@
 // the map centre, its city and territory, 6 citizens and a scout, START_RESOURCES, Ancient age.
 
 import { describe, expect, it } from 'vitest';
+import { localService } from '../../src/data/legacy';
 import { localToWorld } from '../../src/core/math';
 import { ageDef } from '../../src/data/ages';
 import { POP_PER_CITY_LEVEL } from '../../src/data/buildings';
@@ -81,7 +82,20 @@ describe('skirmish start', () => {
     const order = nation === 'kievan_rus'
       ? { squadIds: [], autoCity: ps.capital, x: 0, z: 0 }
       : { squadIds: world.squads.filter(s => s.type.role === 'citizen').map(s => s.id), ...localToWorld(hall, hall.rot, 0, 32) };
-    world.issue({ kind: 'build', player: 0, building: 'market', ...order, rot: hall.rot });
+    if (localService(nation,'market')) {
+      let host = hall;
+      if (nation === 'khmer' || nation === 'byzantines' || nation === 'haudenosaunee') {
+        const building = nation === 'khmer' ? 'temple' : 'house';
+        world.issue({kind:'build',player:0,building,...order,rot:hall.rot});
+        world.step();
+        host = world.buildings.find(b=>b.type===building)!;
+        expect(host?.state).toBe('site');
+        for (let i=0;i<120*20 && host.state!=='done';i++) world.step();
+        expect(host.state).toBe('done');
+      }
+      if (nation === 'haudenosaunee') world.issue({kind:'tradition',player:0,building:host.id,choice:'ha_craft'});
+      world.issue({kind:'tradition',player:0,building:host.id,choice:'attach_market'});
+    } else world.issue({ kind: 'build', player: 0, building: 'market', ...order, rot: hall.rot });
     world.step();
     const market = world.buildings.find(b => b.type === 'market')!;
     expect(market?.state).toBe('site');

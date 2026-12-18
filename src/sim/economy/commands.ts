@@ -260,7 +260,7 @@ function build(world: World, st: EconState, c: Extract<Command, { kind: 'build' 
       return;
     }
     cityId = city.id;
-    if (def.perCity > 0) {
+    if (def.perCity > 0 && !(def.id==='market' && nation==='persians')) {
       let n = 0;
       for (const b of world.buildings) if (b.city === city.id && b.type === def.id && b.state !== 'razed') n++;
       if (n >= def.perCity) {
@@ -281,7 +281,7 @@ function build(world: World, st: EconState, c: Extract<Command, { kind: 'build' 
   const b = placeBuilding(world, p, def.id, x, z, rot, cityId, false, wonder?.id ?? null);
   // A cancel refunds only what was paid.
   const rus = c.autoCity !== undefined && cityfortOrder(world, p, def.id);
-  if (free || rus) st.sitePaid.set(b.id, { ...cost });
+  if (free || rus || cost !== def.cost) st.sitePaid.set(b.id, { ...cost });
   if (rus) b.municipal = 'cityfort';
   if (farm !== undefined) claimFarmSlot(world, farm, b);
   world.events.push({ kind: 'buildingPlaced', building: b.id, owner: p }, world.tick);

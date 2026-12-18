@@ -126,6 +126,7 @@ export function nearHallSite(world: World, x: number, z: number, player = -1): b
 
 /** True when every own city already has its quota of a per-city building (sites count). */
 export function everyCityHas(world: World, player: number, type: BuildingTypeId): boolean {
+  if (type==='market' && world.players[player]?.nation==='persians') return false;
   const per = BUILDINGS[type].perCity;
   if (per <= 0 || type === 'town_hall') return false;
   let cities = 0;

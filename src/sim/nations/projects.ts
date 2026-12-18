@@ -18,6 +18,7 @@ export function projectsFor(world: World, b: Building): LocalProject[] {
 export function projectProblem(world: World, b: Building, project: LocalProject, ps: PlayerState = world.player(b.owner)): string {
   if (b.state !== 'done' || (b.city >= 0 && world.getCity(b.city)?.owner !== b.owner)) return 'Requires a finished building in your city';
   if (b.project) return 'Upgrade in progress';
+  if (project.id==='festival' && !b.additions?.includes('mx_stage2')) return 'Build the second tier of the Great Pyramid';
   if (project.id === 'logging' && !b.practice) return 'Already cutting timber';
   if (project.id === PLANT_FOREST.id && (b.plantReadyAt ?? 0) > world.time) return 'Forest growing';
   if ((b.practiceUntil ?? 0) > world.time) return 'Active for ' + Math.ceil(b.practiceUntil! - world.time) + ' s';

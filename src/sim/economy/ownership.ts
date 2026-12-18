@@ -58,10 +58,15 @@ export function transferBuilding(world: World, b: Building, to: number): void {
     b.maxIntegrity = BUILDINGS[b.type].integrity;
     b.integrity = b.maxIntegrity * share;
   }
+  if (b.additions?.includes('in_fortify')) {
+    b.maxIntegrity -= 1000;
+    b.integrity = Math.min(b.integrity,b.maxIntegrity);
+  }
   delete b.additions;
   delete b.legacy;
   delete b.annexOf;
   b.service = legacyService(world.players[to]?.nation, b.type);
+  if (b.type==='temple') b.resource = b.service==='in_sun' ? 'knowledge' : null;
   delete b.practice;
   delete b.practiceUntil;
   delete b.project;

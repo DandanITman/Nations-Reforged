@@ -1,11 +1,14 @@
 // Reserving both plots avoids a collision on arrival or a failed journey.
 // Kept outside world.buildings so production and all auras really stop.
 import type { Vec2 } from '../../core/math';
+import type { Cost } from '../../data/resources';
 import type { Building, Squad } from '../types';
 import type { World } from '../World';
 
 export interface Cargo {
   b: Building;
+  /** First launch from the Great Tent, with no original workshop to retreat to. */
+  order?: Cost;
   target: Vec2;
   cart: number;
   unpack: number;

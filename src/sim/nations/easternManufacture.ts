@@ -95,7 +95,10 @@ export function stepManufacture(w: World, b: Building): void {
   stock(b).cnProgress = 0;
   pay(w.player(b.owner),r.input);
   if (r.key === 'cn_print') stock(hall).cnSheets--;
-  if (mode(b)===2) return earn(w,b.owner,'wealth',r.price);
+  if (mode(b)===2) {
+    earn(w,b.owner,'wealth',r.price);
+    return;
+  }
   switch (r.key) {
     case 'cn_print': stock(hall).cnBooks = w.time + CYCLE + .1; break;
     case 'cn_arms': stock(b).cnWeapons = w.time + CYCLE + .1; break;

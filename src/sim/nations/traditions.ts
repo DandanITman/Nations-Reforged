@@ -5,14 +5,15 @@ import { missing, notEnough, pay, refreshPlayer } from '../economy/players';
 import { annexChoices, annexSite, startAnnex } from './annex';
 import { easternChoices, easternProblem, easternInfo, applyEastern, stepEastern } from './eastern';
 import { has, ready } from './easternRules';
+import { applyVisit, visitorChoices, visitorInfo, stepVisitors } from './visitors';
 import { westernChoices, westernProblem, westernInfo, applyWestern, stepWestern } from './western';
 
 export function traditionChoices(w: World, b: Building): LegacyChoice[] {
   if (!ready(w,b)) return [];
-  return [...annexChoices(w,b), ...westernChoices(w,b), ...easternChoices(w,b)];
+  return [...annexChoices(w,b), ...visitorChoices(w,b), ...westernChoices(w,b), ...easternChoices(w,b)];
 }
 export function traditionInfo(w: World, b: Building): string {
-  return westernInfo(w,b) || easternInfo(w,b);
+  return [westernInfo(w,b) || easternInfo(w,b), visitorInfo(w,b)].filter(Boolean).join(' · ');
 }
 export function traditionProblem(w: World, b: Building, c: LegacyChoice): string {
   if (!ready(w,b)) return 'Needs a completed building under your control';
@@ -41,6 +42,7 @@ export function applyTradition(w: World, cmd: Extract<Command, {kind:'tradition'
   pay(ps,c.cost);
   if (c.prestige) ps.prestige = (ps.prestige ?? 0) - c.prestige;
   if (at) startAnnex(w,b,c,at);
+  else if (c.id === 'kr_fair_district') applyVisit(w,b,c);
   else if (/^(ha|in|mx|kh)_/.test(c.id)) applyWestern(w,b,c);
   else applyEastern(w,b,c);
   refreshPlayer(w,b.owner);
@@ -57,6 +59,7 @@ export function stepTraditions(w: World, dt: number): void {
   stepEastern(w,dt);
   if (Math.floor(w.time) === Math.floor(w.time-dt)) return;
   stepWestern(w);
+  stepVisitors(w);
   if (w.replaying) return;
   for (const ps of w.playerStates) {
     const p = w.players[ps.id];

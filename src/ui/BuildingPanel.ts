@@ -759,7 +759,9 @@ export class BuildingPanel {
       const nation = this.nation();
       const bridge = this.bridgeFor(b);
       if (bridge) this.buildBridgeControl(bridge);
-      if (def.trainsLines.length > 0 || def.trainsRoles.length > 0) this.buildTraining(b, def, ps, nation);
+      if (b.additions?.includes('ha_medicine')) this.buildTraining(b,{...def,trainsRoles:['priest']},ps,nation);
+      else if (b.type === 'temple' && b.service === 'in_sun' && ps.age>=2) this.buildTraining(b,{...def,trainsRoles:['priest','scholar']},ps,nation);
+      else if (def.trainsLines.length > 0 || def.trainsRoles.length > 0) this.buildTraining(b, def, ps, nation);
       if (b.type === 'university' && nation === 'chinese') this.buildExaminations(b);
       if (def.research) this.buildResearch(b, ps);
       // Play-test round 10: the next age is researched at the Town Hall (its tile after the citizens).

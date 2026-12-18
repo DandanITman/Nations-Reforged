@@ -10,6 +10,10 @@ import type { Building } from '../../src/sim/types';
 import { addCity, flat, FORT_PLAYERS, rich } from './fortsHelpers';
 import { placeBuilding } from '../../src/sim/economy/construction';
 import { refreshPlayer } from '../../src/sim/economy/players';
+import { templeProblem } from '../../src/sim/objectives/relics';
+import { civilTypeId } from '../../src/sim/economy/skirmish';
+import { trainProblem } from '../../src/sim/economy/training';
+import { canGather } from '../../src/sim/economy/work';
 import { transferBuilding } from '../../src/sim/economy/ownership';
 import { applyTradition, traditionChoices, traditionInfo } from '../../src/sim/nations/traditions';
 import { westernTraining } from '../../src/sim/nations/western';
@@ -50,6 +54,31 @@ describe('Local building traditions',()=>{
     expect(w.buildings.find(x=>x.annexOf===house.id)?.type).toBe('market');
     transferBuilding(w,house,1);
     expect(house.additions).toBeUndefined();
+  });
+  it('lets medicine wings receive relics outside the capital and train healers',()=>{
+    const {w,act} = setup('haudenosaunee');
+    const city = addCity(w,0,270,120);
+    const b = placeBuilding(w,0,'house',250,120,0,city.id,true);
+    const id = civilTypeId('haudenosaunee','priest');
+    const priest = w.spawnSquad(0,id,{x:240,z:120},0);
+    expect(trainProblem(w,b,id)).toBeTruthy();
+    expect(templeProblem(w,b,priest)).toBeTruthy();
+    act(b,'ha_medicine');
+    expect(trainProblem(w,b,id)).toBe('');
+    expect(templeProblem(w,b,priest)).toBeNull();
+  });
+  it('supports scholars and national works at Inca buildings',()=>{
+    const {w,site,act} = setup('inca');
+    const sun = site('temple');
+    const id = civilTypeId('inca','scholar');
+    const scholar = w.spawnSquad(0,id,{x:140,z:130},0);
+    expect(trainProblem(w,sun,id)).toBe('');
+    expect(canGather(scholar,sun)).toBe(true);
+    const fort = site('castra',103,100), hp = fort.maxIntegrity;
+    act(fort,'in_fortify');
+    expect(fort.maxIntegrity).toBe(hp+1000);
+    transferBuilding(w,fort,1);
+    expect(fort.maxIntegrity).toBe(hp);
   });
   it('keeps paused purchases out of live state and refuses duplicate orders',()=>{
     const {w,site,ps} = setup('haudenosaunee');
@@ -100,6 +129,18 @@ describe('Local building traditions',()=>{
     expect(ps.techs.filter(t=>t==='padded_coats')).toHaveLength(1);
     expect(traditionChoices(w,farm).some(c=>c.id==='in_weave_mail')).toBe(true);
   });
+  it('sends food to the poorer Qullqa only after the supply train arrives',()=>{
+    const {w,site,act} = setup('inca');
+    const city = addCity(w,0,260,120);
+    const from = site('market'), to = placeBuilding(w,0,'market',239,120,0,city.id,true);
+    from.reserve = 100;
+    act(from,'in_share');
+    for(let i=0;i<25;i++)w.step();
+    expect(from.reserve).toBe(50);
+    expect(to.reserve ?? 0).toBe(0);
+    for(let i=0;i<2200 && !to.reserve;i++)w.step();
+    expect(to.reserve).toBe(50);
+  });
   it('delivers food by an independent caravan and loses cargo when intercepted',()=>{
     const {site,w,ps,act} = setup('inca');
     addCity(w,0,260,120);
@@ -116,6 +157,26 @@ describe('Local building traditions',()=>{
     expect(store.legacy?.deliveries).toBeUndefined();
     for (let i=0; i<3000 && !store.legacy?.deliveries; i++) w.step();
     expect(store.legacy?.deliveries).toBe(1);
+  });
+  it('accumulates local tribute, suspends work at the bell and pays only on delivery',()=>{
+    const {w,site,act,ps} = setup('mexica');
+    const temple = site('temple');
+    const city = addCity(w,0,220,120);
+    const hall = w.getBuilding(city.townHall)!;
+    hall.legacy={conquered:1};
+    act(hall,'mx_tribute');
+    expect(hall.legacy.settled).toBeUndefined();
+    for (const n of [2,3,4]) act(temple,'mx_stage'+n);
+    act(hall,'mx_tribute');
+    expect(hall.legacy.families).toBe(4);
+    city.bell=true;
+    for(let i=0;i<60;i++)w.step();
+    expect(hall.legacy.stores).toBeUndefined();
+    city.bell=false;
+    const before = ps.resources.wealth;
+    for(let i=0;i<3400 && !hall.legacy.deliveries;i++)w.step();
+    expect(hall.legacy.deliveries).toBe(1);
+    expect(ps.resources.wealth).toBeGreaterThan(before);
   });
   it('allows one national pyramid and one irrevocable settlement decision per conquest',()=>{
     const {w,hall,ps,site,act} = setup('mexica');

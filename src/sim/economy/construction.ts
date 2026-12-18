@@ -95,6 +95,16 @@ export function placeBuilding(
   done: boolean,
   variant: string | null = null,
 ): Building {
+  const b = prepareBuilding(world, owner, type, x, z, rot, city, done, variant);
+  registerBuilding(world,b);
+  return b;
+}
+
+/** A new workshop can travel in a wagon before it occupies land or offers services. */
+export function prepareBuilding(
+  world: World, owner: number, type: BuildingTypeId, x: number, z: number, rot: number,
+  city: number, done: boolean, variant: string | null = null,
+): Building {
   const wonder = type === 'wonder' && variant !== null ? getWonder(variant) : undefined;
   const base = BUILDINGS[type];
   const def = wonder === undefined ? base : { ...base, integrity: wonder.integrity, buildTime: wonder.buildTime };
@@ -121,6 +131,7 @@ export function placeBuilding(
   };
   const service = legacyService(world.players[owner]?.nation, type);
   if (service) b.service = service;
+  if (service === 'in_sun' && b.type==='temple') b.resource = 'knowledge';
   if (type==='farm' && world.players[owner]?.nation==='haudenosaunee') {
     b.w = b.d = GARDEN_WIDTH;
     b.gardenSections = 1;
@@ -131,15 +142,19 @@ export function placeBuilding(
     b.d = wonder.d;
   }
   if (!done) b.concealed = concealedSite(world, owner, type, x, z);
+  return b;
+}
+
+export function registerBuilding(world: World, b: Building): void {
+  const {owner, x, z, rot, type} = b;
   world.addBuilding(b);
-  if (def.solid) setFootprint(world, b, true);
+  if (BUILDINGS[type].solid) setFootprint(world, b, true);
   // Play-test round 16: full grown trees in its way are cut (placement let it stand over them).
   cutTreesUnder(world, b);
   // Own field works on the spot (a guard's entrenchment in the city) make way for the building.
   if (world.fieldworks.length > 0) clearWorksUnder(world, owner, x, z, b.w * 0.5, b.d * 0.5, rot);
   // Free farm fields under it move on (play-test round 10); a farm takes its slot in the build order (claimFarmSlot).
   if (type !== 'farm') clearFieldsUnder(world, b);
-  return b;
 }
 
 /** Release the farm slot a farm stands on. */

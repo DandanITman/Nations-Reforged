@@ -944,7 +944,7 @@ export class InputController {
       this.issueMove(rest, target, null, null, planGroupMove(rest, target, null, null));
     };
     // Carrying priests on an own finished temple house their relic.
-    if (b && b.type === 'temple' && b.owner === humanPlayer && b.state === 'done') {
+    if (b && (b.type === 'temple' || b.additions?.includes('ha_medicine')) && b.owner === humanPlayer && b.state === 'done') {
       const { ids, rest } = use((sq) => sq.type.role === 'priest' && carriesRelic(world, sq));
       if (ids.length > 0) {
         issue({ kind: 'houseRelic', squadIds: ids, building: b.id });
@@ -953,7 +953,7 @@ export class InputController {
       }
     }
     // Priests on an enemy temple holding a relic steal it.
-    if (b && b.type === 'temple' && hostile(world, humanPlayer, b.owner)) {
+    if (b && (b.type === 'temple' || b.additions?.includes('ha_medicine')) && hostile(world, humanPlayer, b.owner)) {
       const relic = relicInTemple(world, b.id);
       const { ids, rest } = use((sq) => sq.type.role === 'priest' && !carriesRelic(world, sq));
       if (relic && ids.length > 0) {

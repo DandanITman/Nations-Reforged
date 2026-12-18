@@ -92,7 +92,7 @@ const buildersFor = (buildTime: number): number =>
 
 /** True when `sq` can gather at the finished building `b` (citizens in the field, scholars study). */
 export function canGather(sq: Squad, b: Building): boolean {
-  const g = BUILDINGS[b.type].gathers;
+  const g = b.service==='in_sun' && b.type==='temple' ? 'knowledge' : BUILDINGS[b.type].gathers;
   if (g === null || b.state !== 'done' || b.resource === null) return false;
   return sq.type.role === 'scholar' ? g === 'knowledge' : sq.type.role === 'citizen' && g !== 'knowledge';
 }

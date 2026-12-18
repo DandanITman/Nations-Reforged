@@ -16,13 +16,14 @@ import { earn } from './easternIncome';
 
 const SHOPS = {
   by_baker: ['Bakery', 'Bake bread for 20 food per minute.'],
-  by_tailor: ['Tailor', 'Furnish four additional population spaces.'],
-  by_jeweler: ['Jeweler', 'Earn 18 wealth per minute.'],
+  by_tailor: ['Tailor', 'House four more residents and earn 10 wealth per minute.'],
+  by_jeweler: ['Jeweler', 'Turn 1 metal into 3 wealth every 10 seconds.'],
   by_books: ['Bookseller', 'Earn 15 knowledge per minute.'],
   by_healer: ['Apothecary', 'Heal a resting squad within 35 m every 4 seconds.'],
 };
 const CELLARS = {
   treasury: ['Treasury', 'Earn 12 wealth per minute.'],
+  food: ['Food vault', 'Preserve 15 extra food a minute up to 60. Release the reserve at the bell or below 100 food.'],
   supply: ['Supply vault', 'Supply nearby troops as a forward fort.'],
   cistern: ['Cistern', 'Resting troops can still heal and refill in this district when the water is cut.'],
   escape: ['Escape tunnel', 'Shelter eight nearby civilians when the bell rings.'],
@@ -151,9 +152,27 @@ export function stepTown(w: World,b: Building): void {
     earn(w,owner,'timber',18/60);
   }
   if (has(b,'by_baker')) earn(w,owner,'food',20/60);
-  if (has(b,'by_jeweler')) earn(w,owner,'wealth',18/60);
+  if (has(b,'by_tailor')) earn(w,owner,'wealth',10/60);
+  if (has(b,'by_jeweler')) {
+    const a = stock(b);
+    const r = w.player(owner).resources;
+    a.byCraft = Math.min(10,(a.byCraft ?? 0)+1);
+    if (a.byCraft === 10 && r.metal >= 1) {
+      // Avoid consuming scarce metal for wealth lost to the gather cap.
+      const value = earn(w,owner,'wealth',3);
+      if (value > 0) { r.metal -= value/3; a.byCraft = 0; }
+    }
+  }
   if (has(b,'by_books')) earn(w,owner,'knowledge',15/60);
   if (has(b,'by_cellar_treasury')) earn(w,owner,'wealth',12/60);
+  if (has(b,'by_cellar_food')) {
+    const a = stock(b), supply = amount(b,'byReserve');
+    const r = w.player(owner).resources;
+    if (w.getCity(b.city)?.bell || r.food < 100) {
+      r.food += supply;
+      a.byReserve = 0;
+    } else a.byReserve = Math.min(60,supply+.25);
+  }
   if (has(b,'by_healer') && Math.floor(w.time)%4 === 0) {
     const injured = w.squads.find(s => s.owner === owner && s.hurt > 0 && outOfCombat(w,s) &&
       (s.anchor.x-b.x)**2 + (s.anchor.z-b.z)**2 <= 35**2);
@@ -174,5 +193,7 @@ export function townInfo(w: World,b: Building): string {
   const parts: string[] = [];
   for (const [key,[title,help]] of Object.entries(SHOPS)) if (has(b,key)) parts.push(title+' · '+help);
   for (const [key,[title,help]] of Object.entries(CELLARS)) if (has(b,'by_cellar_'+key)) parts.push(title+' · '+help);
+  if (has(b,'by_cellar_food')) parts.push(Math.floor(amount(b,'byReserve'))+'/60 stored');
+  if (has(b,'by_jeweler') && w.player(b.owner).resources.metal < 1) parts.push('Waiting for metal');
   return parts.join(' ');
 }

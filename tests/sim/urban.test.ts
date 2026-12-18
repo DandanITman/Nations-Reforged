@@ -1,3 +1,4 @@
+import { applyTradition } from '../../src/sim/nations/traditions';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RULES } from '../../src/data/maps';
 import { createMatch } from '../../src/game/match';
@@ -88,7 +89,9 @@ describe('Cityfort', () => {
     expect(old.every(b => b.state === 'done')).toBe(true);
     for (const building of ['house','barracks','market'] as const) {
       expect(squareSite(w,0,city.id,building)).toMatchObject({type:building});
-      applyEconomyCommand(w,{kind:'build', player:0, building, squadIds:[], autoCity:city.id,x:0,z:0,rot:0});
+      if (building === 'market') {
+        applyTradition(w,{kind:'tradition',player:0,building:city.townHall,choice:'attach_market'});
+      } else applyEconomyCommand(w,{kind:'build', player:0, building, squadIds:[], autoCity:city.id,x:0,z:0,rot:0});
     }
     expect(p.resources.timber).toBe(12000-40-150-150-3*15);
     runWorks(w, 12);

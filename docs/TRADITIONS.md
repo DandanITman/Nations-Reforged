@@ -8,15 +8,15 @@ Local builders commission an attached building on an open plot in the same city.
 
 | Civilization | First move | What to try next |
 | --- | --- | --- |
-| Haudenosaunee | Give a Longhouse two wings. Choose craft for trade or elders for scholarship. | Use another Longhouse for bows and warriors. Keep four mature trees near a Sacred Grove. Local loggers leave the grove alone. |
-| Inca | Expand Ayllu Villages on farms to house more people and store more food. | Stock a Qullqa, share reserves during shortages or send llama caravans between settlements. Open a Sun School at the temple and pave the roads around a Tambo for longer supply range. |
+| Haudenosaunee | Give a Longhouse two wings. Choose craft for trade or elders for scholarship. | Host traveling basket and fur buyers. A medicine wing trains healers and can house relics outside the capital. Use another Longhouse for bows and warriors. Keep four mature trees near a Sacred Grove. Local loggers leave the grove alone. |
+| Inca | Expand Ayllu Villages on farms to house more people and store more food. | Stock a Qullqa, share reserves during shortages or send llama caravans between settlements. Train scholars in the Temple of the Sun, commission a Sun School and pave the roads around a Tambo for longer supply range. |
 | Mexica | Open warrior societies at a Warrior Lodge. Eagles unlock outriders. | Raise a single pyramid through five stages to celebrate New Fire. Choose tribute, military recruitment or immediate resources after conquest. Defend tribute bearers on the way home. |
 | Khmer | Place a Temple Mountain on open ground. Commission the guard quarters, traders, artisans and elephant yard. | Add enclosures for up to eight courtyards. Pilgrims bring wealth while the area is safe. Granaries improve rice yields even on dry maps. |
-| Mongols | Select a workshop, right-click a destination, then choose Move wagon. | Escort the wagon. Work resumes when it arrives. Breed horses near a worked pasture and choose a policy at the ceremonial wagon. |
+| Mongols | Dispatch workshops from the Great Tent. To relocate a workshop, right-click a destination and choose Move wagon. | Escort the wagon. Work resumes when it arrives. Breed horses near a worked pasture and choose a policy at the ceremonial wagon. |
 | Byzantines | Add a shop to an apartment. Open a Commercial Arcade or commission industry at the plaza. | Pick a cellar and specialize industry in armour, weapons, siege engines or supply wagons. |
-| Kievan Rus | Start a Gate Fair from a gate or the Cityfort. Commission a Guild Street. | Ring the bell for shelter at the cost of trade. Elect a Hetman at a Sich and let the settlement recruit its own defenders. |
+| Kievan Rus | Start a Gate Fair from a gate or the Cityfort. Commission a Guild Street. | Upgrade to a permanent merchant district. Ring the bell to bring merchants inside at the cost of trade. Elect a Hetman at a Sich and let the settlement recruit its own defenders. |
 | Chinese | Add an ancestral hall to a home and a foundry at a Town Hall. | Staff an Examination Hall for ministries. Choose between domestic supplies and exports. Make paper before printing books. |
-| Persians | Place a Roadside Caravanserai close to passing traders. Add attractions. | Send caravans to Free Cities through the trade directory. Complete deliveries to equip imports and use embassies to speed them up. |
+| Persians | Place Roadside Caravanserais near passing traders and keep them at least 56 m apart. Add attractions. | Send caravans to Free Cities through the trade directory. Complete deliveries to equip imports and use embassies to speed them up. |
 
 ## Great Wall
 

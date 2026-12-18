@@ -13,7 +13,7 @@ import type { ObjState } from './state';
 /** Why a temple cannot take `sq`'s relic (short UI text), or null when it can. */
 export function templeProblem(world: World, b: Building | undefined, sq: Squad): string | null {
   if (b === undefined || b.state === 'razed') return 'The temple is gone';
-  if (b.type !== 'temple') return 'Relics go in a temple';
+  if (b.type !== 'temple' && !b.additions?.includes('ha_medicine')) return 'Relics go in a temple';
   if (b.owner !== sq.owner) return 'Not your temple';
   if (b.state !== 'done') return 'Not built yet';
   const city = world.getCity(b.city);

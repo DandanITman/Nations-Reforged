@@ -64,6 +64,7 @@ import { serviceLook, serviceVariant } from './serviceLooks';
 import { legacyService } from '../../data/legacy';
 import { residents } from './courtyard';
 import { Townspeople } from './townspeople';
+import { TemplePaths } from './TemplePaths';
 
 /** Pop when a building finishes or changes era (s) and how much it swells. */
 const POP_TIME = 0.5;
@@ -173,6 +174,8 @@ export class BuildingRenderer {
   private readonly world: World;
   private readonly group = new THREE.Group();
   private readonly visitors = new Townspeople(this.group);
+  private paths?: TemplePaths;
+  private readonly courtyards: BState[] = [];
   private readonly eye = new THREE.Vector3();
   private readonly cache = new ModelCache();
   private readonly uniforms: BuildingUniforms = createUniforms();
@@ -302,6 +305,7 @@ export class BuildingRenderer {
     this.frustum.setFromProjectionMatrix(this.projScreen);
     this.eye.setFromMatrixPosition(camera.matrixWorld);
     this.visitors.begin(this.now);
+    this.courtyards.length = 0;
 
     const batches = this.batches;
     for (let i = 0; i < batches.length; i++) batches[i]!.count = 0;
@@ -323,6 +327,8 @@ export class BuildingRenderer {
       if (s.fog === Fog.Unseen) continue;
       if (s.fog === Fog.Live) this.step(s, dt);
       else this.tick(s, dt);
+      if (b.annexOf !== undefined && s.nation==='khmer' && s.fog===Fog.Live && s.state==='done' &&
+          s.collapse<0 && this.showModels) this.courtyards.push(s);
       this.draw(s);
     }
     // Buildings that left the world: gone, unless the viewer remembers them standing there.
@@ -342,6 +348,7 @@ export class BuildingRenderer {
       this.selDirty = true;
     }
 
+    if (this.courtyards.length) this.drawTemplePaths();
     for (let i = 0; i < batches.length; i++) batches[i]!.commit();
     this.visitors.end(u.uPropFade.value);
     this.forts.sync(dt, this.frustum, this.showModels, this.showBlocks, u.uPropFade.value > 0, u.uCoreFade.value, this.now);
@@ -432,6 +439,7 @@ export class BuildingRenderer {
     let n = this.forts.drawnPieces;
     for (const b of this.batches) n += b.count;
     if (this.bridges) n -= this.bridges.deck.count + this.bridges.links.count;
+    if (this.paths) n -= this.paths.batch.count;
     return n;
   }
 
@@ -495,6 +503,7 @@ export class BuildingRenderer {
     this.bridges?.disposeGeometry();
     this.camps.dispose();
     this.visitors.dispose();
+    this.paths?.dispose();
     this.materials.main.dispose();
     this.materials.site.dispose();
     this.materials.depth.dispose();
@@ -787,6 +796,28 @@ export class BuildingRenderer {
     if (!this.frustum.intersectsSphere(this.sphere)) return;
     if (this.showModels) this.drawModel(s);
     if (this.showBlocks) this.drawBlock(s);
+  }
+
+  /** Both ends must be present and live in this pass, regardless of creation order. */
+  private drawTemplePaths(): void {
+    if (!this.paths) {
+      this.paths = new TemplePaths(this.group,this.materials);
+      this.track(this.paths.batch);
+    }
+    this.paths.begin();
+    for (const s of this.courtyards) {
+      const t=this.byId.get(s.b.annexOf!);
+      if (!t || t.seen!==this.pass || t.fog!==Fog.Live || t.state!=='done' || t.collapse>=0 ||
+          t.b.service!=='kh_temple' || t.owner!==s.owner || t.b.city!==s.b.city || t.nation!=='khmer') continue;
+      this.sphere.center.set((t.x+s.x)/2,(t.y+s.y)/2,(t.z+s.z)/2);
+      this.sphere.radius=Math.hypot(t.x-s.x,t.y-s.y,t.z-s.z)*.5+2;
+      if (!this.frustum.intersectsSphere(this.sphere)) continue;
+      const city=this.world.getCity(t.b.city);
+      const walk=this.uniforms.uPropFade.value>0 && !city?.bell && !city?.ruined &&
+        this.eye.distanceToSquared(this.sphere.center)<255**2 && this.now-Math.max(s.b.hitAt,t.b.hitAt)>=8;
+      this.paths.add(this.world,t.b,s.b,this.hostile.fogged(this.viewer,s.owner)?this.viewer:-1,
+        this.visitors,this.now,this.ownerColor[s.owner]??NEUTRAL_COLOR,walk);
+    }
   }
 
   private drawModel(s: BState): void {

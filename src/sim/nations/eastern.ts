@@ -83,7 +83,7 @@ export function stepEastern(w: World, dt: number): void {
         stepManufacture(w,b);
         if (amount(b,'cnWeapons') > w.time) blades[p] = .05;
         break;
-      case 'mongols': if (b.type === 'stable') breed(w,b); break;
+      case 'mongols': if (b.type === 'stable' || b.type === 'farm') breed(w,b); break;
       case 'persians': if (b.type === 'market') stepInn(w,b); break;
     }
   }
