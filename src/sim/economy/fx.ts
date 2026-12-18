@@ -56,7 +56,7 @@ export function computeFx(ps: PlayerState): TechFx {
     // Play-test round 10b: the skill of Standing Army and Combined Arms moved to the Forge's Iron and Steel Weapons.
     skill: DRILL_SKILL * mil1 + TECH_SKILL * mil1 + U.forgeSkill * (has('iron_weapons') + has('steel_weapons')),
     accuracy: 1 + ACCURACY_BOOST * mil4 + U.ballistics * has('ballistics'),
-    gear: gearOf(has),
+    gear: gearOf(has, ps),
     cavalryRun: 1 + U.horseshoes * has('horseshoes'),
     gatherMul: 1 + U.wheelbarrow * has('wheelbarrow'),
     mineMul: 1 + U.shaftMining * has('shaft_mining'),
@@ -77,7 +77,7 @@ export function computeFx(ps: PlayerState): TechFx {
 }
 
 /** The Forge tiers researched as combat gear (sim/combat/gear.ts; shared record per tech set). */
-function gearOf(has: (id: string) => number): Gear {
+function gearOf(has: (id: string) => number, ps: PlayerState): Gear {
   const v = neutralGear();
   v.meleeKill = 1 + U.forgeKill * (has('bronze_edges') + has('iron_weapons') + has('steel_weapons'));
   v.footArmor = U.footArmor * (has('padded_coats') + has('mail') + has('plate'));
@@ -90,6 +90,11 @@ function gearOf(has: (id: string) => number): Gear {
   v.gunAccuracy = 1 + U.flintlockAim * has('flintlocks');
   // Egypt's Naft Fire (round 10b, builder japan-egypt): fire pots reach NAFT.range.
   v.potRange = (NAFT.range - RANGED.firepot.range) * has('naft_fire');
+  // City workshops supply the army while operating. Persian imports are permanent.
+  v.meleeKill += (ps.legacy?.eastBlades ?? 0) + (ps.legacy?.peSteel ? .06 : 0);
+  v.footArmor += ps.legacy?.eastMail ?? 0;
+  if (ps.legacy?.peRiders) v.horseArmor += .04;
+  if (ps.legacy?.peLearning) v.bowPierce += .08;
   return gearFor(v);
 }
 

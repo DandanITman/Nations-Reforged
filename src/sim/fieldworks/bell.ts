@@ -133,7 +133,8 @@ function refreshPlaces(world: World, bell: Bell): void {
   const reach = TOWN_BELL.radius + TOWN_BELL.fortPad;
   for (const b of world.buildings) {
     // Play-test round 10b: England's Royal Keep takes citizens in like a fort.
-    if (b.owner !== bell.owner || b.state !== 'done' || (BUILDINGS[b.type].kind !== 'fort' && b.type !== 'royal_keep')) continue;
+    if (b.owner !== bell.owner || b.state !== 'done' ||
+        (BUILDINGS[b.type].kind !== 'fort' && b.type !== 'royal_keep' && !b.additions?.includes('by_cellar_escape'))) continue;
     const dx = b.x - bell.hallX;
     const dz = b.z - bell.hallZ;
     if (dx * dx + dz * dz > reach * reach || shelterCapacity(world, b) <= 0) continue;

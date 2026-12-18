@@ -113,7 +113,8 @@ export function nearHealSite(world: World, sq: Squad): boolean {
 /** The city a resting squad rests in, or null. */
 function restCity(world: World, sq: Squad): City | null {
   const city = cityCoreAt(world, sq.owner, sq.anchor.x, sq.anchor.z);
-  if (city === null || city.waterCut) return null;
+  if (city === null || (city.waterCut && !world.buildings.some(b => b.owner === sq.owner &&
+    b.city === city.id && b.state === 'done' && b.additions?.includes('by_cellar_cistern')))) return null;
   return city;
 }
 
@@ -210,7 +211,10 @@ export function stepCityHeal(world: World, st: EconState, dt: number): void {
     const city = quiet ? restCity(world, sq) : null;
     const camp: Building | null =
       quiet && city === null && campResting(sq) ? campAt(world, sq.owner, sq.anchor.x, sq.anchor.z) : null;
-    if (city === null && camp === null) {
+    const armorer = quiet && world.players[sq.owner]?.nation === 'mongols' && world.buildings.some(b =>
+      b.owner === sq.owner && b.state === 'done' && b.service === 'mo_armorer' &&
+      (b.x - sq.anchor.x) ** 2 + (b.z - sq.anchor.z) ** 2 <= 32 ** 2);
+    if (city === null && camp === null && !armorer) {
       if (rec !== undefined) {
         rec.t = 0;
         rec.at = -1;
@@ -228,7 +232,7 @@ export function stepCityHeal(world: World, st: EconState, dt: number): void {
     // Herbal Medicine (library upgrade) speeds up the rest; a siege camp is a little slower than a city;
     // a Temple or Supply Fort near the squad makes it much faster (play-test round 10).
     // Egypt's Nile Granaries (round 10b, sim/nations/egypt.ts): a city with its water heals faster.
-    const site = city !== null && nearHealSite(world, sq) ? HEAL_SITE_MULT : 1;
+    const site = armorer || city !== null && nearHealSite(world, sq) ? HEAL_SITE_MULT : 1;
     rec.t += interval * (st.players[sq.owner]?.fx.cityHeal ?? 1) * (camp !== null ? SIEGE_CAMP.heal : 1) * site * nileHeal(world, sq.owner, city);
     const soldiers = sq.soldiers;
     let alive = 0;

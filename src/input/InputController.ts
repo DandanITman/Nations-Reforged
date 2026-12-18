@@ -27,6 +27,9 @@ import { hitChanceLabel } from '../sim/combat';
 import { ladderExit } from '../sim/combat/ladders';
 import { siegeOf } from '../sim/combat/siegeState';
 import { isHeavy } from '../sim/nav/heavy';
+import { greatWallOf } from '../sim/forts/greatWall';
+import type { FortPlan } from '../sim/forts';
+import { GREAT_WALL } from '../data/wonders';
 import { testudoNeedsGeneral } from '../sim/combat/testudo';
 import { objectiveAt } from '../sim/objectives';
 import { isTarget } from '../sim/structures';
@@ -48,6 +51,7 @@ import {
   relicAt,
   relicInTemple,
 } from './armyTargets';
+import { visibleBuilding } from './visibleBuilding';
 import { approachPoint, pickBuildingOnRay } from './buildingPick';
 import { acceptsWorker, idleIds, nextInCycle } from './civilQueries';
 import { ATTACK_MOVE_REFUSAL, attackMoveCommand, attackMoves, firstRanged, holdFireToggle, manWallOrder, nextStance, shownStance, toggleAttackMove } from './combatOrders';
@@ -131,7 +135,7 @@ const BTN_RIGHT = 2;
 /** True when a building type trains anything (and so has a rally point). */
 function trains(b: Building): boolean {
   const def = BUILDINGS[b.type];
-  return def.trainsLines.length > 0 || def.trainsRoles.length > 0;
+  return !!b.service?.startsWith('mo_') || def.trainsLines.length > 0 || def.trainsRoles.length > 0;
 }
 
 export class InputController {
@@ -212,6 +216,9 @@ export class InputController {
   private leftTool = false;
   /** Fortify ghost version last sent to the building renderer. */
   private fortGhostVersion = 0;
+  private pendingWall?: { worker: number; until: number };
+  private wallPreview?: FortPlan;
+  private wallPreviewKey = '';
   /**
    * Buildings the human player may pick: own and allied ones, and enemy ones seen (enemy buildings stay as
    * last seen, TECH 24.5); enemy forts hidden in a forest (GDD 8.9) are not there for the cursor.
@@ -367,6 +374,7 @@ export class InputController {
     this.deps.selection.pruneRare(this.rareExists);
     this.updatePlacement(dt);
     this.updateTrapPlacement(dt);
+    this.updateWallPreview();
     this.syncFortGhost();
     this.updateTool();
     if (this.rightDown && this.rightDrag && !this.rightIgnored) {
@@ -460,6 +468,41 @@ export class InputController {
     this.trapPlacement.update(dt, hit, under, this.clientX, this.clientY);
   }
 
+  /** Select the first commissioned tower when the host confirms the order.
+   * Keep the unpaid part visible, without replacing any other placement tool. */
+  private updateWallPreview(): void {
+    const { world, selection, humanPlayer, camera } = this.deps;
+    const p = greatWallOf(world,humanPlayer);
+    if (this.pendingWall) {
+      if (!selection.has(this.pendingWall.worker) || world.time > this.pendingWall.until) this.pendingWall = undefined;
+      else if (p?.pieces.length) {
+        if (p.heading !== undefined) selection.selectBuilding(p.pieces[0]!.id);
+        this.pendingWall = undefined;
+      }
+    }
+    const b = world.getBuilding(selection.building);
+    const ui = selection.ui;
+    if (!p || p.heading === undefined || p.next >= p.sections.length || b?.owner !== humanPlayer ||
+        b.fort?.greatWall === undefined || this.placement.active || this.trapPlacement.active) {
+      if (this.wallPreview) {
+        if (ui.fortGhost === this.wallPreview) ui.setFortGhost(null,false);
+        if (!this.placement.active) camera.lockKeyRotate(false);
+        this.wallPreview = undefined;
+        this.wallPreviewKey = '';
+      }
+      return;
+    }
+    const key = p.next+'|'+p.revision;
+    if (key !== this.wallPreviewKey) {
+      this.wallPreviewKey = key;
+      camera.lockKeyRotate(true);
+      const pieces = p.sections.slice(p.next).flatMap(s => s.pieces);
+      this.wallPreview = { city:-1, owner:humanPlayer, layout:'tight', era:2, pieces, cost:{},
+        wallLength:pieces.reduce((n,d) => n+d.w,0), gates:0, towers:0, buildTime:0 };
+      ui.setFortGhost(this.wallPreview,true);
+    }
+  }
+
   /** Forward the Fortify ghost (a hovered Fortify button) to the building renderer when it changes. */
   private syncFortGhost(): void {
     const ui = this.deps.selection.ui;
@@ -480,6 +523,9 @@ export class InputController {
     // A key turn or a quick click can arrive between animation frames.
     this.updatePlacement(0);
     if (!this.placement.place(shift)) return;
+    if (this.placement.variant === GREAT_WALL.id) {
+      this.pendingWall = {worker:this.deps.selection.ids()[0]!,until:this.deps.world.time+5};
+    }
     if (!shift && !this.placement.keepsPlacing()) this.deps.selection.ui.setPlacing(null);
   }
 
@@ -1194,6 +1240,15 @@ export class InputController {
     if (isTypingTarget(e.target)) return;
     const code = e.code;
     const ctrl = e.ctrlKey || e.metaKey;
+    if (!ctrl && !e.altKey && code === 'Backspace' && this.placement.undoWall()) {
+      e.preventDefault();
+      return;
+    }
+    if (!ctrl && !e.altKey && this.wallPreview && !this.placement.active && (code === 'KeyQ' || code === 'KeyE')) {
+      e.preventDefault();
+      if (!e.repeat) this.deps.issue({kind:'greatWallPolicy',player:this.deps.humanPlayer,policy:code==='KeyQ' ? 'left' : 'right'});
+      return;
+    }
     // On Windows, Shift + a numpad digit (NumLock on) arrives as a navigation key with Shift hidden.
     const numpadShift = code.startsWith('Numpad') && e.key.length > 1 && e.getModifierState('NumLock');
     const mods = { ctrl, shift: e.shiftKey, alt: e.altKey, repeat: e.repeat, numpadShift, key: e.key };
@@ -1722,6 +1777,10 @@ export class InputController {
     this.rayAt(x, y);
     const o = this.rayO;
     const d = this.rayD;
+    if (this.deps.camera.strategicT < .5) {
+      const hit = visibleBuilding(this.deps.world, o, d, this.pickable);
+      if (hit) return hit;
+    }
     return pickBuildingOnRay(this.deps.world, o.x, o.y, o.z, d.x, d.y, d.z, this.pickable, razed);
   }
 

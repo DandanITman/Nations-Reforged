@@ -19,7 +19,7 @@ function belt(m: Mesher, w: number): void {
 
 /** Bent saplings span individual bark sheets. Vent covers stand clear of the
  * ribbed crown so the smoke comes from under the boards. */
-function lodge(m: Mesher, w: number, d: number, height: number, bays: number, trim: 'plain' | 'formal' | 'extended' = 'plain'): void {
+export function lodge(m: Mesher, w: number, d: number, height: number, bays: number, trim: 'plain' | 'formal' | 'extended' = 'plain'): void {
   const formal=trim!=='plain', extended=trim==='extended';
   const rise = Math.min(w*.42,2.47);
   const y=height, crown=y+rise;

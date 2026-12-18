@@ -1,4 +1,5 @@
 import './factions.css';
+import { introductions } from '../data/legacy';
 import { HORIZON, isExpansion, NATIONS, type NationId } from '../data/nations';
 import { el, labelIcon } from '../ui/dom';
 import { NATION_ORDER } from './lobby';
@@ -42,7 +43,7 @@ export function factionPicker(current: NationId, player: number, onPick: (id: Na
     const icon = labelIcon('nations', id, 'rw-faction-image');
     if (icon) button.append(icon);
     button.append(detail);
-    if (isExpansion(id)) button.title = HORIZON[id].help + '\n' + HORIZON[id].hero + ' · ' + HORIZON[id].elite;
+    if (isExpansion(id)) button.title = introductions[id] + '\n' + HORIZON[id].help + '\n' + HORIZON[id].hero + ' · ' + HORIZON[id].elite;
     button.onclick = () => {
       panel.close();
       if (id !== current) onPick(id);

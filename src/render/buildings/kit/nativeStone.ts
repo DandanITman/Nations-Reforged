@@ -180,7 +180,7 @@ export function prasat(m: Mesher, x: number, z: number, base: number, r: number)
   m.pop();
 }
 
-function sun(m: Mesher,x: number,y: number,z: number,r: number): void {
+export function sun(m: Mesher,x: number,y: number,z: number,r: number): void {
   disc(m,x,y,z,r,amber);
   for (let i=0;i<12;i++) {
     const a=i*Math.PI/6;
@@ -215,10 +215,10 @@ export function store(m: Mesher,x: number,z: number,r: number,h: number): void {
   m.pop();
 }
 
-export function ceremonial(m: Mesher, n: CourtNation,w: number,d: number,level: number,temple: boolean,rich: boolean): void {
-  const count=temple?5:2+Math.floor(level/2);
-  const dy=temple ? .85 : n==='inca' ? .45 : .59;
-  const inset=temple ? .478 : .48;
+export function ceremonial(m: Mesher, n: CourtNation,w: number,d: number,level: number,temple: boolean,rich: boolean, stage=0): void {
+  const count=stage ? 2+stage : temple?5:2+Math.floor(level/2);
+  const dy=stage ? .68+.102*stage : temple ? .85 : n==='inca' ? .45 : .59;
+  const inset=stage ? 2.44/count : temple ? .478 : .48;
   const top=platform(m,n,w-.59,d-.81,count,dy,inset);
   const span=w-.59-2*inset*(count-1);
   m.push().move(0,top,-.45);
@@ -228,7 +228,16 @@ export function ceremonial(m: Mesher, n: CourtNation,w: number,d: number,level: 
       const h=chamber(m,n,x,0,1.55,2.33,2.39,rich);
       m.set(side<0?jade:clay).block(x,h-.14,0,1.81,.7,1.54);
       m.set(ivory).block(x,h+.56,0,2.02,.19,1.77);
-      fire(m,x,0,1.82,.64);
+      if (!stage || stage >= 2) fire(m,x,0,1.82,.64);
+      if (stage>=3) {
+        m.set(amber).block(x,h+.75,0,1.84,.15,1.65);
+        for (const u of [-.62,0,.62]) m.set(side<0?jade:clay).block(x+u,h+.9,0,.4,.4,.91);
+      }
+      if (stage>=4) {
+        m.set(amber).cyl(x,0,h+1.2,h+1.88,.19,.09,7);
+        fire(m,x,h+1.8,0,.61);
+      }
+      if (stage===5) sun(m,x,h+.84,.97,.536);
     }
   } else if (temple && n==='khmer') {
     const h=chamber(m,n,0,-.37,3.35,2.61,2.28,rich);

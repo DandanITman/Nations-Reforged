@@ -9,6 +9,7 @@
 //   texel 3 * bones + 2: (points r, g, b, unused): mane, tail and lower legs of a horse
 
 import * as THREE from 'three';
+import { patchFaceDepth } from '../../faceDepth';
 
 /** Paint modes stored per vertex. Coat and points multiply the vertex colour by per-instance colours. */
 export const RigidPaint = { Fixed: 0, Player: 1, Coat: 2, Points: 3 } as const;
@@ -103,6 +104,7 @@ export function patchRigidMain(shader: { vertexShader: string; fragmentShader: s
   v = replaceOnce(v, '#include <beginnormal_vertex>', 'rwFetchBone();\nvec3 objectNormal = rwDir(normal);');
   v = replaceOnce(v, '#include <begin_vertex>', 'vec3 transformed = rwPoint(position);');
   shader.vertexShader = v;
+  patchFaceDepth(shader);
   let f = shader.fragmentShader;
   f = replaceOnce(f, '#include <common>', '#include <common>\nvarying float vRwShine;');
   f = replaceOnce(

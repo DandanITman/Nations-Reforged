@@ -1,6 +1,7 @@
 // Players: fresh economy state, prices and payments, derived totals (city limit, population cap with
 // its houses, gather caps, territory radii) and research boosts applied to squads (docs/TECH.md section 22).
 
+import { easternPopulation } from '../nations/eastern';
 import { POP_PER_CITY_LEVEL } from '../../data/buildings';
 import { EXTENSION_POP } from '../../data/districts';
 import type { PlayerInfo } from '../../data/players';
@@ -166,7 +167,16 @@ export function refreshPlayer(world: World, player: number): boolean {
       if (b.practice === 'garden') cap += 8;
     }
   }
-  ps.popCap = cap;
+  const nation = world.players[player]?.nation;
+  if (nation === 'inca' || nation === 'khmer' || nation === 'haudenosaunee') {
+    for (const b of world.buildings) {
+      if (b.owner !== player || b.state !== 'done' || world.getCity(b.city)?.ruined) continue;
+      if (nation === 'inca' && b.type === 'farm') cap += 4 + (b.additions?.includes('in_expand') ? 6 : 0);
+      if (nation === 'haudenosaunee' && b.additions?.includes('ha_family')) cap += 6;
+      if (nation === 'khmer' && b.annexOf !== undefined && b.type === 'house') cap += 8;
+    }
+  }
+  ps.popCap = cap + easternPopulation(world, player);
   pe.houses = finishedHouses(world, player);
   pe.borders = borderSignature(world, player);
   pe.baseCap = (CAP_BASE + CAP_PER_CITY_LEVEL * levels) * fx.capMul;

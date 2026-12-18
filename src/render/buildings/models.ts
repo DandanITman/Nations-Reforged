@@ -20,6 +20,8 @@
 import { EXPANSION_IDS, nationKit } from '../../data/nations';
 import { nativeModel, hasNative } from './kit/nativeModels';
 import { woodlandVariants } from './woodlandProjects';
+import { serviceLook } from './serviceLooks';
+import { serviceModel, serviceDetails } from './kit/services';
 import { arcades, hasUrban, imperialHall, imperialDistrict } from './kit/urban';
 import { hasRus, rus } from './kit/rus';
 import { steppe, hasSteppe } from './kit/steppe';
@@ -90,8 +92,9 @@ for (const n of EXPANSION_IDS) {
 export const hasDistrictModel = (n: NationId, t: BuildingTypeId): boolean => districtKeys.get(n)?.has(t) ?? false;
 /** Pastures, terraces and native gardens already include their vegetation in the main mesh. */
 export const hasCropRows = (n: NationId): boolean => !hasNative(n, 'farm') && !hasSteppe(n, 'farm');
-/** Every model key (plain and variant). */
-export const KEY_COUNT = nextKey;
+/** Initial size of the caches. Composite districts append four keys lazily. */
+export let KEY_COUNT = nextKey;
+const serviceKeys = new Map<number, number>();
 
 const TYPE_INDEX = new Map<BuildingTypeId, number>(TYPE_IDS.map((t, i) => [t, i]));
 const NATION_INDEX = new Map<NationId, number>(NATION_IDS.map((n, i) => [n, i]));
@@ -157,6 +160,16 @@ function landmarkAge(era: number, variant: number): number {
  * owner's nation or era).
  */
 export function variantKey(type: BuildingTypeId, nation: NationId, era: number, variant = -1): number {
+  const details = serviceLook(variant);
+  if (details && details.nation === nation && details.type === type) {
+    let start = serviceKeys.get(variant);
+    if (start === undefined) {
+      start = KEY_COUNT;
+      KEY_COUNT += ERAS;
+      serviceKeys.set(variant, start);
+    }
+    return start + clampEra(era) - 1;
+  }
   const district = districtKeys.get(nation)?.get(type);
   if (district !== undefined) {
     const count = variations(nation, type);
@@ -303,6 +316,15 @@ const EDGE = 0.02;
 
 /** Run a type's generator as authored (no footprint fit). For tests and tools. */
 export function generateRaw(type: BuildingTypeId, nation: NationId, era: number, variant = -1): Mesher {
+  const detail = serviceLook(variant);
+  if (detail && detail.nation === nation && detail.type === type) {
+    const { w, d } = modelSize(type, nation, era);
+    const s = styleOf(nation, clampEra(era));
+    // Seed from the host, so upgrading doesn't change the tint of existing stones.
+    const m = serviceModel(detail, s, w, d) ?? generateRaw(type, nation, era, detail.base);
+    serviceDetails(m, detail, s, w, d);
+    return m;
+  }
   const { w, d } = modelSize(type, nation, era, variant);
   const m = new Mesher(variantKey(type, nation, era, variant) * 7919 + 13);
   if (hasRus(nation, type)) {
@@ -354,6 +376,8 @@ function generate(type: BuildingTypeId, nation: NationId, era: number, variant: 
 
 /** The (nation, era) a model's materials come from: a wonder's own, else the asked ones. */
 function lookNation(type: BuildingTypeId, nation: NationId, era: number, variant: number): [NationId, number, number] {
+  const detail = serviceLook(variant);
+  if (detail && detail.nation === nation && detail.type === type) return [nation, clampEra(era), variant];
   if (nation === 'haudenosaunee' && woodlandVariants(type) > 1) return [nation, clampEra(era), Math.max(0, variant)];
   if ((hasUrban(nation, type) || (nation === 'kievan_rus' && type === 'stable')) && variant >= 0) return [nation, clampEra(era), variant];
   if (type === 'wonder') {

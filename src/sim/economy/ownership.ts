@@ -3,6 +3,7 @@
 // (no refund); a razed foundation becomes a site again at the Rebuild price and citizens build it
 // with the full build time.
 
+import { legacyService } from '../../data/legacy';
 import { eraOfAge } from '../../data/ages';
 import { BUILDINGS } from '../../data/buildings';
 import type { Cost } from '../../data/resources';
@@ -57,6 +58,10 @@ export function transferBuilding(world: World, b: Building, to: number): void {
     b.maxIntegrity = BUILDINGS[b.type].integrity;
     b.integrity = b.maxIntegrity * share;
   }
+  delete b.additions;
+  delete b.legacy;
+  delete b.annexOf;
+  b.service = legacyService(world.players[to]?.nation, b.type);
   delete b.practice;
   delete b.practiceUntil;
   delete b.project;

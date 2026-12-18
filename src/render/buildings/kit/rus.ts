@@ -96,7 +96,7 @@ function farm(m: Mesher, s: Style): void {
   wheel(m, s, -5.81, 5.48, .49, Math.PI / 2);
 }
 
-function market(m: Mesher, s: Style): void {
+function market(m: Mesher, s: Style, gate: boolean): void {
   // Gabled trade warehouses at the back, timber arcade and a pair of striped market stalls.
   for (const side of sides) {
     m.push().move(2.08 * side, 0, -2.73);
@@ -126,7 +126,10 @@ function market(m: Mesher, s: Style): void {
   m.pop();
   barrel(m, s, -3.97, 3.82);
   crate(m, s, -3.07, G, 4.01, .79, .17);
-  cart(m, s, 2.65, 3.7, -Math.PI / 2, COMMON.hay);
+  if (gate) {
+    for (const z of [3.42,4.18]) barrel(m,s,3.76,z);
+    crate(m,s,3.33,G,3.89,.69,-.21);
+  } else cart(m, s, 2.65, 3.7, -Math.PI / 2, COMMON.hay);
 }
 
 /** A shingled pass-through with a gilded horseshoe above the open gate. */
@@ -269,7 +272,7 @@ function workshop(m: Mesher, s: Style, w: number, d: number, siege: boolean): vo
   if (siege) cresset(m, -5.31, 3.81);
 }
 
-export function rus(m: Mesher, base: Style, type: BuildingTypeId, w: number, d: number, variant: number): void {
+export function rus(m: Mesher, base: Style, type: BuildingTypeId, w: number, d: number, variant: number, gate=false): void {
   const s = colours({ ...base, nation: 'england' });
   if (type === 'forge' || type === 'siege_works') return workshop(m, s, w, d, type === 'siege_works');
   pad(m, w, d, type === 'farm' ? COMMON.soil : s.ground);
@@ -286,7 +289,7 @@ export function rus(m: Mesher, base: Style, type: BuildingTypeId, w: number, d: 
     case 'woodcutter': return lodge(m, s);
     case 'farm': return farm(m, s);
     case 'barracks': return barracks(m, s);
-    case 'market': return market(m, s);
+    case 'market': return market(m, s, gate);
     case 'stable': return stable(m, s, variant >= 1);
     case 'mine': return mine(m, s);
   }

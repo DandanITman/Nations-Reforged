@@ -2,11 +2,12 @@ import { expect, it } from 'vitest';
 import { RANGED } from '../../src/data/weapons';
 import { armiesOf } from '../../src/sim/armies/state';
 import { applyFortCommand } from '../../src/sim/forts';
-import { addBuilding, addCity, flat, makeWorld, rich } from './fortsHelpers';
+import { World } from '../../src/sim/World';
+import { addBuilding, addCity, flat, FORT_PLAYERS, makeWorld, rich, shapedMap } from './fortsHelpers';
 import { ofKind, run } from './combatHelpers';
+import { angleGap } from './helpers';
 
-it('keeps a cannon on its firing point when a defender appears beside the battery', () => {
-  const w = makeWorld(flat(600), 42);
+function fortifiedCity(w: World) {
   w.vision.revealAll = true;
   addCity(w, 0, 40, 40);
   addCity(w, 1, 560, 560);
@@ -22,6 +23,12 @@ it('keeps a cannon on its firing point when a defender appears beside the batter
     b.progress = b.fort.buildTime;
     b.integrity = b.maxIntegrity = 50000;
   }
+  return city;
+}
+
+it('keeps a cannon on its firing point when a defender appears beside the battery', () => {
+  const w = makeWorld(flat(600), 42);
+  const city = fortifiedCity(w);
   const squads = ['jp_taisho', 'jp_yari_ashigaru', 'jp_samurai', 'jp_kunikuzushi'].map(
     (type, i) => w.spawnSquad(0, type, { x: 220, z: 279 + i * 14 }, Math.PI / 2),
   );
@@ -47,6 +54,37 @@ it('keeps a cannon on its firing point when a defender appears beside the batter
   expect(drift).toBeLessThan(2);
   expect(ofKind(log, 'shot').some(s => s.squad === cannon.id)).toBe(true);
 });
+
+it('moves clustered Egyptian guns around an inlet and fires without circling on the bank', () => {
+  // The outer arc towards the firing line falls in the water. Snapping
+  // it back to shore used to reverse the same gun on successive orders.
+  const map = shapedMap(600, (x, z) => x > 256 && x < 315 && z > 270 ? 0 : 5);
+  const players = FORT_PLAYERS.map(p => ({ ...p, nation: p.id === 0 ? 'egypt' as const : p.nation }));
+  const w = new World(map, { seed: 42, players });
+  const city = fortifiedCity(w);
+  const escort = Array.from({ length: 5 }, (_, i) =>
+    w.spawnSquad(0, i ? 'eg_mamluk_foot' : 'eg_commander', { x: 215, z: 245 + i * 14 }, Math.PI / 2));
+  const guns = [298, 299, 300, 301].map((z, i) =>
+    w.spawnSquad(0, i % 2 ? 'eg_culverin' : 'eg_midfa', { x: 200, z }, Math.PI / 2));
+  w.issue({ kind: 'createArmy', player: 0, squadIds: [...escort, ...guns].map(s => s.id) });
+  w.step();
+  w.issue({ kind: 'armyOrder', player: 0, army: w.armies[0]!.id, order: { kind: 'conquer', city: city.id } });
+  const turns = guns.map(() => 0);
+  const log = run(w, 165, () => {
+    for (const [i, sq] of guns.entries()) {
+      const g = sq.gun!;
+      if (g.firedAt < 0) turns[i] = turns[i]! + angleGap(g.prevFacing, g.facing);
+    }
+    return guns.every(sq => sq.gun!.firedAt >= 0);
+  });
+  const shots = ofKind(log, 'shot');
+  for (const gun of guns) {
+    expect(gun.anchor.x).toBeGreaterThan(300);
+    expect(shots.some(s => s.squad === gun.id)).toBe(true);
+  }
+  // Include all the genuine turns around both corners and into position.
+  expect(Math.max(...turns)).toBeLessThan(4 * Math.PI);
+}, 20000);
 
 it('uses a deployed cannon’s full game range when ordered to attack a structure', () => {
   const w = makeWorld(flat(), 54);

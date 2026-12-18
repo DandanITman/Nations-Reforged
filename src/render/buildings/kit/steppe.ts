@@ -25,7 +25,7 @@ export function hasSteppe(nation: NationId, type: BuildingTypeId): boolean {
 }
 
 /** A circular lattice wall, felt roof, bound rim, smoke opening and south door. */
-function ger(m: Mesher, x: number, z: number, r: number, royal: boolean): void {
+export function ger(m: Mesher, x: number, z: number, r: number, royal: boolean): void {
   m.push().move(x, G, z);
   const h = r * .92, top = h + r * .52;
   m.body(-r, -r, r, r, top);
@@ -87,7 +87,7 @@ function standard(m: Mesher, x: number, z: number, h: number): void {
   }
 }
 
-function herdAnimal(m: Mesher, x: number, z: number, angle: number, horse: boolean): void {
+export function herdAnimal(m: Mesher, x: number, z: number, angle: number, horse: boolean): void {
   m.push().move(x, G, z).turn(angle);
   const leg = horse ? .73 : .36;
   m.set(mane);

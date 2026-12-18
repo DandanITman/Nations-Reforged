@@ -14,6 +14,7 @@
 // the first time its inundation shows).
 
 import * as THREE from 'three';
+import { patchFaceDepth } from '../faceDepth';
 import type { Rng } from '../../core/rng';
 import { BUILDINGS } from '../../data/buildings';
 import { beaconLightAt, beaconLit, farmNearWater, inundationOn, powerCastAt, powerUntil, relayOn } from '../../sim/signature';
@@ -195,6 +196,7 @@ export class SignatureEffects {
     this.clothGeo = clothGeometry();
     this.riderMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.clothMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, side: THREE.DoubleSide });
+    this.riderMat.onBeforeCompile = this.clothMat.onBeforeCompile = patchFaceDepth;
     const cap = MAX_ROUTES * RIDERS_PER_ROUTE;
     this.riders = scene !== null ? new Instances(scene, this.riderGeo, this.riderMat, cap, false, 0) : null;
     this.cloth = scene !== null ? new Instances(scene, this.clothGeo, this.clothMat, cap, true, 0) : null;

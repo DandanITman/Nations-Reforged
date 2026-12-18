@@ -62,6 +62,7 @@ import { structureWeapon, towerCovers } from '../../combat/structureFire';
 import { onWall, wallCity, wallPhase, wallPiece, wallRangeMult } from '../../combat/wallMen';
 import { layGuardWorks, ownWorksNear, SIEGE_PAVISES } from '../../fieldworks/dig';
 import { ditchFlooded } from '../../forts/ditch';
+import { isHeavy } from '../../nav/heavy';
 import { isPiece } from '../../structures';
 import type { Army, ArmyOrder, Building, City, Squad } from '../../types';
 import type { World } from '../../World';
@@ -483,6 +484,22 @@ function noteStand(sq: Squad, t: Building, x: number, z: number): void {
   standT[i] = t;
 }
 
+// A moving gun earlier in the army list must not keep claiming the spot
+// where another crew is already setting up. Reserve those lanes first.
+function reserveBattery(c: Ctx): void {
+  standSq.length = 0;
+  if (!committed(c)) return;
+  for (const sq of c.squads) {
+    const g = sq.gun;
+    if (!g || !sq.type.ranged || sq.targetBuilding < 0) continue;
+    const t = c.world.getBuilding(sq.targetBuilding);
+    if (!t || t.state === 'razed') continue;
+    const p = squadCombatOf(sq).stepping ? sq.path.at(-1) : g.pos;
+    if (!p || footprintDistance(t, p.x, p.z) > RANGED[sq.type.ranged].range || crowded(sq, t, p.x, p.z)) continue;
+    noteStand(sq, t, p.x, p.z);
+  }
+}
+
 /**
  * Round 13c (siege2): true when (x, z) is out of the reach of every seen standing tower of the city and of
  * its Town Hall (REACH_PAD to spare): where an engine may stand.
@@ -548,6 +565,19 @@ function engineRadius(c: Ctx, o: CityInfo): number {
   return r;
 }
 
+// An intermediate point on the arc can fall in water. Snapping it to the
+// near bank can reverse a gun already following a path around the shore.
+// Leave the real destination to the pathfinder when the arc is blocked.
+function openWaypoint(c: Ctx, sq: Squad, x: number, z: number): boolean {
+  const nav = c.world.map.nav;
+  nav.mover = sq.owner;
+  nav.heavy = isHeavy(sq.type);
+  const open = nav.isWalkable(x, z);
+  nav.mover = -1;
+  nav.heavy = false;
+  return open;
+}
+
 /**
  * Round 16b (engines, "guns and engines die"): engine `sq` walks to (x, z), facing `f` at the end. A straight walk
  * that keeps out of the walls' fire goes straight (routeClear); else it walks out to the engines' radius
@@ -573,9 +603,13 @@ function engineTo(c: Ctx, o: CityInfo, sq: Squad, x: number, z: number, f: numbe
   if (o.pieces.length > 0 && !there && round) {
     // Out to the radius first (the shortest way out of the fire), then a step along it.
     const a = d0 < r - STAND_AT ? a0 : a0 + Math.sign(diff) * Math.min(Math.abs(diff), ARC_STEP);
-    wx = o.cx + Math.sin(a) * r;
-    wz = o.cz + Math.cos(a) * r;
-    f = Math.atan2(wx - sx, wz - sz);
+    const ax = o.cx + Math.sin(a) * r;
+    const az = o.cz + Math.cos(a) * r;
+    if (!g || openWaypoint(c, sq, ax, az)) {
+      wx = ax;
+      wz = az;
+      f = Math.atan2(wx - sx, wz - sz);
+    }
   }
   stanceFor(sq, 'hold');
   moveTo(c.world, c.st, sq, wx, wz, f, force);
@@ -660,8 +694,10 @@ function standSpot(c: Ctx, o: CityInfo, sq: Squad, t: Building, out: Vec2): bool
       const pz = t.z + Math.cos(a) * d;
       if (!standSafe(o, px, pz)) continue;
       nav.mover = c.owner;
+      nav.heavy = isHeavy(sq.type);
       const ok = nav.nearestWalkableInto(px, pz, 4, snap);
       nav.mover = -1;
+      nav.heavy = false;
       if (!ok || !standSafe(o, snap.x, snap.z) || (flat && !clearShot(world, sq, t, snap.x, snap.z)) || crowded(sq, t, snap.x, snap.z)) continue;
       // Round 16b (siege3): nor beside an enemy squad that stands outside the walls (the guns set up 20 m from
       // three squads before the gate and were cut down).
@@ -719,6 +755,7 @@ function goStand(c: Ctx, o: CityInfo, sq: Squad, t: Building): boolean {
   const a0 = Math.atan2(x - o.cx, z - o.cz);
   const a1 = Math.atan2(spot.x - o.cx, spot.z - o.cz);
   const diff = wrapAngle(a1 - a0);
+  if (!busy.includes(sq)) busy.push(sq);
   if (Math.abs(diff) > ARC_STEP * 1.3) {
     const k = Math.floor((Math.abs(diff) - 1e-6) / ARC_STEP);
     const a = a1 - Math.sign(diff) * k * ARC_STEP;
@@ -726,10 +763,13 @@ function goStand(c: Ctx, o: CityInfo, sq: Squad, t: Building): boolean {
     const r = Math.max(engineRadius(c, o), dist(x, z, o.cx, o.cz));
     const wx = o.cx + Math.sin(a) * r;
     const wz = o.cz + Math.cos(a) * r;
-    stanceFor(sq, 'hold');
-    moveTo(c.world, c.st, sq, wx, wz, Math.atan2(t.x - wx, t.z - wz));
-  } else engineTo(c, o, sq, spot.x, spot.z, Math.atan2(t.x - spot.x, t.z - spot.z));
-  if (!busy.includes(sq)) busy.push(sq);
+    if (openWaypoint(c, sq, wx, wz)) {
+      stanceFor(sq, 'hold');
+      moveTo(c.world, c.st, sq, wx, wz, Math.atan2(t.x - wx, t.z - wz));
+      return false;
+    }
+  }
+  engineTo(c, o, sq, spot.x, spot.z, Math.atan2(t.x - spot.x, t.z - spot.z));
   return false;
 }
 
@@ -4772,7 +4812,7 @@ function guardSquare(c: Ctx, o: CityInfo, reach: number): void {
 
 export function orderConquer(c: Ctx, o: Extract<ArmyOrder, { kind: 'conquer' }>): void {
   busy.length = 0;
-  standSq.length = 0;
+  reserveBattery(c);
   const city = c.world.getCity(o.city);
   if (conquerCity(c, city, '')) holdTaken(c, city);
 }
@@ -4793,7 +4833,7 @@ function holdTaken(c: Ctx, city: City | undefined): void {
 
 export function orderChainConquest(c: Ctx, o: Extract<ArmyOrder, { kind: 'chainConquest' }>): void {
   busy.length = 0;
-  standSq.length = 0;
+  reserveBattery(c);
   const b = c.b;
   const n = o.cities.length;
   // Skip cities that are gone or already friendly before the army set out for them.
@@ -4878,7 +4918,7 @@ function cutWater(c: Ctx, city: City): Squad | null {
 
 export function orderSiege(c: Ctx, o: Extract<ArmyOrder, { kind: 'siege' }>): void {
   busy.length = 0;
-  standSq.length = 0;
+  reserveBattery(c);
   const b = c.b;
   const world = c.world;
   const city = world.getCity(o.city);

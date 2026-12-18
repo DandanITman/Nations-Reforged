@@ -11,6 +11,7 @@ import { cellByte, fellTree, rockInCell, treeFelled, treesOf, treeStanding } fro
 import type { Building } from '../types';
 import type { World } from '../World';
 import { heldCells } from './footprint';
+import { journeys } from '../nations/wagonCargo';
 import { circleHitsRect, footMask, footX, footZ, FOOT, pointInRect, rectsOverlap, RING, type FootMask } from './geometry';
 
 const DEG = Math.PI / 180;
@@ -510,6 +511,11 @@ export function buildingProblem(
   const list = world.buildings;
   const solid = tight && BUILDINGS[type].solid;
   // Hold both the landing plots and the emergency return plots while the caravan travels.
+  const carts = journeys.get(world);
+  if (carts) for (const { b, target } of carts) {
+    if (rectsOverlap(x,z,hw,hd,rot,b.x,b.z,b.w/2,b.d/2,b.rot,1) ||
+        rectsOverlap(x,z,hw,hd,rot,target.x,target.z,b.w/2,b.d/2,b.rot,1)) return 'Reserved by a moving workshop';
+  }
   for (const city of world.cities) {
     if (!city.migration) continue;
     for (const lot of city.migration.lots) {

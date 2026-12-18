@@ -16,7 +16,7 @@ import { surfaceAt } from '../../../sim/map/heightfield';
 import type { MapData } from '../../../sim/map/types';
 import type { Seat } from '../mount/MountRenderer';
 import { RigidBatch } from '../mount/rigidBatch';
-import { buildCart, type CartKind, type CartModel } from './cartModel';
+import { buildCart, WAGON_KINDS, type CartKind, type CartModel } from './cartModel';
 import { CartPoser, CartState } from './cartPose';
 import { CART_BONES } from './cartRig';
 
@@ -33,7 +33,10 @@ export interface CartRenderStats {
 
 const NATIONS: readonly NationId[] = ['japan', 'egypt', 'england', 'rome'];
 const NATION_INDEX: Record<NationId, number> = fromKits<number>({ japan: 0, egypt: 1, england: 2, rome: 3 });
-const modelIndex = (nation: NationId, kind: CartKind): number => NATION_INDEX[nation] * 2 + (kind === 'caravan' ? 1 : 0);
+const FIRST_WAGON = NATIONS.length * 2;
+const modelIndex = (nation: NationId, kind: CartKind): number => kind==='caravan' || kind==='supply'
+  ? NATION_INDEX[nation] * 2 + (kind === 'caravan' ? 1 : 0)
+  : FIRST_WAGON + WAGON_KINDS.indexOf(kind);
 
 /** Coats of the draft animals (body colour, points), sRGB: mules for Japan and Egypt, oxen for England. */
 const MULE_COATS: readonly (readonly [number, number])[] = [
@@ -87,6 +90,11 @@ export class CartRenderer {
         this.models.push(m);
         this.batches.push(new RigidBatch(scene, `carts:${n}:${kind}`, m.built.geometry, CART_BONES, START_CAPACITY));
       }
+    }
+    for (const kind of WAGON_KINDS) {
+      const m = buildCart('mongols', kind);
+      this.models.push(m);
+      this.batches.push(new RigidBatch(scene, 'carts:mongols:'+kind, m.built.geometry, CART_BONES, START_CAPACITY));
     }
   }
 
@@ -172,8 +180,8 @@ export class CartRenderer {
    * ground point (x, y, z) facing `facing`.
    */
   wreckAt(soldierId: number, x: number, y: number, z: number, facing: number, playerColor: THREE.Color, nation: NationId, kind: CartKind): void {
-    const mi = modelIndex(nation, kind);
     let st = this.states[soldierId];
+    const mi = st && st.model >= FIRST_WAGON ? st.model : modelIndex(nation, kind);
     if (st !== undefined && st.wreck) return;
     for (let i = 0; i < this.wrecks.length; i++) if (this.wrecks[i]!.id === soldierId) return;
     if (st === undefined || st.model !== mi || !st.seen || st.frame < this.frame - 2) {

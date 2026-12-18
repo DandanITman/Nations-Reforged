@@ -12,6 +12,8 @@
 // Matching depth materials keep shadows in step (clip, sway, hidden props).
 
 import * as THREE from 'three';
+import { patchFaceDepth } from '../faceDepth';
+export { patchFaceDepth } from '../faceDepth';
 import { Layer } from './kit/Mesher';
 import { TINT_FRAGMENT, TINT_PARS } from '../world/strategicTint';
 
@@ -154,21 +156,6 @@ if ( !gl_FrontFacing ) {
   diffuseColor.rgb *= 0.45;
 }
 `;
-
-/**
- * Separate each layer by at least eight steps of a 24-bit depth buffer. The
- * second term covers rasterisation of sloping faces on a subpixel grid. With
- * perspective the rounding error in view space grows with distance.
- * Only z changes. Both passes of a placement ghost need the same adjustment.
- * Other models using these materials have no bDepth attribute (zero).
- */
-export function patchFaceDepth(shader: { vertexShader: string }): void {
-  shader.vertexShader = replaceOnce(shader.vertexShader, '#include <common>', '#include <common>\nattribute float bDepth;');
-  shader.vertexShader = replaceOnce(shader.vertexShader, '#include <project_vertex>', /* glsl */ `
-#include <project_vertex>
-gl_Position.z -= bDepth * max( gl_Position.w / 1048576.0, -0.00015 * projectionMatrix[3].z );
-`);
-}
 
 /** Patch a Lambert shader. `site` adds the darker inner faces of a double-sided site. Exported for tests. */
 export function patchMainShader(shader: { vertexShader: string; fragmentShader: string }, site: boolean): void {

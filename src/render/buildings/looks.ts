@@ -16,7 +16,9 @@ import { PAD_Y } from './kit/parts';
 import { inPaddy, PADDY_Y } from './kit/works';
 import { siteClip } from './placement';
 import { woodlandVariant } from './woodlandProjects';
+import { serviceLook, serviceVariant } from './serviceLooks';
 import { clampEra, hallVariant, hasDistrictModel, HALL_LEVELS, LANDMARK_AGES, NATION_IDS, ornateAge, wonderIndex, wonderOf, type BuildingModel } from './models';
+
 
 /** Neutral buildings take the flavour of a map site with a nation within this distance (m). */
 const FLAVOUR_REACH = 160;
@@ -62,7 +64,15 @@ export function fieldSurface(world: World, b: Building, x: number, z: number): n
   if (Math.abs(lx) > b.w / 2 || Math.abs(lz) > b.d / 2) return undefined;
   const wet = field.model.nation === 'japan' && inPaddy(lx, lz) &&
     (b.state === 'done' || siteClip(field.model.height, field.progress) >= PADDY_Y);
-  return field.y + field.gx * lx + field.gz * lz + (wet ? PADDY_Y : PAD_Y);
+  const ground = field.y + field.gx * lx + field.gz * lz;
+  if (field.model.nation === 'inca') {
+    // The occupied village faces downslope, with the upper ledges at the rear.
+    const z = serviceLook(field.model.variant)?.service === 'in_village' ? -lz : lz;
+    const step = Math.min(4, Math.max(0, Math.floor(5 * (z / b.d + .5))));
+    const terrace = .38 + .49 * step + .13;
+    if (b.state === 'done' || siteClip(field.model.height, field.progress) >= terrace) return ground + terrace;
+  }
+  return ground + (wet ? PADDY_Y : PAD_Y);
 }
 
 /** Register the live placement query, or withdraw it when disposing of this renderer. */
@@ -182,6 +192,10 @@ export class BuildingLooks {
       const grass = grassLeft(this.world, b);
       out.variant = grass < .3 ? 2 : grass < .66 ? 1 : 0;
     } else out.variant = -1;
+    if (!neutral && (b.service || b.additions?.length)) {
+      out.nation = this.world.players[b.owner]?.nation ?? out.nation;
+      out.variant = serviceVariant(out.nation, b.type, out.variant, b.service, b.additions, b);
+    }
     return out;
   }
 

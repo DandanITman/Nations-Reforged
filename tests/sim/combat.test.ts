@@ -358,15 +358,16 @@ describe('artillery', () => {
     expect(gun.soldiers.some((s) => s.action === 'reload')).toBe(true);
     expect(ofKind(log, 'bounce').length + ofKind(log, 'impact').length).toBeGreaterThan(0);
 
-    // Move: limbered while moving, then 12 s of setup after stopping (round 13, was 25).
+    // Move: limbered while moving, then four seconds of setup, overlapping the final turn.
     world.issue({ kind: 'move', squadIds: [gun.id], target: { x: 100, z: 30 }, facing: 0, frontage: null });
     run(world, 1);
     expect(gun.gun!.deployed).toBe(false);
     expect(gun.gun!.pos.x).toBeCloseTo(gun.anchor.x);
     log = run(world, 60, () => gun.path.length === 0 && gun.order.kind === 'hold');
     expect(gun.gun!.deployed).toBe(false);
-    expect(gun.gun!.setupLeft).toBeGreaterThan(5);
-    run(world, 13);
+    expect(gun.gun!.setupLeft).toBeGreaterThan(0);
+    expect(gun.gun!.setupLeft).toBeLessThanOrEqual(4);
+    run(world, 4.1);
     expect(gun.gun!.deployed).toBe(true);
 
     // Canister inside 32 m.

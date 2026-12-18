@@ -1,3 +1,5 @@
+import { legacyService } from '../data/legacy';
+import { legacyPainting } from './legacyIcons';
 import { functionMark } from './functionMark';
 // Flat icons for building types (build menu, building panel). 16 by 16 view box, drawn in currentColor
 // with a darker detail tone, so CSS sets the colour (greyed buttons go muted on their own).
@@ -193,6 +195,8 @@ export function wonderIcon(id: string | null): string {
 export function buildingIcon(type: BuildingTypeId, nation: NationId | null, variant: string | null = null): string {
   if (type === 'wonder') return wonderIcon(variant);
   if (nation === null) return BUILDING_ICONS[type];
+  const service = legacyService(nation, type);
+  if (service) return legacyPainting(service,BUILDING_ICONS[type]) + functionMark(type);
   const painted = iconOr('buildings', `${type}_${nationKit(nation)}`, '' );
   return painted ? painted + functionMark(type) : BUILDING_ICONS[type];
 }

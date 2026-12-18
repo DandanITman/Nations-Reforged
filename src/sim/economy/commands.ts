@@ -22,6 +22,7 @@ import { isTradeGood, tradeLots } from './market';
 import { applyProduction, isProductionOrder } from './production';
 import { isNeutral, missing, notEnough, pay } from './players';
 import { orderRare } from './rares';
+import { localService, introductions } from '../../data/legacy';
 import { civOf, econOf, type EconState } from './state';
 import { assignRoute, openRoutesOf } from './trade';
 import { QUEUE_MAX } from '../units/queue';
@@ -186,6 +187,11 @@ function build(world: World, st: EconState, c: Extract<Command, { kind: 'build' 
   }
   if (def.minAge > ps.age) {
     refuse(world, p, `Needs the ${AGES[def.minAge - 1]!.name}`);
+    return;
+  }
+  const nation = world.players[p]!.nation;
+  if (localService(nation,def.id)) {
+    refuse(world,p,introductions[nation] ?? 'Commission this building in town');
     return;
   }
   const isHall = def.id === 'town_hall';

@@ -1,3 +1,4 @@
+import { serviceName, localService, introductions } from '../data/legacy';
 import { districtName } from '../data/districts';
 // Build menu for selected citizens (docs/TECH.md sections 22.5, 23.4 and 26.6): one button per building type
 // with its icon, cost and hotkey, greyed with the reason when it cannot be built (age, resources, city limit,
@@ -80,7 +81,7 @@ export const BUILD_KEYS: ReadonlyMap<BuildingTypeId, string> = new Map(
 export function buildLabel(type: BuildingTypeId, nation: NationId): string {
   if (type === 'town_hall' && nation === 'byzantines') return 'City Plaza';
   if (type === 'town_hall' && nation === 'kievan_rus') return 'Cityfort';
-  const district = districtName(nation, type);
+  const district = serviceName(nation, type) ?? districtName(nation, type);
   if (district) return district;
   if (type === 'forge') return FORGE_NAMES[nation];
   if (type === SIGNATURES[nation].id) return SIGNATURES[nation].name;
@@ -220,6 +221,7 @@ export class BuildMenu {
       return rows;
     };
     const add = (rows: HTMLElement, type: BuildingTypeId, wonder: WonderDef | null = null): void => {
+      if (localService(nation,type)) return;
       const key = BUILD_KEYS.get(type) ?? '';
       const code = this.cityId >= 0 && deps.selection.ui.isMenuToggleKey(key) ? '' : key;
       const label = wonder?.name ?? buildLabel(type, nation);
@@ -271,6 +273,7 @@ export class BuildMenu {
       el('kbd', '', 'Shift'), el('span', '', 'Queue'),
       el('kbd', '', 'Q / E'), el('span', '', 'Rotate 15°'),
     );
+    if (introductions[nation]) this.summary.append(el('span','rw-tradition-hint',introductions[nation]!));
     if (nation === 'kievan_rus') this.summary.append(el('span', '', 'Select the Cityfort to build in town.'));
     if (nation === 'byzantines') this.summary.append(el('span', '', 'Link new plazas inside the green band.'));
     if (isSimpleRoster(nation)) this.summary.append(el('span', '', BARRACKS_HINT));

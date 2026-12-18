@@ -165,7 +165,7 @@ export const RANGED: Record<RangedWeaponId, RangedWeaponDef> = {
   musket: { id: 'musket', projectile: 'bullet', reloadMin: 12, reloadMax: 13, range: 39, accuracy: 0.93, falloff: 0.60, damage: 130, speed: 300, killShare: 0.78, pierce: 0.9, volley: true, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   // Shorter field and siege gun reach, still outside the tower line at their usual 85% stand.
   // Keep about 0.7 s of visible flight at full range. Tower batteries use their own profile in forts.ts.
-  cannon: { id: 'cannon', projectile: 'roundshot', reloadMin: 30, reloadMax: 38, range: 70, accuracy: 0.75, damage: 220, speed: 100, killShare: 0.9, pierce: 1, volley: false, setup: 12, canisterRange: 34, structure: 625, splash: 0 },
+  cannon: { id: 'cannon', projectile: 'roundshot', reloadMin: 30, reloadMax: 38, range: 70, accuracy: 0.75, damage: 220, speed: 100, killShare: 0.9, pierce: 1, volley: false, setup: 4, canisterRange: 34, structure: 625, splash: 0 },
   shortbow: { id: 'shortbow', projectile: 'arrow', reloadMin: 5, reloadMax: 8, range: 34, accuracy: 0.62, damage: 54, speed: 50, killShare: 0.37, pierce: 0.15, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   sling: { id: 'sling', projectile: 'sling', reloadMin: 4, reloadMax: 6, range: 27, accuracy: 0.6, damage: 46, speed: 45, killShare: 0.28, pierce: 0.15, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   firepot: { id: 'firepot', projectile: 'firepot', reloadMin: 8, reloadMax: 12, range: 20, accuracy: 0.6, damage: 35, speed: 18, killShare: 0.46, pierce: 0.3, volley: false, setup: 0, canisterRange: 0, structure: 4, splash: 2.5 },
@@ -178,7 +178,7 @@ export const RANGED: Record<RangedWeaponId, RangedWeaponDef> = {
   trebuchet: { id: 'trebuchet', projectile: 'stone', reloadMin: 28, reloadMax: 36, range: 77, accuracy: 0.5, damage: 75, speed: 55, killShare: 0.8, pierce: 1, volley: false, setup: 40, canisterRange: 0, structure: 550, splash: 3 },
   warwolf: { id: 'warwolf', projectile: 'stone', reloadMin: 50, reloadMax: 60, range: 84, accuracy: 0.5, damage: 100, speed: 60, killShare: 0.85, pierce: 1, volley: false, setup: 60, canisterRange: 0, structure: 1250, splash: 4 },
   // A bombard hits a wall twice as hard as a field gun, at slightly closer range.
-  bombard: { id: 'bombard', projectile: 'roundshot', reloadMin: 40, reloadMax: 50, range: 66, accuracy: 0.6, damage: 260, speed: 90, killShare: 0.75, pierce: 1, volley: false, setup: 15, canisterRange: 0, structure: 1250, splash: 0 },
+  bombard: { id: 'bombard', projectile: 'roundshot', reloadMin: 40, reloadMax: 50, range: 66, accuracy: 0.6, damage: 260, speed: 90, killShare: 0.75, pierce: 1, volley: false, setup: 5, canisterRange: 0, structure: 1250, splash: 0 },
   // Javelin (RoN javelineers 6 tiles to a bow's 10): short, slow to throw again, but it hits hard.
   javelin: { id: 'javelin', projectile: 'arrow', reloadMin: 6, reloadMax: 9, range: 24, accuracy: 0.62, damage: 80, speed: 28, killShare: 0.5, pierce: 0.4, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },
   tower_bow: { id: 'tower_bow', projectile: 'arrow', reloadMin: 4, reloadMax: 6, range: 48, accuracy: 0.45, damage: 45, speed: 55, killShare: 0.45, pierce: 0.3, volley: false, setup: 0, canisterRange: 0, structure: 0, splash: 0 },

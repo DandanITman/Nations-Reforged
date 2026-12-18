@@ -20,6 +20,7 @@ import { gatherObstacles, rectBlocked, type Obstacles } from './obstacles';
 import { nextRing, pieceCost, placePiece } from './place';
 import type { Draft } from './ring';
 import { PIECE_METERS } from './tuning';
+import { detour, rim } from './wallRoute';
 
 const ERA = 2;
 export const GREAT_WALL_STRENGTH = 5;
@@ -42,6 +43,9 @@ interface Section {
   cost: Cost;
 }
 export interface WallProject {
+  /** Automatic projects always fund up to a beacon. Steering pivots there. */
+  heading?: number;
+  revision?: number;
   ring: number;
   sections: Section[];
   /** Ordered by distance along the route, including the towers and gates. */
@@ -57,6 +61,7 @@ interface Survey {
   plan: FortPlan;
   sections: Section[];
   problem: string;
+  short?: boolean;
 }
 
 const projects = new WeakMap<World, Map<number, WallProject>>();
@@ -79,7 +84,7 @@ export function greatWallProblem(world: World, owner: number): string {
 
 // Towers bracket each bend. Divide each straight stretch into equal bays with a gate in
 // the centre of each group of up to three bays. Wide friendly passages stay open.
-function divide(points: Vec2[], pieces: Draft[], spans: Span[]): number {
+function divide(points: Vec2[], pieces: Draft[], spans: Span[], first = true, last = true): number {
   let distance = 0;
   for (let k = 1; k < points.length; k++) {
     const a = points[k - 1]!, b = points[k]!;
@@ -99,10 +104,10 @@ function divide(points: Vec2[], pieces: Draft[], spans: Span[]): number {
       for (let j = 0; j < count; j++) add('wall', lo + (hi - lo) * j / count, lo + (hi - lo) * (j + 1) / count);
     };
     const bays = Math.max(1, Math.round((length - WAYSTATION) / GREAT_WALL_STYLE.towerSpacing));
-    const start = k === 1 ? WAYSTATION / 2 : 0;
-    const end = length - (k === points.length - 1 ? WAYSTATION / 2 : 0);
+    const start = first && k === 1 ? WAYSTATION / 2 : 0;
+    const end = length - (last && k === points.length - 1 ? WAYSTATION / 2 : 0);
     const step = (end - start) / bays;
-    if (k === 1) add('tower', 0, WAYSTATION);
+    if (first && k === 1) add('tower', 0, WAYSTATION);
     for (let j = 0; j < bays; j++) {
       const left = start + j * step + WAYSTATION / 2;
       const right = start + (j + 1) * step - WAYSTATION / 2;
@@ -158,13 +163,17 @@ export function wallStartProblem(world: World, owner: number, p: Vec2): string {
 }
 
 export function surveyGreatWall(world: World, owner: number, points: Vec2[]): Survey {
+  return survey(world, owner, points, false);
+}
+
+function survey(world: World, owner: number, points: Vec2[], automatic: boolean, anchor?: Building): Survey {
   const pieces: Draft[] = [];
   const spans: Span[] = [];
   const plan: FortPlan = { city: -1, owner, layout: 'tight', era: ERA, pieces, cost: { ...GREAT_WALL.cost },
     gates: 0, towers: 0, buildTime: 0, wallLength: 0 };
   const sections: Section[] = [];
   const invalid = (problem: string): Survey => ({ plan, sections, problem });
-  const blocked = greatWallProblem(world, owner);
+  const blocked = anchor ? '' : greatWallProblem(world, owner);
   if (blocked) return invalid(blocked);
   if (!Array.isArray(points) || points.length < 2 || points.length > MAX_POINTS) return invalid('Choose 2 to 32 points');
   const map = world.map;
@@ -185,8 +194,8 @@ export function surveyGreatWall(world: World, owner: number, points: Vec2[]): Su
       if (dot > 0.25 * dist * Math.hypot(b.x - a.x, b.z - a.z)) return invalid('Make this bend gentler');
     }
   }
-  plan.wallLength = divide(points, pieces, spans);
-  const obstacles = obstaclesFor(world, pieces);
+  plan.wallLength = divide(points, pieces, spans, !anchor);
+  const obstacles = obstaclesFor(world, pieces, anchor ? [anchor.id] : undefined);
   for (let i = 0; i < pieces.length; i++) {
     const piece = pieces[i]!;
     if (piece.type === 'gate') plan.gates++;
@@ -198,7 +207,8 @@ export function surveyGreatWall(world: World, owner: number, points: Vec2[]): Su
       if (rectsOverlap(a.x, a.z, a.w / 2, a.d / 2, a.rot,
         piece.x, piece.z, piece.w / 2, piece.d / 2, piece.rot, 1)) return invalid('The Great Wall cannot cross itself');
     }
-    if (!sections.length || spans[i]!.a >= sections.length * SECTION) sections.push({ pieces: [], cost: {} });
+    const newBay = i > (anchor ? 0 : 1) && pieces[i-1]?.type === 'tower';
+    if (!sections.length || (automatic ? newBay : spans[i]!.a >= sections.length * SECTION)) sections.push({ pieces: [], cost: {} });
     const section = sections[sections.length - 1]!;
     section.pieces.push(piece);
     section.cost = addCost(section.cost, pieceCost(GREAT_WALL_STYLE, piece.type, piece.w));
@@ -210,13 +220,81 @@ export function surveyGreatWall(world: World, owner: number, points: Vec2[]): Su
   }
   const seals = sealCells(line, map, spans);
   for (let i = 0; i < pieces.length; i++) pieces[i]!.seal = seals[i]!;
-  sections[0]!.cost = { ...GREAT_WALL.cost };
-  for (const s of sections.slice(1)) {
+  if (anchor) plan.cost = {};
+  else sections[0]!.cost = { ...GREAT_WALL.cost };
+  for (const s of sections.slice(anchor ? 0 : 1)) {
     s.cost = roundCost(s.cost);
     plan.cost = addCost(plan.cost, s.cost);
   }
-  const short = lacking(world.player(owner), GREAT_WALL.cost);
-  return { plan, sections, problem: short ? notEnough(short) : '' };
+  const short = anchor ? null : lacking(world.player(owner), GREAT_WALL.cost);
+  return { plan, sections, problem: short ? notEnough(short) : '', short: !!short };
+}
+
+export const WALL_TURN = Math.PI / 12;
+/** Find a legal line from rim to rim, or from an existing tower to the rim.
+ * Only the resulting small list of waypoints is sent on the wire. Both host
+ * and guest use the regular survey for its actual price, gates and nav seals. */
+export function spanGreatWall(world: World, owner: number, point: Vec2, angle: number, anchor?: Building): Survey & { route: Vec2[] } {
+  const { width, depth } = world.map;
+  const start = anchor ? {x:anchor.x,z:anchor.z} : rim(point,angle+Math.PI,width,depth);
+  const end = rim(point,angle,width,depth);
+  const line = [start,end];
+  const direct = survey(world,owner,line,true,anchor);
+  if (!direct.problem || direct.short || !anchor && greatWallProblem(world,owner)) {
+    return {...direct,route:line};
+  }
+  // Check individual bays, with the same dimensions at either end used by
+  // divide(). Avoid generating nav seals during the search.
+  // Adjacent candidate bays overlap. Limit intersection tests to the
+  // structures and resources around this part of the survey corridor.
+  const boxes = new Map<string,Obstacles>();
+  const nearby = (a:Vec2,b:Vec2) => {
+    const x0 = Math.floor(Math.min(a.x,b.x)/80), x1 = Math.floor(Math.max(a.x,b.x)/80);
+    const z0 = Math.floor(Math.min(a.z,b.z)/80), z1 = Math.floor(Math.max(a.z,b.z)/80);
+    const key = [x0,z0,x1,z1].join(',');
+    let o = boxes.get(key);
+    if (!o) {
+      o = gatherObstacles(world,null,x0*80,z0*80,(x1+1)*80,(z1+1)*80,16,anchor ? [anchor.id] : []);
+      boxes.set(key,o);
+    }
+    return o;
+  };
+  const clear = (a: Vec2,b: Vec2,first: boolean,last: boolean) => {
+    const n = Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/1.5);
+    for (let i=0;i<=n;i++) {
+      const x = a.x+(b.x-a.x)*i/n, z = a.z+(b.z-a.z)*i/n;
+      if (heightAt(world.map,x,z)<world.map.waterLevel) return false;
+      const claim = world.territory.ownerAt(x,z);
+      if (claim >= 0 && claim !== owner) return false;
+    }
+    const pieces: Draft[] = [];
+    divide([a,b],pieces,[],first && !anchor,last);
+    const obstacles = nearby(a,b);
+    return pieces.every(d => !obstacleProblem(world,owner,d,obstacles));
+  };
+  const route = detour(start,end,width,depth,!!anchor,clear);
+  if (route) return {...survey(world,owner,route,true,anchor),route};
+  return {...direct,route:line};
+}
+
+/** Redraw the unpaid tail. The joint tower, all orders to it, paid stone,
+ * construction in progress and the wall's connected chain keep their IDs. */
+function steer(world: World, owner: number, project: WallProject, turn: number): string {
+  const anchor = project.pieces.at(-1);
+  if (!anchor || anchor.type !== 'tower' || project.heading === undefined ||
+      project.next >= project.sections.length) return 'No automatic wall sections left to steer';
+  const next = project.heading + turn*WALL_TURN;
+  if (Math.cos(next+anchor.rot) < .05) return 'Turn more gradually at this tower';
+  const tail = spanGreatWall(world,owner,anchor,next,anchor);
+  if (tail.problem) return tail.problem+' · Try another direction';
+  const paid = project.pieces.reduce((d,b)=>d+b.w,0);
+  if (paid + tail.plan.wallLength > 2*Math.hypot(world.map.width,world.map.depth)) return 'Route too long';
+  project.sections.splice(project.next,project.sections.length-project.next,...tail.sections);
+  project.heading = next;
+  project.revision = (project.revision ?? 0) + 1;
+  project.wait = '';
+  project.retry = world.time;
+  return '';
 }
 
 /** Bill only the next section. Never place an unpaid obstacle or build over a newly founded city. */
@@ -230,7 +308,15 @@ function fund(world: World, owner: number, project: WallProject): void {
     const obstacles = obstaclesFor(world, section.pieces, project.pieces.map(b => b.id));
     for (const piece of section.pieces) {
       const reason = obstacleProblem(world, owner, piece, obstacles);
-      if (reason) { project.wait = reason; return; }
+      if (!reason) continue;
+      project.wait = reason;
+      // New structures can appear on unreserved land. Try a fresh route
+      // before committing any resources and bill it on the following tick.
+      if (project.heading !== undefined && steer(world,owner,project,0)) {
+        project.retry = world.time + 5;
+        project.wait += ' · Q / E to turn';
+      }
+      return;
     }
   }
   payCost(ps, section.cost);
@@ -256,6 +342,11 @@ export function greatWallCommand(world: World, cmd: Extract<Command, { kind: 'gr
   if (cmd.kind === 'greatWallPolicy') {
     const active = greatWallOf(world, p);
     if (!active) return refuse(world, p, 'No Great Wall');
+    if (cmd.policy === 'left' || cmd.policy === 'right') {
+      const error = steer(world,p,active,cmd.policy === 'left' ? -1 : 1);
+      if (error) refuse(world,p,error);
+      return;
+    }
     if (cmd.policy === 'fund') active.paused = !active.paused;
     else if (cmd.policy === 'rebuild') {
       const { broken, cost } = repairGreatWallOffer(world, active);
@@ -271,12 +362,18 @@ export function greatWallCommand(world: World, cmd: Extract<Command, { kind: 'gr
     else if (cmd.policy === 'hold' || cmd.policy === 'local' || cmd.policy === 'all') active.response = cmd.policy;
     return;
   }
-  const survey = surveyGreatWall(world, p, cmd.route);
-  if (survey.problem) return refuse(world, p, survey.problem);
+  const result = survey(world, p, cmd.route, cmd.auto === true);
+  if (result.problem) return refuse(world, p, result.problem);
   let all = projects.get(world);
   if (!all) { all = new Map(); projects.set(world, all); }
-  const project: WallProject = { ring: nextRing(world), sections: survey.sections, pieces: [],
+  const project: WallProject = { ring: nextRing(world), sections: result.sections, pieces: [],
     next: 0, current: [], paused: false, response: 'local', wait: '', retry: 0 };
+  if (cmd.auto === true) {
+    const a = cmd.route[0]!, b = cmd.route.at(-1)!;
+    // Keep the player's selected heading. Moving an endpoint to clear a
+    // deposit should not turn the next Q/E command by an extra few degrees.
+    project.heading = cmd.turns !== undefined ? cmd.turns * WALL_TURN : Math.atan2(b.z-a.z,b.x-a.x);
+  }
   all.set(p, project);
   fund(world, p, project);
 }

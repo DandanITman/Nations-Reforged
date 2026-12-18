@@ -74,7 +74,7 @@ const coreWonders: readonly WonderDef[] = [
 /** A linear project rather than a standard building. Paid in sections, never a victory countdown. */
 export const GREAT_WALL: WonderDef = {
   id: 'cn_wonder_1', nation: 'chinese', name: 'Great Wall', era: 1, minAge: 3, bonus: 'greatWall', value: 0,
-  help: 'Draw a frontier. Shift-click adds bends. Towers relay alarms. Right-click a wall with melee or ranged infantry, then another section to march at 2× speed.',
+  help: 'Click to pin a map-wide route. Q/E rotate. Click again to build. Select a funded section to steer with Q/E. Shift-click to draw by hand. Infantry march at 2× speed on the wall.',
   cost: { timber: 120, stone: 300, wealth: 100 }, buildTime: 120, w: 24, d: 14, integrity: 7000, artId: 'theodosian_walls',
 };
 

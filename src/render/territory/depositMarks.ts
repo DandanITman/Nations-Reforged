@@ -1,5 +1,5 @@
 // War-map icons of the stone, metal and gold deposits (docs/TECH.md 32). In strategic zoom a 3D icon
-// fades in over each deposit the viewer has explored: stone blocks, steel ingots or gold coins (the top
+// fades in over each deposit the viewer has explored: stone blocks, copper ingots or gold coins (the top
 // bar's icons) on the rare markers' hexagonal plate, which takes the colour of the mine's owner when the
 // viewer may see a mine there (fog of war), else a dark free grey. Same materials and instanced batches as
 // the rare markers (render/rares). A frame allocates nothing: state is in typed arrays, instances go in
@@ -43,14 +43,14 @@ function stoneIcon(): RareInstanceModel {
   return finish(m, 'deposits:icon-stone');
 }
 
-/** Metal: three steel ingots. */
+/** Metal: three copper ingots. */
 function metalIcon(): RareInstanceModel {
   const m = new Mesher(6029);
   m.jitter = 0.04;
-  m.set(lin(0x9fb0c4));
+  m.set(lin(0xd85124));
   m.frustum(0, 0.55, 0, 0.5, 1.9, 0.9, 1.4, 0.55);
   m.frustum(0, -0.55, 0, 0.5, 1.9, 0.9, 1.4, 0.55);
-  m.set(lin(0xc4d0dd));
+  m.set(lin(0xff8140));
   m.frustum(0, 0, 0.5, 1.0, 1.9, 0.9, 1.4, 0.55);
   return finish(m, 'deposits:icon-metal');
 }

@@ -23,7 +23,7 @@ export function projectProblem(world: World, b: Building, project: LocalProject,
   if ((b.practiceUntil ?? 0) > world.time) return 'Active for ' + Math.ceil(b.practiceUntil! - world.time) + ' s';
   if (project.id === 'sow' && (b.gardenSections ?? 1)>=3) return 'All three sections planted';
   if (project.id === 'distribute' && !b.reserve && !b.practice) return 'No harvest stored';
-  if (b.practice === project.id && project.id !== 'paper' && project.id !== 'kiln') return 'Active';
+  if (b.practice === project.id) return 'Active';
   if ((ps.prestige ?? 0) < (project.prestige ?? 0)) return 'Earn prestige through squad promotions';
   if (project.id === 'jaguar' && ps.pop + getUnitType('mx_elite').pop > ps.popCap) return 'Build more houses';
   const short = missing(ps,project.cost);
@@ -90,13 +90,15 @@ export function harvest(world: World, b: Building, food: number): number {
   if (n === 'khmer') {
     const temple = program(world,b.owner,'estate',b.city);
     if (temple && Math.hypot(temple.x-b.x,temple.z-b.z)<=55) food *= 1.25;
+    if (world.buildings.some(x => x.owner===b.owner && x.city===b.city && x.state==='done' && x.additions?.includes('kh_grain'))) food *= 1.15;
     if (b.practice === 'rice') food *= 1.15;
   }
   if (n === 'inca') {
     if (program(world,b.owner,'mita',b.city)) food *= .75;
     const store = program(world,b.owner,'stock',b.city);
     if (store) {
-      const saved = Math.min(300-(store.reserve ?? 0), food * .2);
+      const extra = world.buildings.filter(x => x.owner===b.owner && x.city===b.city && x.state==='done' && x.additions?.includes('in_expand')).length;
+      const saved = Math.max(0,Math.min(300+100*extra-(store.reserve ?? 0), food * .2));
       store.reserve = (store.reserve ?? 0) + saved;
       food -= saved;
     }
@@ -137,12 +139,6 @@ export function stepProjects(world: World, dt: number): void {
         if (woodCount(world,b,4) >= 4) for (const sq of world.squads) {
           if (sq.owner===b.owner && !sq.destroyed && !sq.engaged && sq.hurt>0 && Math.hypot(sq.anchor.x-b.x,sq.anchor.z-b.z)<35) healSquad(sq,2);
         }
-        break;
-      case 'kiln':
-        if (ps.resources.stone >= .25) { ps.resources.stone -= .25; ps.resources.wealth += .6; }
-        break;
-      case 'paper':
-        if (ps.resources.timber >= 1/3) { ps.resources.timber -= 1/3; ps.resources.knowledge += .5; }
         break;
     }
   }

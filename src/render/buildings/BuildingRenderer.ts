@@ -59,7 +59,9 @@ import { DitchView } from '../forts/ditches';
 import { FortRenderer, isPieceType } from '../forts/FortRenderer';
 import { FootprintOutline } from './Outline';
 import { fieldTilt, siteClip, standLevel, type Tilt } from './placement';
-import { woodlandVariant, woodlandVariants } from './woodlandProjects';
+import { woodlandVariants } from './woodlandProjects';
+import { serviceLook, serviceVariant } from './serviceLooks';
+import { legacyService } from '../../data/legacy';
 import { residents } from './courtyard';
 import { Townspeople } from './townspeople';
 
@@ -365,7 +367,10 @@ export class BuildingRenderer {
     const age = this.world.playerStates[owner]?.age ?? 1;
     // A new Town Hall founds a level 1 city.
     const v = type === 'wonder' ? wonderIndex(variant) : type === 'landmark' ? clampAge(age) : type === 'town_hall' ? hallVariant(1, ornateAge(age)) : -1;
-    this.ghost.set(type, this.looks.modelNation(owner, type), eraOfAge(age), x, z, rot, valid, v);
+    const nation = this.world.players[owner]?.nation ?? this.looks.modelNation(owner, type);
+    const service = legacyService(nation, type);
+    this.ghost.set(type, service ? nation : this.looks.modelNation(owner, type), eraOfAge(age), x, z, rot, valid,
+      serviceVariant(nation, type, v, service));
   }
 
   /**
@@ -690,10 +695,12 @@ export class BuildingRenderer {
       const target = this.targetEra(b);
       // A Town Hall also follows its city's level and the owner's age within the era (its variant).
       let variant = s.variant;
-      if (s.nation === 'haudenosaunee' && woodlandVariants(s.type) > 1) {
-        // Planting and lodge work advance in place even during the age wave.
-        variant = woodlandVariant(b);
-        if (variant !== s.variant) this.setLook(s, s.nation, s.era, variant);
+      if ((s.nation === 'haudenosaunee' && woodlandVariants(s.type) > 1) ||
+          b.service || b.additions?.length || serviceLook(s.variant)) {
+        // Projects and services update in place even during the age wave.
+        this.lookOf(b, s.flavour, look);
+        variant = look.variant;
+        if (variant !== s.variant || look.nation !== s.nation) this.setLook(s, look.nation, s.era, variant);
       } else if (s.type === 'town_hall' || (s.type === 'farm' && s.nation === 'mongols') || b.floor || b.sich) {
         this.lookOf(b, s.flavour, look);
         variant = look.variant;
@@ -792,7 +799,8 @@ export class BuildingRenderer {
     if (s.state === 'site') {
       const batch = this.siteBatch(s);
       const clip = siteClip(s.model.height, s.progress);
-      batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, k * s.kx, k, k * s.kz, s.gx, s.gz, col.r, col.g, col.b, clip);
+      const width = s.type === 'farm' ? 1 : k;
+      batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, width * s.kx, k, width * s.kz, s.gx, s.gz, col.r, col.g, col.b, clip);
       return;
     }
     // Play-test round 12: char and fire heat ride in the clip of a finished model (effects/burning.ts).
@@ -816,7 +824,7 @@ export class BuildingRenderer {
     // Touching farm plots share a boundary. Pop upwards only so the fields never overlap.
     const width = s.type === 'farm' ? 1 : k;
     batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, width * s.kx, k, width * s.kz, s.gx, s.gz, col.r, col.g, col.b, fire);
-    if (s.type === 'farm' && hasCropRows(s.nation) && this.uniforms.uPropFade.value > 0) this.drawCrop(s, k);
+    if (s.type === 'farm' && hasCropRows(s.nation) && !serviceLook(s.variant)?.additions.includes('cn_silk') && this.uniforms.uPropFade.value > 0) this.drawCrop(s, k);
     if (s.fog === Fog.Live && !s.scaffold && !s.pop && this.uniforms.uPropFade.value > 0 &&
         this.visitors.visible < 96 && this.now - s.b.hitAt >= 8) this.drawResidents(s);
   }

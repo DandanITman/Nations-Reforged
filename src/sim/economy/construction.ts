@@ -1,3 +1,4 @@
+import { legacyService } from '../../data/legacy';
 import { GARDEN_WIDTH } from '../../data/districts';
 // Construction (docs/TECH.md sections 22.2 and 23.3): sites paid up front, built by citizens in
 // worker-seconds, solid footprints on the nav grid from the moment a site is placed, cancel with a
@@ -118,6 +119,8 @@ export function placeBuilding(
     era: eraOfAge(world.player(owner).age),
     ...structureDefaults(type),
   };
+  const service = legacyService(world.players[owner]?.nation, type);
+  if (service) b.service = service;
   if (type==='farm' && world.players[owner]?.nation==='haudenosaunee') {
     b.w = b.d = GARDEN_WIDTH;
     b.gardenSections = 1;

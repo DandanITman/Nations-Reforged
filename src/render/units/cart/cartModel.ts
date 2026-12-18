@@ -26,7 +26,13 @@ import {
 } from './cartRig';
 import { addMule, addOx, draftFor } from './draftModel';
 
-export type CartKind = 'supply' | 'caravan';
+export const WAGON_KINDS = ['mo_smith','mo_merchant','mo_scholar','mo_ritual','mo_armorer'] as const;
+type Wagon = typeof WAGON_KINDS[number];
+export type CartKind = 'supply' | 'caravan' | Wagon;
+
+export function wagonKind(service?: string): CartKind {
+  return service && WAGON_KINDS.includes(service as Wagon) ? service as Wagon : 'caravan';
+}
 
 export interface CartModel {
   nation: NationId;
@@ -270,6 +276,53 @@ function roGoods(p: RigidParts, s: Style): void {
   p.add(C, RigidPaint.Player, 0xd0d0d0, box(0.03, 0.18, 0.3, [0.36, y0 + 0.24, -0.24]));
 }
 
+/** Packed versions of the workshop wagons, behind the driver's bench. The
+ * driver, animal, wheels and hitch use the same rig as an ordinary caravan. */
+function workshop(p: RigidParts, kind: Wagon): void {
+  const bone=CB.Cart, gold=0xf4b832, wood=0x844424, iron=0x57525b, red=0xb72b26, blue=0x2362ad;
+  const y=BED_Y+.03,z=-.747;
+  if(kind==='mo_smith') {
+    p.fixed(bone,iron,box(.946,.62,.88,[0,y+.31,z]));
+    p.fixed(bone,TERRACOTTA,cyl(.26,.592,.38,4,[0,y+.81,z],[0,45,0]));
+    p.fixed(bone,iron,cyl(.16,.26,.56,8,[0,y+1.19,z]));
+    for(const h of [.57,.97,1.38]) p.fixed(bone,gold,cyl(h<.7?.49:.239,h<.7?.49:.248,.074,8,[0,y+h,z]));
+    p.fixed(bone,0x2b1715,box(.54,.389,.061,[0,y+.34,z-.441]));
+    p.fixed(bone,TERRACOTTA,box(.37,.16,.023,[0,y+.246,z-.48]));
+  } else if (kind==='mo_ritual') {
+    p.fixed(bone,LINEN,cyl(.52,.52,.78,12,[0,y+.39,z]));
+    p.add(bone,RigidPaint.Player,WHITE,cyl(.54,.54,.14,12,[0,y+.68,z]));
+    p.fixed(bone,LINEN,cyl(.13,.567,.42,12,[0,y+.96,z]));
+    p.fixed(bone,gold,cyl(.16,.16,.07,9,[0,y+1.21,z]));
+    for(let i=0;i<8;i++) {
+      const t=i*Math.PI/4;
+      p.fixed(bone,gold,rod([.56*Math.sin(t),y+.77,z+.56*Math.cos(t)],[0,y+1.27,z],.024,5));
+    }
+  } else if(kind==='mo_armorer') {
+    p.fixed(bone,wood,box(.62,.85,.67,[0,y+.47,z]));
+    p.fixed(bone,iron,ball(.389,[0,y+1.03,z],[1,1.12,1],10,6));
+    p.fixed(bone,gold,cyl(.409,.408,.086,10,[0,y+1.07,z]));
+    p.fixed(bone,red,rod([0,y+1.39,z],[.12,y+1.69,z],.09,6));
+    for(const side of [-1,1]) {
+      p.fixed(bone,gold,disc(.41,.093,10,[side*.34,y+.55,z],[0,90,0]));
+      p.fixed(bone,blue,disc(.337,.092,10,[side*.39,y+.55,z],[0,90,0]));
+      p.fixed(bone,gold,disc(.16,.07,10,[side*.456,y+.55,z],[0,90,0]));
+    }
+  } else {
+    const books=kind==='mo_scholar';
+    for(const side of [-1,1]) {
+      for(const end of [-1,1]) p.fixed(bone,wood,box(.069,1.01,.065,[side*.429,y+.5,z+.4*end]));
+      for(let i=-2;i<=2;i++) p.fixed(bone,i%2?LINEN:books?blue:red,
+        box(.711,.049,.222,[side*.317,y+1.16,z+i*.222],[0,0,-side*24]));
+    }
+    for(let j=-1;j<=1;j++) for(let i=0;i<2;i++) {
+      const h=y+.22+i*.279;
+      p.fixed(bone,books?LINEN:(j%2?0x138678:red),disc(.141,.842,8,[j*.287,h,z]));
+      p.fixed(bone,books?wood:gold,disc(books?.069:.113,.926,8,[j*.287,h,z]));
+    }
+    p.fixed(bone,wood,box(.062,.068,1.171,[0,y+1.299,z]));
+  }
+}
+
 function shadeOf(hex: number, k: number): number {
   const r = Math.round(((hex >> 16) & 255) * k);
   const g = Math.round(((hex >> 8) & 255) * k);
@@ -283,11 +336,12 @@ export function buildCart(nation: NationId, kind: CartKind): CartModel {
   const s = STYLES[nation];
   const d = draftFor(nation);
   const p = new RigidParts();
-  chassis(p, d, s, kind === 'caravan' ? 0.14 : 0.26);
+  chassis(p, d, s, kind === 'supply' ? 0.26 : 0.14);
   wheel(p, CB.WheelL, TRACK, s);
   wheel(p, CB.WheelR, -TRACK, s);
   pennant(p, s);
   if (kind === 'supply') tilt(p, s);
+  else if (kind !== 'caravan') workshop(p, kind);
   else if (kit === 'japan') jpGoods(p, s);
   else if (kit === 'egypt') egGoods(p, s);
   else if (kit === 'rome') roGoods(p, s);

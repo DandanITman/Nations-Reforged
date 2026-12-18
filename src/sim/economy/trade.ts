@@ -15,6 +15,7 @@ import type { World } from '../World';
 import { allied } from '../cities/sides';
 import { creditIndex } from './gather';
 import { isNeutral } from './players';
+import { easternDelivery, easternTradeMul } from '../nations/eastern';
 import { newRoad, retireRoad, roadLay, roadSetOff, roadTrip, stepRoads } from './roads';
 import { civOf, PHASE_WALK, RES_INDEX, type CivState, type EconState, type RouteState } from './state';
 import {
@@ -262,7 +263,7 @@ export function stepRoutes(world: World, st: EconState, dt: number): void {
     }
     if (r.caravan !== -1) {
       rs.missingT = ROUTE_ALERT - ROUTE_FIRST_ALERT;
-      if (rs.proceeds && rs.proceeds > 0) {
+      if (rs.proceeds && rs.proceeds > 0 && easternTradeMul(world,r) > 0) {
         const due = Math.min(rs.proceeds, dt * 3);
         creditIndex(world, st, r.owner, WEALTH, due);
         rs.proceeds -= due;
@@ -300,13 +301,13 @@ export function freeCityRoute(world: World, owner: number, to: number): TradeRou
 /** Leave assigned traders, migration carts and recent manual orders alone. */
 export function idleCaravan(world: World, owner: number, reserved?: Map<number, number>): Squad | undefined {
   return world.squads.find(sq => sq.owner === owner && sq.type.role === 'caravan' && sq.job === null &&
-    !sq.destroyed && !sq.retreating && sq.garrison < 0 && sq.migrationCity === undefined &&
+    !sq.destroyed && !sq.delivery && !sq.retreating && sq.garrison < 0 && sq.migrationCity === undefined &&
     world.time - sq.manualAt >= MANUAL_HOLD && leadOf(sq) && !reserved?.has(sq.id));
 }
 
 /** Put a caravan on `route` and send it down the first leg. */
 export function assignRoute(world: World, st: EconState, sq: Squad, route: TradeRoute): void {
-  if (sq.migrationCity !== undefined) return;
+  if (sq.delivery || sq.migrationCity !== undefined) return;
   const c = civOf(st, sq);
   clearWork(world, st, sq, c);
   sq.job = { kind: 'trade', route: route.id };
@@ -394,10 +395,11 @@ export function stepCaravan(world: World, st: EconState, sq: Squad, c: CivState,
     // A caravan that gave up far from the end has not made the trip: no pay, and the next leg
     // does not start at this end either.
     const close = d2 <= CARAVAN_START * CARAVAN_START;
-    if (c.legPays && close) {
+    const trade = c.legPays && close ? easternTradeMul(world,route) : 0;
+    if (trade > 0) {
       const pe = st.players[sq.owner]!;
       // Commerce, the Golden Scale and trade wonders, and Silk (TECH 31) raise the income.
-      const mul = pe.fx.caravanMul * pe.bonus.trade * pe.rare.tradeIncome;
+      const mul = pe.fx.caravanMul * pe.bonus.trade * pe.rare.tradeIncome * trade;
       const city = world.getCity(route.to);
       let amount: number;
       if (city?.freeCity && isNeutral(world, city.owner) && !city.ruined) {
@@ -409,6 +411,7 @@ export function stepCaravan(world: World, st: EconState, sq: Squad, c: CivState,
         rs.proceeds = (rs.proceeds ?? 0) + Math.max(0, value - 8);
         if (c.leg === 0) {
           f.deliveries++;
+          easternDelivery(world, route);
           creditIndex(world, st, sq.owner, RES_INDEX[f.specialty], f.embassies.includes(sq.owner) ? 12 : 6);
         }
       } else amount = creditIndex(world, st, sq.owner, WEALTH, TRADE_RATE * route.length * mul);
@@ -461,7 +464,7 @@ function caravansTo(world: World, owner: number, to: number): number {
  * trip), else the nearest own route.
  */
 export function autoAssignCaravan(world: World, st: EconState, sq: Squad): boolean {
-  if (sq.job !== null || sq.destroyed || sq.type.role !== 'caravan' || sq.migrationCity !== undefined) return false;
+  if (sq.job !== null || sq.destroyed || sq.type.role !== 'caravan' || sq.delivery || sq.migrationCity !== undefined) return false;
   if (world.time - sq.manualAt < MANUAL_HOLD) return false;
   const lead = leadOf(sq);
   if (lead === undefined) return false;

@@ -62,7 +62,7 @@ function garden(m: Mesher, variant: number): void {
 
 /** The Mexica beds are divided by raised walking paths. Khmer fields have narrow
  * planted rows, a harvesting shelter and bundles of rice. Terraces climb in steps. */
-export function nativeField(m: Mesher, nation: string, w: number, d: number, variant: number): void {
+export function nativeField(m: Mesher, nation: string, w: number, d: number, variant: number, housingRows=0): void {
   if (nation==='haudenosaunee') return garden(m,variant);
   const terraced=nation==='inca', rice=nation==='khmer';
   const step=d/5;
@@ -78,6 +78,7 @@ export function nativeField(m: Mesher, nation: string, w: number, d: number, var
       m.set(rope).block(0,h-.03,z+step*.45,w-.2,.15,.15);
       if (i===4) rail(m,0,z+.9,w-1,7,h);
     }
+    if (i >= 5 - housingRows) continue;
     // Raised ridges carry the distant colour, crossed leaves give the crop depth up close.
     for (let row=-1;row<=1;row++) {
       const a=z+row*.68;

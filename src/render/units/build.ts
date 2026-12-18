@@ -2,6 +2,7 @@
 // mode and shine, so one instanced draw renders every part of every soldier of that visual.
 
 import * as THREE from 'three';
+import { faceDepth } from '../faceDepth';
 import { carryFor } from './anim/carry';
 import { Bone, BONE_COUNT, BONE_REST, bonePoint, BONES_SIZE, GRIP, MAT_SIZE, solvePose } from './rig';
 import { Parts, type Slot, type VisualDef } from './visuals/types';
@@ -89,6 +90,7 @@ export function buildVisual(def: VisualDef): BuiltVisual {
   const core: number[] = [];
   const trim: number[] = [];
   const fine: number[] = [];
+  const spans: { first: number; end: number; dst: number[] }[] = [];
   const color = new THREE.Color();
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
@@ -177,12 +179,18 @@ export function buildVisual(def: VisualDef): BuiltVisual {
     const essential = part.group || part.slot === 'skin' || (part.slot === 'player' && length > 0.14);
     const dst = essential || length >= 0.39 || area >= 0.073 ? core :
       length >= 0.2 || area >= 0.018 ? trim : fine;
+    spans.push({first, end: pos.length/3, dst});
+    if (g !== part.geo) g.dispose();
+    part.geo.dispose();
+  }
+
+  const depth = faceDepth(pos, rw);
+  for (const {first,end,dst} of spans) {
     // Flat quads share a diagonal. Reuse a vertex only within the same part
     // and face plane so a crease, tint or bone assignment is never lost.
-    const end = pos.length / 3;
     for (let i = first; i < end; i += 3) {
       const v = i * 3;
-      const share = i > first && nor[v] === nor[v - 9] && nor[v + 1] === nor[v - 8] && nor[v + 2] === nor[v - 7];
+      const share = i > first && depth[i] === depth[i-3] && nor[v] === nor[v - 9] && nor[v + 1] === nor[v - 8] && nor[v + 2] === nor[v - 7];
       for (let j = i; j < i + 3; j++) {
         let index = j;
         if (share) {
@@ -196,8 +204,6 @@ export function buildVisual(def: VisualDef): BuiltVisual {
         dst.push(index);
       }
     }
-    if (g !== part.geo) g.dispose();
-    part.geo.dispose();
   }
 
   const geometry = new THREE.BufferGeometry();
@@ -205,6 +211,7 @@ export function buildVisual(def: VisualDef): BuiltVisual {
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geometry.setAttribute('rwPart', new THREE.Float32BufferAttribute(rw, 3));
+  geometry.setAttribute('bDepth', new THREE.BufferAttribute(depth, 1));
 
   const Index = pos.length / 3 < 65535 ? Uint16Array : Uint32Array;
   const indices = new Index(pos.length / 3);

@@ -19,6 +19,7 @@ import type { Cost } from '../../../data/resources';
 import { SIGNATURES } from '../../../data/signatures';
 import { getWonder, WONDERS } from '../../../data/wonders';
 import { rebuildOffer } from '../../capture';
+import { localService } from '../../../data/legacy';
 import { checkPlacement, hostile, houseLimit, mineDepositAt, nationBuildingProblem, wonderProblem } from '../../cities';
 import { squareManaged } from '../../cities/placement';
 import { squareSite } from '../../cities/squareBuild';
@@ -162,6 +163,7 @@ export class BuildPlanner {
     for (let i = 0; i < this.n; i++) {
       if (!ctx.canIssue) return;
       const w = this.wants[i]!;
+      if (localService(ctx.world.players[ctx.player]!.nation, w.type)) continue;
       const cost = costOf(ctx, w);
       const spot = w.kind === 'farm' ? null : this.spotFor(ctx, w);
       if (w.kind !== 'farm' && spot === null) continue;
@@ -242,6 +244,11 @@ export class BuildPlanner {
     for (let i = 0; i < view.count; i++) {
       const cv = view.cities[i]!;
       const isCap = cv === cap;
+      // Specialist districts start at the same host a player would select.
+      const nation = ctx.world.players[ctx.player]!.nation;
+      if (nation === 'khmer' && !cv.has('temple') && cv.has('woodcutter')) this.add('build','temple',cv,82,true);
+      if ((nation === 'byzantines' || nation === 'chinese' || nation === 'haudenosaunee') &&
+          !cv.has('house') && cv.has('woodcutter')) this.add('build','house',cv,78,true);
       const hall = cv.hall;
       if (hall === null || hall.state !== 'done' || cv.city.bell) continue;
       const level = cv.city.level;

@@ -68,6 +68,8 @@ import { TownsfolkRenderer } from './Townsfolk';
 import { ForgeSmithsRenderer } from './ForgeSmiths';
 import { buildVisual, encodeTone, type BuiltVisual } from './build';
 import { CartRenderer, type CartKind } from './cart/CartRenderer';
+import { wagonKind } from './cart/cartModel';
+import { movingService } from '../../sim/nations/wagonCargo';
 import { ChariotRenderer, type Stand } from './chariot/ChariotRenderer';
 import { SEAT_HIP } from './cart/cartRig';
 import { Corpses } from './Corpses';
@@ -440,7 +442,7 @@ export class UnitRenderer {
       const elephant = type.id === 'kh_elite';
       const chariot = type.mount === 'chariot';
       const light = type.role === 'scout' || type.line === 'lightCav';
-      const cartKind: CartKind = type.role === 'caravan' ? 'caravan' : 'supply';
+      const cartKind: CartKind = type.role === 'caravan' ? wagonKind(movingService(sq)) : 'supply';
       const working = set.work !== null;
       const workplace = working && sq.job !== null && 'building' in sq.job ? world.getBuilding(sq.job.building) : undefined;
       // Field work: whether any of the squad digs now (only sets with work clips can show it).

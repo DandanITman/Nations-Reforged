@@ -27,7 +27,7 @@ const clayPath=lin(0xb58556), floor=lin(0xc6ac86), elephantStone=lin(0x6c6861);
 const indigo=lin(0x43306b);
 
 /** Carved mask framing a dark entrance. The upper jaw is a canopy over the door. */
-function warriorMask(m: Mesher,y: number,z: number,eagle: boolean): void {
+export function warriorMask(m: Mesher,y: number,z: number,eagle: boolean): void {
   m.push().move(0,y,z);
   const gold=eagle ? amber : rope;
   m.set(gold).frustum(0,0,0,1.27,2.36,1.39,2.01,1.1);

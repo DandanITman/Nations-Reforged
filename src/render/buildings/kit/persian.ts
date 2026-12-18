@@ -48,7 +48,7 @@ function mosaic(m: Mesher, w: number, y: number, z: number, n: number): void {
   }
 }
 
-function dome(m: Mesher, r: number, body: RGB, ribbed: boolean): void {
+export function dome(m: Mesher, r: number, body: RGB, ribbed: boolean): void {
   const n = ribbed ? 16 : 10;
   m.set(lapis).cyl(0,0,0,.38*r,r*.87,r*.87,n);
   for (const y of [.04,.31]) m.set(gold).cyl(0,0,y*r,(y+.05)*r,r*.92,r*.92,n);
@@ -68,7 +68,7 @@ function dome(m: Mesher, r: number, body: RGB, ribbed: boolean): void {
   m.dome(0,0,1.8*r,.09*r,.09*r,7,2);
 }
 
-function court(m: Mesher, w: number, d: number, h: number, lavish: boolean, bays = 3): void {
+export function court(m: Mesher, w: number, d: number, h: number, lavish: boolean, bays = 3): void {
   m.body(-w/2,-d/2,w/2,d/2,h);
   m.set(sand).block(0,0,0,w,h,d);
   m.set(stone).block(0,0,0,w+.24,.3,d+.24);

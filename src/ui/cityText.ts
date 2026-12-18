@@ -1,3 +1,4 @@
+import { serviceName } from '../data/legacy';
 import { districtName } from '../data/districts';
 // Text for the city panel, the Fortify and trap menus, wall piece and fort cards, and trap cards
 // (docs/TECH.md section 23.4, GDD 7 and 8). Plain functions over sim data, no DOM, so they are easy to test.
@@ -120,7 +121,7 @@ export function structureName(b: Building, nation: NationId): string {
   if (b.type === 'town_hall' && nation === 'kievan_rus') return 'Cityfort';
   if (b.fort?.greatWall !== undefined) return b.type === 'wall' ? 'Great Wall' : b.type === 'tower' ? 'Great Wall Beacon' : 'Great Wall Gate';
   if (b.type === 'wonder') return (b.variant !== null ? getWonder(b.variant)?.name : undefined) ?? BUILDINGS.wonder.name;
-  const district = districtName(nation, b.type);
+  const district = serviceName(nation, b.type) ?? districtName(nation, b.type);
   if (district) return district;
   if (b.type === 'forge') return FORGE_NAMES[nation];
   if (b.type === SIGNATURES[nation].id) return SIGNATURES[nation].name;

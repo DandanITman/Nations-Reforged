@@ -1,3 +1,4 @@
+import { traditionChoices, traditionProblem } from '../sim/nations/traditions';
 import { getWonder } from '../data/wonders';
 import { PLANT_FOREST } from '../data/districts';
 import { projectProblem, projectsFor } from '../sim/nations/projects';
@@ -44,6 +45,10 @@ function copyQueues(world: World, player: number): ProductionQueues {
 /** Follow the game's append-only waiting list until the first real tick takes over. */
 export class PausedProduction {
   private seen = 0;
+  private readonly traditions = new Set<string>();
+  pendingTradition(building:number, choice:string) {
+    return this.traditions.has(building+'|'+choice);
+  }
   private preview: ProductionQueues | null = null;
   private readonly fortifying = new Set<number>();
   private readonly farms = new Map<number, number>();
@@ -112,6 +117,15 @@ export class PausedProduction {
         const offer = levyPreview(this.world, hall);
         if (offer.reason || c.eligible !== offer.eligible) continue;
         this.draft().player(this.player).levyUsed = true;
+      } else if (c.kind === 'tradition') {
+        const b = this.world.getBuilding(c.building);
+        if (!b || b.owner !== this.player || this.pendingTradition(b.id,c.choice)) continue;
+        const t = traditionChoices(this.world,b).find(a => a.id===c.choice);
+        const ps = this.draft().player(this.player);
+        if (!t || traditionProblem(this.world,b,t) || missing(ps,t.cost) || (ps.prestige ?? 0)<(t.prestige ?? 0)) continue;
+        this.traditions.add(b.id+'|'+c.choice);
+        pay(ps,t.cost);
+        if (t.prestige) ps.prestige = (ps.prestige ?? 0)-t.prestige;
       } else if (c.kind === 'districtProject') {
         const draft = this.draft();
         const b = draft.getBuilding(c.building);
@@ -148,6 +162,7 @@ export class PausedProduction {
     const changed = this.preview !== null;
     this.seen = 0;
     this.preview = null;
+    this.traditions.clear();
     this.farms.clear();
     this.citySites.length = 0;
     this.fortifying.clear();

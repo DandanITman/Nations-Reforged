@@ -165,6 +165,9 @@ function hashBuildings(world: World): string {
     f.num(b.z);
     f.num(b.rot);
     f.str(b.state);
+    if (b.additions?.length) f.str(b.additions.join(','));
+    if (b.annexOf !== undefined) f.num(b.annexOf);
+    if (b.legacy) for (const key of Object.keys(b.legacy).sort()) { f.str(key); f.num(b.legacy[key]!); }
     f.num(b.progress);
     if (b.floor || b.floorProgress !== undefined) {
       f.num(b.floor ?? 0);
@@ -224,6 +227,7 @@ function hashResources(world: World): string {
     f.num(ps.citiesFounded);
     for (const g of TRADE_GOODS) f.num(ps.market[g]);
     f.bool(ps.defeated);
+    if (ps.legacy) for (const key of Object.keys(ps.legacy).sort()) { f.str(key); f.num(ps.legacy[key]!); }
     if (ps.levyUsed) f.str('levyUsed');
   }
   return f.hex();

@@ -65,6 +65,8 @@ export function flipCity(world: World, city: City, to: number, peaceful = false)
     if (!peaceful && isPiece(b) && b.state !== 'razed') razeBuilding(world, b);
     transferBuilding(world, b, to);
   }
+  const hall = world.getBuilding(city.townHall);
+  if (hall && !peaceful && world.players[to]?.nation === 'mexica') hall.legacy = { conquered: 1 };
   city.capture = 0;
   city.capturer = -1;
   clearHall(world, city);

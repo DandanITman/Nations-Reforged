@@ -1,3 +1,4 @@
+import { legacyPainting } from './legacyIcons';
 import type { Cost } from '../data/resources';
 import { PLANT_FOREST } from '../data/districts';
 import { projectsFor, projectProblem } from '../sim/nations/projects';
@@ -13,7 +14,7 @@ import { costRow, panelButton, svgSpan, type ActionSet } from './panelKit';
 export function districtTile(id: string, name: string, cost: Cost, prestige = 0) {
   const root = el('div', 'rw-district-tile');
   const button = panelButton('rw-ibtn rw-ptile rw-district-btn');
-  button.append(svgSpan('rw-ibtn-ico', iconOr('districts', id, BUILD_ICON)));
+  button.append(svgSpan('rw-ibtn-ico', legacyPainting(id,iconOr('districts', id, BUILD_ICON))));
   button.setAttribute('aria-label', name);
   const details = el('div', 'rw-district-details');
   details.append(el('strong', 'rw-district-name', name));
@@ -68,7 +69,7 @@ export function districtProjects(body: HTMLElement, deps: BuildingPanelDeps, b: 
     const text = [];
     if (world.players[b.owner]?.nation === 'mexica') text.push((world.player(b.owner).prestige ?? 0) + ' prestige');
     if (b.gardenSections) text.push(`${b.gardenSections}/3 sections · ${2 * b.gardenSections} workers`);
-    if (b.reserve || b.practice === 'stock') text.push(Math.floor(b.reserve ?? 0) + '/300 food');
+    if (b.reserve || b.practice === 'stock') text.push(Math.floor(b.reserve ?? 0) + ' food stored');
     if (current && b.practiceUntil) text.push(current.name + ' · ' + Math.max(0, Math.ceil(b.practiceUntil - world.time)) + 's');
     if (current?.id === 'maple' || current?.id === 'basket') text.push((current.id === 'maple' ? 'Food' : 'Wealth') + ' + 20% timber');
     setText(info, text.join(' · '));
