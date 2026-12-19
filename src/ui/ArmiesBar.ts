@@ -49,7 +49,7 @@ interface Regiment {
 export class ArmiesBar {
   readonly root = el('div', 'rw-panel rw-armies');
   private readonly make: HTMLButtonElement;
-  readonly toggle: HTMLButtonElement;
+  private readonly toggle: HTMLButtonElement;
   private readonly join: HTMLButtonElement;
   private choosingArmy = false;
   private readonly list = el('div', 'rw-armies-list');
@@ -77,7 +77,6 @@ export class ArmiesBar {
     this.join.hidden = true;
     setKeyCap(join.kbd, SQUAD_BUTTON_KEYS.addToArmy);
     this.join.addEventListener('click', () => this.chooseArmy());
-    isolatePointer(this.toggle);
     this.root.append(this.toggle, this.hint, this.list);
     (deps.organize ?? this.root).append(this.make, this.join);
     isolatePointer(this.root);

@@ -154,7 +154,7 @@
 .rw-hall .rw-bbody .rw-city-actions .rw-prow:has(> :nth-child(5)) { grid-template-columns: repeat(3,var(--bp-tile)); }
 .rw-hall .rw-bbody .bp-grid:has(> :nth-child(3)):not(:has(.bp-crest-row)) { max-width: calc(2 * var(--bp-tile) + 6px); }
 .rw-hall .rw-binfo-sub .rw-level { position: absolute; top: 4px; right: 37px; }
-.rw-hall .rw-league { width: 91px; }
+.rw-hall .rw-league { min-width: 0; width: 119px; }
 .rw-hall .rw-league-hint.camp-ready { color: #96f59b; }
 .rw-hall .rw-league-hint.camp-blocked { color: #ff9885; }
 .rw-hall .rw-bbody:has(.rw-league) { --bp-tile: 43px; gap: 12px; }

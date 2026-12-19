@@ -107,7 +107,7 @@ Designed for a desktop browser with a keyboard and mouse.
 | Mouse wheel | Zoom |
 | R | Attack move |
 | B with citizens selected | Open the build menu |
-| Backquote (\`) | Toggle Armies above the minimap. Esc returns to the selection panel |
+| Backquote (\`) | Toggle Armies at the bottom left. Esc returns to the selection panel |
 | Shift + Backquote | Choose House in the build menu |
 | Shift + 1–9 / 1–9 | Save / recall a control group |
 

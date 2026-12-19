@@ -108,7 +108,7 @@ const STEPS: readonly StepDef[] = [
   {
     title: 'Bring the siege engines',
     text: (c) =>
-      `Your siege engines (${engineNames(c)}) break walls and gates, so they must march with the army. If they are not in it, select them, open Armies above the minimap and right-click the army name.`,
+      `Your siege engines (${engineNames(c)}) break walls and gates, so they must march with the army. If they are not in it, select them, open Armies at the bottom left and right-click the army name.`,
     done: (c) => ownArmy(c, armed) !== undefined,
     highlight: (c, out) => {
       const s = c.setup;
@@ -118,7 +118,7 @@ const STEPS: readonly StepDef[] = [
   },
   {
     title: 'Conquer City',
-    text: 'Open Armies above the minimap and select your army by name. Click Conquer City (the tower with a flag), then click the town. Tip: the Bold doctrine storms as soon as the wall is open.',
+    text: 'Open Armies at the bottom left and select your army by name. Click Conquer City (the tower with a flag), then click the town. Tip: the Bold doctrine storms as soon as the wall is open.',
     command: (c, cmd) => {
       if (cmd.kind !== 'armyOrder' || cmd.player !== c.player || cmd.order.kind !== 'conquer') return false;
       const t = town(c);
