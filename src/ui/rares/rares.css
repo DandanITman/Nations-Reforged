@@ -68,13 +68,8 @@
 .rw-rare-side {
   width: 176px;
 }
-.rw-rare-btn {
-  width: 100%;
-  box-sizing: border-box;
-}
-.rw-rare-btn .rw-bico {
-  color: var(--rw-rare, #d7dde4);
-}
+.rw-rare-side .rw-command-label { --rw-ibtn: 48px; }
+.rw-rare-btn { color: var(--rw-rare, #d7dde4); }
 .rw-rare-reason,
 .rw-rare-note {
   font-size: 11px;
@@ -100,8 +95,4 @@
 .rw-rare-note[hidden],
 .rw-rare-tag[hidden] {
   display: none;
-}
-/* Icon round: a greyed Send a merchant greys its painted icon too. */
-.rw-rare-btn.off img.rw-picon {
-  filter: grayscale(1) brightness(0.7);
 }

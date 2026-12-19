@@ -4,7 +4,9 @@ import type { Building } from '../sim/types';
 import { unitTypeIconUrl } from './badge';
 import type { BuildingPanelDeps } from './BuildingPanel';
 import { el, playerColor, setText } from './dom';
-import { panelButton } from './panelKit';
+import { iconOr } from './iconFiles';
+import { CANCEL_ICON } from './icons';
+import { captionedButton, panelButton } from './panelKit';
 
 /** One permanent, empire-wide conversion. Keep confirmation separate from
  * the opener so double-clicking a portrait can never spend the levy. */
@@ -23,11 +25,13 @@ export function finalLevy(parent: HTMLElement, deps: BuildingPanelDeps, hall: Bu
   const total = el('strong', 'rw-levy-total');
   const status = el('div', 'rw-levy-status');
   const choices = el('div', 'rw-levy-choices');
-  const cancel = panelButton('rw-sbtn-sm rw-levy-cancel', 'Cancel');
-  const confirm = panelButton('rw-sbtn-sm rw-levy-confirm', 'Confirm');
-  cancel.setAttribute('aria-label', 'Cancel Final Levy');
-  confirm.setAttribute('aria-label', 'Confirm Final Levy');
-  choices.append(cancel, confirm);
+  const cancel = captionedButton('rw-ptile rw-levy-cancel', iconOr('commands', 'cancel', CANCEL_ICON), 'Cancel');
+  const confirm = captionedButton('rw-ptile rw-levy-confirm', iconOr('hud', 'check', '✓'), 'Confirm');
+  cancel.root.title = 'Cancel Final Levy';
+  confirm.root.title = 'Confirm Final Levy. This is permanent.';
+  cancel.root.setAttribute('aria-label', 'Cancel Final Levy');
+  confirm.root.setAttribute('aria-label', 'Confirm Final Levy');
+  choices.append(cancel.label, confirm.label);
   box.append(el('div', 'rw-bsection-head', 'Final Levy'), open, offer, total, status, choices);
   parent.append(box);
 
@@ -67,7 +71,7 @@ export function finalLevy(parent: HTMLElement, deps: BuildingPanelDeps, hall: Bu
   };
 
   open.addEventListener('click', () => patch('open'));
-  cancel.addEventListener('click', () => patch('cancel'));
-  confirm.addEventListener('click', () => patch('confirm'));
+  cancel.root.addEventListener('click', () => patch('cancel'));
+  confirm.root.addEventListener('click', () => patch('confirm'));
   return patch;
 }

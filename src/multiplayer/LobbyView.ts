@@ -1,3 +1,4 @@
+import { menuAction, setMenuAction } from '../menu/menuAction';
 import { MAP_KINDS, MAPS } from '../data/maps';
 import { combatControls } from '../menu/combatRules';
 import { NAME_MAX } from '../menu/lobby';
@@ -42,8 +43,8 @@ export class LobbyView {
   private readonly title = input('Room name', 48);
   private readonly createPassword = input('Set password', 128, 'password');
   private readonly form = el('form', 'rw-setup-battlefield rw-online-form');
-  private readonly joinButton = button('Join game', () => this.submit(), 'rw-menu-btn rw-menu-btn-primary');
-  private readonly back = button('Back', () => this.onBack(), 'rw-menu-btn');
+  private readonly joinButton = menuAction('Join game', 'commands/joinArmy', () => this.submit(), 'rw-menu-btn-primary');
+  private readonly back = menuAction('Back', 'hud/slower', () => this.onBack());
   private readonly help = el('span', 'rw-online-help');
   private readonly modeHost = button('Host game', () => this.switchMode(false), 'rw-setup-format');
   private readonly modeJoin = button('Join by code', () => this.switchMode(true), 'rw-setup-format');
@@ -200,7 +201,7 @@ export class LobbyView {
     const right = el('section', 'rw-setup-right');
     const rooms = el('div', 'rw-setup-section-heading');
     rooms.append(el('h3', 'rw-settings-title', 'Available games'), this.network,
-      button('Refresh', () => this.send({ type: 'list' })));
+      menuAction('Refresh', 'commands/repeat', () => this.send({ type: 'list' })));
     const filters = el('div', 'rw-online-filters');
     const hide = el('label', '', 'Hide full');
     hide.append(this.hideFull);
@@ -221,7 +222,7 @@ export class LobbyView {
     this.modeJoin.setAttribute('aria-pressed', String(joining));
     this.hostFields.hidden = joining;
     this.joinFields.hidden = !joining;
-    this.joinButton.textContent = joining ? 'Join game' : 'Create room';
+    setMenuAction(this.joinButton, joining ? 'Join game' : 'Create room', joining ? 'commands/joinArmy' : 'commands/makeArmy');
     this.status('');
     this.updateInvitation();
   }
@@ -294,11 +295,14 @@ export class LobbyView {
     this.pages.append(this.count);
     if (last > 0) {
       const go = (label: string, page: number) => {
-        const control = button(label, () => {
+        const arrow = label === 'Previous' || label === 'Next';
+        const move = () => {
           this.page = page;
           this.listings.scrollTop = 0;
           this.showListings(rooms);
-        }, 'rw-page-number');
+        };
+        const control = arrow ? menuAction(label, label === 'Previous' ? 'hud/slower' : 'hud/faster', move) : button(label, move, 'rw-page-number');
+        if (arrow) control.title = label;
         control.disabled = page < 0 || page > last;
         if (page === this.page) control.setAttribute('aria-current', 'page');
         this.pages.append(control);
@@ -320,7 +324,7 @@ export class LobbyView {
       if (rules.length) info.append(el('div', 'rw-online-help', rules.join(' · ')));
       const locked = room.access === 'password';
       const full = room.humans >= room.capacity;
-      const action = button(full ? 'Full' : locked ? 'Unlock' : 'Join', () => {
+      const action = menuAction(full ? 'Full' : locked ? 'Unlock' : 'Join', full ? 'hud/pop' : locked ? 'menu/quit' : 'commands/joinArmy', () => {
         this.invitation = undefined;
         this.code.value = room.code;
         this.password.value = '';
@@ -350,7 +354,7 @@ export class LobbyView {
     title.title = room.title;
     const key = el('strong', 'rw-online-code', room.code);
     key.title = 'Room code';
-    const lock = host ? button(ACCESS_NAME[room.access] + ' ▾', () => this.changeAccess(room.access)) :
+    const lock = host ? menuAction(ACCESS_NAME[room.access], 'hud/settings', () => this.changeAccess(room.access)) :
       el('span', 'rw-online-access', ACCESS_NAME[room.access]);
     if (host) {
       lock.setAttribute('aria-label', 'Change room access');
@@ -360,17 +364,17 @@ export class LobbyView {
       lock, key);
     if (host && this.joinedInvite) {
       const link = `${location.origin}${location.pathname}#join=${room.code}.${this.joinedInvite}`;
-      this.header.append(button('Copy invite link', () => this.copyInvite(link)));
+      this.header.append(menuAction('Copy invite link', 'menu/loadGame', () => this.copyInvite(link)));
     }
     this.setup.update(room);
     const ready = room.members.find(m => m.seat === this.seat)?.ready ?? false;
-    const action = button(host ? 'Start match' : ready ? 'Unready' : 'Ready',
-      () => this.send(host ? { type: 'start' } : { type: 'ready', ready: !ready }), 'rw-menu-btn rw-menu-btn-primary');
+    const action = menuAction(host ? 'Start match' : ready ? 'Unready' : 'Ready', host ? 'menu/skirmish' : ready ? 'commands/cancel' : 'hud/check',
+      () => this.send(host ? { type: 'start' } : { type: 'ready', ready: !ready }), 'rw-menu-btn-primary');
     const wait = waitingFor(room);
     action.disabled = room.started || (host && Boolean(wait));
     this.status('');
     this.message.textContent = wait || (host ? 'Everyone is ready.' : 'Waiting for the host to start.');
-    this.footer.replaceChildren(button('Leave', () => this.confirmLeave(), 'rw-menu-btn'), this.message, action);
+    this.footer.replaceChildren(menuAction('Leave', 'menu/quit', () => this.confirmLeave()), this.message, action);
   }
 
   private dialog(title: string): HTMLDialogElement {
@@ -385,7 +389,7 @@ export class LobbyView {
   private confirmLeave(): void {
     const dialog = this.dialog('Leave this room?');
     const actions = el('div', 'rw-menu-actions');
-    actions.append(button('Stay', () => dialog.close()), button('Leave room', this.onBack, 'rw-menu-btn rw-menu-btn-danger'));
+    actions.append(menuAction('Stay', 'menu/resume', () => dialog.close()), menuAction('Leave room', 'menu/quit', this.onBack, 'rw-menu-btn-danger'));
     dialog.append(actions);
     dialog.showModal();
   }
@@ -415,11 +419,11 @@ export class LobbyView {
       dialog.close();
     };
     password.addEventListener('keydown', e => { if (e.key === 'Enter') apply(); });
-    actions.append(button('Cancel', () => dialog.close()), button('Apply', apply, 'rw-menu-btn rw-menu-btn-primary'));
+    actions.append(menuAction('Cancel', 'commands/cancel', () => dialog.close()), menuAction('Apply', 'hud/check', apply, 'rw-menu-btn-primary'));
     dialog.append(field('Access', options), lock, hint,
       el('span', 'rw-online-help', 'Applying changes resets the invite link. Players already in the room keep their seats.'));
     if (current !== 'open') {
-      dialog.append(button('Reset invite link only', () => {
+      dialog.append(menuAction('Reset invite link only', 'commands/repeat', () => {
         this.send({ type: 'rotate' });
         dialog.close();
       }));
@@ -440,7 +444,7 @@ export class LobbyView {
       copy.value = url;
       copy.readOnly = true;
       dialog.append(copy, el('span', 'rw-online-help', 'Copy this link and share it only with players you trust.'),
-        button('Done', () => dialog.close()));
+        menuAction('Done', 'hud/check', () => dialog.close()));
       dialog.showModal();
       copy.select();
     }

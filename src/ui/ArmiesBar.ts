@@ -19,7 +19,7 @@ import { cssColor, el, isolatePointer, playerColor, setText } from './dom';
 import { healthCss, healthLine } from './healthBar';
 import { setAuraHover } from './generalAura';
 import { iconOr } from './iconFiles';
-import { ARMY_ICON, PLUS_ICON } from './icons';
+import { ARMY_ICON, PLUS_ICON, POP_ICON, SEND_ICON } from './icons';
 import { iconButton, panelButton, setKeyCap } from './panelKit';
 import { aliveCount, hurtShare, tileTip } from './squadStatus';
 
@@ -77,7 +77,9 @@ export class ArmiesBar {
     this.join.hidden = true;
     setKeyCap(join.kbd, SQUAD_BUTTON_KEYS.addToArmy);
     this.join.addEventListener('click', () => this.chooseArmy());
-    this.root.append(this.toggle, this.hint, this.list);
+    const slot = el('div', 'rw-roster-slot');
+    slot.append(this.toggle);
+    this.root.append(slot, this.hint, this.list);
     (deps.organize ?? this.root).append(this.make, this.join);
     isolatePointer(this.root);
     parent.append(this.root);
@@ -214,12 +216,17 @@ export class ArmiesBar {
 
   private buildGroup(army: Army | undefined, members: Squad[]): Regiment {
     const root = el('div', 'rw-regiment');
-    const header = panelButton(army ? 'rw-achip' : 'rw-achip rw-reserves');
+    const flag = iconButton(army ? 'rw-achip' : 'rw-achip rw-reserves', army ? SEND_ICON : POP_ICON, army?.name ?? 'Unassigned');
+    const header = flag.root;
     const total = el('span', 'rw-achip-count');
     const row = el('div', 'rw-roster-portraits');
     const tiles: Portrait[] = [];
     const id = army?.id ?? -1;
-    header.append(el('span', 'rw-achip-name', army?.name ?? 'Unassigned'), total);
+    // Keep name and count in the same hit target, including double-click and right-click.
+    const caption = el('span', 'rw-achip-caption');
+    flag.name.className = 'rw-achip-name';
+    caption.append(flag.name, total);
+    header.append(caption);
     header.addEventListener('click', () => {
       if (army && this.choosingArmy) this.addSelected(id);
       else if (army) this.selectArmy(id);

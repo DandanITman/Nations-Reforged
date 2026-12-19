@@ -1,3 +1,4 @@
+import { menuAction } from '../menu/menuAction';
 import { AGES, ageDef, LAST_AGE } from '../data/ages';
 import { MAP_KINDS, MAPS, MAX_PLAYERS } from '../data/maps';
 import { PLAYER_COLORS } from '../data/players';
@@ -33,7 +34,7 @@ export class RoomSetup {
     this.chatLog.setAttribute('aria-label', 'Lobby messages');
     this.chatBox.placeholder = 'Write a message…';
     const chat = el('form', 'rw-online-chat');
-    const submit = el('button', 'rw-menu-btn rw-menu-btn-quiet', 'Send');
+    const submit = menuAction('Send', 'commands/sendAll');
     submit.type = 'submit';
     chat.append(el('h3', 'rw-settings-title', 'Lobby chat'), this.chatLog, this.chatBox, submit);
     chat.addEventListener('submit', event => {
@@ -91,7 +92,7 @@ export class RoomSetup {
         n => this.send({ type: 'settings', state: resizeSeats(this.room, n), capacity: n }));
       size.classList.add('rw-online-seats');
       size.disabled = available.length < 2;
-      const add = button('Add AI', () => this.edit(s => setAiCount(s, s.players.length)), 'rw-menu-btn rw-setup-add');
+      const add = menuAction('Add AI', 'commands/workerAdd', () => this.edit(s => setAiCount(s, s.players.length)), 'rw-setup-add');
       add.disabled = state.players.length === MAX_PLAYERS;
       title.append(size, add);
     }
@@ -181,8 +182,8 @@ export class RoomSetup {
     });
     seedRow.append(seed);
     if (this.host) {
-      const dice = button('New map', () => this.edit(next => { next.seed = rerollSeed(next.seed); }), 'rw-dice');
-      seedRow.append(withIcon(dice, 'hud', 'dice'));
+      const dice = menuAction('New map', 'hud/dice', () => this.edit(next => { next.seed = rerollSeed(next.seed); }), 'rw-dice');
+      seedRow.append(dice);
     }
     const wins = el('div', 'rw-online-wins');
     for (const [kind, title, key] of [['relic', 'Relics', 'relicVictory'], ['wonder', 'Wonder', 'wonderVictory']] as const) {

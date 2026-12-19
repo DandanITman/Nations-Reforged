@@ -13,7 +13,7 @@ import { cssColor, el, isolatePointer, playerColor, setText } from './dom';
 import { costText } from './econText';
 import { iconOr } from './iconFiles';
 import { LOOP_ICON, TRAP_ICON } from './icons';
-import { ActionSet, costRow, panelButton, svgSpan } from './panelKit';
+import { ActionSet, costRow, iconButton, svgSpan } from './panelKit';
 
 export interface TrapPanelDeps {
   world: World;
@@ -110,16 +110,14 @@ export class TrapPanel {
   private rearmSection(t: Trap, def: TrapDef): HTMLDivElement {
     const box = el('div', 'rw-bbody');
     const section = el('div', 'rw-bsection');
-    section.append(el('div', 'rw-bsection-head', 'Trap'));
-    const btn = panelButton('rw-rbtn rw-upbtn');
-    const top = el('span', 'rw-rbtn-top');
-    top.append(svgSpan('rw-bico', iconOr('commands', 'rearm', LOOP_ICON)), el('span', 'rw-rbtn-name', 'Re-arm'));
+    section.append(el('div', 'rw-bsection-head', 'Re-arm'));
     const code = PANEL_KEYS[0]!;
-    top.append(el('kbd', '', keyLabel(code)));
-    const bottom = el('span', 'rw-tbtn-bottom');
-    bottom.append(costRow(def.rearmCost));
+    const btn = iconButton('rw-rbtn rw-upbtn', iconOr('commands', 'rearm', LOOP_ICON), 'Re-arm', keyLabel(code)).root;
+    const row = el('div', 'rw-trap-rearm');
+    const details = el('div', 'rw-trap-detail');
     const effect = el('span', 'rw-rbtn-effect', `Refill ${def.charges} charges. It arms again after a short wait.`);
-    btn.append(top, effect, bottom);
+    details.append(costRow(def.rearmCost), effect);
+    row.append(btn, details);
     const id = t.id;
     const action = this.actions.add(
       btn,
@@ -128,7 +126,7 @@ export class TrapPanel {
       () => this.deps.issue({ kind: 'rearmTrap', player: this.deps.humanPlayer, trap: id }),
     );
     this.hotkeys.set(code, (shift) => this.actions.press(action, shift));
-    section.append(btn);
+    section.append(row);
     box.append(section);
     return box;
   }

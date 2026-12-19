@@ -3,6 +3,7 @@
 // tutorial always. Between steps it says "Well done" for a moment; at the end a finish card offers Back to
 // Menu or Keep Playing. A soft outline or a ring on the map points at what the step needs.
 
+import { menuAction } from '../menu/menuAction';
 import type { Selection } from '../input/Selection';
 import type { RTSCamera } from '../render/camera/RTSCamera';
 import type { Command } from '../sim/types';
@@ -90,10 +91,10 @@ export class TutorialHud {
     this.well.hidden = true;
 
     this.stepActions = el('div', 'rw-tut-actions');
-    this.nextBtn = this.button('Next', 'rw-tut-primary', () => this.next());
-    this.stepActions.append(this.nextBtn, this.button('Skip tutorial', 'rw-tut-quiet', () => this.skip()));
+    this.nextBtn = this.button('Next', 'hud/play', 'rw-tut-primary', () => this.next());
+    this.stepActions.append(this.nextBtn, this.button('Skip tutorial', 'hud/faster', 'rw-tut-quiet', () => this.skip()));
     this.endActions = el('div', 'rw-tut-actions');
-    this.endActions.append(this.button('Back to Menu', 'rw-tut-primary', () => this.exit()), this.button('Keep Playing', 'rw-tut-quiet', () => this.close()));
+    this.endActions.append(this.button('Back to Menu', 'menu/mainMenu', 'rw-tut-primary', () => this.exit()), this.button('Keep Playing', 'menu/resume', 'rw-tut-quiet', () => this.close()));
     this.endActions.hidden = true;
 
     this.card.append(head, bar, this.title, this.text, this.note, this.well, this.stepActions, this.endActions);
@@ -253,13 +254,10 @@ export class TutorialHud {
     if (game !== undefined && game !== null && game.world === this.deps.world) game.onExit?.('menu');
   }
 
-  private button(label: string, extra: string, onClick: () => void): HTMLButtonElement {
-    const b = el('button', `rw-tut-btn ${extra}`);
-    b.type = 'button';
+  private button(label: string, art: string, extra: string, onClick: () => void): HTMLButtonElement {
+    const b = menuAction(label, art, onClick, 'rw-tut-btn ' + extra);
     b.tabIndex = -1;
-    b.textContent = label;
     b.addEventListener('mousedown', (e) => e.preventDefault());
-    b.addEventListener('click', onClick);
     return b;
   }
 }

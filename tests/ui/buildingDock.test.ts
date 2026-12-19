@@ -73,6 +73,8 @@ describe('building dock', () => {
     menu.sync();
     const upgrade = () => root.find('rw-upwalls')[0]!;
     const preview = () => root.find('rw-defense-reading')[0]!.textContent;
+    expect(upgrade().find('rw-ibtn-ico')[0]!.innerHTML).toContain('upgradeWalls');
+    expect(upgrade().parent!.find('rw-command-caption')[0]!.textContent).toBe('Upgrade walls');
     expect(preview()).toContain('Arrows reach 48 m');
     const price = upgradeOffer(w, c.id)!.cost.stone!;
     upgrade().dispatch('click');
@@ -173,6 +175,10 @@ describe('building dock', () => {
       const id = 'cn_porcelain_' + mode;
       const button = choice(id);
       expect(button.find('rw-ibtn-ico')[0]!.innerHTML).toContain(icon);
+      expect(button.find('rw-command-caption')).toHaveLength(0);
+      const caption = button.parent!.find('rw-command-caption')[0]!;
+      expect(caption.textContent).toContain(mode === 'use' ? 'Domestic' : 'Export');
+      expect(caption.textContent).toContain(mode === 'use' ? 'food' : 'wealth');
       button.dispatch('click');
       expect(sent.at(-1)).toEqual({ kind: 'tradition', player: 0, building: b.id, choice: id });
     }

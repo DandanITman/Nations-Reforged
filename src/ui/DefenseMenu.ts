@@ -33,7 +33,7 @@ import { costText, formatDuration, MAX_AGE, needsAgeText, shortfallText } from '
 import { romanNumeral } from './trainGrid';
 import { iconOr } from './iconFiles';
 import { REBUILD_ICON, TRAP_ICON } from './icons';
-import { ActionSet, costRow, panelButton, svgSpan, timeTag, type Action } from './panelKit';
+import { ActionSet, captionedButton, costRow, panelButton, svgSpan, timeTag, type Action } from './panelKit';
 
 /** Seconds between Fortify offer fetches while the menu is open (cheap once the plans are made). */
 const OFFER_INTERVAL = 0.2;
@@ -179,7 +179,8 @@ export class DefenseMenu {
       this.reading.replaceChildren(top, el('div', '', help), el('div', 'rw-defense-detail', detail), this.problem);
       setText(this.problem, action.reason);
     };
-    btn.addEventListener('mouseenter', preview);
+    // A caption is part of its wall choice, including when previewing its price and ghost.
+    (btn.parentElement ?? btn).addEventListener('mouseenter', preview);
     btn.addEventListener('focus', preview);
     this.options.push(action);
     if (this.options.length === 1 || btn.dataset.layout === this.hovered || (prefer && !this.hovered)) preview();
@@ -247,17 +248,15 @@ export class DefenseMenu {
     if (this.hovered !== null) this.showGhost(this.hovered);
   }
 
-  private offerButton(offer: FortifyOffer, nation: NationId, era: number): HTMLButtonElement {
+  private offerButton(offer: FortifyOffer, nation: NationId, era: number): HTMLLabelElement {
     const { world, humanPlayer } = this.deps;
     const { production } = this.deps;
     const stock = (production?.queues ?? world).player(humanPlayer).resources;
     const v = fortifyOfferView(offer, nation, era, stock);
-    const btn = panelButton(offer.plan?.palace ? 'rw-rbtn rw-fortbtn rw-palace' : 'rw-rbtn rw-fortbtn');
-    const top = el('span', 'rw-rbtn-top');
-    top.append(svgSpan('rw-bico', iconOr('layouts', offer.layout, BUILDING_ICONS.wall)), el('span', 'rw-rbtn-name', v.name));
     const code = this.nextKey();
-    if (code) top.append(el('kbd', '', keyLabel(code)));
-    btn.append(top);
+    const tile = captionedButton(offer.plan?.palace ? 'rw-rbtn rw-fortbtn rw-palace' : 'rw-rbtn rw-fortbtn',
+      iconOr('layouts', offer.layout, BUILDING_ICONS.wall), v.name, code ? keyLabel(code) : '');
+    const btn = tile.root;
     const ob: OfferButton = { offer, action: null! };
     const labor = nation === 'kievan_rus' ? 'of automatic construction' : 'of work for one citizen';
     const price = v.cost ? `\n${costText(v.cost)}, ${formatDuration(v.time)} ${labor}.` : '';
@@ -271,19 +270,17 @@ export class DefenseMenu {
       () => this.fortify(ob.offer),
     );
     if (code) this.hotkeys.set(code, (shift) => this.actions.press(ob.action, shift));
-    btn.dataset.layout = offer.layout;
+    tile.label.dataset.layout = btn.dataset.layout = offer.layout;
     this.inspect(ob.action, v.name, v.help, [v.style, v.detail].filter(Boolean).join(' · '), v.cost, v.time);
     this.offerButtons.push(ob);
-    return btn;
+    return tile.label;
   }
 
-  private upgradeButton({ effect, detail, cost }: UpgradeView): HTMLButtonElement {
-    const btn = panelButton('rw-rbtn rw-fortbtn rw-upwalls');
-    const top = el('span', 'rw-rbtn-top');
-    top.append(svgSpan('rw-bico', iconOr('commands', 'upgradeWalls', REBUILD_ICON)), el('span', 'rw-rbtn-name', 'Upgrade walls'));
+  private upgradeButton({ effect, detail, cost }: UpgradeView): HTMLLabelElement {
     const code = this.nextKey();
-    if (code) top.append(el('kbd', '', keyLabel(code)));
-    btn.append(top);
+    const tile = captionedButton('rw-rbtn rw-fortbtn rw-upwalls', iconOr('commands', 'upgradeWalls', REBUILD_ICON),
+      'Upgrade walls', code ? keyLabel(code) : '');
+    const btn = tile.root;
     const action = this.actions.add(
       btn,
       `Upgrade walls. ${effect} ${detail}\n${costText(cost)}.`,
@@ -292,7 +289,7 @@ export class DefenseMenu {
     );
     this.inspect(action, 'Upgrade walls', effect, detail, cost, undefined, !!detail);
     if (code) this.hotkeys.set(code, (shift) => this.actions.press(action, shift));
-    return btn;
+    return tile.label;
   }
 
   /** Why Upgrade walls is greyed ('' when it can be used): the sim's problem, then the price. */

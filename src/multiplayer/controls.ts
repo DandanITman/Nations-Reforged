@@ -5,7 +5,7 @@ export const ACCESS_NAME: Record<Access, string> = {
   open: 'Open', password: 'Password or invite', invite: 'Invite only',
 };
 
-export function button(text: string, onClick: () => void, className = 'rw-menu-btn rw-menu-btn-quiet'): HTMLButtonElement {
+export function button(text: string, onClick: () => void, className: string): HTMLButtonElement {
   const control = el('button', className, text);
   control.type = 'button';
   control.addEventListener('click', onClick);

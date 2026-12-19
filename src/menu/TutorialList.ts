@@ -3,6 +3,7 @@
 // its match options (tutorialOptions(id) when the module has it, else a default skirmish) and
 // GameOptions.tutorial set. The menu file is looked up by glob, so this page works with or without it.
 
+import { menuAction } from './menuAction';
 import type { GameOptions } from '../game/Game';
 import * as tutorial from '../tutorial';
 import { el } from '../ui/dom';
@@ -52,9 +53,7 @@ export class TutorialList {
     this.root.append(el('h2', 'rw-menu-heading', 'Tutorial'));
     const host = el('div', 'rw-tutorials-host');
     const actions = el('div', 'rw-menu-actions');
-    const back = el('button', 'rw-menu-btn', 'Back');
-    back.type = 'button';
-    back.addEventListener('click', () => deps.onBack());
+    const back = menuAction('Back', 'hud/slower', () => deps.onBack());
     actions.append(back);
     this.root.append(host, actions);
     parent.append(this.root);

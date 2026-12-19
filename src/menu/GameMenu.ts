@@ -3,8 +3,9 @@
 // Menu (each with a confirm), and Post-match once the match is over for the player. The game holds the
 // sim while it is open.
 
+import { menuAction, setMenuAction } from './menuAction';
 import { cleanSaveName, SAVE_NAME_MAX, type SaveSlot } from '../save';
-import { el, isolatePointer, setIconLabel, setText, withIcon } from '../ui/dom';
+import { el, isolatePointer, setText } from '../ui/dom';
 import { LoadList } from './LoadList';
 import { SettingsScreen } from './SettingsScreen';
 
@@ -62,15 +63,15 @@ export class GameMenu {
     this.main.append(el('h2', 'rw-menu-heading', deps.online ? 'Online Match' : 'Game Menu'));
     const list = el('div', 'rw-menu-list');
     // Painted icons beside the labels (menu/*.png, hud/settings.png) where the files exist.
-    list.append(withIcon(this.button('Resume', () => this.close(), 'rw-menu-btn-primary'), 'menu', 'resume'));
-    this.postMatchBtn = withIcon(this.button('Post-match', () => deps.onPostMatch()), 'menu', 'postMatch');
+    list.append(menuAction('Resume', 'menu/resume', () => this.close(), 'rw-menu-btn-primary'));
+    this.postMatchBtn = menuAction('Post-match', 'menu/postMatch', () => deps.onPostMatch());
     list.append(this.postMatchBtn);
-    list.append(withIcon(this.button('Settings', () => this.show('settings')), 'hud', 'settings'));
-    this.saveBtn = withIcon(this.button('Save Game', () => this.show('save')), 'menu', 'saveGame');
-    if (!deps.online) list.append(this.saveBtn, withIcon(this.button('Load Game', () => this.show('load')), 'menu', 'loadGame'));
-    this.surrenderBtn = withIcon(this.button('Surrender', () => this.show('surrender'), 'rw-menu-btn-danger'), 'menu', 'surrender');
+    list.append(menuAction('Settings', 'hud/settings', () => this.show('settings')));
+    this.saveBtn = menuAction('Save Game', 'menu/saveGame', () => this.show('save'));
+    if (!deps.online) list.append(this.saveBtn, menuAction('Load Game', 'menu/loadGame', () => this.show('load')));
+    this.surrenderBtn = menuAction('Surrender', 'menu/surrender', () => this.show('surrender'), 'rw-menu-btn-danger');
     list.append(this.surrenderBtn);
-    list.append(withIcon(this.button('Quit to Menu', () => this.show('quit')), 'menu', 'quit'));
+    list.append(menuAction('Quit to Menu', 'menu/quit', () => this.show('quit')));
     this.mainNote = el('div', 'rw-gamemenu-note');
     this.mainNote.hidden = true;
     this.main.append(list, this.mainNote);
@@ -78,8 +79,8 @@ export class GameMenu {
     this.confirm = el('div', 'rw-menu-page rw-confirm');
     this.confirmText = el('div', 'rw-confirm-text');
     const actions = el('div', 'rw-menu-actions');
-    this.confirmYes = this.button('', () => this.confirmed(), 'rw-menu-btn-danger');
-    actions.append(this.button('Cancel', () => this.show('main')), this.confirmYes);
+    this.confirmYes = menuAction('Quit to Menu', 'menu/quit', () => this.confirmed(), 'rw-menu-btn-danger');
+    actions.append(menuAction('Cancel', 'commands/cancel', () => this.show('main')), this.confirmYes);
     this.confirm.append(this.confirmText, actions);
 
     // Save Game: a name, then Save.
@@ -102,8 +103,8 @@ export class GameMenu {
     this.saveNote = el('div', 'rw-saveprompt-note');
     this.saveNote.hidden = true;
     const saveActions = el('div', 'rw-menu-actions');
-    this.saveOk = this.button('Save', () => void this.doSave(), 'rw-menu-btn-primary');
-    saveActions.append(this.button('Cancel', () => this.show('main')), this.saveOk);
+    this.saveOk = menuAction('Save', 'menu/saveGame', () => void this.doSave(), 'rw-menu-btn-primary');
+    saveActions.append(menuAction('Cancel', 'commands/cancel', () => this.show('main')), this.saveOk);
     this.savePage.append(label, this.saveNote, saveActions);
 
     this.card.append(this.main, this.confirm, this.savePage);
@@ -198,7 +199,7 @@ export class GameMenu {
             ? 'Quit to the main menu? The match is autosaved first, so you can load it later.'
             : 'Quit to the main menu? This match will be lost.'
         : 'Surrender this match? Your nation is defeated at once.';
-      setIconLabel(this.confirmYes, 'menu', quit ? 'quit' : 'surrender', quit ? 'Quit to Menu' : 'Surrender');
+      setMenuAction(this.confirmYes, quit ? 'Quit to Menu' : 'Surrender', quit ? 'menu/quit' : 'menu/surrender');
       this.focusFirst(this.confirm);
     }
   }
@@ -257,12 +258,5 @@ export class GameMenu {
   private focusFirst(page: HTMLElement): void {
     const b = page.querySelector<HTMLButtonElement>('button:not([disabled]):not([hidden])');
     b?.focus({ preventScroll: true });
-  }
-
-  private button(text: string, onClick: () => void, extra = ''): HTMLButtonElement {
-    const b = el('button', `rw-menu-btn ${extra}`.trim(), text);
-    b.type = 'button';
-    b.addEventListener('click', onClick);
-    return b;
   }
 }

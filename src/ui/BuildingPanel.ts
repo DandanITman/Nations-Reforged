@@ -116,15 +116,14 @@ import {
   TRACKS,
   upgradeCost,
 } from './econText';
-import { AGE_UP_ICON, TECH_ICONS, techIcon, TRACK_ICONS } from './commandIcons';
+import { AGE_UP_ICON, BUILD_ICON, ORDER_ICONS, STOP_ICON, TECH_ICONS, techIcon, TRACK_ICONS } from './commandIcons';
 import { iconOr } from './iconFiles';
-import { BUILD_ICON } from './commandIcons';
-import { BELL_ICON, CANCEL_ICON, CAPTURE_ICON, chevronsIcon, LOOP_ICON, REBUILD_ICON, resourceIcon, TRAP_ICON, WORKER_ICON } from './icons';
+import { BELL_ICON, CANCEL_ICON, CAPTURE_ICON, chevronsIcon, LOOP_ICON, REBUILD_ICON, resourceIcon, SEND_ICON, TRAP_ICON, WORKER_ICON } from './icons';
 import { MARKET_SHIFT_LOTS, marketReason, marketTitle } from './marketText';
 import { tradeDirectory } from './objectives/FreeCities';
 import { pendingCaravan } from '../sim/economy/production';
 import { campPanel } from './CampPanel';
-import { ActionSet, bar, costRow, countBadge, panelButton, smallButton, svgSpan, type Action } from './panelKit';
+import { ActionSet, bar, captionedButton, costRow, countBadge, panelButton, smallButton, svgSpan, type Action } from './panelKit';
 import { buildSignatureSection, type SignatureSection } from './signaturePanel';
 import { buildingDeleteButton, DELETE_KEY, type BuildingDelete } from './deleteButton';
 import { unitRoleText } from './unitRoleText';
@@ -620,27 +619,28 @@ export class BuildingPanel {
     const status = project.wait || (project.paused && next ? 'Funding paused' : next ? 'Next · ' + costText(next.cost) :
       project.current.length ? 'Finishing construction' : 'Patrols move at 2× speed');
     box.append(sectionHead(`Great Wall · ${project.next} / ${project.sections.length} funded`), el('div', 'rw-binfo-hint', status));
-    const row = el('div', 'rw-prow');
-    const policy = (mode: Extract<Command, {kind: 'greatWallPolicy'}>['policy'], label: string, help: string) => {
-      const button = panelButton('rw-sbtn-sm rw-wall-policy', label);
-      button.setAttribute('aria-label', label);
-      if (mode === project.response) {
-        button.setAttribute('aria-pressed', 'true');
-        button.textContent = '✓ ' + label;
+    const row = el('div', 'rw-prow rw-wall-policies');
+    const policy = (mode: Extract<Command, {kind: 'greatWallPolicy'}>['policy'], label: string, icon: string, help: string, code = '') => {
+      const tile = captionedButton('rw-ptile rw-wall-policy', icon, label, code ? keyLabel(code) : '');
+      const button = tile.root;
+      if (mode === 'right') tile.ico.classList.add('rw-turn-right');
+      if (mode === 'hold' || mode === 'local' || mode === 'all') {
+        button.setAttribute('aria-pressed', String(mode === project.response));
       }
       this.actions.add(button, help, () => '', () => issue({ kind: 'greatWallPolicy', player: humanPlayer, policy: mode }));
-      row.append(button);
+      row.append(tile.label);
     };
-    if (next) policy('fund', project.paused ? 'Resume' : 'Pause', 'Pause or resume payments for upcoming sections. Paid sections finish automatically.');
+    if (next) policy('fund', project.paused ? 'Resume' : 'Pause', iconOr('hud', project.paused ? 'play' : 'pause', STOP_ICON),
+      'Pause or resume payments for upcoming sections. Paid sections finish automatically.');
     if (next && project.heading !== undefined) {
-      policy('left','Q ↶','Turn the remaining wall left by 15°. Paid sections stay in place.');
-      policy('right','E ↷','Turn the remaining wall right by 15°. Paid sections stay in place.');
+      policy('left', 'Left', iconOr('hud', 'slower', '↶'), 'Turn the remaining wall left by 15°. Paid sections stay in place.', 'KeyQ');
+      policy('right', 'Right', iconOr('hud', 'slower', '↶'), 'Turn the remaining wall right by 15°. Paid sections stay in place.', 'KeyE');
     }
     const repair = repairGreatWallOffer(world, project);
-    if (repair.broken.length) policy('rebuild', 'Rebuild', 'Restore the breached sections for ' + costText(repair.cost));
-    policy('hold', 'Hold', 'Keep all wall squads where they are when beacons light.');
-    policy('local', 'Local', 'Send nearby idle wall squads toward a beacon at double speed.');
-    policy('all', 'All', 'Call idle squads from anywhere along the connected wall at double speed.');
+    if (repair.broken.length) policy('rebuild', 'Rebuild', iconOr('commands', 'rebuild', REBUILD_ICON), 'Restore the breached sections for ' + costText(repair.cost));
+    policy('hold', 'Hold', ORDER_ICONS.holdArea, 'Keep all wall squads where they are when beacons light.');
+    policy('local', 'Local', ORDER_ICONS.defendRegion, 'Send nearby idle wall squads toward a beacon at double speed.');
+    policy('all', 'All', SEND_ICON, 'Call idle squads from anywhere along the connected wall at double speed.');
     box.append(row);
     this.body.append(box);
   }
@@ -864,13 +864,6 @@ export class BuildingPanel {
       this.info.append(row, p.root);
       return;
     }
-    // Wall pieces and forts: style, era, material and weapon.
-    const mount = mountOf(world, b);
-    for (const [k, v] of structureRows(b, nation, mount)) {
-      const row = el('div', 'rw-binfo-row');
-      row.append(el('span', 'rw-binfo-key', k), el('span', 'rw-binfo-val', v));
-      this.info.append(row);
-    }
     // Keep integrity visible, even at full strength, so damage never moves the buttons.
     const integ = bar('rw-pbar-hp');
     const text = el('span', 'rw-binfo-val');
@@ -880,6 +873,19 @@ export class BuildingPanel {
     box.append(row, integ.root);
     this.info.append(box);
     this.integrity = { root: box, fill: integ.fill, text };
+    // Keep wall details alongside the portrait so the commands stay close to the map.
+    const mount = mountOf(world, b);
+    const stats = structureRows(b, nation, mount);
+    const details = stats.length > 1 ? el('div', 'rw-fort-stats') : this.info;
+    if (details !== this.info) {
+      details.append(sectionHead('Structure'));
+      this.info.append(details);
+    }
+    for (const [k, v] of stats) {
+      const stat = el('div', 'rw-binfo-row');
+      stat.append(el('span', 'rw-binfo-key', k), el('span', 'rw-binfo-val', v));
+      details.append(stat);
+    }
     // Play-test round 13: the city's border radius and its sources (ui/borderText.ts).
     if (b.type === 'town_hall' && city && !city.ruined) {
       head.title += `\nBorder ${borderValue(city)} · ${borderSourcesText(world, city)}`;
@@ -1655,10 +1661,10 @@ ${costText(cost)}, ${formatDuration(time)}.`,
       name.title = RESOURCE_NAMES[good];
       const buyPrice = marketPrice(ps, good, false);
       const sellPrice = marketPrice(ps, good, true);
-      const buyBtn = panelButton('rw-mbtn rw-mbuy');
+      const buyBtn = panelButton('rw-ibtn rw-mbtn rw-mbuy');
       const buyCost = price(buyPrice);
       buyBtn.append(el('span', 'rw-mbtn-label rw-sr', `Buy ${RESOURCE_NAMES[good]}`), buyCost);
-      const sellBtn = panelButton('rw-mbtn rw-msell');
+      const sellBtn = panelButton('rw-ibtn rw-mbtn rw-msell');
       const sellCost = price(sellPrice);
       sellBtn.append(el('span', 'rw-mbtn-label rw-sr', `Sell ${RESOURCE_NAMES[good]}`), sellCost);
       const trade = (sell: boolean, shift: boolean): void =>

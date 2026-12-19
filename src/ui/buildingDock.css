@@ -15,9 +15,19 @@
   font: 500 15px/1.16 var(--rw-body);
 }
 .rw-bldpanel .rw-binfo { width: 235px; gap: 3px; }
+.rw-bldpanel .rw-binfo:has(> .rw-fort-stats) {
+  display: grid; grid-template-columns: 235px 176px; width: auto;
+  column-gap: 22px; align-items: start;
+}
+.rw-bldpanel .rw-fort-stats { grid-area: 1 / 2 / span 3; display: grid; gap: 4px; }
+.rw-bldpanel .rw-binfo:has(> .rw-fort-stats) > :not(.rw-fort-stats) { grid-column: 1; }
+.rw-bldpanel .rw-fort-stats .rw-bsection-head { margin-bottom: 6px; }
+.rw-bldpanel .rw-fort-stats .rw-binfo-val { text-align: right; }
 .rw-bldpanel .rw-binfo-head { display: block; position: relative; }
 .rw-bldpanel .rw-binfo-name,
 .rw-bldpanel .rw-bsection-head,
+.rw-trappanel .rw-binfo-name,
+.rw-trappanel .rw-bsection-head,
 .rw-defmenu .rw-build-title {
   color: #ffe4b1;
   font: 700 19px/24px var(--rw-head);
@@ -29,7 +39,7 @@
 .rw-bldpanel .rw-binfo-name { margin-bottom: 10px; }
 .rw-bldpanel .rw-binfo-head:has(.rw-delete-btn) .rw-binfo-name { margin-right: 34px; }
 .rw-bldpanel .rw-binfo-head .rw-delete-btn {
-  position: absolute; top: 0; right: 0; width: 31px; height: 26px;
+  position: absolute; top: 0; right: 0; width: 27px; height: 27px;
   border: 1px solid var(--rw-border); border-radius: 2px;
 }
 .rw-bldpanel .rw-bico-lg {
@@ -55,6 +65,7 @@
 .rw-bldpanel .rw-binfo-integrity .rw-binfo-val { margin: 0; }
 .rw-bldpanel .rw-binfo-integrity:not(:has(+ .rw-binfo-row:not(.rw-workers))) { margin-bottom: 22px; }
 .rw-bldpanel .rw-binfo-row, .rw-bldpanel .rw-binfo-hint { font-size: 14px; line-height: 17px; }
+.rw-bldpanel .rw-sbtn-sm { width: 21px; height: 21px; }
 .rw-bldpanel .rw-capture { margin-top: 0; padding-top: 0; border: 0; }
 .rw-bldpanel .rw-bbody {
   flex: 1; min-width: 0; flex-wrap: wrap; gap: 18px; padding: 0; border: 0;
@@ -81,7 +92,7 @@
 .rw-bottom .rw-bldpanel .rw-ptile:has(.rw-merchant-corner) > kbd { left: 0; right: auto; }
 
 .rw-bottom .rw-bldpanel .rw-ibtn:is(.rw-ptile, .rw-tradition-action, .rw-district-btn, .rw-sigpower),
-.rw-defmenu .rw-defgrid .rw-rbtn {
+.rw-defmenu .rw-defgrid .rw-rbtn, .rw-bottom .rw-trappanel .rw-upbtn {
   width: var(--bp-tile); height: var(--bp-tile); padding: 2px;
   flex: none; border: 1px solid var(--rw-rim); border-radius: 3px;
   background: var(--rw-button); box-sizing: border-box; box-shadow: inset 0 0 0 1px #170d08, 0 2px 3px #110b076e;
@@ -95,7 +106,8 @@
 .rw-bottom .rw-defmenu .rw-defgrid .rw-rbtn.on { background: linear-gradient(#9b4930,#57281d); border-color: #ffdc89; opacity: 1; }
 .rw-bottom .rw-bldpanel .rw-ibtn:not(.off):is(:hover,:focus-visible),
 .rw-bottom .rw-defmenu .rw-defgrid .rw-rbtn:is(:hover,:focus-visible) { border-color: #ffda96; background: #694329; }
-.rw-bottom .rw-bldpanel .rw-ptile .rw-ibtn-ico { width: 90%; height: 90%; }
+.rw-bottom .rw-bldpanel .rw-ptile .rw-ibtn-ico,
+.rw-bottom :is(.rw-defmenu,.rw-trappanel) .rw-ibtn-ico { width: 90%; height: 90%; }
 /* Keep line research distinct from training the unit with the same portrait. */
 .rw-bldpanel .bp-grid .rw-upbtn {
   --tile-tint: linear-gradient(#417f43, #24532f 55%, #143923);
@@ -135,13 +147,15 @@
 }
 .rw-bottom .rw-bldpanel .rw-ptile.bp-tile .rw-ibtn-ico { width: 94%; height: 94%; }
 .rw-bldpanel .rw-ptile .rw-tbtn-icon { width: 100%; height: 100%; }
-.rw-bottom .rw-bldpanel .rw-ptile > kbd, .rw-bottom .rw-defmenu .rw-rbtn kbd,
+.rw-bottom .rw-bldpanel .rw-ptile > kbd, .rw-bottom :is(.rw-defmenu,.rw-trappanel) .rw-rbtn kbd,
 .rw-defmenu .rw-trap-age, .rw-bldpanel .rw-prestige {
   position: absolute; inset: auto 0 0 auto; padding: 0 3px; margin: 0;
   min-width: 10px; height: auto; color: #ffdfa2; background: #18130f;
   text-align: center; border: 1px solid var(--rw-rim); border-radius: 2px;
   font: 700 14px/16px var(--rw-body);
 }
+.rw-bottom :is(.rw-defmenu,.rw-trappanel) .rw-rbtn kbd,
+.rw-bottom .rw-bldpanel .rw-wall-policy > kbd { inset: 0 0 auto auto; }
 
 /* Use two compact rows when this civilization has extra City commands. */
 .rw-hall:has(.rw-projects,.rw-district,.rw-levy,.bp-crest-row) .rw-bbody { --bp-tile: 53px; }
@@ -163,7 +177,7 @@
 .rw-hall .rw-bbody:has(.rw-league) .rw-ibtn-badge { font-size: 11px; }
 .rw-hall .rw-bbody .rw-traditions .rw-project-state { max-width: 160px; }
 .rw-bldpanel:not(.rw-hall) .rw-bbody:has(.rw-district):has(.rw-traditions) { --bp-tile: 49px; gap: 13px; }
-.rw-bldpanel:not(.rw-hall) .rw-bbody:has(.rw-district) .rw-traditions .rw-district-row:has(> :nth-child(2)) {
+.rw-bldpanel:not(.rw-hall) .rw-bbody:has(.rw-district) .rw-traditions:not(.rw-workshop) .rw-district-row:has(> :nth-child(2)) {
   display: grid; grid-template-columns: repeat(3, var(--bp-tile));
 }
 .rw-bldpanel:not(.rw-hall) .rw-bbody:has(.rw-district) .rw-traditions .rw-project-state { max-width: 162px; }
@@ -173,14 +187,23 @@
 .rw-bldpanel:not(.rw-hall) .rw-bbody:has(> .rw-traditions:nth-child(5)) :is(.bp-grid, .rw-district-row:has(> :nth-child(4))) {
   display: grid; grid-template-columns: repeat(3, var(--bp-tile)); gap: 6px;
 }
-.rw-bldpanel .rw-mgrid { grid-template-rows: 23px 32px 32px; grid-auto-columns: minmax(56px,auto); gap: 4px; }
+.rw-bldpanel .rw-mgrid {
+  --price-size: 40px;
+  grid-template-rows: 23px repeat(2, var(--price-size));
+  grid-template-columns: max-content;
+  grid-auto-columns: var(--price-size);
+  gap: 4px;
+}
 .rw-bldpanel .rw-mbtn {
-  height: 32px; border-color: var(--rw-rim); background: var(--rw-button);
-  font: 600 16px/18px var(--rw-body);
+  width: var(--price-size); height: var(--price-size); padding: 0;
+  font: 700 16px/18px var(--rw-body); font-variant-numeric: tabular-nums;
+  border-color: var(--rw-rim); background: var(--rw-button);
+  box-shadow: inset 0 0 0 1px #170d08, 0 2px 3px #110b076e;
 }
 .rw-bldpanel .rw-mbtn.off { color: var(--rw-muted); }
 .rw-bldpanel .rw-mgood { height: 23px; }
 .rw-bldpanel .rw-mlabel { color: var(--rw-text); font-size: 14px; text-transform: none; }
+.rw-bldpanel .rw-mlabel-ico { width: 20px; height: 20px; }
 
 /* Prices are adjacent to their paintings. Larger groups repeat the common price only in the heading. */
 .rw-bldpanel .rw-district-row { gap: 6px; align-items: center; }
@@ -201,6 +224,16 @@
 .rw-hall .rw-levy-open img { height: 100%; width: 100%; }
 .rw-hall .rw-levy-open.off { filter: none; }
 .rw-hall .rw-levy:has(.rw-levy-choices:not([hidden])) .rw-levy-open { display: none; }
+.rw-hall .rw-levy-choices { --bp-tile: 36px; justify-content: space-around; }
+.rw-hall .rw-levy-choices .rw-levy-confirm { border-color: #e89265; }
+.rw-bldpanel .rw-wall-policies { --bp-tile: 48px; }
+.rw-bldpanel .rw-turn-right { transform: scaleX(-1); }
+.rw-bottom :is(.rw-wall-policies,.rw-levy-choices,.rw-defmenu) .rw-command-label {
+  flex-direction: column; gap: 3px; text-align: center;
+}
+.rw-bottom :is(.rw-wall-policies,.rw-levy-choices,.rw-defmenu) .rw-command-caption strong {
+  font: 600 14px/16px var(--rw-body);
+}
 .rw-bldpanel .rw-bsection-head:has(.rw-workshop-input) { display: flex; align-items: center; gap: 15px; }
 .rw-workshop-input, .rw-workshop-state {
   display: flex; gap: 5px; align-items: center;
@@ -210,19 +243,21 @@
 .rw-workshop-state .rw-pbar { flex: 1; max-width: 130px; }
 .rw-workshop-state .rw-project-state { max-width: 235px; }
 .rw-bldpanel .rw-workshop .rw-cost { font-size: 14px; }
-.rw-bottom .rw-bldpanel .rw-workshop .rw-ibtn.rw-tradition-action {
-  width: 150px; height: 62px; flex-direction: row; align-items: center; justify-content: flex-start;
-  gap: 6px; padding: 4px 8px; text-align: left;
-}
-.rw-bottom .rw-bldpanel .rw-workshop .rw-ibtn.rw-tradition-action .rw-ibtn-ico {
-  width: 43px; height: 43px; flex: none;
-}
+.rw-bldpanel .rw-workshop .rw-district-row { --bp-tile: 51px; gap: 14px; }
+.rw-bldpanel .rw-workshop .rw-command-caption { max-width: 86px; font: 600 14px/16px var(--rw-body); }
 .rw-bottom .rw-bldpanel .rw-workshop .rw-ibtn.rw-workshop-pause {
   width: 34px; height: 34px; padding: 4px; justify-content: center;
 }
 .rw-bottom .rw-bldpanel .rw-workshop .rw-ibtn.rw-workshop-pause .rw-ibtn-ico { width: 100%; height: 100%; }
-.rw-workshop-mode { display: flex; flex-direction: column; color: var(--rw-accent); font: 600 14px/16px var(--rw-body); }
-.rw-workshop-mode strong { color: var(--rw-text); font: 700 17px/20px var(--rw-body); }
+/* The porcelain workshop shares its Market with the trade directory. Keep all four groups in one band. */
+@media (max-aspect-ratio: 2/1) {
+  .rw-bldpanel .rw-bbody:has(.rw-trade):has(.rw-workshop) { --bp-tile: 50px; gap: 12px; }
+  .rw-bldpanel .rw-trade ~ .rw-workshop { width: 235px; }
+  .rw-bldpanel .rw-trade ~ .rw-workshop .rw-district-row { gap: 8px; }
+  .rw-bldpanel .rw-trade ~ .rw-workshop .rw-command-label { flex-direction: column; gap: 2px; text-align: center; }
+  .rw-bldpanel .rw-trade ~ .rw-workshop .rw-command-caption { width: 85px; gap: 1px; }
+  .rw-bldpanel .rw-trade ~ .rw-workshop .rw-workshop-state .rw-pbar { min-width: 34px; }
+}
 .rw-bldpanel .rw-sigsec { max-width: 215px; }
 .rw-bldpanel .rw-sigstate, .rw-bldpanel .rw-sigpassive { font-size: 14px; color: var(--rw-muted); }
 .rw-bldpanel .rw-signame { font-size: 15px; }
@@ -245,14 +280,22 @@
 .rw-defmenu .rw-rbtn { position: relative; }
 .rw-defmenu .rw-rbtn-top, .rw-defmenu .rw-rbtn-top .rw-bico { width: 100%; height: 100%; }
 .rw-defmenu .rw-rbtn-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.rw-bottom .rw-defmenu .rw-rbtn.rw-palace { width: 175px; }
-.rw-bottom .rw-defmenu .rw-rbtn.rw-upwalls { width: 140px; }
-.rw-defmenu :is(.rw-palace,.rw-upwalls) .rw-rbtn-top { display: flex; align-items: center; gap: 7px; }
-.rw-defmenu :is(.rw-palace,.rw-upwalls) .rw-rbtn-top .rw-bico { width: 51px; flex: none; }
-.rw-defmenu :is(.rw-palace,.rw-upwalls) .rw-rbtn-name {
-  position: static; width: auto; height: auto; clip-path: none; white-space: normal;
-  font: 700 16px/18px var(--rw-head); color: #ffe2a7;
+.rw-defmenu .rw-defgrid > .rw-command-label { width: 96px; }
+.rw-defmenu .rw-command-caption strong { white-space: normal; }
+.rw-bottom .rw-defmenu .rw-rbtn:is(.rw-palace,.rw-upwalls) { border-color: var(--rw-accent); }
+.rw-bottom .rw-trappanel {
+  --bp-tile: 58px;
+  align-self: flex-start; gap: 20px; padding: 12px 17px;
+  background: var(--rw-dock); border-block: 2px solid var(--rw-rim);
+  font: 500 14px/17px var(--rw-body);
 }
+.rw-trappanel .rw-binfo { width: 220px; }
+.rw-trappanel .rw-binfo-hint { font-size: 14px; }
+.rw-trappanel .rw-bbody { padding-left: 20px; }
+.rw-trappanel .rw-bsection { gap: 10px; }
+.rw-trap-rearm { display: flex; gap: 10px; align-items: center; }
+.rw-trap-detail { display: grid; gap: 4px; width: 150px; }
+.rw-trap-detail :is(.rw-cost,.rw-rbtn-effect) { font-size: 14px; }
 .rw-bottom .rw-defmenu .rw-rbtn.inspected { border-color: #ffcf76; box-shadow: inset 0 0 0 1px #d29e55; }
 .rw-defense-reading {
   margin-top: 12px; min-height: 94px; padding: 10px 12px; background: #19130f;

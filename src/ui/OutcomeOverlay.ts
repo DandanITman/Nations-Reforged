@@ -3,8 +3,9 @@
 // that lets the player keep watching (the match keeps running underneath). With the game shell's actions
 // (TECH 28.1) it also offers Post-match and Main Menu.
 
+import { menuAction } from '../menu/menuAction';
 import type { World } from '../sim/World';
-import { el, isolatePointer, setText, withIcon } from './dom';
+import { el, isolatePointer, setText } from './dom';
 import { iconOr } from './iconFiles';
 import { outcomeOf, type VictoryKind } from './outcomeText';
 
@@ -51,19 +52,15 @@ export class OutcomeOverlay {
     this.sub = el('div', 'rw-outcome-sub');
     this.time = el('div', 'rw-outcome-time');
     this.stats = el('div', 'rw-outcome-stats');
-    const close = withIcon(el('button', 'rw-btn rw-outcome-close', 'Close'), 'hud', 'close');
-    close.type = 'button';
+    const close = menuAction('Close', 'hud/close', () => this.close(), 'rw-outcome-close');
     close.tabIndex = -1;
     close.title = 'Close and keep watching';
-    close.addEventListener('click', () => this.close());
     const buttons = el('div', 'rw-outcome-buttons');
     const action = (label: string, icon: string, title: string, run: (() => void) | undefined): void => {
       if (!run) return;
-      const b = withIcon(el('button', 'rw-btn rw-outcome-close', label), 'menu', icon);
-      b.type = 'button';
+      const b = menuAction(label, 'menu/' + icon, run, 'rw-outcome-close');
       b.tabIndex = -1;
       b.title = title;
-      b.addEventListener('click', () => run());
       buttons.append(b);
     };
     action('Post-match', 'postMatch', 'Graphs and totals of the match', deps.actions?.postMatch);

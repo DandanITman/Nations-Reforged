@@ -20,9 +20,11 @@ function rule(selector: string): string {
 const width = (decls: string, prop: string): string => new RegExp(`(?:^|; )${prop}: ([^;]+);`).exec(decls)?.[1] ?? '';
 
 describe('queue strip room', () => {
-  it('reserves the first card width in an empty unit strip and a lone research strip', () => {
-    const card = width(rule('.rw-bldpanel .bp-qitem.bp-qnow'), 'width');
-    expect(card).toBe('calc(var(--bp-q) * 3 + 6px)');
+  it('reserves a square active tile in an empty unit strip and a lone research strip', () => {
+    const active = rule('.rw-bldpanel .bp-qitem.bp-qnow');
+    const card = width(active, 'width');
+    expect(card).toBe('calc(var(--bp-q) * 2 + 3px)');
+    expect(width(active, 'height')).toBe(card);
     expect(width(rule('.rw-bldpanel .bp-tqueue, .rw-bldpanel .bp-rqueue:only-child'), 'min-width')).toBe(card);
   });
 

@@ -45,7 +45,7 @@
   gap: 6px;
 }
 .rw-city-card .rw-bbody > .rw-obj-gives { flex-grow: 1.14; }
-.rw-city-card .rw-bbody > .rw-treaties { flex-grow: .88; }
+.rw-city-card .rw-bbody > .rw-treaties { flex-grow: 1.08; }
 .rw-city-card .rw-obj-name, .rw-city-card .rw-bsection-head {
   font: 700 19px/24px var(--rw-head);
   color: #ffe4b1;
@@ -66,30 +66,29 @@
 .rw-city-card .rw-obj-unit .rw-tbtn-icon { width: 34px; height: 34px; }
 .rw-city-card .rw-obj-unit-name { color: var(--rw-accent); font-size: 16px; }
 .rw-city-card .rw-obj-side { border: 0; padding: 0; width: auto; }
-.rw-city-card .rw-obj-btn, .rw-city-card .rw-league-btn {
-  font: 600 15px/1.1 var(--rw-body);
-  padding: 6px 8px;
-  border-radius: 3px;
-  border: 1px solid var(--rw-rim);
-  background: var(--rw-button);
-  color: var(--rw-text);
-  min-height: 32px;
-}
-.rw-city-card .rw-obj-btn { flex-direction: row; align-items: center; justify-content: space-between; }
-.rw-city-card .rw-obj-btn kbd { order: -1; font: 700 12px/16px var(--rw-body); color: #ffdf9a; background: #16120f; }
-.rw-city-card .rw-obj-btn.off :is(.rw-bico, .rw-cost) { opacity: 1; }
-.rw-city-card :is(.rw-obj-btn, .rw-league-btn).off {
-  opacity: 1; background: #241e18; border-color: #67543d; color: #b9ad99;
-}
 .rw-city-card .rw-league { overflow: visible; }
 .rw-city-card .rw-trade-title { font: 600 15px/1.2 var(--rw-body); }
-.rw-city-card .rw-cost { font: 600 14px/1.2 var(--rw-body); }
-.rw-city-card .rw-caravan { flex: none; gap: 8px; }
-.rw-city-card .rw-caravan-status { font: 500 13px/1.1 var(--rw-body); }
-.rw-city-card .rw-caravan.trading { background: #243522; border-color: #70975c; color: #dff1c6; }
-.rw-city-card :is(.rw-obj-btn, .rw-league-btn):is(:hover,:focus-visible) {
-  border-color: #ffda96; background: #694329;
+.rw-city-card .rw-caravan-status { font-size: 14px; }
+.rw-city-card .rw-command-label { --rw-ibtn: 50px; gap: 10px; }
+.rw-city-card .rw-command-caption { font-size: 16px; }
+.rw-city-card .rw-cost { font: 600 14px/16px var(--rw-body); }
+.rw-city-card .rw-cost-ico { width: 16px; height: 16px; }
+.rw-city-card .rw-obj-side .rw-bsection { gap: 3px; }
+.rw-city-card .rw-treaty-choices { display: flex; gap: 5px; align-items: start; }
+.rw-treaty-choices .rw-command-label {
+  flex-direction: column;
+  flex: 1;
+  gap: 5px;
+  max-width: 96px;
 }
+.rw-treaty-choices .rw-command-caption {
+  justify-items: center;
+  text-align: center;
+  font-size: 14px;
+}
+.rw-treaty-choices .rw-cost { gap: 5px; justify-content: center; flex-wrap: nowrap; }
+.rw-treaty-choices .rw-cost-part { gap: 2px; }
+.rw-treaty-choices .rw-ibtn-badge { font-size: 14px; line-height: 16px; color: #c2ec93; }
 
 /* An owned hall needs its command space. Use a short city summary along its
    lower edge, including the live capture warning and liberation action. */
@@ -115,4 +114,10 @@
 .rw-hall:not(.rw-enemy, [hidden]) ~ .rw-city-pair .rw-bbody > .rw-treaties { flex-grow: .65; }
 .rw-hall:not(.rw-enemy, [hidden]) ~ .rw-city-pair :is(.rw-obj-gives, .rw-treaties) .rw-bsection-head { display: none; }
 .rw-hall:not(.rw-enemy, [hidden]) ~ .rw-city-pair .rw-obj-unit { flex: none; }
-.rw-hall:not(.rw-enemy, [hidden]) ~ .rw-city-pair .rw-treaty { width: 100%; justify-content: center; }
+.rw-hall:not(.rw-enemy, [hidden]) ~ .rw-city-pair .rw-treaty-choices .rw-command-label {
+  --rw-ibtn: 38px;
+  max-width: none;
+  flex-direction: row;
+  gap: 8px;
+}
+.rw-hall:not(.rw-enemy, [hidden]) ~ .rw-city-pair .rw-command-caption { text-align: left; }

@@ -2,6 +2,7 @@
 // was saved and its summary, and Load and Delete buttons (each with a confirm when it costs something).
 // Used by the main menu's Load Game and the in-game menu's Load.
 
+import { menuAction } from './menuAction';
 import { deleteSave, listSaves, refreshSaves, saveStorageKind, savedAtText, slotOutdated, type SaveSlot } from '../save';
 import { AGES } from '../data/ages';
 import { el, setText, withIcon } from '../ui/dom';
@@ -45,9 +46,7 @@ export class LoadList {
     this.rows = el('div', 'rw-loadlist-rows');
     this.note = el('div', 'rw-settings-note rw-loadlist-note');
     this.note.hidden = true;
-    const back = el('button', 'rw-menu-btn', 'Back');
-    back.type = 'button';
-    back.addEventListener('click', () => deps.onBack());
+    const back = menuAction('Back', 'hud/slower', () => deps.onBack());
     header.append(heading, back);
     this.root.append(header, summary, this.status, this.rows, this.note, this.actions);
     parent.append(this.root);
@@ -155,25 +154,25 @@ export class LoadList {
     buttons.replaceChildren();
     const mode = this.asking?.mode ?? 'idle';
     if (mode === 'idle') {
-      const load = this.button('Load Game', 'rw-menu-btn-primary', () => {
+      const load = menuAction('Load Game', 'menu/loadGame', () => {
         if (!slot || slotOutdated(slot)) return;
         if (this.deps.confirmLoad !== undefined) this.ask(slot.id, 'load');
         else void this.load(slot);
-      });
+      }, 'rw-menu-btn-primary');
       load.disabled = !slot || slotOutdated(slot) || this.busy;
       if (slot && slotOutdated(slot)) load.title = 'Made by another version of the game';
-      const del = this.button('Delete…', 'rw-menu-btn-danger', () => { if (slot) this.ask(slot.id, 'delete'); });
+      const del = menuAction('Delete…', 'commands/delete', () => { if (slot) this.ask(slot.id, 'delete'); }, 'rw-menu-btn-danger');
       del.disabled = !slot || this.busy;
       buttons.append(del, load);
     } else if (slot) {
       const question = mode === 'delete' ? `Delete “${slot.name}”?` : (this.deps.confirmLoad ?? 'Load this save?');
       buttons.append(el('span', 'rw-loadlist-ask', question));
-      const yes = this.button(mode === 'delete' ? 'Delete' : 'Load', mode === 'delete' ? 'rw-menu-btn-danger' : 'rw-menu-btn-primary', () => {
+      const yes = menuAction(mode === 'delete' ? 'Delete' : 'Load', mode === 'delete' ? 'commands/delete' : 'menu/loadGame', () => {
         this.asking = null;
         if (mode === 'delete') void this.remove(slot);
         else void this.load(slot);
-      });
-      const no = this.button(mode === 'delete' ? 'Keep' : 'Cancel', '', () => {
+      }, mode === 'delete' ? 'rw-menu-btn-danger' : 'rw-menu-btn-primary');
+      const no = menuAction(mode === 'delete' ? 'Keep' : 'Cancel', 'hud/slower', () => {
         this.asking = null;
         this.buttons(slot);
         this.firstButton?.focus();
@@ -221,12 +220,5 @@ export class LoadList {
     }
     this.busy = false;
     this.render();
-  }
-
-  private button(text: string, extra: string, onClick: () => void): HTMLButtonElement {
-    const b = el('button', `rw-menu-btn rw-loadlist-btn ${extra}`.trim(), text);
-    b.type = 'button';
-    b.addEventListener('click', onClick);
-    return b;
   }
 }

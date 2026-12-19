@@ -118,6 +118,7 @@ export class TopBar {
     times.append(this.clock, this.peace);
     clockItem.append(clockIcon, times);
 
+    const governor = el('label', 'rw-gov-control');
     this.governorButton = el('button', 'rw-gov-btn');
     this.governorButton.type = 'button';
     this.governorButton.tabIndex = -1;
@@ -128,9 +129,10 @@ export class TopBar {
     this.govLabel = el('span', 'rw-gov-label', 'Balanced');
     const focus = el('span', 'rw-focus');
     focus.append(this.govLabel, el('small', '', 'Governor'));
-    this.governorButton.append(govIcon, focus);
+    this.governorButton.append(govIcon);
+    governor.append(this.governorButton, focus);
 
-    this.root.append(this.pop, this.governorButton, clockItem);
+    this.root.append(this.pop, governor, clockItem);
     isolatePointer(this.root);
     parent.append(this.root);
   }
@@ -174,6 +176,7 @@ export class TopBar {
   /** Mark the governor button open or closed. */
   setGovernorOpen(open: boolean): void {
     this.governorButton.classList.toggle('on', open);
+    this.governorButton.ariaExpanded = String(open);
   }
 
   /**

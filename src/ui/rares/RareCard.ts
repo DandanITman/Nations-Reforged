@@ -17,7 +17,7 @@ import type { Command, Squad } from '../../sim/types';
 import type { World } from '../../sim/World';
 import { CLOSE_ICON, cssColor, el, isolatePointer, NEUTRAL_COLOR, playerColor, setText } from '../dom';
 import { placeName } from '../objectives/objectiveText';
-import { ActionSet, panelButton, svgSpan, type Action } from '../panelKit';
+import { ActionSet, captionedButton, panelButton, svgSpan, type Action } from '../panelKit';
 import {
   holdsKind,
   RARE_COLORS,
@@ -237,14 +237,10 @@ export class RareCard {
     const side = el('div', 'rw-bside rw-rare-side');
     const section = el('div', 'rw-bsection');
     section.append(el('div', 'rw-bsection-head', 'Trade'));
-    const btn = panelButton('rw-rbtn rw-rare-btn');
-    const top = el('span', 'rw-rbtn-top');
-    top.append(svgSpan('rw-bico', SEND_MERCHANT_ICON), el('span', 'rw-rbtn-name', 'Send a merchant'));
     const code = PANEL_KEYS[0]!;
-    top.append(el('kbd', '', keyLabel(code)));
-    btn.append(top, el('span', 'rw-rbtn-effect', 'Your nearest idle merchant goes to work here.'));
+    const command = captionedButton('rw-rare-btn', SEND_MERCHANT_ICON, 'Send a merchant', keyLabel(code));
     const action = this.actions.add(
-      btn,
+      command.root,
       `Send a merchant to the ${rareName(s.kind)}`,
       () => this.sendReason(id, s),
       () => this.send(id, s),
@@ -255,7 +251,8 @@ export class RareCard {
     this.reason.hidden = true;
     this.note = el('div', 'rw-rare-note');
     this.note.hidden = true;
-    section.append(btn, this.reason, this.note, el('div', 'rw-binfo-hint', SEND_HINT));
+    section.append(command.label, el('div', 'rw-binfo-hint', 'Your nearest idle merchant goes to work here.'),
+      this.reason, this.note, el('div', 'rw-binfo-hint', SEND_HINT));
     side.append(section);
     return side;
   }
