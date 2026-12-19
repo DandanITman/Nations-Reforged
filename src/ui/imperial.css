@@ -129,12 +129,13 @@ html, body, #ui { font-family: var(--rw-body); }
 .rw-citizens .rw-cmdrow { gap: 6px; max-width: 216px; }
 .rw-citizens .rw-cmdrow .rw-ibtn { width: 60px; height: 60px; border-radius: 2px; }
 .rw-citizens .rw-cmdrow .rw-ibtn > kbd, .rw-build .rw-bbtn kbd {
-  inset: auto -1px -1px auto; padding: 1px 3px;
   background: #15100d; color: #ffe7b6; border: 1px solid #ac864d; border-radius: 2px;
-  font: 700 12px/13px var(--rw-body);
+  font: 700 12px/12px var(--rw-body);
 }
 .rw-citizens .rw-cmdrow:has(> :nth-child(4 of button:not([hidden]))) .rw-ibtn { width: 48px; height: 48px; }
-.rw-citizens .rw-cmdrow .rw-ibtn > kbd { font-size: 14px; line-height: 16px; }
+.rw-citizens .rw-cmdrow .rw-ibtn > kbd { inset: auto -1px -1px auto; padding: 1px 3px; font-size: 14px; line-height: 16px; }
+/* Keep both labels across the top and leave the icon's bottom-right symbol clear. */
+.rw-build .rw-bbtn kbd { inset: -1px -1px auto auto; padding: 0 1px; min-width: 8px; }
 .rw-bottom .rw-citizens, .rw-bottom .rw-build {
   min-height: 172px; box-sizing: border-box; background: var(--rw-dock);
   border-block: 2px solid var(--rw-rim);
@@ -149,8 +150,8 @@ html, body, #ui { font-family: var(--rw-body); }
 .rw-build .rw-bbtn.off:not(:hover) { border-color: #766047; background: #271f1a; }
 .rw-bottom .rw-build .rw-bbtn:is(:hover,:focus-visible,.on) { background: #70432b; border-color: #ffcf82; }
 .rw-build .rw-bbtn.rw-age-locked::after {
-  content: attr(data-era); inset: 0 auto auto 0; width: auto; height: auto; padding: 0 3px;
-  color: #f4d399; background: #1c1613; border-color: #8d714a; font: 700 12px/13px var(--rw-head);
+  content: attr(data-era); inset: -1px auto auto -1px; width: auto; height: auto; padding: 0 1px;
+  color: #f4d399; background: #1c1613; border-color: #8d714a; font: 700 11px/12px var(--rw-head); letter-spacing: -.04em;
 }
 .rw-bottom .rw-builder-palette:not([hidden]) {
   grid-area: palette; display: grid; grid-template-columns: minmax(0,1fr) 231px;
