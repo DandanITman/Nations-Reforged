@@ -1434,7 +1434,8 @@ export class InputController {
   private toggleBuildMenu(): void {
     const ui = this.deps.selection.ui;
     if (ui.buildMenu) {
-      ui.setBuildMenu(false);
+      if (ui.armyRoster) ui.setArmyRoster(false);
+      else ui.setBuildMenu(false);
       return;
     }
     const { selection, world, humanPlayer } = this.deps;

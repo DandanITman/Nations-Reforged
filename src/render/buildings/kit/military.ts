@@ -198,7 +198,12 @@ export function paddockHorse(m: Mesher, side: -1 | 1): void {
   m.beam([0, 2.36, 0.89], [0, 1.94, 1.49], 0.35);
   m.set(mane).beam([0, 2.06, 1.34], [0, 1.92, 1.53], 0.36);
   m.beam([0, 1.72, 0.4], [0, 2.49, 0.8], 0.18);
+  // The horses stand across the building's Z axis. Let the tail tips swish
+  // sideways at different amplitudes while the roots stay fixed.
+  const sway = m.sway;
+  m.sway = (_, y) => Math.max(0, 1.42 - y) * (side < 0 ? .71 : .45);
   m.beam([0, 1.55, -0.79], [0, 0.48, -1.1], 0.22);
+  m.sway = sway;
   for (const k of [-1, 1]) {
     m.set(coat).beam([k * 0.1, 2.38, 0.97], [k * 0.14, 2.69, 0.96], 0.1);
     m.set(COMMON.black).block(k * 0.18, 2.27, 1.08, 0.045, 0.075, 0.086);

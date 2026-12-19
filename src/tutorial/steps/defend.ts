@@ -249,7 +249,7 @@ const STEPS: readonly StepDef[] = [
   },
   {
     title: 'Defend City',
-    text: 'Select your soldiers and click Make Army. In the army panel, click Defend City (the shield on a wall), then click your city. The army guards the gates and the square.',
+    text: 'Select your soldiers and click Make Army. Open Armies above the minimap if needed. Click Defend City (the shield on a wall), then click your city. The army guards the gates and the square.',
     tick: driveRaid,
     done: defending,
     highlight: (c, out) => {
@@ -257,8 +257,10 @@ const STEPS: readonly StepDef[] = [
       const hall = hallOf(c);
       if (tool !== null && tool.kind === 'army' && tool.order === 'defendCity') {
         if (hall !== undefined) pointMap(out, hall.x, hall.z, RING_HALL);
-      } else if (selectedArmy(c) !== undefined) pointUi(out, '.rw-obtn', 'Defend City');
-      else if (selectedOwn(c, 'military')) pointUi(out, '.rw-armies-btn', 'Make Army');
+      } else if (selectedArmy(c) !== undefined) {
+        if (c.selection.ui.armyRoster) pointUi(out, '.rw-obtn', 'Defend City');
+        else pointUi(out, '.rw-roster-btn');
+      } else if (selectedOwn(c, 'military')) pointUi(out, '.rw-armies-btn', 'Make Army');
       else troopsRing(c, out);
     },
   },

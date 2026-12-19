@@ -107,7 +107,8 @@ Designed for a desktop browser with a keyboard and mouse.
 | Mouse wheel | Zoom |
 | R | Attack move |
 | B with citizens selected | Open the build menu |
-| Backquote (\`) | Toggle the army roster, even from a building or the build menu |
+| Backquote (\`) | Toggle Armies above the minimap. Esc returns to the selection panel |
+| Shift + Backquote | Choose House in the build menu |
 | Shift + 1–9 / 1–9 | Save / recall a control group |
 
 Select a workplace to see assigned workers in gold and free slots in outline. A preview shows how many workers the building can take. Woodcutter Camps need eight trees within 25 m. Closer trees shorten the walk, and a camp always has six slots.

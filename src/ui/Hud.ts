@@ -75,8 +75,7 @@ export class Hud {
   private readonly armiesBar: ArmiesBar;
   private readonly armyPanel: ArmyPanel;
   private readonly skillBar: SkillBar;
-  /** Play-test round 4: the selected hero's war cry, beside the skill bar. */
-  /** The army panel and the skill bar side by side, above the squad panel. */
+  /** Army orders and skills replace the normal selection controls while browsing armies. */
   private readonly dockRow: HTMLDivElement;
   private readonly tip: HudTip;
   private readonly rareCard: RareCard;
@@ -125,7 +124,8 @@ export class Hud {
     this.offs.push(ui.onToast((text, tone = 'bad') => this.notifications.add(toastNote(text, tone))));
     // The armies bar, army panel and skill buttons, the build and city menus, and the building and trap
     // panels share the bottom strip with the squad panel.
-    this.armiesBar = new ArmiesBar(this.panel.root, { world, selection, camera, humanPlayer, issue });
+    this.armiesBar = new ArmiesBar(this.panel.root, { world, selection, camera, humanPlayer, issue, organize: this.panel.organize });
+    root.append(this.armiesBar.toggle);
     this.dockRow = el('div', 'rw-dock-row');
     this.dockRow.hidden = true;
     this.panel.root.append(this.dockRow);

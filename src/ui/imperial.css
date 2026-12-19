@@ -28,7 +28,7 @@
   --rw-scale: 1;
 }
 html, body, #ui { font-family: var(--rw-body); }
-#ui > :is(.rw-bottom, .rw-topbar, .rw-minimap, .rw-time, .rw-idle-btn, .rw-notes) { zoom: var(--rw-scale); }
+#ui > :is(.rw-bottom, .rw-topbar, .rw-minimap, .rw-time, .rw-idle-btn, .rw-roster-btn, .rw-notes) { zoom: var(--rw-scale); }
 .rw-panel { border-radius: 3px; }
 .rw-topbar, #ui > .rw-time {
   top: 0; height: 62px; padding: 0 12px; align-items: center;
@@ -105,9 +105,8 @@ html, body, #ui { font-family: var(--rw-body); }
 /* Citizen controls and building palette share one continuous surface. */
 .rw-bottom:has(.rw-citizens:not([hidden])) {
   display: grid; grid-template-columns: 474px minmax(0,1fr); align-items: end;
-  grid-template-areas: "armies armies" "citizens palette";
+  grid-template-areas: "citizens palette";
 }
-.rw-bottom:has(.rw-citizens:not([hidden])) > .rw-armies { grid-area: armies; }
 .rw-bottom .rw-sel.rw-citizens {
   grid-area: citizens; gap: 20px; padding: 16px 14px; align-self: stretch;
   border-left: 4px solid #84a7d4; border-right: 0;

@@ -15,7 +15,8 @@ import {
   FM_DEAD,
   FM_FOLLOW,
   FM_INSIDE,
-  FM_LOOP,
+  FM_PLAY,
+  FM_STAND,
   FM_TALK,
   stepTownsfolk,
   townsfolkOf,
@@ -107,13 +108,15 @@ describe('townsfolk', () => {
     expect(folk(world).some((f) => f.owner === 1)).toBe(false);
   });
 
-  it('live in their city: adults stroll and chat, kids play loops and follow, all inside the territory', () => {
+  it('keeps adults chatting and kids taking occasional trips or following a parent within the city', () => {
     const { world, city, homes } = townWorld(5, 8);
     run(world, 10);
     const out = new Set<number>();
     const far = new Map<number, number>();
     let talks = 0;
-    let loops = 0;
+    let trips = 0;
+    let rests = 0;
+    const kidModes = new Set<number>();
     let follows = 0;
     let outside = 0;
     run(world, 240, () => {
@@ -126,8 +129,12 @@ describe('townsfolk', () => {
         const h = world.getBuilding(f.house)!;
         far.set(f.id, Math.max(far.get(f.id) ?? 0, Math.hypot(p.x - h.x, p.z - h.z)));
         if (f.mode === FM_TALK) talks++;
-        if (f.mode === FM_LOOP) loops++;
-        if (f.mode === FM_FOLLOW) follows++;
+        if (f.kid) {
+          kidModes.add(f.mode);
+          if (f.mode === FM_PLAY) trips++;
+          if (f.mode === FM_FOLLOW) follows++;
+          if (f.mode === FM_STAND) rests++;
+        }
       }
     });
     const all = folk(world);
@@ -136,8 +143,8 @@ describe('townsfolk', () => {
     for (const f of all) expect(out.has(f.id)).toBe(true);
     expect(outside).toBe(0);
     expect(talks).toBeGreaterThan(5);
-    expect(loops).toBeGreaterThan(5);
-    expect(follows).toBeGreaterThan(0);
+    expect(kidModes).toEqual(new Set([FM_STAND, FM_PLAY, FM_FOLLOW]));
+    expect(rests).toBeGreaterThan(trips + follows);
     // Adults get round the city; kids stay round home and the square.
     const adults = all.filter((f) => !f.kid);
     expect(adults.filter((f) => far.get(f.id)! > 20).length).toBeGreaterThan(adults.length / 2);

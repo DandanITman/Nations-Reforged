@@ -7,7 +7,7 @@
 // sits on a 5 by 4 m footprint, door on the +z face.
 
 import type { Mesher } from './Mesher';
-import { barrel, fence, logPile, sack } from './props';
+import { barrel, clothesline, fence, logPile, sack } from './props';
 import { gableRoof, hall, hearth, pad, PAD_Y, patch, wallTopOf, windowAt } from './parts';
 import { COMMON, mix, tone, type RoofKind, type Style } from './style';
 import { romeHouse } from './rome';
@@ -65,7 +65,7 @@ function minka(m: Mesher, s: Style, w: number, d: number): void {
     // A potted pine by the door.
     m.set(s.stone).cyl(1.3, hd - 0.4, PAD_Y, PAD_Y + 0.35, 0.22, 0.26, 8);
     m.set(COMMON.leafDark).dome(1.3, hd - 0.4, PAD_Y + 0.35, 0.34, 0.5, 7, 2);
-  }
+  } else clothesline(m, s, 1.38, PAD_Y, 1.65, 1.7);
 }
 
 /** Egypt: a mudbrick (later whitewashed) house with a flat roof, an outer stair and a roof shade. */
@@ -141,6 +141,7 @@ function mudHouse(m: Mesher, s: Style, w: number, d: number): void {
     m.set(tone(s.metal, 1.15)).cyl(tx, tz, roofY + 0.5, roofY + 1.4, 0.5, 0.5, 10);
   }
   hearth(m, s, 'flat', cx + 0.6, cz - 0.5, wallTop, roofY);
+  clothesline(m, s, cx, roofY, .6, 2.68);
   // Yard: a domed bread oven, a water jar and a sack of grain.
   const ox = -hw + 0.5;
   const oz = hd - 0.45;
@@ -196,6 +197,7 @@ function cottage(m: Mesher, s: Style, w: number, d: number): void {
   const kindF = s.era <= 2 ? 'wattle' : 'rail';
   fence(m, s, [-hw + 0.25, front + 0.1, -hw + 0.25, fz, doorX - 0.45, fz], kindF, 0.7);
   fence(m, s, [doorX + 0.45, fz, hw - 0.25, fz, hw - 0.25, front + 0.1], kindF, 0.7);
+  clothesline(m, s, 1.04, PAD_Y, 1.47, 2.02);
   if (s.era <= 2) logPile(m, s, -hw + 0.55, cz - 0.2, 1.4, 2, Math.PI / 2, 0.12);
   else barrel(m, s, -hw + 0.55, cz - 0.4, 0.24, 0.65);
 }

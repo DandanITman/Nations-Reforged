@@ -29,7 +29,6 @@
 
 import * as THREE from 'three';
 import { clamp, smoothstep } from '../../core/math';
-import { hash01 } from '../../core/rng';
 import { eraOfAge } from '../../data/ages';
 import { BUILDINGS, type BuildingTypeId } from '../../data/buildings';
 import type { NationId } from '../../data/nations';
@@ -887,16 +886,15 @@ export class BuildingRenderer {
         for (const batch of this.pasture.batches) this.track(batch);
       }
       this.pasture.add(s, col, this.now);
-    } else if (this.visitors.visible < 96 && this.now - s.b.hitAt >= 8) {
-      this.drawResidents(s);
+    } else if (s.type === 'market' && this.visitors.visible < 96 && this.now - s.b.hitAt >= 8) {
+      this.drawTraders(s);
     }
   }
 
-  /** No simulation entities, selection or navigation. Use the same clock and
-   * rotation as the displayed model so a pause freezes both work and footsteps. */
-  private drawResidents(s: BState): void {
+  /** Market exchanges use idle gestures only. Keep both traders at the stall. */
+  private drawTraders(s: BState): void {
     const city = this.world.getCity(s.b.city);
-    if (s.type === 'town_hall' || city?.capital || city?.bell || city?.ruined) return;
+    if (city?.capital || city?.bell || city?.ruined) return;
     const d2 = (this.eye.x - s.x) ** 2 + (this.eye.y - s.y) ** 2 + (this.eye.z - s.z) ** 2;
     if (d2 > 255 ** 2) return;
     const people = residents(s.model);
@@ -907,23 +905,9 @@ export class BuildingRenderer {
     for (let i = 0; i < people.length; i++) {
       const p = people[i]!;
       const seed = s.id * 17 + i;
-      let t = 0, stride = 0, facing = p.facing, moving = 0;
-      if (p.length) {
-        const speed = 1.1 + .36 * hash01(seed);
-        const travel = p.length / speed;
-        const leg = travel + 1.45 + 1.5 * hash01(seed + 1);
-        const phase = (Math.max(0, this.now) + leg * 2 * hash01(seed + 2)) % (leg * 2);
-        const back = phase >= leg;
-        const elapsed = phase % leg;
-        const fraction = Math.min(1, elapsed / travel);
-        moving = smoothstep(0, .18, Math.min(elapsed, travel - elapsed));
-        t = back ? 1 - fraction : fraction;
-        stride = fraction * p.length;
-        facing += Math.PI * ((back ? 1 : 0) + smoothstep(leg - .65, leg, elapsed));
-      }
-      const x = (p.x + p.dx * t) * s.kx, z = (p.z + p.dz * t) * s.kz;
+      const x = p.x * s.kx, z = p.z * s.kz;
       this.visitors.add(s.x + x * s.cos + z * s.sin, s.y + p.y, s.z - x * s.sin + z * s.cos,
-        s.rot + facing, costume, color, seed, p.role, stride, moving, d2);
+        s.rot + p.facing, costume, color, seed, p.role, 0, false, d2);
     }
   }
 

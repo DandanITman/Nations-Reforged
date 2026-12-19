@@ -79,6 +79,10 @@ describe('villager build palette', () => {
     parent.find('rw-build-grid')[0]!.dispatch('pointerleave');
     expect(parent.find('rw-build-detail')[0]!.hidden).toBe(true);
     w.player(0).resources.timber = 1000;
+    expect(selection.ui.runHotkey('Backquote', false)).toBe(false);
+    expect(selection.ui.runHotkey('Backquote', true)).toBe(true);
+    expect(selection.ui.placing).toBe('house');
+    selection.ui.setPlacing(null);
     expect(selection.ui.runHotkey(BUILD_KEYS.get('woodcutter')!, false)).toBe(true);
     expect(selection.ui.placing).toBe('woodcutter');
     menu.setShown(false);

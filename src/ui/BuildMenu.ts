@@ -19,7 +19,7 @@ import { SIGNATURES } from '../data/signatures';
 import { WONDER_CREW, type WonderDef } from '../data/wonders';
 import { buildCost, cityCount, everyCityHas, freeSlotCount, unlockedSlots } from '../input/placement';
 import type { Selection } from '../input/Selection';
-import { keyLabel, PANEL_KEYS, type HotkeyAction } from '../input/UiState';
+import { keyLabel, PANEL_KEYS, shiftKey, type HotkeyAction } from '../input/UiState';
 import { wonderBlockReason, wonderOffer } from '../input/wonders';
 import { houseProblem, nationBuildingProblem } from '../sim/cities';
 import { buildingRole } from './buildingRoleText';
@@ -70,11 +70,11 @@ export function buildOrderFor(nation: NationId, types: readonly BuildingTypeId[]
 const UNKEYED: ReadonlySet<BuildingTypeId> = new Set<BuildingTypeId>(['forge']);
 
 /**
- * Panel key of each button: the 16 older buttons keep theirs in menu order, the House (play-test round 6)
- * takes the 17th, so no key moved when it came in.
+ * Shift the House shortcut so Backquote opens Armies even while choosing a building.
  */
 export const BUILD_KEYS: ReadonlyMap<BuildingTypeId, string> = new Map(
-  [...BUILD_ORDER.filter((t) => t !== 'house' && !UNKEYED.has(t)), 'house' as const].map((t, i) => [t, PANEL_KEYS[i] ?? '']),
+  [...BUILD_ORDER.filter((t) => t !== 'house' && !UNKEYED.has(t)), 'house' as const].map((t, i) =>
+    [t, t === 'house' ? shiftKey('Backquote') : PANEL_KEYS[i] ?? '']),
 );
 
 /** Button label: forts and the Forge take their nation's name ("Beacon Tower", "Kaji-ba"), other types their own. */
