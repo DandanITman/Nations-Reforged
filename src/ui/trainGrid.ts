@@ -1,7 +1,7 @@
 // The train and research tiles of the building panel (play-test round 8, Age of Empires 4 style): a tight
 // grid of square tiles. Each tile shows its icon, age pips top left, the hotkey bottom right, a queue count
-// top right and the repeat mark bottom left. Units sit on a warm bronze tile, upgrades and research on teal,
-// unique units get a gold rim. Cost, time and population live in the tooltip. Plain data first (the tests
+// top right and the repeat mark bottom left. The building dock highlights generals and line upgrades
+// separately from ordinary units and research. Cost, time and population live in the tooltip. Plain data first (the tests
 // read it), then the small DOM pieces BuildingPanel adds to a tile.
 
 import { isSimpleRoster, unitForAge } from '../data/roster';

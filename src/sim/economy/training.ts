@@ -11,7 +11,7 @@ import { program } from '../nations/projects';
 
 import { ageDef } from '../../data/ages';
 import { BUILDINGS } from '../../data/buildings';
-import { trainingLines, campRoster, EXTRA_UNITS, keptTrainable, type ExtraUnit } from '../../data/roster';
+import { trainingLines, campRoster, EXTRA_UNITS, keptTrainable, trainsExtra, type ExtraUnit } from '../../data/roster';
 import { SCHOLAR } from '../../data/scholars';
 import type { Cost } from '../../data/resources';
 import { UNIT_TYPES, type UnitTypeDef } from '../../data/units';
@@ -59,7 +59,7 @@ export function unitsAliveOrQueued(world: World, player: number, typeId: string,
 /** Why an extra unit cannot be trained at `b` now, or ''. */
 function extraProblem(world: World, b: Building, type: UnitTypeDef, extra: ExtraUnit, buildings: Building[]): string {
   const def = BUILDINGS[b.type];
-  if (b.type !== extra.building) return `${def.name} cannot train that`;
+  if (!trainsExtra(b.type, extra)) return `${def.name} cannot train that`;
   const ps = world.player(b.owner);
   if (ps.age < extra.minAge) return `Needs the ${ageDef(extra.minAge).name}`;
   if (ps.age > extra.maxAge) return 'No longer available';

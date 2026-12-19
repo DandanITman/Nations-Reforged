@@ -29,7 +29,10 @@ const services: Partial<Record<NationId,Plan>> = {
 };
 export function legacyService(nation: NationId, type: BuildingTypeId) { return services[nation]?.[type]?.[0]; }
 export function serviceName(nation: NationId, type: BuildingTypeId) { return services[nation]?.[type]?.[1]; }
-const localOnly: Partial<Record<NationId, BuildingTypeId[]>> = {
+/** Great Tent orders. The same list excludes every workshop from ordinary construction. */
+export const MONGOL_WAGONS = ['forge','market','university','temple','library'] as const;
+const localOnly: Partial<Record<NationId, readonly BuildingTypeId[]>> = {
+  mongols: MONGOL_WAGONS,
   haudenosaunee: ['forge','market','university'],
   inca: ['house','forge','university'],
   mexica: ['forge','market','stable'],
@@ -43,7 +46,7 @@ export const introductions: Partial<Record<NationId,string>> = {
   haudenosaunee:'Choose two wings per Longhouse. Protect tall trees around your Sacred Grove.',
   inca:'Ayllu farms house families. Open a Sun School at the Temple and exchange food at a Qullqa.',
   mexica:'Build your pyramid in stages. Open societies at a Warrior Lodge and collect tribute at a Town Hall.',
-  mongols:'Right-click a destination, then choose Move wagon to relocate the workshop. Breed horses on pastures.',
+  mongols:'Select the Great Tent and choose Wagons to dispatch a workshop. Use Move wagon to relocate it.',
   khmer:'Place a Temple Mountain with open space around it. Select it to add up to eight courtyards.',
   byzantines:'Add shops to apartments. Open a commercial arcade there and commission industry at a plaza.',
   kievan_rus:'Start a fair at a gate or Cityfort. Choose a guild street at the Cityfort.',

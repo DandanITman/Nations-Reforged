@@ -10,6 +10,7 @@ import { NATIONS, type NationId } from '../../src/data/nations';
 import { START_RESOURCES } from '../../src/data/resources';
 import { SANDBOX_PLAYERS } from '../../src/game/sandbox';
 import { setupSkirmish } from '../../src/game/skirmish';
+import { cargoOf } from '../../src/sim/nations/wagonCargo';
 import { generateMap } from '../../src/sim/map/generate';
 import type { MapData } from '../../src/sim/map/types';
 import { World } from '../../src/sim/World';
@@ -82,7 +83,9 @@ describe('skirmish start', () => {
     const order = nation === 'kievan_rus'
       ? { squadIds: [], autoCity: ps.capital, x: 0, z: 0 }
       : { squadIds: world.squads.filter(s => s.type.role === 'citizen').map(s => s.id), ...localToWorld(hall, hall.rot, 0, 32) };
-    if (localService(nation,'market')) {
+    if (nation === 'mongols') {
+      world.issue({kind:'tradition',player:0,building:hall.id,choice:'mo_dispatch_market'});
+    } else if (localService(nation,'market')) {
       let host = hall;
       if (nation === 'khmer' || nation === 'byzantines' || nation === 'haudenosaunee') {
         const building = nation === 'khmer' ? 'temple' : 'house';
@@ -97,8 +100,12 @@ describe('skirmish start', () => {
       world.issue({kind:'tradition',player:0,building:host.id,choice:'attach_market'});
     } else world.issue({ kind: 'build', player: 0, building: 'market', ...order, rot: hall.rot });
     world.step();
+    if (nation === 'mongols') {
+      expect(cargoOf(world)[0]?.b.type).toBe('market');
+      for (let i = 0; i < 120 * 20 && cargoOf(world).length; i++) world.step();
+    }
     const market = world.buildings.find(b => b.type === 'market')!;
-    expect(market?.state).toBe('site');
+    expect(market?.state).toBe(nation === 'mongols' ? 'done' : 'site');
     for (let i = 0; i < 120 * 20 && market.state !== 'done'; i++) world.step();
     expect(market.state).toBe('done');
     for (const resource of ['stone', 'metal'] as const) {

@@ -11,7 +11,7 @@ import type { Cost } from '../../data/resources';
 import type { City } from '../types';
 import type { World } from '../World';
 import { cityGeo, compactPalace, makeCtx, unit, type CityGeo, type P2 } from './citygeo';
-import { addCost, assignTowerWeapon, isPalace, roundCost, styleOf } from './common';
+import { addCost, isPalace, roundCost, styleOf } from './common';
 import { floodPlanWork } from './flood';
 import type { FortPlan } from './index';
 import { buildLayoutWork, PULL_IN } from './layouts';
@@ -164,13 +164,10 @@ function assemble(ctx: Ctx, city: City, layout: FortLayout, drafts: Draft[]): Fo
   let wall = 0;
   let towers = 0;
   let gates = 0;
-  const batteries: P2[] = [];
   for (const d of ordered) {
     if (d.type === 'wall') wall += d.w;
-    else if (d.type === 'tower') {
-      d.weapon = assignTowerWeapon(ctx.style, d, batteries);
-      towers++;
-    } else gates++;
+    else if (d.type === 'tower') towers++;
+    else gates++;
   }
   const palace = isPalace(ctx.world,city,layout);
   const price = piecesPrice(ctx.style, wall, towers, gates, layout, palace);

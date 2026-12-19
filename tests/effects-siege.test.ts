@@ -631,6 +631,17 @@ describe('SiegeEffects', () => {
     expect(layer.count).toBe(0);
   });
 
+  it('shows a tower bow release without a muzzle flash or lingering powder smoke', () => {
+    const world = new World(flatMap(400), { players: PLAYERS, seed: 2 });
+    const t = structure(world, 'tower', 200, 200);
+    const h = harness(world);
+    h.siege.onStructureShot({ kind: 'structureShot', tick: 1, seq: 1, building: t.id, projectile: 1, weapon: 'tower_bow', x: t.x, y: 14, z: t.z }, 0, 1);
+    expect(h.siege.glow.count + h.cGlow.count).toBe(0);
+    expect(h.siege.smoke.count).toBe(1);
+    h.step(0.3);
+    expect(h.siege.smoke.count).toBe(0);
+  });
+
   it.each(['tower_gun', 'cannon'])('shows just one brief amber flash for a tower firing %s', (weapon) => {
     const world = new World(flatMap(400), { players: PLAYERS, seed: 2 });
     const t = structure(world, 'tower', 200, 200);

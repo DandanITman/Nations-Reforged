@@ -3,6 +3,7 @@ import type { BuildingTypeId } from '../../src/data/buildings';
 import type { NationId } from '../../src/data/nations';
 import { getUnitType } from '../../src/data/units';
 import { flipCity } from '../../src/sim/capture/flip';
+import { rebuildOffer } from '../../src/sim/capture/rebuild';
 import { heldCells } from '../../src/sim/cities';
 import { checkPlacement } from '../../src/sim/cities/placement';
 import { placeBuilding } from '../../src/sim/economy/construction';
@@ -19,6 +20,7 @@ import { applyEastern, easternChoices, easternDelivery, easternProblem, easternT
 import { amount, easternResearchMul, easternWorkMul } from '../../src/sim/nations/easternRules';
 import { cargoOf, movingService } from '../../src/sim/nations/wagonCargo';
 import { vanish } from '../../src/sim/objectives/util';
+import { razeBuilding } from '../../src/sim/structures';
 import type { Building } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
 import { addCity, flat, FORT_PLAYERS, rich } from './fortsHelpers';
@@ -53,6 +55,46 @@ function setup(nation: NationId) {
 }
 
 describe('Mobile workshops', () => {
+  it('refuses ordinary and city build orders for every Great Tent wagon without charging', () => {
+    const {w,city,ps} = setup('mongols');
+    const before = {...ps.resources};
+    const worker = w.spawnSquad(0,civilTypeId('mongols','citizen'),{x:134,z:133},0);
+    const types = ['forge','market','university','temple','library'] as const;
+    for (const building of types) {
+      expect(checkPlacement(w,0,building,145,120,0).reason).toContain('Great Tent');
+      const order = {kind:'build' as const,player:0,building,squadIds:[worker.id],x:145,z:120,rot:0};
+      w.issue(order);
+      w.issue({...order,autoCity:city.id,squadIds:[]});
+    }
+    w.step();
+    expect(w.buildings.map(b=>b.type)).toEqual(['town_hall']);
+    expect(cargoOf(w)).toHaveLength(0);
+    expect(ps.resources).toEqual(before);
+  });
+  it('replaces a lost wagon through the Great Tent without reopening a duplicate foundation', () => {
+    const {w,hall,city,site} = setup('mongols');
+    razeBuilding(w,site('market'));
+    expect(rebuildOffer(w,city.id)).toBeNull();
+    w.issue({kind:'tradition',player:0,building:hall.id,choice:'mo_dispatch_market'});
+    w.step();
+    expect(cargoOf(w).map(j=>j.b.type)).toEqual(['market']);
+    expect(rebuildOffer(w,city.id)).toBeNull();
+  });
+  it('lets a Mongol AI deploy all five workshops through actual Great Tent orders', () => {
+    const {w,city,hall} = setup('mongols');
+    w.players[0] = {...w.players[0]!,isHuman:false,difficulty:'normal'};
+    rich(w,0);
+    w.recorder = [];
+    const types = ['forge','market','university','temple','library'];
+    const workshops = () => w.buildings.filter(b=>b.city===city.id && b.state==='done' && types.includes(b.type));
+    for (let i=0;i<200*20 && workshops().length<5;i++) w.step();
+    const orders = w.recorder.map(r=>r.cmd);
+    expect(orders.filter(c=>c.kind==='build' && types.includes(c.building))).toEqual([]);
+    for (const type of types) {
+      expect(orders).toContainEqual({kind:'tradition',player:0,building:hall.id,choice:'mo_dispatch_'+type});
+      expect(workshops().filter(b=>b.type===type)).toHaveLength(1);
+    }
+  });
   it.each(['forge','market','university','temple','library'] as const)('dispatches a %s cart from a Great Tent and deploys it only on arrival', type => {
     const {w,hall,ps} = setup('mongols');
     const id = 'mo_dispatch_'+type;

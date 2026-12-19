@@ -23,10 +23,10 @@ import {
   fortifyOfferView,
   hasOldPieces,
   nationOf,
-  styleOf,
   trapStatsText,
   TRIGGER_NAMES,
   upgradeView,
+  type UpgradeView,
 } from './cityText';
 import { CLOSE_ICON, el, isolatePointer, setText } from './dom';
 import { costText, formatDuration, MAX_AGE, needsAgeText, shortfallText } from './econText';
@@ -165,7 +165,7 @@ export class DefenseMenu {
     setText(this.problem, this.readingAction?.reason ?? '');
   }
 
-  private inspect(action: Action, name: string, help: string, detail: string, cost: Cost | null, time?: number): void {
+  private inspect(action: Action, name: string, help: string, detail: string, cost: Cost | null, time?: number, prefer = false): void {
     const btn = action.root;
     btn.setAttribute('aria-label', name);
     const preview = () => {
@@ -182,7 +182,7 @@ export class DefenseMenu {
     btn.addEventListener('mouseenter', preview);
     btn.addEventListener('focus', preview);
     this.options.push(action);
-    if (this.options.length === 1 || btn.dataset.layout === this.hovered) preview();
+    if (this.options.length === 1 || btn.dataset.layout === this.hovered || (prefer && !this.hovered)) preview();
   }
 
   // ---- Fortify ----
@@ -199,10 +199,10 @@ export class DefenseMenu {
     const offers = fortifyOffers(world, this.city);
     const up = upgradeOffer(world, this.city);
     const city = world.getCity(this.city);
-    // The Upgrade walls text changes with the ring's era and England's steps, not only with its price.
+    // Arming towers can change the available upgrade without changing the wall style or price.
     const walls = city ? `${city.fortLayout ?? '-'}:${city.fortEra}:${city.fortStep}` : '-';
     const age = world.player(this.deps.humanPlayer).age;
-    let key = `fortify|${this.city}|${age}|${walls}|${up ? costText(up.cost) : '-'}`;
+    let key = `fortify|${this.city}|${age}|${walls}|${up ? costText(up.cost) : '-'}|${!!up?.armOnly}|${up?.towerWeapon ?? '-'}`;
     for (const o of offers) {
       const p = o.plan;
       key += `|${o.layout}:${p ? `${costText(p.cost)}:${p.buildTime}:${p.pieces.length}` : '-'}`;
@@ -241,7 +241,7 @@ export class DefenseMenu {
     for (const offer of offers) this.grid.append(this.offerButton(offer, nation, era));
     if (city) {
       const up = this.upgradeViewNow(city.id, nation);
-      if (up) this.grid.append(this.upgradeButton(up.effect, up.cost, nation, era));
+      if (up) this.grid.append(this.upgradeButton(up));
     }
     this.deps.selection.ui.setHotkeys('defense', this.hotkeys);
     if (this.hovered !== null) this.showGhost(this.hovered);
@@ -277,33 +277,34 @@ export class DefenseMenu {
     return btn;
   }
 
-  private upgradeButton(effect: string, cost: Cost, nation: NationId, era: number): HTMLButtonElement {
+  private upgradeButton({ effect, detail, cost }: UpgradeView): HTMLButtonElement {
     const btn = panelButton('rw-rbtn rw-fortbtn rw-upwalls');
     const top = el('span', 'rw-rbtn-top');
     top.append(svgSpan('rw-bico', iconOr('commands', 'upgradeWalls', REBUILD_ICON)), el('span', 'rw-rbtn-name', 'Upgrade walls'));
     const code = this.nextKey();
     if (code) top.append(el('kbd', '', keyLabel(code)));
-    const style = styleOf(nation, era);
     btn.append(top);
     const action = this.actions.add(
       btn,
-      `Upgrade walls: ${effect}\nNew walls of this era: ${style.tightName} or ${style.roomyName}. ${costText(cost)}.`,
-      () => this.upgradeReason(),
+      `Upgrade walls. ${effect} ${detail}\n${costText(cost)}.`,
+      () => this.upgradeReason(cost),
       () => this.deps.issue({ kind: 'upgradeWalls', player: this.deps.humanPlayer, city: this.city }),
     );
-    this.inspect(action, 'Upgrade walls', effect, `${style.tightName} or ${style.roomyName}`, cost);
+    this.inspect(action, 'Upgrade walls', effect, detail, cost, undefined, !!detail);
     if (code) this.hotkeys.set(code, (shift) => this.actions.press(action, shift));
     return btn;
   }
 
   /** Why Upgrade walls is greyed ('' when it can be used): the sim's problem, then the price. */
-  private upgradeReason(): string {
-    const { world, humanPlayer } = this.deps;
+  private upgradeReason(shown: Cost): string {
+    const { world, humanPlayer, production } = this.deps;
     const city = world.getCity(this.city);
     if (!city) return 'No city';
     const up = upgradeOffer(world, this.city);
     if (up === null || city.fortLayout === null) return 'No walls to upgrade';
-    return up.problem ?? shortfallText(up.cost, world.player(humanPlayer).resources);
+    if (production?.pendingFort(this.city)) return 'Fortification already queued';
+    if (costText(shown) !== costText(up.cost)) return 'The walls changed. Check the new price.';
+    return up.problem ?? shortfallText(up.cost, (production?.queues ?? world).player(humanPlayer).resources);
   }
 
   /** The Upgrade walls button for a city now (null when it has no walls). */

@@ -137,6 +137,9 @@ describe('Great Wall project', () => {
     const w = make();
     const {plan} = surveyGreatWall(w, 0, route);
     const p = built(w);
+    const beacons = p.pieces.filter(b => b.type === 'tower');
+    expect(beacons).toHaveLength(plan.towers);
+    expect(beacons.every(b => b.fort?.weapon === 'arrows')).toBe(true);
     expect(w.player(0).resources.stone).toBeCloseTo(100000 - plan.cost.stone!);
     expect(p.pieces.map(b => b.x)).toEqual(plan.pieces.map(d => d.x));
     const gate = p.pieces.find(b => b.type === 'gate')!;

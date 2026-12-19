@@ -62,6 +62,7 @@ const CRATER_DUST = puff({ life: 5, size0: 0.8, size1: 4, alpha: 0.45, r: 0.42, 
 const SMALL_PUFF = puff({ life: 1.6, size0: 0.3, size1: 1.4, alpha: 0.42, r: 0.45, g: 0.39, b: 0.3, drag: 2.6, lift: 0.05, wind: 0.5, fadeIn: 0.05, fadePow: 1.7 });
 const SAND_DUST = puff({ life: 3, size0: 0.6, size1: 2.6, alpha: 0.5, r: 0.74, g: 0.64, b: 0.44, drag: 2.2, lift: -0.3, wind: 0.5, fadeIn: 0.05, fadePow: 1.5 });
 const POT_SMOKE = puff({ life: 4, size0: 0.8, size1: 3.5, alpha: 0.45, r: 0.2, g: 0.19, b: 0.18, drag: 1.6, lift: 0.5, wind: 0.8, fadeIn: 0.08, fadePow: 1.3 });
+const BOW_RELEASE = puff({ life: 0.16, size0: 0.95, size1: 0.25, alpha: 0.65, r: 1, g: 0.92, b: 0.69, drag: 0, lift: 0, wind: 0, fadeIn: 0, fadePow: 1.2, frame: FRAME_DOT });
 const TOWER_PUFF = puff({ life: 1.4, size0: 0.3, size1: 1.2, alpha: 0.26, r: 0.66, g: 0.64, b: 0.6, drag: 2.5, lift: 0.1, wind: 0.6, fadeIn: 0.05, fadePow: 1.6 });
 const TOWER_FLASH = puff({ life: 0.12, lifeJitter: 0.1, size0: 1.3, size1: 1.7, alpha: 0.55, r: 2, g: 0.46, b: 0.045, drag: 0, lift: 0, wind: 0, fadeIn: 0, fadePow: 1.7, frame: FRAME_FLASH, spin: 0 });
 const RING_SMOKE = puff({ life: 3, lifeJitter: 0.15, size0: 0.7, size1: 2.8, alpha: 0.32, r: 0.8, g: 0.8, b: 0.78, drag: 1.6, lift: 0.15, wind: 0.9, fadeIn: 0.03, fadePow: 1.2, spin: 0.2, big: true });
@@ -260,18 +261,18 @@ export class SiegeRecipes {
     return size;
   }
 
-  /** A tower, Town Hall or fort shot from (x, y, z) along (dx, dz): a puff (arrows), a flash and smoke (guns), a blast and smoke ring (cannon). */
+  /** A bow leaves a brief non-additive glint at the slit. Only firearms leave smoke and a flash. */
   towerShot(kind: 'arrow' | 'bullet' | 'roundshot', x: number, y: number, z: number, dx: number, dz: number): void {
     const rng = this.rng;
     const gy = this.world.surfaceY(x, z);
     if (kind === 'arrow') {
-      this.smoke.emit(TOWER_PUFF, x + dx * 0.4, y - 0.2, z + dz * 0.4, dx * 0.6 + (rng.next() - 0.5) * 0.3, 0.15, dz * 0.6 + (rng.next() - 0.5) * 0.3, gy);
+      this.smoke.emit(BOW_RELEASE, x, y, z, dx * 6, 0, dz * 6, gy);
       return;
     }
     // Keep the tower readable even when its watch signal and shot overlap.
-    this.glow.emit(TOWER_FLASH, x, y, z, 0, 0, 0, -1e9, kind === 'bullet' ? 0.6 : 1);
+    this.glow.emit(TOWER_FLASH, x, y, z, 0, 0, 0, -1e9, kind === 'bullet' ? 1 : 1.3);
     if (kind === 'bullet') {
-      this.smoke.emit(TOWER_PUFF, x, y, z, dx * 1.5, 0.5, dz * 1.5, gy, 1.2);
+      this.smoke.emit(TOWER_PUFF, x, y, z, dx * 1.5, 0.5, dz * 1.5, gy, 1.8);
       return;
     }
     // A ring of smoke blown out of the embrasure.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LAST_AGE } from '../../src/data/ages';
+import { localService } from '../../src/data/legacy';
 import { DEFAULT_RULES } from '../../src/data/maps';
 import { NATIONS, type NationId } from '../../src/data/nations';
 import { BARRACKS_HINT } from '../../src/data/militarySites';
@@ -30,8 +31,8 @@ describe.each(['inca', 'haudenosaunee'] as const)('%s military sites', nation =>
   it('hides the separate recruitment sites and refuses construction without spending resources', () => {
     const { w } = setup(nation);
     const ps = w.player(0), stock = { ...ps.resources };
-    expect(buildOrderFor(nation)).toEqual(BUILD_ORDER.filter(type => type !== 'stable' && type !== 'siege_works'));
-    expect(buildOrderFor(nation, SQUARE_OUTSIDE)).toEqual(['house', 'farm', 'barracks']);
+    expect(buildOrderFor(nation)).toEqual(BUILD_ORDER.filter(type => !localService(nation, type) && type !== 'stable' && type !== 'siege_works'));
+    expect(buildOrderFor(nation, SQUARE_OUTSIDE)).toEqual(nation === 'inca' ? ['farm', 'barracks'] : ['house', 'farm', 'barracks']);
     expect(buildLabel('siege_fort', nation)).toBe('Forward Fort');
     expect(buildingRole('barracks', nation)).toMatch(/siege/i);
     for (const building of removed) {
@@ -93,7 +94,7 @@ describe.each(['inca', 'haudenosaunee'] as const)('%s military sites', nation =>
 it('leaves regular military buildings and shared tiers available everywhere else', () => {
   for (const nation of Object.keys(NATIONS) as NationId[]) {
     if (nation === 'inca' || nation === 'haudenosaunee') continue;
-    expect(buildOrderFor(nation)).toEqual(BUILD_ORDER);
+    expect(buildOrderFor(nation)).toEqual(BUILD_ORDER.filter(type => !localService(nation, type)));
     expect(siteTechs('forge', nation, false)).toEqual(FORGE_TECHS);
     expect(siteTechs('stable', nation, false).map(t => t.id)).toContain('husbandry');
   }

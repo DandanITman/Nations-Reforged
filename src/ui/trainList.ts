@@ -4,7 +4,7 @@
 
 import type { BuildingDef } from '../data/buildings';
 import type { NationId } from '../data/nations';
-import { trainingLines, campRoster, EXTRA_UNITS, KEPT_UNITS, keptTrainable, unitForAge } from '../data/roster';
+import { trainingLines, campRoster, EXTRA_UNITS, KEPT_UNITS, keptTrainable, trainsExtra, unitForAge } from '../data/roster';
 import { UNIT_TYPES, type UnitTypeDef } from '../data/units';
 import type { PlayerState } from '../sim/types';
 import { civilUnitFor } from '../input/civilQueries';
@@ -50,7 +50,7 @@ export function trainList(ps: PlayerState, nation: NationId, def: BuildingDef): 
     if (keptTrainable(nation, k.id, ps.lineUnit[type.line], ps.age)) out.push({ type, unlock: 0, extra: true });
   }
   for (const e of EXTRA_UNITS) {
-    if (e.building !== def.id || ps.age > e.maxAge) continue;
+    if (!trainsExtra(def.id, e) || ps.age > e.maxAge) continue;
     const type = unitById.get(e.id);
     if (!type || type.nation !== nation) continue;
     out.push({ type, unlock: ps.age < e.minAge ? e.minAge : 0, extra: true });

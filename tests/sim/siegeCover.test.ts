@@ -19,6 +19,7 @@ function ring() {
   w.player(1).age = 4;
   rich(w, 1);
   applyFortCommand(w, { kind: 'fortify', player: 1, city: city.id, layout: 'tight' });
+  applyFortCommand(w, { kind: 'upgradeWalls', player: 1, city: city.id });
   const pieces = w.buildings.filter((b) => b.city === city.id && (b.type === 'wall' || b.type === 'gate' || b.type === 'tower'));
   for (const b of pieces) {
     b.state = 'done';

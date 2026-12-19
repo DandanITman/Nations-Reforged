@@ -23,7 +23,7 @@ export interface LayoutDef {
 }
 
 export const LAYOUTS: Record<FortLayout, LayoutDef> = {
-  tight: { id: 'tight', name: 'Tight', help: 'A close ring around the buildings. Cheaper, dense crossfire, no room inside.', needs: 'none', minEra: 1 },
+  tight: { id: 'tight', name: 'Tight', help: 'A cheaper, close ring around the buildings. No room to grow inside.', needs: 'none', minEra: 1 },
   roomy: { id: 'roomy', name: 'Roomy', help: 'A wider ring with room to grow and a muster yard. Costs more.', needs: 'none', minEra: 1 },
   teikaku: { id: 'teikaku', name: 'Teikaku Ladder', help: 'The keep backs onto a cliff or river; the edge is a free wall.', needs: 'edge', minEra: 2 },
   renkaku: { id: 'renkaku', name: 'Renkaku Line', help: 'Builds a ridge with one approach on flat ground. Cross walls divide the enclosures.', needs: 'none', minEra: 2 },
@@ -41,13 +41,16 @@ export const NATION_SPECIALS: Record<NationId, readonly FortLayout[]> = fromKits
   rome: [],
 }, () => []);
 
+/** Fortify walls, gates and towers take a third less labor, including fixed-price rings. */
+export const WALL_WORK_SCALE = 2 / 3;
+
 /** England's compact city upgrade includes every wall, tower, gate and the moat. */
-export const SQUARE_FORT = { cost: { timber: 40, stone: 20 }, buildPerMeter: 0.5 } as const;
+export const SQUARE_FORT = { cost: { timber: 40, stone: 20 }, buildPerMeter: 0.5 * WALL_WORK_SCALE } as const;
 
 /** Japan pays for the capital keep once, plus a fixed price for a new perimeter. */
 export const RENKAKU_PALACE = {
   name: 'Castle Palace', age: 2, integrity: 600, cost: { timber: 40, stone: 40 },
-  walls: { cost: { timber: 40, stone: 60 }, buildPerMeter: .85 },
+  walls: { cost: { timber: 40, stone: 60 }, buildPerMeter: .85 * WALL_WORK_SCALE },
 } as const;
 
 /** Ring distance beyond the city's buildings (m): Tight close, Roomy with room to grow (GDD 8.3). */
@@ -55,6 +58,11 @@ export const RING_MARGIN: Record<'tight' | 'roomy', number> = { tight: 6, roomy:
 
 export type WallMaterial = 'wood' | 'earth' | 'mudbrick' | 'stone' | 'brick' | 'concrete' | 'sand' | 'hesco';
 export type TowerWeapon = 'arrows' | 'guns' | 'cannon' | 'mg' | 'missiles';
+
+/** Medieval and Gunpowder share wall models, but crews need Gunpowder to fire guns. */
+export function towerWeaponAtAge(weapon: TowerWeapon, age: number): TowerWeapon {
+  return age < 4 ? 'arrows' : weapon;
+}
 
 export interface FortStyle {
   /** What the Tight and Roomy rings are called in this nation and era (GDD 8.4 to 8.6). */
@@ -72,6 +80,7 @@ export interface FortStyle {
   integrityPerMeter: number;
   towerIntegrity: number;
   gateIntegrity: number;
+  /** Armament available after upgrading towers, subject to the owner's age. */
   towerWeapon: TowerWeapon;
   /** Worker-seconds per meter of wall (towers and gates count as 12 m). */
   buildPerMeter: number;
@@ -89,6 +98,7 @@ const scaleCost = (c: Cost, whole: boolean): Cost => {
 // Wall spans and gates give way before the emplacements covering them.
 const s = (o: FortStyle): FortStyle => ({
   ...o,
+  buildPerMeter: o.buildPerMeter * WALL_WORK_SCALE,
   costPerMeter: scaleCost(o.costPerMeter, false),
   towerCost: scaleCost(o.towerCost, true),
   gateCost: scaleCost(o.gateCost, true),

@@ -96,6 +96,29 @@
 .rw-bottom .rw-bldpanel .rw-ibtn:not(.off):is(:hover,:focus-visible),
 .rw-bottom .rw-defmenu .rw-defgrid .rw-rbtn:is(:hover,:focus-visible) { border-color: #ffda96; background: #694329; }
 .rw-bottom .rw-bldpanel .rw-ptile .rw-ibtn-ico { width: 90%; height: 90%; }
+/* Keep line research distinct from training the unit with the same portrait. */
+.rw-bldpanel .bp-grid .rw-upbtn {
+  --tile-tint: linear-gradient(#417f43, #24532f 55%, #143923);
+  --tile-edge: #91d878;
+}
+.rw-bldpanel .bp-grid .bp-general {
+  --tile-tint: linear-gradient(#78638a, #544165 55%, #35293e);
+  --tile-edge: #bea8cf;
+}
+.rw-bottom .rw-bldpanel .bp-grid .rw-ibtn.bp-tile:is(.rw-upbtn,.bp-general) {
+  background: var(--tile-tint);
+  border-color: var(--tile-edge);
+  box-shadow: inset 0 0 0 1px #160f0b, inset 0 1px 7px #fff2, 0 2px 3px #110b076e;
+}
+.rw-bottom .rw-bldpanel .bp-grid .rw-ibtn.bp-tile:is(.rw-upbtn,.bp-general):not(.off):is(:hover,:focus-visible,.repeat) {
+  border-color: #ffdf97;
+  filter: brightness(1.22);
+}
+.rw-bldpanel .bp-grid .rw-upbtn .rw-ptile-up {
+  width: 17px;
+  height: 17px;
+  filter: drop-shadow(0 1px 2px #10190a);
+}
 /* Preserve the branch colour when the action is locked, unaffordable or complete. */
 .rw-bldpanel [data-branch="military"] { --branch: #ff6154; }
 .rw-bldpanel [data-branch="civic"] { --branch: #61df99; }
@@ -132,6 +155,8 @@
 .rw-hall .rw-bbody .bp-grid:has(> :nth-child(3)):not(:has(.bp-crest-row)) { max-width: calc(2 * var(--bp-tile) + 6px); }
 .rw-hall .rw-binfo-sub .rw-level { position: absolute; top: 4px; right: 37px; }
 .rw-hall .rw-league { width: 91px; }
+.rw-hall .rw-league-hint.camp-ready { color: #96f59b; }
+.rw-hall .rw-league-hint.camp-blocked { color: #ff9885; }
 .rw-hall .rw-bbody:has(.rw-league) { --bp-tile: 43px; gap: 12px; }
 .rw-hall .rw-bbody:has(.rw-league) .rw-traditions { max-width: 142px; }
 .rw-hall .rw-bbody:has(.rw-league) .rw-district-row { flex-wrap: wrap; }
@@ -221,9 +246,10 @@
 .rw-defmenu .rw-rbtn-top, .rw-defmenu .rw-rbtn-top .rw-bico { width: 100%; height: 100%; }
 .rw-defmenu .rw-rbtn-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .rw-bottom .rw-defmenu .rw-rbtn.rw-palace { width: 175px; }
-.rw-defmenu .rw-palace .rw-rbtn-top { display: flex; align-items: center; gap: 7px; }
-.rw-defmenu .rw-palace .rw-rbtn-top .rw-bico { width: 51px; flex: none; }
-.rw-defmenu .rw-palace .rw-rbtn-name {
+.rw-bottom .rw-defmenu .rw-rbtn.rw-upwalls { width: 140px; }
+.rw-defmenu :is(.rw-palace,.rw-upwalls) .rw-rbtn-top { display: flex; align-items: center; gap: 7px; }
+.rw-defmenu :is(.rw-palace,.rw-upwalls) .rw-rbtn-top .rw-bico { width: 51px; flex: none; }
+.rw-defmenu :is(.rw-palace,.rw-upwalls) .rw-rbtn-name {
   position: static; width: auto; height: auto; clip-path: none; white-space: normal;
   font: 700 16px/18px var(--rw-head); color: #ffe2a7;
 }

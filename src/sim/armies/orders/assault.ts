@@ -58,7 +58,7 @@ import { squadCombatOf } from '../../combat/state';
 import { SAP, throwsTorches, torchMaterial } from '../../combat/torches';
 import { footprintDistance, nearestOnFootprint, segmentEntry, type RectPoint } from '../../combat/structureHits';
 import { clearShot } from '../../combat/siegeShots';
-import { structureWeapon, towerCovers } from '../../combat/structureFire';
+import { armedTower, structureWeapon, towerCovers } from '../../combat/structureFire';
 import { onWall, wallCity, wallPhase, wallPiece, wallRangeMult } from '../../combat/wallMen';
 import { layGuardWorks, ownWorksNear, SIEGE_PAVISES } from '../../fieldworks/dig';
 import { ditchFlooded } from '../../forts/ditch';
@@ -647,7 +647,7 @@ function walkRadius(o: CityInfo): number {
   let r = o.hallRange > 0 ? o.hallRange + WALK_PAD : 0;
   for (let i = 0; i < o.pieces.length; i++) {
     const p = o.pieces[i]!;
-    if (p.type === 'tower' && p.state === 'done') r = Math.max(r, dist(p.x, p.z, o.cx, o.cz) + structureWeapon(p).range + WALK_PAD);
+    if (armedTower(p) && p.state === 'done') r = Math.max(r, dist(p.x, p.z, o.cx, o.cz) + structureWeapon(p).range + WALK_PAD);
   }
   return Math.max(r, o.wallR + WALK_PAD);
 }
@@ -808,7 +808,7 @@ function stormTowers(c: Ctx, o: CityInfo, p: Building | null): number {
   const mz = (gz + o.sqZ) * 0.5;
   for (let i = 0; i < o.pieces.length; i++) {
     const t = o.pieces[i]!;
-    if (t.type !== 'tower' || t.state !== 'done') continue;
+    if (!armedTower(t) || t.state !== 'done') continue;
     const r = structureWeapon(t).range + TOWER_PAD;
     const over = p !== null && ((dist(t.x, t.z, ax, az) <= r && towerCovers(t, o.city, ax, az)) ||
       (dist(t.x, t.z, gx, gz) <= r && towerCovers(t, o.city, gx, gz)));
@@ -2495,7 +2495,7 @@ function coverDps(c: Ctx, o: CityInfo, x: number, z: number): number {
   let s = 0;
   for (let i = 0; i < o.pieces.length; i++) {
     const t = o.pieces[i]!;
-    if (t.type !== 'tower' || t.state !== 'done' || dist(t.x, t.z, x, z) > structureWeapon(t).range || !towerCovers(t, o.city, x, z)) continue;
+    if (!armedTower(t) || t.state !== 'done' || dist(t.x, t.z, x, z) > structureWeapon(t).range || !towerCovers(t, o.city, x, z)) continue;
     const sup = towerSuppression(c.world, t);
     s += towerDps(t) * (1 - TOWER_SLOW * sup) * (1 - TOWER_AIM * 0.5 * sup);
   }
@@ -3358,7 +3358,7 @@ function heavyCount(o: CityInfo, x: number, z: number): number {
   let n = 0;
   for (let i = 0; i < o.pieces.length; i++) {
     const t = o.pieces[i]!;
-    if (t.type !== 'tower' || t.state !== 'done' || structureWeapon(t).projectile !== 'roundshot') continue;
+    if (!armedTower(t) || t.state !== 'done' || structureWeapon(t).projectile !== 'roundshot') continue;
     if (dist(t.x, t.z, x, z) <= structureWeapon(t).range + TOWER_PAD && towerCovers(t, o.city, x, z)) n++;
   }
   return n;

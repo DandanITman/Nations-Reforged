@@ -1,4 +1,4 @@
-// Structures that shoot (docs/TECH.md section 23.2): every finished Town Hall, tower, border fort,
+// Structures that shoot (docs/TECH.md section 23.2): every finished Town Hall, armed tower, border fort,
 // river fort and siege fort shoots STRUCTURE_FIRE volleys at the nearest enemy squad within its
 // weapon's range, from the structure's top, through the combat projectile code and hit table, as a
 // steady unranked shooter at rest. Towers and forts spread the shots of a volley over its period. A
@@ -75,7 +75,12 @@ export function towerCovers(tower: Building, city: { x: number; z: number }, x: 
   return r2 < 36 || (x - city.x) * dx + (z - city.z) * dz >= 0.25 * r2;
 }
 
-/** The weapon a structure shoots: towers by their style (fort.weapon), everything else tower bows. */
+/** Standalone scenario towers have built-in archers. Wall towers need a crew. A mount fires separately. */
+export function armedTower(b: Building): boolean {
+  return b.type === 'tower' && (b.fort === null || b.fort.weapon !== null);
+}
+
+/** The weapon a shooting structure uses: towers by their crew, everything else tower bows. */
 export function structureWeapon(b: Building): RangedWeaponDef {
   if (b.type === 'tower') return TOWER_WEAPONS[b.fort?.weapon ?? 'arrows'];
   return RANGED.tower_bow;
@@ -83,9 +88,8 @@ export function structureWeapon(b: Building): RangedWeaponDef {
 
 /** Volley of a shooting structure: towers by their weapon, the rest by type (undefined when it does not shoot). */
 function fireOf(b: Building): { shots: number; period: number } | undefined {
-  // Only towers have a built-in volley. Purchased engines use stepMountFire separately.
   if (b.type === 'wall' || b.type === 'gate') return undefined;
-  if (b.type === 'tower') return TOWER_FIRE[b.fort?.weapon ?? 'arrows'];
+  if (b.type === 'tower') return armedTower(b) ? TOWER_FIRE[b.fort?.weapon ?? 'arrows'] : undefined;
   if (b.council) return COUNCIL.fire;
   return STRUCTURE_FIRE[b.type as FireKind];
 }
@@ -277,7 +281,9 @@ function stepMountFire(world: World, cs: CombatState, ss: SiegeState, dt: number
     const u = list[i]!;
     const b = u.b;
     if (u.mount === null || b.state !== 'done' || b.concealed || world.getBuilding(b.id) !== b) continue;
-    if (b.type === 'wall' ? b.fort === null || u.mount !== 'ballista' : fireOf(b) === undefined) continue;
+    if (b.type === 'wall') {
+      if (b.fort === null || u.mount !== 'ballista') continue;
+    } else if (b.type !== 'tower' && fireOf(b) === undefined) continue;
     const def = MOUNTS[u.mount];
     const w = RANGED[def.weapon];
     if (u.shotT > 0) u.shotT = Math.max(0, u.shotT - dt);

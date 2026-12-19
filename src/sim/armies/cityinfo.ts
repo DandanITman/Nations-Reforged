@@ -4,7 +4,7 @@
 
 import type { Vec2 } from '../../core/math';
 import { RANGED } from '../../data/weapons';
-import { structureWeapon, towerCovers } from '../combat/structureFire';
+import { armedTower, structureWeapon, towerCovers } from '../combat/structureFire';
 import { cityInside, insideAt } from '../forts/inside';
 import { isPiece } from '../structures';
 import type { Building, City } from '../types';
@@ -84,7 +84,7 @@ export function cityInfo(world: World, owner: number, city: City): CityInfo {
     o.pieces.push(b);
     if (b.type === 'gate') o.gates.push(b);
     o.wallR = Math.max(o.wallR, Math.hypot(b.x - o.cx, b.z - o.cz) + Math.max(b.w, b.d) * 0.5);
-    if (b.type === 'tower' && b.state === 'done') o.towerRange = Math.max(o.towerRange, structureWeapon(b).range);
+    if (armedTower(b) && b.state === 'done') o.towerRange = Math.max(o.towerRange, structureWeapon(b).range);
   }
   squarePoint(world, o);
   return o;
@@ -148,7 +148,7 @@ export function towersReaching(o: CityInfo, x: number, z: number, pad: number): 
   let n = 0;
   for (let i = 0; i < o.pieces.length; i++) {
     const b = o.pieces[i]!;
-    if (b.type === 'tower' && b.state === 'done' && towerCovers(b, o.city, x, z) && Math.hypot(b.x - x, b.z - z) <= structureWeapon(b).range + pad) n++;
+    if (armedTower(b) && b.state === 'done' && towerCovers(b, o.city, x, z) && Math.hypot(b.x - x, b.z - z) <= structureWeapon(b).range + pad) n++;
   }
   return n;
 }
@@ -159,7 +159,7 @@ export function coveringTower(o: CityInfo, x: number, z: number, fx: number, fz:
   let bestD = Infinity;
   for (let i = 0; i < o.pieces.length; i++) {
     const b = o.pieces[i]!;
-    if (b.type !== 'tower' || b.state !== 'done' || !towerCovers(b, o.city, x, z) || Math.hypot(b.x - x, b.z - z) > structureWeapon(b).range + 5) continue;
+    if (!armedTower(b) || b.state !== 'done' || !towerCovers(b, o.city, x, z) || Math.hypot(b.x - x, b.z - z) > structureWeapon(b).range + 5) continue;
     const d = Math.hypot(b.x - fx, b.z - fz);
     if (d < bestD) {
       bestD = d;

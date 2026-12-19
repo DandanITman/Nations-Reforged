@@ -5,6 +5,7 @@
 import { legacyService } from '../../data/legacy';
 import { eraOfAge } from '../../data/ages';
 import { BUILDINGS } from '../../data/buildings';
+import { towerWeaponAtAge } from '../../data/forts';
 import type { Cost } from '../../data/resources';
 import { setFootprint } from '../cities';
 import { staffCityfortSite } from '../cities/urban';
@@ -82,6 +83,7 @@ export function transferBuilding(world: World, b: Building, to: number): void {
   staffCityfortSite(world, b);
   if (gate) setGate(world, b, true);
   if (b.fort === null) b.era = eraOfAge(world.player(to).age);
+  else if (b.fort.weapon) b.fort.weapon = towerWeaponAtAge(b.fort.weapon, world.player(to).age);
   if (b.state === 'site') st.sitePaid.set(b.id, {});
   if (b.type === 'market') st.routesDirty = true;
 }

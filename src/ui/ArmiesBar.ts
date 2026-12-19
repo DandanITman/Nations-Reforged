@@ -1,5 +1,5 @@
 // The army dock groups the player's available squads by army. The same headers are quick
-// selection buttons when the roster is closed and nothing is selected.
+// selection buttons across all selections and build menus.
 import { abilitiesOf } from '../data/abilities';
 import { NATIONS } from '../data/nations';
 import type { Selection } from '../input/Selection';
@@ -62,7 +62,6 @@ export class ArmiesBar {
 
   constructor(parent: HTMLElement, deps: ArmiesBarDeps) {
     this.deps = deps;
-    this.root.hidden = true;
     const toggle = iconButton('rw-roster-btn', iconOr('commands', 'generalOrders', ARMY_ICON), 'Armies');
     this.toggle = toggle.root;
     setKeyCap(toggle.kbd, ARMIES_BAR_KEYS.roster);
@@ -70,9 +69,11 @@ export class ArmiesBar {
     this.toggle.addEventListener('click', () => this.toggleRoster());
     const make = iconButton('rw-armies-btn', iconOr('commands', 'makeArmy', PLUS_ICON), 'Make Army', 'Enter');
     this.make = make.root;
+    this.make.hidden = true;
     this.make.addEventListener('click', () => this.makeArmy());
     const join = iconButton('rw-assign-btn', JOIN_ICON, 'Join an army');
     this.join = join.root;
+    this.join.hidden = true;
     setKeyCap(join.kbd, SQUAD_BUTTON_KEYS.addToArmy);
     this.join.addEventListener('click', () => this.chooseArmy());
     const launch = el('div', 'rw-armies-launch');
@@ -81,8 +82,9 @@ export class ArmiesBar {
     isolatePointer(this.root);
     parent.append(this.root);
     this.hotkeys.set(ARMIES_BAR_KEYS.roster, shift => { if (!shift) this.toggleRoster(); });
+    deps.selection.ui.setHotkeys('armies', this.hotkeys);
     deps.selection.ui.addCloser(() => {
-      if (!this.expanded || this.root.hidden) return false;
+      if (!this.expanded) return false;
       if (this.choosingArmy) this.choosingArmy = false;
       else this.expanded = false;
       this.refresh();
@@ -106,7 +108,12 @@ export class ArmiesBar {
     if (!armyCandidates(world, selection.selected, humanPlayer).length) {
       const army = armiesOf(world, humanPlayer)[0];
       if (army) this.selectArmy(army.id);
-      else selection.select(this.reserves().map(sq => sq.id));
+      else {
+        const reserves = this.reserves();
+        if (!reserves.length) return selection.ui.toast('Train troops to form your first army.', 'info');
+        this.leavePlacement();
+        selection.select(reserves.map(sq => sq.id));
+      }
       this.expanded = true;
     } else {
       this.expanded = !this.expanded;
@@ -124,16 +131,10 @@ export class ArmiesBar {
     const { world, selection, humanPlayer } = this.deps;
     const armies = armiesOf(world, humanPlayer);
     const candidates = armyCandidates(world, selection.selected, humanPlayer);
-    const idle = !selection.size && selection.building < 0 && selection.trap < 0 && selection.objective < 0 && selection.rare < 0;
-    const show = candidates.length > 0 || (idle && (armies.length > 0 || this.reserves().length > 0));
-    if (this.root.hidden === show) {
-      this.root.hidden = !show;
-      selection.ui.setHotkeys('armies', show ? this.hotkeys : null);
-    }
-    if (!show || idle) this.expanded = false;
+    // Browsing the city keeps the compact shortcuts and drops squad-only actions.
+    if (!candidates.length) this.expanded = false;
+    else if (selection.ui.tool?.kind === 'armyPick') this.expanded = true;
     if (!this.expanded) this.choosingArmy = false;
-    if (!show) return;
-    if (selection.ui.tool?.kind === 'armyPick') this.expanded = true;
     this.root.classList.toggle('rw-roster-open', this.expanded);
     this.toggle.classList.toggle('on', this.expanded);
     this.toggle.setAttribute('aria-expanded', String(this.expanded));
@@ -155,7 +156,7 @@ export class ArmiesBar {
       if (!reason) this.hotkeys.set('Enter', () => this.makeArmy());
       else this.hotkeys.delete('Enter');
     }
-    this.make.hidden = idle || (current !== null && reason !== '');
+    this.make.hidden = !candidates.length || (current !== null && reason !== '');
     const groups: { army?: Army; members: Squad[] }[] = [];
     if (this.expanded) {
       const reserves = this.reserves();
@@ -302,7 +303,20 @@ export class ArmiesBar {
     const a = world.getArmy(id);
     if (!a) return;
     const ids = armySquadIds(world, a);
-    if (ids.length > 0) selection.selectArmy(a.id, ids);
+    if (ids.length > 0) {
+      this.leavePlacement();
+      selection.selectArmy(a.id, ids);
+    }
+  }
+
+  /** The next map click should order the troops, even from a citizen or Town Hall build menu. */
+  private leavePlacement(): void {
+    const { ui } = this.deps.selection;
+    ui.setBuildMenu(false);
+    ui.setDefenseMenu(null);
+    ui.setPlacing(null);
+    ui.setPlacingTrap(null);
+    ui.setTool(null);
   }
 
   private jumpTo(id: number): void {

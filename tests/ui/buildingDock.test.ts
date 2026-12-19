@@ -4,12 +4,15 @@ import type { NationId } from '../../src/data/nations';
 import { Selection } from '../../src/input/Selection';
 import { ToolMode } from '../../src/input/ToolMode';
 import { CHARTERS } from '../../src/sim/cities/urban';
+import { applyFortCommand, upgradeOffer } from '../../src/sim/forts';
+import { PausedProduction } from '../../src/ui/pausedProduction';
 import type { Command } from '../../src/sim/types';
 import { building, city, world } from './armyFixtures';
 import { asHtml, FakeEl, installFakeDom } from './fakeDom';
 
 installFakeDom();
 const { BuildingPanel } = await import('../../src/ui/BuildingPanel');
+const { BuildMenu, BUILD_KEYS } = await import('../../src/ui/BuildMenu');
 const { DefenseMenu } = await import('../../src/ui/DefenseMenu');
 
 function dock(nation: NationId, type: BuildingTypeId) {
@@ -33,6 +36,70 @@ function dock(nation: NationId, type: BuildingTypeId) {
 }
 
 describe('building dock', () => {
+  it('keeps the five wagon orders at the Great Tent and out of the villager palette and its hotkeys', () => {
+    const {w,root,b,sent,choice} = dock('mongols','town_hall');
+    const selection = new Selection();
+    const menu = new BuildMenu(asHtml(root),{world:w,selection,player:0});
+    menu.setShown(true);
+    const tiles = root.find('rw-bbtn').map(t=>t.dataset.building);
+    expect(tiles).toContain('stable');
+    expect(root.find('rw-tradition-hint')[0]!.textContent).toContain('Great Tent');
+    for (const type of ['forge','market','university','temple','library'] as const) {
+      expect(tiles).not.toContain(type);
+      const key = BUILD_KEYS.get(type);
+      if (key) expect(selection.ui.runHotkey(key,false)).toBe(false);
+      expect(selection.ui.placing).toBeNull();
+      expect(choice('mo_dispatch_'+type)).toBeDefined();
+    }
+    w.getCity(b.city)!.fortLayout = 'squareFort';
+    selection.ui.setBuildMenu(true,b.city);
+    menu.setShown(true);
+    expect(root.find('rw-bbtn').map(t=>t.dataset.building)).toEqual(['house','farm','barracks','stable','siege_works']);
+    menu.setShown(false);
+    choice('mo_dispatch_market').dispatch('click');
+    expect(sent).toContainEqual({kind:'tradition',player:0,building:b.id,choice:'mo_dispatch_market'});
+  });
+
+  it('shows the actual tower weapons, reserves a paused upgrade once and refreshes the same-era offer', () => {
+    const { w, b, root, deps, selection, sent, panel } = dock('japan', 'town_hall');
+    const c = w.getCity(b.city)!;
+    c.fortLayout = 'tight';
+    c.fortEra = 2;
+    const tower = building(w, 'tower', 0, c.id);
+    tower.fort = { ring: 1, layout: 'tight', era: 2, material: 'stone', buildTime: 32, paid: { stone: 45 }, weapon: null, height: 11 };
+    const production = new PausedProduction(w, 0);
+    const menu = new DefenseMenu(asHtml(root), { ...deps, production });
+    selection.ui.setDefenseMenu('fortify', c.id);
+    menu.sync();
+    const upgrade = () => root.find('rw-upwalls')[0]!;
+    const preview = () => root.find('rw-defense-reading')[0]!.textContent;
+    expect(preview()).toContain('Arrows reach 48 m');
+    const price = upgradeOffer(w, c.id)!.cost.stone!;
+    upgrade().dispatch('click');
+    production.update(sent);
+    menu.refresh(0.3);
+    upgrade().dispatch('click');
+    expect(sent).toEqual([{ kind: 'upgradeWalls', player: 0, city: c.id }]);
+    expect(production.queues.player(0).resources.stone).toBe(w.player(0).resources.stone - price);
+    expect(upgrade().classList.contains('off')).toBe(true);
+    applyFortCommand(w, sent[0]!);
+    production.clear();
+    menu.refresh(0.3);
+    expect(upgrade().classList.contains('off')).toBe(true);
+    w.player(0).age = 4;
+    menu.refresh(0.3);
+    expect(upgrade().classList.contains('off')).toBe(false);
+    expect(preview()).toContain('Guns reach 38 m');
+    selection.selectBuilding(tower.id);
+    panel.refresh();
+    expect(root.find('rw-binfo')[0]!.textContent).toContain('Medieval');
+    expect(root.find('rw-binfo')[0]!.textContent).toContain('Arrows (48 m)');
+    applyFortCommand(w, sent[0]!);
+    panel.refresh();
+    expect(root.find('rw-binfo')[0]!.textContent).toContain('Gunpowder');
+    expect(root.find('rw-binfo')[0]!.textContent).toContain('Guns (38 m)');
+  });
+
   it('keeps Cancel and hides the builder button on automatic Cityfort sites only', () => {
     const { b, root, panel, sent } = dock('kievan_rus', 'barracks');
     b.state = 'site';

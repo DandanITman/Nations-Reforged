@@ -94,6 +94,7 @@ describe('Fortify offers', () => {
     expect(v.time).toBe(600);
     expect(v.detail).toBe('119 m of wall, 4 towers, 1 gate');
     expect(v.help).toContain('close ring');
+    expect(v.help).toContain('Towers start unarmed');
     expect(v.problem).toBe('');
   });
 
@@ -205,12 +206,17 @@ describe('structure cards', () => {
     expect(structureName(tower, 'japan')).toBe('Tower');
     expect(structureRows(tower, 'japan')).toEqual([
       ['Style', 'Rinkaku Rings'],
-      ['Era', 'Medieval'],
+      ['Era', 'Gunpowder'],
       ['Material', 'Stone'],
       ['Weapon', 'Guns (38 m)'],
     ]);
     tower.fort.weapon = 'cannon';
     expect(structureRows(tower, 'japan')).toContainEqual(['Weapon', 'Cannon (44 m)']);
+    tower.fort.weapon = null;
+    expect(structureRows(tower, 'japan')).toContainEqual(['Weapon', 'Unarmed']);
+    const mounted = structureRows(tower, 'japan', 'ballista');
+    expect(mounted).toContainEqual(['Engine', 'Oyumi Platform']);
+    expect(mounted).not.toContainEqual(['Weapon', 'Unarmed']);
     expect(buildTimeOf(tower)).toBe(48);
     expect(buildTimeOf(fort)).toBe(60);
     expect(razedHint(tower, true)).toContain('Rebuild');

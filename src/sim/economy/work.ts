@@ -10,7 +10,7 @@ import { harvest, program } from '../nations/projects';
 import { DIFFICULTY } from '../../data/ai';
 import { forward } from '../../core/math';
 import { BUILDINGS, type BuildingDef } from '../../data/buildings';
-import { CAPTURE } from '../../data/forts';
+import { CAPTURE, WALL_WORK_SCALE } from '../../data/forts';
 import { GOLD } from '../../data/objectives';
 import { GATHER_RATE } from '../../data/resources';
 import { WONDER_CREW } from '../../data/wonders';
@@ -86,8 +86,13 @@ export const builderCap = (def: BuildingDef): number => buildersFor(def.buildTim
  * Builders the governor sends to the placed building `b` (a wall piece by its own build time; a
  * wonder takes a full WONDER_CREW, GDD 13.2).
  */
-export const builderCapFor = (b: Building): number =>
-  cityfortSite(b) ? 0 : b.type === 'wonder' ? WONDER_CREW : buildersFor(buildTimeOf(b));
+export function builderCapFor(b: Building): number {
+  if (cityfortSite(b)) return 0;
+  if (b.type === 'wonder') return WONDER_CREW;
+  // Shorter construction times should not cut the crews on heavy gates and towers.
+  const wall = b.fort && b.fort.greatWall === undefined && BUILDINGS[b.type].kind === 'piece';
+  return buildersFor(buildTimeOf(b) / (wall ? WALL_WORK_SCALE : 1));
+}
 
 const buildersFor = (buildTime: number): number =>
   Math.min(BUILDERS_MAX, Math.max(BUILDERS_MIN, Math.round(buildTime / BUILDER_SECONDS)));

@@ -1,7 +1,7 @@
 import { BUILDINGS } from '../../data/buildings';
 import type { LegacyChoice } from '../../data/legacy';
 import type { Cost } from '../../data/resources';
-import { legacyService, serviceName } from '../../data/legacy';
+import { legacyService, MONGOL_WAGONS, serviceName } from '../../data/legacy';
 import { setFootprint } from '../cities';
 import { buildingProblem, depositProblem, groundProblem, rareProblem } from '../cities/site';
 import { urbanCost } from '../cities/urban';
@@ -30,8 +30,7 @@ const DECISIONS = {
 const PASTURE_TIME = 150;
 const STUD_TIME = 40;
 const SWAP = 'mo_council_';
-const WAGONS = ['forge','market','university','temple','library'] as const;
-const orderType = (id:string) => WAGONS.find(t => id === 'mo_dispatch_'+t);
+const orderType = (id:string) => MONGOL_WAGONS.find(t => id === 'mo_dispatch_'+t);
 export function wagonChoices(w: World, b: Building): LegacyChoice[] {
   const actions: LegacyChoice[] = [];
   const wagon = legacyService('mongols', b.type);
@@ -40,7 +39,7 @@ export function wagonChoices(w: World, b: Building): LegacyChoice[] {
     actions.push(choice('mo_horse','Start a stud farm','Breed an extra horse every 40 seconds beside a worked pasture. Cavalry train in 25% less time with a mount, 25% more without.',{food:80,timber:40},'mo_horse',has(b,'mo_horse')));
     if (has(b,'mo_horse')) actions.push(choice('mo_sell','Sell remounts','Sell two horses for 65 wealth.',{},'mo_horse'));
   }
-  if (b.type === 'town_hall') for (const type of WAGONS) {
+  if (b.type === 'town_hall') for (const type of MONGOL_WAGONS) {
     const built = (site: Building) => site.type === type && site.city === b.city && site.state !== 'razed';
     const active = w.buildings.some(built) || journeys.get(w)?.some(j => built(j.b));
     actions.push(choice('mo_dispatch_'+type,serviceName('mongols',type)!,

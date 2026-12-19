@@ -32,21 +32,29 @@ export function campPanel(
   seasonal.append(svgSpan('rw-ibtn-ico', iconOr('commands', 'repeat', '')));
   const options = el('div', 'rw-prow');
   options.append(move, seasonal);
-  box.append(el('div', 'rw-bsection-head', 'Migrate'), options, text);
+  const detail = el('span','rw-league-hint');
+  box.append(el('div', 'rw-bsection-head', 'Migrate'), options, text, detail);
   parent.append(box);
   const why = () => packProblem(world,hall.owner,city);
   const run = (repeat:boolean) => issue({ kind:'moveCamp', player:hall.owner, city:city.id, seasonal:repeat });
   actions.add(move,
-    'Move the camp and its people to the rally flag. Mines, woodcutters and standalone forts stay behind. If the caravan is lost, the damaged camp returns home.',
+    'Right-click to set a rally flag. Green means the whole camp can move there. Red means the move is blocked. Mines, woodcutters and standalone forts stay behind. If the caravan is lost, the damaged camp returns home.',
     why, () => run(false));
   const cycle = actions.add(seasonal,
     'Migrate now and alternate between the two camps every five minutes.', () => city.seasonalCamp ? '' : why(), () => run(true));
   return () => {
     const active = !!city.seasonalCamp;
     const flag = active ? city.seasonalCamp : hall.rally;
-    const where = flag ? Math.round(Math.hypot(flag.x-hall.x,flag.z-hall.z)) + ' m away' : 'No destination';
+    const where = flag ? Math.round(Math.hypot(flag.x-hall.x,flag.z-hall.z)) + ' m' : 'Right-click to set flag';
+    const reason = why();
+    const marked = !!flag && !active;
+    text.classList.toggle('camp-ready', marked && !reason);
+    text.classList.toggle('camp-blocked', marked && !!reason);
+    detail.hidden = !marked || !reason;
+    setText(detail, marked ? reason : '');
     setText(text, active ? 'Seasonal camp · ' + where + '. Return in ' +
-      Math.max(0,Math.ceil((city.campReadyAt ?? 0)-world.time)) + ' s.' : where);
+      Math.max(0,Math.ceil((city.campReadyAt ?? 0)-world.time)) + ' s.' :
+      (marked ? (reason ? 'Blocked · ' : 'Ready · ') : '') + where);
     seasonal.setAttribute('aria-label', active ? 'Stop seasonal migration' : 'Seasonal migration');
     seasonal.setAttribute('aria-pressed', String(active));
     actions.retitle(cycle, active ? 'Keep the camp here.' : 'Migrate now and alternate between the two camps every five minutes.');

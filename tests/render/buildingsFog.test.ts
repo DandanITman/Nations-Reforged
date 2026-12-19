@@ -13,6 +13,7 @@ import { setFootprint } from '../../src/sim/cities/footprint';
 import { structureDefaults } from '../../src/sim/structures';
 import type { Building } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
+import { addCity } from '../sim/fortsHelpers';
 import { flatMap } from '../sim/helpers';
 
 const SIZE = 600;
@@ -151,6 +152,10 @@ describe('building fog of war', () => {
     expect(r.fogOf(court.id)).toBe('memory');
     fog.sees=()=>true;
     expect(draw()).toBe(tiles);
+    const capital=addCity(world,1,320,320,0,false);
+    temple.city=court.city=capital.id;
+    expect(draw()).toBe(tiles);
+    expect(r.visibleResidents).toBe(0);
     temple.state='razed';
     expect(draw()).toBe(0);
     temple.state='done';

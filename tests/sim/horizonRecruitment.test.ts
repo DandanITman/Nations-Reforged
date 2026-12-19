@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
+import { BUILDINGS } from '../../src/data/buildings';
 import { hpPerMan } from '../../src/data/counters';
 import { ELITE_OF, HERO_OF } from '../../src/data/heroes';
 import { DEFAULT_RULES } from '../../src/data/maps';
 import { EXPANSION_IDS } from '../../src/data/nations';
-import { EXTRA_UNITS, unitForAge } from '../../src/data/roster';
+import { EXTRA_UNITS, extrasFor, unitForAge } from '../../src/data/roster';
 import { UNIT_TYPES, getUnitType } from '../../src/data/units';
 import { costValue } from '../../src/sim/ai/economy/budget';
 import { soldierWeight } from '../../src/sim/armies/strength';
@@ -14,7 +15,36 @@ import { retype } from '../../src/sim/economy/lines';
 import { refreshPlayer } from '../../src/sim/economy/players';
 import { trainProblem, unitCost } from '../../src/sim/economy/training';
 import { SIM_DT, World } from '../../src/sim/World';
+import { trainList } from '../../src/ui/trainList';
 import { FORT_PLAYERS, addBuilding, addCity, flat } from './fortsHelpers';
+
+it('shows the Medieval Elephant Guard at both Khmer stables and trains a herd at the Royal Elephant Stables', () => {
+  const world = new World(flat(), { players: [{...FORT_PLAYERS[0]!, nation: 'khmer'}, FORT_PLAYERS[1]!], seed: 37 });
+  const city = addCity(world, 0, 100, 100);
+  const yard = addBuilding(world, 'stable', 0, city.id, 120, 100);
+  const royal = addBuilding(world, 'royal_stables', 0, city.id, 100, 130);
+  const ps = world.player(0);
+  const herd = getUnitType('kh_elite');
+  ps.age = 2;
+  expect(trainList(ps, 'khmer', BUILDINGS.stable)).toContainEqual({ type: herd, unlock: 3, extra: true });
+  expect(trainProblem(world, yard, herd.id)).toContain('Medieval');
+  ps.age = 3;
+  refreshPlayer(world, 0);
+  for (const b of [yard, royal]) {
+    expect(extrasFor('khmer', b.type, ps.age).map(e => e.id)).toContain(herd.id);
+    expect(trainList(ps, 'khmer', BUILDINGS[b.type])).toContainEqual({ type: herd, unlock: 0, extra: true });
+    expect(trainProblem(world, b, herd.id)).toBe('');
+  }
+  expect(trainProblem(world, royal, HERO_OF.khmer)).not.toBe('');
+  expect(trainList(ps, 'egypt', BUILDINGS.royal_stables).some(e => e.type.id === herd.id)).toBe(false);
+  Object.assign(ps.resources, herd.cost);
+  world.issue({kind: 'train', player: 0, building: royal.id, typeId: herd.id, count: 1});
+  world.step();
+  expect(royal.queue[0]).toMatchObject({typeId: herd.id, paid: herd.cost, time: herd.trainTime});
+  for (let i = 0; i < herd.trainTime / SIM_DT; i++) world.step();
+  expect(royal.queue).toHaveLength(0);
+  expect(world.squads.find(s => s.owner === 0 && s.type.id === herd.id)?.soldiers).toHaveLength(6);
+});
 
 it('keeps the Elephant Guard the most expensive squad even with a sanctuary', () => {
   const world = new World(flat(), { players: [{...FORT_PLAYERS[0]!, nation: 'khmer'}, FORT_PLAYERS[1]!], seed: 37 });

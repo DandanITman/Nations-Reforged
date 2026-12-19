@@ -208,7 +208,7 @@ const STEPS: readonly StepDef[] = [
   },
   {
     title: 'A gate',
-    text: 'Citizens build the towers and gates first. Wait for a gate to be finished. To help, select citizens and right click the gate.',
+    text: 'Wait for a gate to be finished. Towers start unarmed. To give them bows, select the Town Hall, open Fortify and choose Upgrade walls.',
     done: (c) => cityGate(c)?.state === 'done',
     note: (c) => {
       const g = cityGate(c);
@@ -264,7 +264,7 @@ const STEPS: readonly StepDef[] = [
   },
   {
     title: 'Hold the city',
-    text: 'Hold until the raiders are beaten. Arrows from the walls and the Town Hall wear them down. If they reach the gate, the trap fires on them.',
+    text: 'Hold until the raiders are beaten. The Town Hall and any armed towers shoot at them. If they reach the gate, the trap fires.',
     tick: driveRaid,
     done: raidBeaten,
     exit: sendHome,

@@ -15,7 +15,7 @@ import { NATION_IDS } from '../../src/render/buildings/models';
 import { openingOf } from '../../src/render/forts/kit/gates';
 import { analyze, newPlacement, newShape, placePiece, type JointShape, type Shape } from '../../src/render/forts/layout';
 import { lookOf } from '../../src/render/forts/look';
-import { buildPieceModel, bucketOf, nominal, PieceModelCache, pieceKey, PIECE_KEYS, Variant, type PieceKind, type PieceModel } from '../../src/render/forts/models';
+import { buildPieceModel, bucketOf, nominal, PieceModelCache, pieceKey, PIECE_KEYS, towerBucket, Variant, type PieceKind, type PieceModel } from '../../src/render/forts/models';
 import { TrapModelCache } from '../../src/render/forts/TrapMarkers';
 import { heightAt } from '../../src/sim/map/heightfield';
 import { ringPlan, slopedMap } from './fortsFixtures';
@@ -60,6 +60,15 @@ function bounds(m: PieceModel): THREE.Box3 {
 }
 
 describe('fort piece models', () => {
+  it('shows an empty deck on a planned or unarmed bastion until its weapons are installed', () => {
+    const open = towerBucket(3, null, true);
+    expect(towerBucket(3)).toBe(open);
+    expect(towerBucket(3, null)).toBe(open);
+    expect(towerBucket(3, 'arrows')).toBe(open);
+    expect(towerBucket(3, 'cannon')).not.toBe(open);
+    expect(towerBucket(3, 'guns')).not.toBe(open);
+  });
+
   for (const kind of KINDS) {
     for (const nation of NATION_IDS) {
       it(`${kind} ${nation}: every era and variant builds finite geometry`, () => {

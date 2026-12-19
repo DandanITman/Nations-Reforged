@@ -21,7 +21,7 @@ export function unitRoleText(type: UnitTypeDef): string {
   if (type.role !== 'military') return roles[type.role];
   if (type.id === 'kr_cossack') return 'Swift light cavalry from the Cossack Sich. Raid supply lines and chase down fleeing archers. Avoid braced spears.';
 
-  if (type.id === 'kh_elite') return 'Six elephants can smash a cavalry line. Avoid braced spears. Upgrade the sanctuary to save 25% on cost and training time.';
+  if (type.id === 'kh_elite') return 'Six elephants can smash a cavalry line. Avoid braced spears. An upgraded Elephant Yard cuts cost and training time there by 25%.';
   if (type.id === 'in_elite') return 'Armored Sun Guard hold the front and protect your slingers. Strong against spears.';
   if (type.nation === 'inca' && type.line === 'archers') return 'Slingers attack infantry from behind your guards. Keep them away from cavalry.';
   if (type.id === 'ha_elite') return 'Hidden archers ambush infantry. Close enemies and fighting reveal them.';

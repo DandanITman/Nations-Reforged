@@ -89,40 +89,55 @@ function standard(m: Mesher, x: number, z: number, h: number): void {
 
 export function herdAnimal(m: Mesher, x: number, z: number, angle: number, horse: boolean): void {
   m.push().move(x, G, z).turn(angle);
-  const leg = horse ? .73 : .36;
-  m.set(mane);
-  for (const side of [-1, 1]) for (const end of [-1, 1])
-    m.block(side * .19, 0, end * (horse ? .54 : .32), .12, leg + .05, .13);
+  for (const side of [-1, 1]) for (const end of [-1, 1]) {
+    m.set(mane).block(side * .19, 0, end * (horse ? .54 : .32), .12, horse ? .78 : .41, .13);
+    if (!horse && end === 1) m.set(lin(0xd4b788)).block(side*.19,.12,.285,.139,.32,.16);
+  }
+  herdBody(m, horse);
+  herdHead(m, horse);
+  if (horse) for (const side of [-1, 1]) {
+    m.set(wood).beam([side*.19,1.64,1.13],[side*.32,1.26,.18],.055);
+  }
+  m.pop();
+}
+
+/** The free-grazing animals and the tethered mounts share the same coats and tack. */
+export function herdBody(m: Mesher, horse: boolean): void {
   if (horse) {
-    m.set(chestnut).block(0, leg, 0, .58, .6, 1.46, true);
-    m.beam([0, 1, .53], [0, 1.67, .82], .38);
-    m.block(0, 1.5, 1, .32, .32, .68, true);
-    m.set(mane).beam([0, 1.2, .31], [0, 1.84, .67], .2);
-    m.beam([0, 1.24, -.68], [0, .35, -.94], .19);
+    m.set(chestnut).block(0, .73, 0, .58, .6, 1.46, true);
+    m.set(mane).beam([0, 1.24, -.68], [0, .35, -.94], .19);
     m.player().block(0, 1.17, -.08, .63, .2, .66);
     m.set(wood).block(0,1.36,-.08,.51,.13,.5);
+    for (const side of [-1,1]) {
+      m.player().block(side*.289,1.02,-.08,.088,.23,.66);
+      m.set(gilt).block(side*.334,1.02,-.08,.035,.054,.66);
+    }
+  } else {
+    m.set(wool).block(0, .36, 0, .65, .57, .99, true);
+    m.dome(0,0,.87,.34,.19,7,2);
+    m.block(0,.64,-.52,.26,.26,.22);
+  }
+}
+
+export function herdHead(m: Mesher, horse: boolean): void {
+  if (horse) {
+    m.set(chestnut).beam([0, 1, .53], [0, 1.67, .82], .38);
+    m.block(0, 1.5, 1, .32, .32, .68, true);
+    m.set(mane).beam([0, 1.2, .31], [0, 1.84, .67], .2);
     m.set(gilt).block(0,1.48,1.18,.35,.36,.073);
     m.set(mane).block(0,1.47,1.29,.34,.27,.2);
     for (const side of [-1,1]) {
       m.set(chestnut).beam([side*.11,1.74,.82],[side*.14,2,.76],.106);
       m.set(shadow).block(side*.165,1.69,.98,.046,.059,.069);
-      m.set(wood).beam([side*.19,1.64,1.13],[side*.32,1.26,.18],.055);
-      m.player().block(side*.289,1.02,-.08,.088,.23,.66);
-      m.set(gilt).block(side*.334,1.02,-.08,.035,.054,.66);
     }
   } else {
-    m.set(wool).block(0, leg, 0, .65, .57, .99, true);
     m.set(mane).block(0, .53, .57, .41, .39, .34, true);
     m.set(wool).block(0, .88, .5, .46, .13, .34);
-    m.dome(0,0,.87,.34,.19,7,2);
     for(const side of [-1,1]) {
       m.set(mane).beam([side*.17,.86,.56],[side*.34,.75,.49],.11);
       m.set(gilt).block(side*.12,.77,.742,.062,.055,.045);
-      m.set(lin(0xd4b788)).block(side*.19,.12,.285,.139,.32,.16);
     }
-    m.set(wool).block(0,.64,-.52,.26,.26,.22);
   }
-  m.pop();
 }
 
 function grazingGround(m: Mesher, w: number, d: number, stables: boolean, grass: number): void {
@@ -181,10 +196,7 @@ function grazingGround(m: Mesher, w: number, d: number, stables: boolean, grass:
   for(const x of [-4.6,-3.38]) m.set(shadow).block(x,G,-4.7,.11,1.05,1.44);
   m.set(wood).block(4.8, G, 3.5, 1.3, .54, 2.9);
   m.set(tile).block(4.8, .62, 3.5, 1, .04, 2.58);
-  herdAnimal(m, 1.45, -3.9, -.8, true);
-  herdAnimal(m, 4, -2.2, -.4, true);
-  for (const [a,b,c] of [[-1, 1.7, .2], [-2.8, .5, -1.1], [-4.1, 1.96, 1.6],
-      [-3, 4.57, 2], [.45, -.14, 3.2], [1.9, 3.2, -1.3]]) herdAnimal(m, a, b, c, false);
+  // The two horses and six sheep use the moving batches in Pasture.ts.
   m.layer = Layer.Prop;
   m.set(lin(0xcdc66a));
   for (let i = 0; i < 35 - grass * 14; i++) {

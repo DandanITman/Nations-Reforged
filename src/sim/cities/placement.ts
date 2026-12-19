@@ -1,6 +1,7 @@
 // Building placement rules (docs/TECH.md sections 22.2 and 22.5, GDD 6 and 7).
 
 import { DITCH } from '../../data/forts';
+import { introductions, localService } from '../../data/legacy';
 import type { City } from '../types';
 import { nationKit } from '../../data/nations';
 import { BARRACKS_HINT, supportsSite } from '../../data/militarySites';
@@ -193,6 +194,10 @@ export function checkPlacement(
   if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(rot)) return no('Outside the map');
   if (def.kind === 'camp') return no(nationBuildingProblem(world, owner, type) || 'Generals pitch siege camps');
   if (def.minAge > ps.age) return no(`Needs the ${ageDef(def.minAge).name}`);
+  // The Great Tent surveys sites with its city id. Manual placement cannot start a workshop.
+  if (autoCity === undefined && world.players[owner]?.nation === 'mongols' && localService('mongols', type)) {
+    return no(introductions.mongols!);
+  }
   // A wonder takes its size from its WonderDef.
   const wonder = type === 'wonder' ? getWonder(variant ?? '') : undefined;
   if (type === 'wonder') {

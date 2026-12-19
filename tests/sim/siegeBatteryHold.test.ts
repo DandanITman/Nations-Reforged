@@ -17,6 +17,8 @@ function fortifiedCity(w: World) {
   w.player(0).age = 4;
   rich(w, 1);
   applyFortCommand(w, { kind: 'fortify', player: 1, city: city.id, layout: 'tight' });
+  // Keep the escort under tower fire long enough to test every gun's deployment.
+  applyFortCommand(w, { kind: 'upgradeWalls', player: 1, city: city.id });
   for (const b of w.buildings) {
     if (b.city !== city.id || !b.fort) continue;
     b.state = 'done';
