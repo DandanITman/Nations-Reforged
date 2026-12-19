@@ -5,6 +5,7 @@
 // (ui/objectives/objectiveIcons.ts) in the neutral grey, and each start is a numbered disc in its player's
 // colour (the number matches the player row). Maps are built off the main thread (mapPreview.ts).
 
+import { menuAction } from './menuAction';
 import { MAP_SIDE, MAPS } from '../data/maps';
 import type { MapSite } from '../sim/map/types';
 import type { World } from '../sim/World';
@@ -84,9 +85,7 @@ export class MapPreviewPanel {
     this.facts = el('div', 'rw-mapprev-facts');
     this.caption.append(this.name, this.hook);
 
-    const close = el('button', 'rw-menu-btn', 'Close');
-    close.type = 'button';
-    close.addEventListener('click', () => this.dialog.close());
+    const close = menuAction('Close', 'hud/close', () => this.dialog.close());
     const title = el('h3', 'rw-menu-heading');
     title.id = 'rw-map-title';
     const header = el('div', 'rw-setup-section-heading');

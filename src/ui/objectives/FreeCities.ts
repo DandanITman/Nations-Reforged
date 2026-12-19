@@ -1,3 +1,4 @@
+import { RESOURCE_NAMES } from '../../data/resources';
 import { TREATIES, treatyProblem, type Policy } from '../../sim/objectives/freeCities';
 import { isNeutral } from '../../sim/economy/players';
 import { freeCityRoute, idleCaravan, marketOf } from '../../sim/economy/trade';
@@ -8,8 +9,8 @@ import { pendingCaravan, type ProductionQueues } from '../../sim/economy/product
 import type { City, Command, Objective } from '../../sim/types';
 import type { World } from '../../sim/World';
 import type { Selection } from '../../input/Selection';
-import { el, setText } from '../dom';
-import { costRow, panelButton, svgSpan, type ActionSet } from '../panelKit';
+import { el } from '../dom';
+import { captionedButton, costRow, panelButton, svgSpan, type ActionSet } from '../panelKit';
 import { costText } from '../econText';
 import { iconOr } from '../iconFiles';
 import { resourceIcon } from '../icons';
@@ -36,12 +37,12 @@ function caravanButton(parent: HTMLElement, deps: Deps, actions: ActionSet, city
   const { world, humanPlayer: player } = deps;
   const type = unitType(civilTypeId(world.players[player]!.nation, 'caravan'))!;
   const cost = unitCost(world, player, type);
-  const button = panelButton('rw-league-btn rw-caravan');
+  const command = captionedButton('rw-caravan', resourceIcon(city.freeCity!.specialty), city.name);
+  const button = command.root;
+  command.ico.classList.add('rw-caravan-icon');
   const status = el('span', 'rw-caravan-status');
-  const labels = el('span', 'rw-caravan-label');
-  labels.append(el('strong', '', city.name), status);
-  button.append(svgSpan('rw-caravan-icon', resourceIcon(city.freeCity!.specialty)), labels);
-  parent.append(button);
+  command.caption.append(status);
+  parent.append(command.label);
 
   function offer() {
     const queues: ProductionQueues = deps.production?.queues ?? world;
@@ -75,8 +76,12 @@ function caravanButton(parent: HTMLElement, deps: Deps, actions: ActionSet, city
   return () => {
     const next = offer();
     actions.retitle(action, next.title ?? city.name);
-    button.classList.toggle('trading', next.status === 'Trading');
-    setText(status, next.status);
+    if (status.textContent !== next.status) {
+      button.classList.toggle('trading', next.status === 'Trading');
+      status.textContent = next.status;
+      command.name.textContent = city.name + ' · ' + next.status;
+      button.ariaLabel = 'Caravan to ' + command.name.textContent;
+    }
   };
 }
 
@@ -88,6 +93,13 @@ function tradeHeading(deps: Deps, label: string) {
   return head;
 }
 
+const treatyIcons: Record<Policy, string> = {
+  embassy: iconOr('legacy', 'pe_embassy', ''),
+  protect: iconOr('orders', 'defendCity', ''),
+  develop: iconOr('notes', 'cityLevel', ''),
+  liberate: iconOr('markers', 'rally', ''),
+};
+
 export function freeCityTreaties(body: HTMLElement, deps: Deps, actions: ActionSet, o: Objective) {
   const { world, humanPlayer: player } = deps;
   const c = world.getCity(o.city);
@@ -95,7 +107,7 @@ export function freeCityTreaties(body: HTMLElement, deps: Deps, actions: ActionS
   if (!c || !f) return;
   const persian = world.players[player]?.nation === 'persians';
   const panel = el('div','rw-bsection rw-league');
-  panel.append(el('div', 'rw-bsection-head', f.specialty + ' trade · Lv ' + f.level));
+  panel.append(el('div', 'rw-bsection-head', RESOURCE_NAMES[f.specialty] + ' trade · Lv ' + f.level));
   const neutral = isNeutral(world, c.owner);
   if (neutral) panel.append(tradeHeading(deps, 'Caravan'));
   const patch = neutral ? caravanButton(panel, deps, actions, c) : undefined;
@@ -110,27 +122,37 @@ export function freeCityTreaties(body: HTMLElement, deps: Deps, actions: ActionS
   const options: Policy[] = neutral ? ['embassy','protect','develop'] : c.owner === player ? ['liberate'] : [];
   if (!options.length) return patch;
   const treaties = el('div', 'rw-bsection rw-treaties');
-  treaties.append(el('div', 'rw-bsection-head', 'Diplomacy'));
+  const choices = el('div', 'rw-treaty-choices');
+  treaties.append(el('div', 'rw-bsection-head', 'Diplomacy'), choices);
   body.append(treaties);
   for (const policy of options) {
     const t = TREATIES[policy];
     const paid = policy === 'embassy' && f.embassies.includes(player) || policy === 'protect' && f.protector === player;
-    const button = panelButton('rw-league-btn rw-treaty', t.name + (paid ? ' ✓' : ''));
+    const command = captionedButton('rw-treaty', treatyIcons[policy], t.name);
+    const button = command.root;
+    if (paid) {
+      button.classList.add('active');
+      button.append(el('span', 'rw-ibtn-badge', '✓'));
+      button.ariaLabel = t.name + ' active';
+      command.caption.append(el('span', 'rw-treaty-active', 'Active'));
+    }
     if (!paid && policy !== 'liberate') {
-      button.append(costRow(t.cost));
-      button.setAttribute('aria-description', costText(t.cost));
+      command.caption.append(costRow(t.cost));
+      button.ariaDescription = costText(t.cost);
     }
     const confirm = policy === 'liberate';
     let armed = false;
-    actions.add(button, t.help, () => treatyProblem(world, player, c, policy), () => {
+    actions.add(button, t.name + '\n' + t.help, () => treatyProblem(world, player, c, policy), () => {
       if (confirm && !armed) {
-        button.textContent = 'Confirm liberation';
+        command.name.textContent = command.title.textContent = button.ariaLabel = 'Confirm liberation';
+        command.ico.innerHTML = iconOr('hud', 'check', treatyIcons.liberate);
+        button.classList.add('on');
         armed = true;
         return;
       }
       deps.issue({ kind: 'freeCity', player, objective: o.id, policy });
     });
-    treaties.append(button);
+    choices.append(command.label);
   }
   return patch;
 }
@@ -146,7 +168,7 @@ export function tradeDirectory(body: HTMLElement, deps: Deps, actions: ActionSet
     if (!city?.freeCity) continue;
     const row = el('div', 'rw-trade-town');
     rows.push(caravanButton(row, deps, actions, city));
-    const inspect = panelButton('rw-league-btn rw-trade-number', String(rows.length));
+    const inspect = panelButton('rw-ibtn rw-trade-number', String(rows.length));
     inspect.title = 'View ' + city.name + ' · ' + city.freeCity.specialty + ' and diplomacy';
     inspect.setAttribute('aria-label', 'View ' + city.name);
     inspect.addEventListener('click', () => deps.selection.selectObjective(o.id));

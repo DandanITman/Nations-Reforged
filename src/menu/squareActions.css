@@ -1,0 +1,167 @@
+/* A menu command is one square, including its focus ring. The caption extends outside the frame
+   but is still part of the button, so the name is read aloud and the words are clickable. */
+.rw-menu-action {
+  --side: 46px;
+  --slot: 92px;
+  --gutter: calc((var(--slot) - var(--side)) / 2);
+  appearance: none;
+  box-sizing: border-box;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--side);
+  height: var(--side);
+  margin: 0 var(--gutter) 1.6em;
+  padding: 3px;
+  overflow: visible;
+  border: 1px solid var(--rw-rim);
+  border-radius: 2px;
+  background: var(--rw-button);
+  box-shadow: inset 0 0 0 1px #110c08, inset 0 2px #ffdfab38, 0 2px 4px #10080680;
+  color: var(--rw-text);
+  font: 600 15px/1.16 var(--rw-body);
+  text-decoration: none;
+  text-shadow: 0 1px 3px #000;
+  cursor: pointer;
+}
+.rw-menu-action[hidden] { display: none; }
+.rw-menu-action > .rw-licon, .rw-menu-action > img.rw-picon, .rw-menu-action > svg {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  filter: drop-shadow(0 2px 2px #0007);
+}
+.rw-menu-caption {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding-top: .34em;
+  text-align: center;
+  white-space: nowrap;
+}
+.rw-menu-btn-primary, .rw-tut-primary {
+  background: linear-gradient(#8c3922, #632113 57%, #3a190f);
+  border-color: #f3c370;
+  color: #ffdf9d;
+}
+.rw-menu-btn-danger { border-color: #b46d57; color: #f5ad96; }
+.rw-menu-action:is(:hover, :focus-visible):not(:disabled) {
+  background: #70492c;
+  border-color: #ffe4ae;
+  color: #ffe4ae;
+}
+.rw-menu-action:focus-visible { outline: 2px solid #f8d991; outline-offset: 2px; }
+.rw-menu-action:active:not(:disabled) { background: #291b12; box-shadow: inset 0 2px 5px #140c06; }
+.rw-menu-action:disabled { cursor: default; color: #bbaea1; border-color: #7c6854; background: #2c2722; }
+
+/* Home and pause use the same command grid with larger art. */
+.rw-menu-list { display: grid; align-items: start; justify-content: center; }
+.rw-menu-home .rw-menu-list {
+  grid-template-columns: repeat(4, auto);
+  row-gap: clamp(4px, 1.5dvh, 16px);
+  padding-inline: 4px;
+}
+.rw-menu-home .rw-menu-list .rw-menu-action {
+  --side: clamp(54px, 10.5dvh, 84px);
+  --slot: clamp(120px, 17.7dvh, 150px);
+  font: 700 clamp(18px, 2.8dvh, 23px)/1.15 var(--rw-head);
+  text-shadow: 0 2px 5px #000, 0 0 9px #000;
+  padding: 5px;
+}
+.rw-menu-secondary .rw-menu-action { --side: 42px; --slot: 110px; font-size: 16px; }
+.rw-gamemenu .rw-menu-list { grid-template-columns: repeat(3, auto); gap: 16px 6px; }
+.rw-gamemenu .rw-menu-list .rw-menu-action { --side: 58px; --slot: 102px; font-size: 16px; }
+.rw-gamemenu-card > .rw-menu-page:has(.rw-menu-list) > .rw-menu-heading {
+  text-align: center;
+  border-bottom: 1px solid var(--rw-border);
+  padding-bottom: 10px;
+}
+.rw-outcome-buttons { margin-top: 8px; }
+.rw-outcome-buttons .rw-menu-action { --slot: 86px; }
+.rw-tut-actions .rw-menu-action { --side: 32px; --slot: 84px; font-size: 13px; }
+.rw-loadlist-buttons > :first-child, .rw-settings .rw-menu-btn-quiet { margin-right: auto; }
+.rw-settings .rw-menu-btn-quiet { --slot: 120px; }
+.rw-settings .rw-menu-actions { align-items: center; }
+
+/* Compact toolbars reserve label space beside the square to keep map and form space intact. */
+:is(.rw-setup, .rw-mapprev-dialog, .rw-loadlist-heading) .rw-menu-action, .rw-menu-home .rw-menu-sound {
+  --side: var(--control, 36px);
+  --label: 4em;
+  margin: 0 var(--label) 0 0;
+  font-size: 14px;
+}
+:is(.rw-setup, .rw-mapprev-dialog, .rw-loadlist-heading, .rw-menu-sound) .rw-menu-caption {
+  top: 50%;
+  left: 100%;
+  transform: translateY(-50%);
+  padding: 0 0 0 .48em;
+}
+.rw-menu-home .rw-menu-sound { --side: 26px; --label: 3.4em; padding: 0; }
+.rw-setup .rw-dice { --label: 4.55em; }
+.rw-setup-section-heading .rw-menu-action { margin-left: auto; }
+.rw-setup .rw-setup-footer .rw-menu-action { --side: clamp(38px, 6.3dvh, 52px); }
+.rw-setup .rw-setup-footer .rw-menu-btn-primary {
+  --label: 6em;
+  font: 700 clamp(17px, 2.65dvh, 22px)/1.15 var(--rw-head);
+}
+.rw-online-directory .rw-setup-footer .rw-menu-action { align-self: center; }
+.rw-setup-header .rw-menu-action { --label: 8.8em; }
+.rw-online-directory .rw-setup-header .rw-menu-action { --label: 3em; }
+.rw-online-dialog .rw-menu-action { --label: 5.7em; }
+.rw-online-dialog > .rw-menu-action { --label: 10em; }
+.rw-online-listing .rw-menu-action { --side: 28px; --label: 3.2em; font-size: 12px; justify-self: center; }
+.rw-online-pages .rw-menu-action, .rw-online-pages .rw-page-number { --side: 28px; width: var(--side); height: var(--side); margin: 0; padding: 0; }
+.rw-online-pages .rw-menu-caption { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.rw-loadlist-heading .rw-menu-action::after,
+.rw-skirmish .rw-setup-footer .rw-menu-action:first-child::after,
+.rw-online-directory .rw-setup-header .rw-menu-action::after {
+  content: 'Esc' / '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  font: 600 11px/1.15 var(--rw-body);
+  background: #19120d;
+  color: #ffdf9d;
+  border: 1px solid var(--rw-rim);
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+/* Lesson and save selectors stay readable as lists, with a square number or portrait. */
+.rw-tutorial-item, .rw-tutmenu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rw-border);
+  color: var(--rw-text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.rw-tutmenu-item .rw-tutmenu-num, .rw-loadlist-row .rw-licon {
+  background: var(--rw-button);
+  border: 1px solid var(--rw-rim);
+  border-radius: 2px;
+  padding: 3px;
+}
+.rw-tutmenu-item:hover .rw-tutmenu-num, .rw-loadlist-row:hover .rw-licon,
+.rw-loadlist-row[aria-pressed=true] .rw-licon { border-color: var(--rw-accent); background: #694329; }
+.rw-tutmenu-item:hover .rw-tutmenu-name, .rw-tutorial-item:hover .rw-tutorial-name { color: var(--rw-accent); }
+@media (max-width: 610px) {
+  .rw-menu-home .rw-menu-list { grid-template-columns: repeat(2, auto); }
+  .rw-menu-home .rw-menu-list .rw-menu-action { --side: 60px; --slot: min(44vw, 140px); font-size: 19px; }
+  .rw-setup .rw-setup-footer .rw-menu-action { --side: 38px; font-size: 14px; }
+  .rw-setup .rw-setup-footer .rw-menu-btn-primary { font-size: 17px; }
+  .rw-gamemenu .rw-menu-list { grid-template-columns: repeat(2, auto); }
+  .rw-gamemenu .rw-menu-list .rw-menu-action { --side: 48px; }
+  .rw-gamemenu-card { min-width: 0; }
+  .rw-menu-links { gap: 8px; }
+  .rw-menu-links a { font-size: 13px; }
+  .rw-menu-foot::before { margin-right: 8px; }
+}

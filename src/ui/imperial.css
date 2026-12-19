@@ -68,8 +68,9 @@ html, body, #ui { font-family: var(--rw-body); }
 .rw-topbar .rw-res .rw-val { font-size: 21px; font-weight: 750; }
 .rw-topbar .rw-rate { font-size: 14px; font-weight: 600; color: #b4d392; }
 .rw-topbar .rw-rate.negative, .rw-topbar .capped .rw-rate { color: #ef9982; }
-.rw-topbar .rw-gov-btn { padding: 4px 6px; border: 1px solid transparent; background: none; }
-.rw-topbar .rw-gov-btn:is(:hover,.on,:focus-visible) { border-color: var(--rw-rim); background: #60452b; }
+.rw-gov-control { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.rw-topbar .rw-gov-btn { width: 34px; height: 34px; padding: 0; justify-content: center; border: 1px solid var(--rw-rim); background: var(--rw-button); }
+.rw-gov-control:hover .rw-gov-btn, .rw-topbar .rw-gov-btn:is(.on,:focus-visible) { border-color: #ffe0a4; background: #60452b; }
 .rw-topbar .rw-focus { display: grid; gap: 4px; font: 500 16px/1 var(--rw-body); text-align: left; }
 .rw-topbar .rw-gov-label { display: inline; font-size: 17px; font-weight: 700; color: var(--rw-accent); }
 .rw-topbar .rw-clock .rw-ico { display: none; }
@@ -78,15 +79,19 @@ html, body, #ui { font-family: var(--rw-body); }
 #ui > :is(.rw-gov, .rw-tut, .rw-obj-top, .rw-time-note) {
   top: calc((var(--rw-topbar-height) + 4px) * var(--rw-scale));
 }
-.rw-notes { top: calc(var(--rw-topbar-height) + var(--rw-gap)); bottom: 299px; width: 310px; right: 10px; }
+.rw-notes { top: calc(var(--rw-topbar-height) + var(--rw-gap)); bottom: 313px; width: 310px; right: 10px; }
 .rw-notes .rw-note { background-color: #251d18; font: 550 16px/1.25 var(--rw-body); border-radius: 3px; }
-.rw-alertset .rw-alertset-btn { width: 32px; height: 32px; background: var(--rw-button); }
 .rw-ibtn.rw-idle-btn {
-  height: 40px; width: 92px; bottom: 257px; right: 10px; border-radius: 2px; justify-content: flex-start;
-  padding-left: 6px; background: var(--rw-button); box-shadow: inset 0 0 0 1px #120e0b;
+  --rw-idle-btn: 48px;
+  bottom: 257px; right: 10px; border-radius: 2px;
+  background: var(--rw-button); box-shadow: inset 0 0 0 1px #120e0b;
 }
-.rw-ibtn.rw-idle-btn > kbd { top: 8px; bottom: auto; right: 5px; left: auto; font-size: 15px; line-height: 18px; }
-.rw-ibtn.rw-idle-btn .rw-ibtn-badge { right: 26px; top: 8px; bottom: auto; font: 700 17px/20px var(--rw-body); }
+.rw-ibtn.rw-idle-btn .rw-ibtn-ico { width: 86%; height: 86%; }
+.rw-ibtn.rw-idle-btn > kbd {
+  inset: -1px -1px auto auto; min-width: 11px; text-align: center;
+  font: 700 15px/14px var(--rw-body); color: #ffdf9a; background: #16120f; border: 1px solid #a9824b;
+}
+.rw-ibtn.rw-idle-btn .rw-ibtn-badge { right: 0; bottom: 0; font: 700 16px/17px var(--rw-body); background: #17130fe0; }
 .rw-ibtn.rw-idle-btn.off { display: none; }
 .rw-minimap {
   bottom: 0; right: 0; width: var(--rw-minimap-w); height: var(--rw-minimap-w);
@@ -105,6 +110,28 @@ html, body, #ui { font-family: var(--rw-body); }
 .rw-bottom .rw-ibtn:not(.off):is(:hover,:focus-visible) { border-color: #f2c979; background: #694329; }
 .rw-hudtip { background: #1d1713; color: #f5e9d6; border: 1px solid var(--rw-rim); font: 500 15px/1.32 var(--rw-body); }
 .rw-hudtip-head { font: 700 17px/1.2 var(--rw-head); color: #ffdda2; }
+
+/* Site inspectors stay attached to the left-hand Armies control. */
+.rw-bottom :is(.rw-rarepanel, .rw-objpanel:not(.rw-city-card)) {
+  align-self: flex-start;
+  gap: 16px;
+  padding: 10px 16px;
+  background: var(--rw-dock);
+  border-block: 2px solid var(--rw-rim);
+  font: 500 14px/1.15 var(--rw-body);
+}
+.rw-bottom :is(.rw-rarepanel, .rw-objpanel:not(.rw-city-card)) :is(.rw-binfo-name, .rw-bsection-head) {
+  height: auto;
+  text-transform: none;
+  color: #ffe4b1;
+  font: 700 18px/21px var(--rw-head);
+}
+.rw-bottom :is(.rw-rarepanel, .rw-objpanel:not(.rw-city-card)) .rw-binfo { width: 268px; gap: 4px; }
+.rw-bottom :is(.rw-rarepanel, .rw-objpanel:not(.rw-city-card)) :is(.rw-bside,.rw-bbody) { padding-left: 16px; }
+.rw-bottom :is(.rw-rarepanel, .rw-objpanel:not(.rw-city-card)) .rw-bside { width: 238px; }
+.rw-bottom :is(.rw-rarepanel, .rw-objpanel:not(.rw-city-card)) :is(.rw-binfo-hint, .rw-obj-reason, .rw-rare-reason, .rw-binfo-row, .rw-cost) {
+  font: 500 13px/1.15 var(--rw-body);
+}
 
 /* Citizen controls and building palette share one continuous surface. */
 .rw-bottom:has(.rw-citizens:not([hidden])) {
@@ -133,7 +160,7 @@ html, body, #ui { font-family: var(--rw-body); }
   font: 700 12px/12px var(--rw-body);
 }
 .rw-citizens .rw-cmdrow:has(> :nth-child(4 of button:not([hidden]))) .rw-ibtn { width: 48px; height: 48px; }
-.rw-citizens .rw-cmdrow .rw-ibtn > kbd { inset: auto -1px -1px auto; padding: 1px 3px; font-size: 14px; line-height: 16px; }
+.rw-citizens .rw-cmdrow .rw-ibtn > kbd { inset: -1px -1px auto auto; padding: 1px 3px; font-size: 14px; line-height: 16px; }
 /* Keep both labels across the top and leave the icon's bottom-right symbol clear. */
 .rw-build .rw-bbtn kbd { inset: -1px -1px auto auto; padding: 0 1px; min-width: 8px; }
 .rw-bottom .rw-citizens, .rw-bottom .rw-build {

@@ -92,6 +92,23 @@ export function iconButton(className: string, icon: string, label: string, key =
   return { root, ico, name, kbd };
 }
 
+/** Keep the painted command square. Its native label also activates the same
+ * button, so names and live prices remain useful click targets. */
+export function commandLabel(button: HTMLButtonElement, text: string) {
+  const label = el('label', 'rw-command-label');
+  const caption = el('span', 'rw-command-caption');
+  const title = el('strong', '', text);
+  caption.append(title);
+  label.append(button, caption);
+  button.ariaLabel = text;
+  return { label, caption, title };
+}
+
+export function captionedButton(className: string, icon: string, text: string, key = '') {
+  const button = iconButton(className, icon, text, key);
+  return { ...button, ...commandLabel(button.root, text) };
+}
+
 /**
  * Show key `code` on a button's key badge (play-test round 8): its label ('' hides the badge), and the bright
  * cap of the commands players use most (rw-key-main). The HUD tooltip shows the same cap beside the name.

@@ -112,7 +112,7 @@
   gap: 10px 14px;
   align-content: flex-start;
   max-height: 162px;
-  margin-right: 12px;
+  margin-right: 6px;
   border-right: 1px solid #765636;
 }
 .rw-roster-hint:not([hidden]) {
@@ -133,20 +133,34 @@
   margin: 0;
 }
 .rw-roster-open:has(.rw-armies-list:empty) .rw-roster-hint { grid-column: 1/-1; }
-.rw-roster-open .rw-regiment { max-width: 100%; }
+/* An army standard selects the whole group. Keep its caption beside the button
+   so the flag and the portraits can stay the same size at either density. */
+.rw-roster-open .rw-regiment {
+  --rw-portrait: 44px;
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  align-items: start;
+  max-width: 100%;
+}
 .rw-roster-open .rw-achip {
-  display: flex;
-  gap: 8px;
+  width: var(--rw-portrait);
+  height: var(--rw-portrait);
   padding: 0;
-  height: 24px;
-  border: none;
-  background: none;
   color: #f2ddba;
 }
-.rw-roster-open .rw-achip-name { max-width: none; font: 700 19px/24px var(--rw-head); }
+.rw-roster-open .rw-achip-caption {
+  position: absolute;
+  left: 100%;
+  width: max-content;
+  padding-left: 6px;
+  display: grid;
+  text-align: left;
+}
+.rw-roster-open .rw-achip-name { max-width: none; font: 700 16px/19px var(--rw-head); }
+.rw-roster-open .rw-reserves .rw-achip-name { font: 600 13px/19px var(--rw-body); }
 .rw-roster-open .rw-achip:is(:hover,.on) .rw-achip-name { color: #ffd26e; text-shadow: 0 1px 2px #100b05; }
-.rw-roster-open .rw-achip-count { font: 500 14px/20px var(--rw-body); color: var(--rw-muted); }
-.rw-roster-portraits { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
+.rw-roster-open .rw-achip-count { font: 500 14px/17px var(--rw-body); color: var(--rw-muted); }
+.rw-roster-portraits { display: flex; gap: 5px; flex-wrap: wrap; }
 .rw-roster-portraits:empty { display: none; }
 /* Beside the orders, keep each regiment's name alongside its portraits to fit three ranks. */
 .rw-bottom .rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list {
@@ -156,17 +170,9 @@
   padding-block: 6px;
 }
 .rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list .rw-regiment {
-  display: grid;
-  grid-template-columns: 109px minmax(0, 1fr);
-  align-items: start;
+  --rw-portrait: 38px;
+  grid-template-columns: 114px minmax(0, 1fr);
 }
-.rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list .rw-achip {
-  flex-direction: column;
-  align-items: start;
-  gap: 0;
-  height: auto;
-}
-.rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list .rw-roster-portraits { margin: 0; }
 .rw-roster-unit, .rw-military .rw-tile {
   box-sizing: border-box;
   flex: none;
@@ -227,10 +233,8 @@
 }
 .rw-military .rw-tile.rw-automatic .rw-tile-state { top: 15px; }
 
-.rw-bottom .rw-roster-unit { width: 44px; height: 44px; }
-.rw-bottom .rw-roster-unit > img { width: 38px; height: 38px; }
-.rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list .rw-roster-unit { width: 38px; height: 38px; }
-.rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list .rw-roster-unit > img { width: 32px; height: 32px; }
+.rw-bottom .rw-roster-unit { width: var(--rw-portrait); height: var(--rw-portrait); }
+.rw-bottom .rw-roster-unit > img { width: calc(var(--rw-portrait) - 6px); height: calc(var(--rw-portrait) - 6px); }
 .rw-choosing-army .rw-achip:not(.rw-reserves) { color: #f5c457; }
 .rw-army.rw-no-army .rw-army-side .rw-ibtn {
   filter: saturate(.2); opacity: .45; cursor: default;
@@ -269,7 +273,7 @@
 .rw-army .rw-army-docrow .rw-stance-key {
   position: absolute; top: -17px; left: 0; line-height: 13px; font-size: 11px;
 }
-.rw-army .rw-army-acts { grid-area: 1/2; flex-direction: column; gap: 6px; }
+.rw-army .rw-army-acts { grid-area: 1/2; flex-direction: column; gap: 10px; }
 .rw-bottom .rw-army-acts .rw-ibtn { width: var(--rw-ibtn); height: var(--rw-ibtn); }
 .rw-army .rw-ordermenu-army { grid-area: 1/4; }
 .rw-army .rw-ordermenu-army::before { content: "Army orders"; }
@@ -294,6 +298,7 @@
   grid-template-columns: minmax(0, 1fr) 140px 158px 289px 148px 148px 141px;
 }
 .rw-bottom:has(.rw-roster-open):has(.rw-abil:not([hidden])) :is(.rw-orow, .rw-skills-grid) { gap: 4px; }
+.rw-bottom:has(.rw-roster-open) :is(.rw-ordermenu, .rw-skills, .rw-abil)::before { font-size: 18px; }
 .rw-bottom:has(.rw-roster-open) .rw-military .rw-abil { grid-area: 1/7; gap: 4px; }
 .rw-bottom:has(.rw-roster-open) .rw-abil::before { content: "Unit abilities"; }
 /* Mixed armies can have more than six different abilities. Fit three ranks
@@ -317,9 +322,9 @@
   border-color: #c6dfa2; color: #fff8db;
 }
 .rw-bottom .rw-skill-auto:hover { box-shadow: 0 0 0 1px #ffda87; }
-.rw-bottom .rw-skill-time { font: 700 16px/1 var(--rw-body); }
+.rw-bottom .rw-skill-time { font: 700 16px/1 var(--rw-body); top: 14px; }
 .rw-bottom:has(.rw-roster-open) .rw-abil:has(:nth-child(7 of .rw-skill:not([hidden]))) .rw-skill-time {
-  font-size: 13px; top: 8px;
+  font-size: 13px;
 }
 .rw-bottom :is(.rw-military, .rw-army, .rw-skills, .rw-armies) :is(.rw-ibtn, .rw-obtn) {
   border-radius: 3px;
@@ -335,15 +340,19 @@
 .rw-bottom :is(.rw-military, .rw-army, .rw-skills) :is(.rw-ibtn, .rw-obtn).off {
   background: #261f1b; border-color: #65533e;
 }
-.rw-bottom :is(.rw-military, .rw-army, .rw-skills) :is(.rw-ibtn, .rw-obtn):hover { border-color: #f2c979; background: #694329; }
+.rw-bottom :is(.rw-military, .rw-army, .rw-skills, .rw-armies) :is(.rw-ibtn, .rw-obtn):hover { border-color: #f2c979; background: #694329; }
 .rw-bottom :is(.rw-military, .rw-army, .rw-skills, .rw-armies) :is(.rw-ibtn, .rw-obtn) > kbd {
-  inset: auto -1px -1px auto;
-  min-width: 13px;
+  inset: -1px -1px auto auto;
+  min-width: 11px;
   text-align: center;
   border: 1px solid #a9824b; border-radius: 2px;
   color: #ffdf9a;
   background: #16120f;
-  font: 700 14px/16px var(--rw-body);
+  font: 700 13px/14px var(--rw-body);
+}
+.rw-bottom .rw-obtn-gen { top: auto; bottom: 1px; }
+.rw-bottom:has(.rw-roster-open) .rw-abil:has(:nth-child(7 of .rw-skill:not([hidden]))) .rw-ibtn > kbd {
+  min-width: 10px; padding: 0; font-size: 11px; line-height: 12px;
 }
 .rw-bottom .rw-army .rw-army-docrow .rw-seg > .rw-ibtn { margin: 0; }
 .rw-bottom:has(.rw-roster-open) .rw-organize .rw-armies-btn > kbd {
@@ -355,26 +364,32 @@
 .rw-bottom:has(.rw-military:not([hidden])) .rw-skills .rw-skillbtn.off .rw-ibtn-ico { opacity: .7; }
 
 /* The far-left slot stays available even when the rest of the dock is empty. */
-.rw-bottom .rw-armies .rw-roster-btn {
+.rw-bottom .rw-roster-slot {
   position: absolute;
   right: 100%;
   bottom: 0;
   width: var(--rw-armies-width);
   min-height: 96px;
   height: 100%;
-  flex-direction: column;
-  gap: 5px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding-bottom: 24px;
   pointer-events: auto;
   background: var(--rw-dock);
   border-block: 2px solid var(--rw-rim);
-  border-radius: 0;
+  box-shadow: inset 0 2px #110e0a, inset 0 -2px #110e0a, inset -1px 0 #765636;
+}
+.rw-bottom .rw-armies .rw-roster-btn { width: 54px; height: 54px; }
+.rw-bottom .rw-armies .rw-roster-btn .rw-ibtn-name {
+  position: absolute;
+  top: 100%;
+  padding-top: 6px;
   font: 700 18px/1 var(--rw-head);
   color: #ffe4b1;
 }
-.rw-bottom .rw-armies .rw-roster-btn .rw-ibtn-ico { width: 54px; height: 54px; }
-.rw-bottom .rw-armies .rw-roster-btn > kbd { inset: 3px 3px auto auto; }
-.rw-bottom:has(> .rw-defmenu:not([hidden])) .rw-roster-btn { max-height: 172px; }
-.rw-bottom:has(.rw-military:not([hidden]), .rw-roster-open) .rw-roster-btn {
+.rw-bottom:has(> .rw-defmenu:not([hidden])) .rw-roster-slot { max-height: 172px; }
+.rw-bottom:has(.rw-military:not([hidden]), .rw-roster-open) .rw-roster-slot {
   bottom: -2px;
   height: calc(100% + 4px);
 }

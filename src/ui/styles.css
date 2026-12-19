@@ -184,34 +184,6 @@ body {
   }
 }
 
-/* Text button (the outcome overlay). */
-.rw-btn {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 124px;
-  margin: 0;
-  padding: 6px 8px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
-  color: var(--rw-text);
-  font: inherit;
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-}
-.rw-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-}
-.rw-btn:active {
-  background: rgba(255, 255, 255, 0.22);
-}
-.rw-btn-label {
-  font-weight: 600;
-}
-
 /* Hit chance tooltip by the cursor (placed with a transform in viewport pixels). */
 #ui > .rw-tip {
   pointer-events: none;
@@ -328,38 +300,23 @@ body {
 .rw-gov-btn {
   appearance: none;
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 5px;
   margin: 0;
-  padding: 3px 8px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
-  color: var(--rw-text);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
+  border-radius: 2px;
+  color: var(--rw-accent);
   cursor: pointer;
 }
-.rw-gov-btn .rw-ico {
-  color: var(--rw-accent);
-}
-.rw-gov-btn:hover {
-  background: rgba(255, 255, 255, 0.13);
-}
-.rw-gov-btn.on {
-  background: rgba(240, 199, 94, 0.2);
-  border-color: rgba(240, 199, 94, 0.8);
-}
-.rw-gov-btn.off .rw-gov-label {
-  color: var(--rw-muted);
-}
+.rw-gov-btn.off + .rw-focus .rw-gov-label { color: var(--rw-muted); }
 
 /* Small close button in panel heads. */
 .rw-x {
   appearance: none;
   margin: 0 0 0 auto;
-  padding: 0 6px;
+  padding: 0;
+  flex: none;
+  width: 22px;
+  height: 22px;
   background: none;
   border: 0;
   border-radius: 3px;
@@ -381,7 +338,8 @@ body {
   width: min(406px, calc(100% - 2 * var(--rw-gap)));
   max-height: calc(100% - 66px);
   overflow-y: auto;
-  background: rgba(16, 21, 28, 0.95);
+  background: var(--rw-dock);
+  border-color: var(--rw-rim);
   padding: 9px 12px 11px;
   z-index: 10;
 }
@@ -400,33 +358,16 @@ body {
   font-weight: 700;
   letter-spacing: 0.02em;
 }
+.rw-gov .rw-gov-title { color: #ffe4b1; font: 700 19px/24px var(--rw-head); }
 .rw-gov-foci {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 4px;
 }
-.rw-gov-focus {
-  appearance: none;
-  margin: 0;
-  padding: 4px 0;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
-  color: var(--rw-muted);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.rw-gov-focus:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--rw-text);
-}
-.rw-gov-focus.on {
-  color: #ffffff;
-  background: rgba(240, 199, 94, 0.2);
-  border-color: rgba(240, 199, 94, 0.85);
-}
+.rw-gov-foci .rw-command-label { flex-direction: column; gap: 3px; }
+.rw-gov-foci .rw-gov-focus { --rw-ibtn: 48px; }
+.rw-gov-foci .rw-command-caption { font-size: 13px; }
+.rw-gov-foci .on + .rw-command-caption { color: var(--rw-accent); }
 .rw-gov-hint {
   margin: 8px 0;
   color: var(--rw-text);
@@ -1025,8 +966,7 @@ body {
 .rw-bbtn.deny,
 .rw-tbtn.deny,
 .rw-rbtn.deny,
-.rw-sbtn-sm.deny,
-.rw-btn.deny {
+.rw-sbtn-sm.deny {
   animation: rw-deny 260ms ease-in-out;
 }
 @keyframes rw-deny {
@@ -1171,7 +1111,7 @@ body {
   appearance: none;
   flex: none;
   width: 22px;
-  height: 20px;
+  height: 22px;
   margin: 0;
   padding: 0;
   background: rgba(255, 255, 255, 0.08);
@@ -1383,11 +1323,6 @@ body {
   color: var(--rw-bad);
 }
 
-/* Hidden text buttons. */
-.rw-btn[hidden] {
-  display: none;
-}
-
 /* ---- Sieges, forts and capture UI (milestone 4) ---- */
 
 /* Build menu: a label row before the standalone forts. */
@@ -1519,11 +1454,6 @@ body {
   border-color: rgba(240, 199, 94, 0.45);
 }
 
-/* The selected trap's card. */
-.rw-trappanel .rw-upbtn {
-  width: 220px;
-}
-
 /* Floating capture bars over contested cities (positioned by transform from the top left). */
 #ui > .rw-capbars {
   pointer-events: none;
@@ -1627,10 +1557,6 @@ body {
   color: var(--rw-muted);
   font-size: 12px;
 }
-.rw-btn.rw-outcome-close {
-  justify-content: center;
-  margin-top: 6px;
-}
 @keyframes rw-outcome-in {
   from {
     transform: scale(0.92);
@@ -1696,14 +1622,14 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   margin: 0;
-  padding: 4px;
+  padding: 3px;
   box-sizing: border-box;
-  border: 1px solid var(--rw-border);
-  border-radius: 50%;
-  background: var(--rw-panel-strong);
+  border: 1px solid var(--rw-rim);
+  border-radius: 2px;
+  background: var(--rw-button);
   color: var(--rw-muted);
   cursor: pointer;
 }
@@ -1722,7 +1648,7 @@ body {
 }
 .rw-alertset-pop {
   position: absolute;
-  top: 28px;
+  top: 36px;
   right: 0;
   z-index: 20;
   display: flex;
@@ -1895,6 +1821,46 @@ body {
   font: inherit;
   cursor: pointer;
 }
+/* Text, prices and progress belong beside the square, outside its frame. */
+.rw-command-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+}
+.rw-command-caption {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  color: var(--rw-text);
+  font: 500 15px/1.1 var(--rw-body);
+}
+.rw-command-label > .rw-ibtn {
+  border: 1px solid var(--rw-rim);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #150f0a;
+  background: var(--rw-button);
+}
+.rw-command-label .rw-ibtn-ico { width: 88%; height: 88%; }
+.rw-command-label > .rw-ibtn > kbd {
+  inset: -1px -1px auto auto;
+  min-width: 13px;
+  background: #16120f;
+  border: 1px solid var(--rw-rim);
+  color: #ffdf9a;
+  font: 700 13px/16px var(--rw-body);
+}
+.rw-command-label:has(> .off) { cursor: default; }
+.rw-command-label > .rw-ibtn.off .rw-ibtn-ico { opacity: .91; }
+.rw-command-label > .rw-ibtn.off .rw-ibtn-ico img.rw-picon { filter: grayscale(1) brightness(.9); }
+.rw-command-label > .off + .rw-command-caption { color: var(--rw-muted); }
+.rw-command-label > .rw-ibtn.on,
+.rw-command-label:hover > .rw-ibtn:not(.off),
+.rw-command-label > .rw-ibtn:focus-visible {
+  border-color: #f2c979;
+  background: #694329;
+}
 .rw-ibtn:hover {
   background: rgba(255, 255, 255, 0.15);
   border-color: rgba(255, 255, 255, 0.28);
@@ -1904,16 +1870,6 @@ body {
 }
 .rw-ibtn[hidden] {
   display: none;
-}
-.rw-ibtn.rw-leave-wide {
-  width: auto;
-  gap: 4px;
-  padding: 0 8px 0 5px;
-}
-.rw-leave-wide .rw-ibtn-name {
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
 }
 .rw-ibtn-ico {
   display: flex;
@@ -2908,22 +2864,9 @@ body {
 }
 .rw-bldpanel .rw-sbtn-sm {
   width: 18px;
-  height: 16px;
+  height: 18px;
   font-size: 12px;
   line-height: 14px;
-}
-.rw-bldpanel .rw-sbtn-sm.rw-wall-policy {
-  width: auto;
-  min-width: 33px;
-  height: 23px;
-  padding: 0 6px;
-  white-space: nowrap;
-  font-size: 11px;
-}
-.rw-bldpanel .rw-wall-policy[aria-pressed="true"] {
-  border-color: #ffd789;
-  background-color: #514129;
-  color: #fff1bd;
 }
 .rw-bldpanel .rw-pbar {
   height: 4px;
@@ -3408,11 +3351,11 @@ body {
   grid-auto-columns: var(--bp-q);
   gap: 2px;
 }
-/* An empty strip keeps the first card's room (.bp-qnow, 3 columns), so the centred panel does not jump on the first
+/* An empty strip keeps the first card's room (.bp-qnow, 2 columns), so the centred panel does not jump on the first
    click. An empty research strip beside a unit strip takes no room (nor the flex gap). */
 .rw-bldpanel .bp-tqueue,
 .rw-bldpanel .bp-rqueue:only-child {
-  min-width: calc(var(--bp-q) * 3 + 6px);
+  min-width: calc(var(--bp-q) * 2 + 3px);
 }
 .rw-bldpanel .bp-rqueue:empty:not(:only-child) {
   display: none;
@@ -3481,14 +3424,14 @@ body {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
-/* The item in progress: a card of 3 by 2 queue cells, its icon large, its name and time left over its bar. */
+/* The item in progress occupies two rows and two columns. */
 .rw-bldpanel .bp-queue {
   gap: 3px;
 }
 .rw-bldpanel .bp-qitem.bp-qnow {
   grid-row: 1 / span 2;
-  grid-column: 1 / span 3;
-  width: calc(var(--bp-q) * 3 + 6px);
+  grid-column: 1 / span 2;
+  width: calc(var(--bp-q) * 2 + 3px);
   height: calc(var(--bp-q) * 2 + 3px);
   max-width: none;
 }
@@ -3537,13 +3480,19 @@ body {
   pointer-events: none;
 }
 .rw-bldpanel .bp-qnow .bp-qname {
-  left: 4px;
-  right: 34px;
+  left: 2px;
+  right: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-align: center;
 }
 .rw-bldpanel .bp-qnow .bp-qtime {
-  right: 4px;
+  top: 0;
+  left: 0;
+  bottom: auto;
+  padding: 1px 3px;
+  background: #18130fe0;
+  border-bottom-right-radius: 3px;
   font-variant-numeric: tabular-nums;
 }
 .rw-bldpanel .bp-qnow .bp-qbar {
@@ -3876,7 +3825,6 @@ img.rw-picon {
 .rw-levy-status { color: #f5d493; }
 .rw-levy-status.used { color: #8ee888; }
 .rw-levy-choices:not([hidden]) { display: flex; gap: 4px; }
-.rw-bldpanel .rw-levy-choices button { flex: 1; height: 24px; }
 .rw-bldpanel .rw-levy-confirm { background: #773719; border-color: #d98e5e; }
 .rw-bldpanel .rw-levy-confirm:hover { background: #a65227; }
 .rw-projects .rw-cost[hidden] { display: none; }

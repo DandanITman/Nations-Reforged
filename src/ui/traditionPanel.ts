@@ -8,7 +8,7 @@ import type { BuildingPanelDeps } from './BuildingPanel';
 import { districtTile } from './districtProjects';
 import { el, setText } from './dom';
 import { iconOr } from './iconFiles';
-import { bar, costRow, type ActionSet } from './panelKit';
+import { bar, commandLabel, costRow, type ActionSet } from './panelKit';
 
 // A shared building illustration does not distinguish the actions it offers.
 // These are the same paintings the player sees for a resource, unit or technology elsewhere.
@@ -124,14 +124,13 @@ export function traditionPanel(body: HTMLElement, deps: BuildingPanelDeps, b: Bu
       if (workshop) {
         if (c.id.endsWith('_pause')) {
           tile.button.classList.add('rw-workshop-pause');
+          row.append(tile.button);
         } else {
           const sell = c.id.endsWith('_sell');
-          const desc = el('span', 'rw-workshop-mode');
-          desc.append(el('strong', '', sell ? 'Export' : 'Domestic'),
-            el('span', '', sell ? '+' + recipe.price + ' wealth' : domestic[recipe.key]));
-          tile.button.append(desc);
+          const mode = commandLabel(tile.button, sell ? 'Export' : 'Domestic');
+          mode.caption.append(el('span', '', sell ? '+' + recipe.price + ' wealth' : domestic[recipe.key]));
+          row.append(mode.label);
         }
-        row.append(tile.button);
       } else {
         if (selected) {
           tile.root.classList.add('rw-project-done');

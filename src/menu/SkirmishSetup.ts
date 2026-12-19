@@ -3,6 +3,7 @@
 // and wonder victory toggles and a seed reroll. Battlefield and players/rules sit above a persistent
 // action footer, with a preview of the exact map the match will play (MapPreviewPanel).
 
+import { menuAction } from './menuAction';
 import { ageDef, LAST_AGE } from '../data/ages';
 import { MAP_SIDE, START_RESOURCE_SCALE } from '../data/maps';
 import { BattlefieldPicker } from './BattlefieldPicker';
@@ -153,13 +154,10 @@ export class SkirmishSetup {
     const head = el('div', 'rw-setup-row rw-setup-head');
     for (const h of ['', 'Commander', 'Nation', 'Team', 'Difficulty', '']) head.append(el('span', '', h));
     this.rows = el('div', 'rw-setup-rows');
-    this.addBtn = el('button', 'rw-menu-btn rw-menu-btn-quiet rw-setup-add', 'Add AI');
-    this.addBtn.type = 'button';
-    this.addBtn.setAttribute('aria-label', 'Add AI');
-    this.addBtn.addEventListener('click', () => {
+    this.addBtn = menuAction('Add AI', 'commands/workerAdd', () => {
       setAiCount(this.state, aiCount(this.state) + 1);
       this.renderPlayers();
-    });
+    }, 'rw-setup-add');
     playersHeading.append(this.addBtn);
     head.children[4]!.setAttribute('title', 'Easy and Normal attack in smaller waves. Hard plays fair. Expert gets small bonuses.');
     players.append(playersHeading, head, this.rows);
@@ -175,15 +173,10 @@ export class SkirmishSetup {
     this.problems = el('div', 'rw-setup-problems');
     this.problems.setAttribute('role', 'status');
     const bar = el('footer', 'rw-menu-actions rw-setup-footer');
-    const back = el('button', 'rw-menu-btn', 'Back');
-    back.type = 'button';
-    back.setAttribute('aria-label', 'Back');
-    back.addEventListener('click', () => deps.onBack(cloneLobby(this.state)));
+    const back = menuAction('Back', 'hud/slower', () => deps.onBack(cloneLobby(this.state)));
     const status = el('div', 'rw-setup-status');
     status.append(this.problems);
-    this.startBtn = el('button', 'rw-menu-btn rw-menu-btn-primary', 'Start match');
-    this.startBtn.type = 'button';
-    this.startBtn.addEventListener('click', () => this.start());
+    this.startBtn = menuAction('Start match', 'menu/skirmish', () => this.start(), 'rw-menu-btn-primary');
     bar.append(back, status, this.startBtn);
     this.root.append(bar);
     parent.append(this.root);
@@ -411,12 +404,12 @@ export class SkirmishSetup {
       s.keepSeed = keep.checked = v !== null;
       this.check();
     });
-    const dice = el('button', 'rw-dice');
+    const dice = el('button', 'rw-dice rw-menu-action');
     dice.type = 'button';
     dice.title = 'Random seed';
     dice.setAttribute('aria-label', 'Generate a new random map');
     dice.innerHTML = DICE_ICON;
-    dice.append(el('span', '', 'New map'));
+    dice.append(el('span', 'rw-menu-caption', 'New map'));
     dice.addEventListener('click', () => {
       s.seed = rerollSeed(s.seed);
       s.keepSeed = keep.checked = false;

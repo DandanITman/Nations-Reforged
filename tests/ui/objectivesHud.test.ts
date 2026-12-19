@@ -229,9 +229,9 @@ interface Rig {
   hud: InstanceType<typeof ObjectiveHud>;
 }
 
-function rig(): Rig {
+function rig(nation: PlayerInfo['nation'] = 'japan'): Rig {
   const w = new World(flatMap(400), {
-    players: PLAYERS,
+    players: PLAYERS.map(p => p.id === 0 ? { ...p, nation } : p),
     seed: 3,
     rules: { map: 'nileValley', size: 'normal', startAge: 1, lastAge: 5, resources: 'normal', relicVictory: true, wonderVictory: true },
   });
@@ -396,6 +396,49 @@ describe('objective card', () => {
     expect(card.hidden).toBe(true);
   });
 
+  it('keeps square diplomacy and caravan commands separate from prices, status and confirmation text', () => {
+    const { w, card, sel, issued, hud } = rig('persians');
+    const id = w.newCityId();
+    const hall = bld(w, 'town_hall', NEUTRAL, 200, 200, { city: id });
+    w.addCity({
+      id, owner: NEUTRAL, name: 'Merv', x: 200, z: 200, level: 2, capital: false, radius: 60,
+      townHall: hall.id, region: 0, farmSlots: [], founded: 0, ...cityDefaults(),
+      freeCity: { specialty: 'timber', level: 2, protector: -1, embassies: [], deliveries: 0, nextTax: 15 },
+    });
+    const site = obj(w, 'cityState', 200, 200, { owner: NEUTRAL, city: id, building: hall.id });
+    w.player(0).resources.wealth = 500;
+    sel.selectObjective(site.id, hall.id);
+    hud.update(0.2);
+    const treaties = card.find('rw-treaty');
+    expect(treaties).toHaveLength(3);
+    const buttons = [...treaties, ...card.find('rw-caravan')];
+    expect(buttons).toHaveLength(4);
+    for (const b of buttons) {
+      expect(b.classList.contains('rw-ibtn')).toBe(true);
+      expect(b.find('rw-ibtn-ico')[0]!.innerHTML).toContain('rw-picon');
+      expect(b.find('rw-cost')).toHaveLength(0);
+      expect(b.parent!.tagName).toBe('LABEL');
+      expect(b.parent!.find('rw-command-caption')).toHaveLength(1);
+    }
+    expect(flat(treaties[0]!.parent!)).toContain('50');
+    expect(treaties[1]!.classList.contains('off')).toBe(true);
+    treaties[0]!.click();
+    expect(issued.pop()).toMatchObject({ kind: 'freeCity', policy: 'embassy', objective: site.id });
+    w.getCity(id)!.freeCity!.embassies.push(0);
+    hud.update(0.2);
+    expect(card.find('rw-treaty')[0]!.classList.contains('active')).toBe(true);
+    expect(card.find('rw-treaty')[1]!.classList.contains('off')).toBe(false);
+    w.getCity(id)!.owner = hall.owner = site.owner = 0;
+    hud.update(0.2);
+    const liberate = card.find('rw-treaty')[0]!;
+    liberate.click();
+    expect(issued).toHaveLength(0);
+    expect(flat(liberate.parent!)).toContain('Confirm liberation');
+    expect(liberate.find('rw-ibtn-ico')).toHaveLength(1);
+    liberate.click();
+    expect(issued).toEqual([{ kind: 'freeCity', player: 0, policy: 'liberate', objective: site.id }]);
+  });
+
   it('prices Bribe from the sim offer, greys it for a shortfall and follows a new price', () => {
     const { w, card, sel, issued, hud } = rig();
     const cs = obj(w, 'cityState', 200, 200, { owner: NEUTRAL });
@@ -404,13 +447,16 @@ describe('objective card', () => {
     sel.objective = cs.id;
     hud.update(0.2);
     const btn = card.find('rw-obj-btn')[0]!;
-    expect(flat(btn)).toContain('300');
+    expect(btn.classList.contains('rw-ibtn')).toBe(true);
+    const price = card.find('rw-obj-price')[0]!;
+    expect(btn.find('rw-cost')).toHaveLength(0);
+    expect(flat(price)).toContain('300');
     expect(btn.classList.contains('off')).toBe(true);
     expect(flat(card.find('rw-obj-reason')[0]!)).toBe('Need 200 more Wealth');
     w.player(0).resources.wealth = 1000;
     offer.value = { cost: { wealth: 450 }, problem: null };
     hud.update(0.2);
-    expect(flat(btn)).toContain('450');
+    expect(flat(price)).toContain('450');
     expect(btn.classList.contains('off')).toBe(false);
     btn.click();
     expect(issued).toEqual([{ kind: 'bribe', player: 0, objective: cs.id }]);

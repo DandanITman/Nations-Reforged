@@ -9,7 +9,9 @@ import {
 } from '../sim/economy/governorShares';
 import type { Command, GovernorFocus, PlayerState } from '../sim/types';
 import type { World } from '../sim/World';
-import { CLOSE_ICON, el, isolatePointer, setText, withIcon } from './dom';
+import { CLOSE_ICON, el, isolatePointer, setText } from './dom';
+import { captionedButton } from './panelKit';
+import { iconOr } from './iconFiles';
 import { resourceIcon } from './icons';
 import { GOVERNOR_LABEL } from './TopBar';
 
@@ -80,15 +82,13 @@ export class GovernorPanel {
 
     const row = el('div', 'rw-gov-foci');
     for (const f of FOCI) {
-      const b = withIcon(el('button', 'rw-gov-focus', GOVERNOR_LABEL[f]), 'governor', f);
-      b.type = 'button';
-      b.tabIndex = -1;
+      const { root: b, label, ico } = captionedButton('rw-gov-focus', iconOr('governor', f, ''), GOVERNOR_LABEL[f]);
+      ico.classList.add('rw-licon');
       b.title = f === 'custom' ? 'Restore your last custom split' : FOCUS_HINT[f];
-      b.addEventListener('mousedown', e => e.preventDefault());
       b.addEventListener('click', () => {
         this.deps.issue({ kind: 'setGovernor', player: deps.player, focus: f, weights: null });
       });
-      row.append(b);
+      row.append(label);
       this.buttons.set(f, b);
     }
 

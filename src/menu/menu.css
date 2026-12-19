@@ -84,7 +84,6 @@
   --rw-accent: #f3cf84;
   --rw-border: #c49c5b55;
   --rw-bad: #ffaf94;
-  --rw-menu-red: linear-gradient(110deg, #712015, #a22c1e 58%, #71190f);
   --rw-menu-frame: inset 0 0 0 4px #18120d, inset 0 0 0 5px #ab814591, 0 12px 32px #09050485;
   --rw-menu-fill: linear-gradient(150deg,#2b241efc,#141210fc 53%,#221b15fe);
   --rw-menu-serif: 'Alegreya SC', Georgia, serif;
@@ -110,12 +109,8 @@
 }
 .rw-menu-home > * { flex-shrink: 0; }
 .rw-menu-home .rw-logo-img { width: min(390px, 83vw, 46dvh); }
-.rw-menu-list { display: flex; flex-direction: column; gap: 8px; width: 280px; }
-.rw-menu-home .rw-menu-list {
-  gap: 6px;
-  width: min(294px, 88vw);
-}
 .rw-menu-home .rw-menu-list::before, .rw-menu-home .rw-menu-list::after {
+  grid-column: 1 / -1;
   content: "◆";
   color: var(--rw-accent);
   font-size: 11px;
@@ -123,57 +118,20 @@
   margin: clamp(2px, .96dvh, 10px) 0;
   background: linear-gradient(to right, transparent, #c49754 44%, transparent 44%, transparent 56%, #c49754 56%, transparent) center / 100% 1px no-repeat;
 }
-.rw-menu-home .rw-menu-list .rw-menu-btn {
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  height: clamp(37px,6.7dvh,54px);
-  padding: 0;
-  background: linear-gradient(90deg, #15110ecc, #1e1612cf, #15110ecc);
-  border: 1px solid #c8a26b66;
-  border-radius: 2px;
-  color: #fff3df;
-  text-shadow: 0 2px 5px #000;
-  font: 700 clamp(19px,3.1dvh,25px)/1.2 var(--rw-menu-serif);
-}
-.rw-menu-home .rw-menu-list .rw-menu-btn .rw-licon {
-  position: absolute;
-  left: 7%;
-  width: 1.37em;
-  height: 1.37em;
-  filter: drop-shadow(0 2px 3px #0008);
-}
-.rw-menu-home .rw-menu-list .rw-menu-btn-primary,
-.rw-menu-home .rw-menu-list .rw-menu-btn:hover,
-.rw-loadlist .rw-loadlist-buttons .rw-menu-btn-primary {
-  background: var(--rw-menu-red);
-  color: #ffeac1;
-  border-color: #f3c370;
-  box-shadow: inset 0 0 0 3px #57130d, inset 0 0 0 4px #f1b75e77, 0 4px 14px #08040363;
-}
-.rw-menu-home .rw-menu-list .rw-menu-btn:hover,
-.rw-loadlist .rw-loadlist-buttons .rw-menu-btn-primary:enabled:hover { filter: brightness(1.19); }
-.rw-menu-secondary, .rw-menu-links, .rw-menu-discord, .rw-menu-sound {
+.rw-menu-secondary, .rw-menu-links, .rw-menu-discord {
   display: flex;
   align-items: center;
   justify-content: center;
   text-shadow: 0 1px 4px #000;
 }
 .rw-menu-secondary { gap: 20px; }
-.rw-menu-home .rw-menu-secondary .rw-menu-btn, .rw-menu-sound {
-  border: 0;
-  background: transparent;
-  padding: 4px;
-  font: 600 17px/1.2 'Source Sans 3', sans-serif;
-  color: #ffefd4;
-}
-.rw-menu-home :is(.rw-menu-secondary .rw-menu-btn, a, .rw-menu-sound):hover {
+.rw-menu-links a:hover {
   color: var(--rw-accent);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 .rw-menu-links { gap: 15px; }
-.rw-menu-links a, .rw-menu-sound {
+.rw-menu-links a {
   color: #f4e7d1;
   font-size: 15px;
   text-decoration: none;
@@ -188,16 +146,7 @@
   height: 16px;
   background: url('../assets/branding/discord-symbol-white.svg') center / contain no-repeat;
 }
-.rw-menu-sound::before, .rw-loadlist-heading .rw-menu-btn::after,
-.rw-skirmish .rw-setup-footer .rw-menu-btn:first-child::after,
-.rw-online-directory .rw-setup-header .rw-menu-btn::after {
-  content: 'Esc';
-  font: 600 13px/1.25 'Source Sans 3', sans-serif;
-  border: 1px solid #f0e4c26b;
-  border-radius: 4px;
-  padding: 3px 6px;
-}
-.rw-menu-sound::before { content: 'M'; }
+.rw-menu-sound::before { content: 'M' / ''; }
 .rw-menu-home .rw-menu-note {
   background: #201a16;
   color: #ffdb95;
@@ -222,64 +171,7 @@
   animation: rw-pulse 2.4s ease-in-out infinite;
 }
 
-/* ---- Buttons ---- */
-.rw-menu-btn {
-  appearance: none;
-  text-decoration: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 0;
-  padding: 10px 16px;
-  background: #231b15;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 5px;
-  color: var(--rw-text);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease;
-}
-.rw-menu-btn:hover:not(:disabled) {
-  background: #423126;
-  border-color: rgba(255, 255, 255, 0.3);
-}
-.rw-menu-btn:active:not(:disabled) {
-  background: #4a2a1e;
-}
-.rw-menu-btn:focus-visible {
-  outline: 2px solid var(--rw-accent);
-  outline-offset: 1px;
-}
-.rw-menu-btn:disabled {
-  color: rgba(230, 233, 237, 0.42);
-  cursor: default;
-}
-.rw-menu-btn[hidden] {
-  display: none;
-}
-.rw-menu-btn-primary {
-  border-color: rgba(240, 199, 94, 0.65);
-  box-shadow: inset 3px 0 0 var(--rw-accent);
-}
-.rw-menu-btn-primary:hover:not(:disabled) {
-  border-color: var(--rw-accent);
-}
-.rw-menu-btn-danger {
-  border-color: rgba(236, 90, 79, 0.5);
-}
-.rw-menu-btn-danger:hover:not(:disabled) {
-  border-color: var(--rw-bad);
-}
-.rw-menu-btn-quiet {
-  background: rgba(255, 255, 255, 0.05);
-  font-size: 13px;
-  font-weight: 500;
-}
+/* ---- Menu pages ---- */
 .rw-menu-soon {
   color: var(--rw-muted);
   font-size: 11px;
@@ -287,7 +179,6 @@
   letter-spacing: 0;
 }
 
-/* ---- Cards and pages ---- */
 .rw-menu-card {
   box-sizing: border-box;
   max-width: min(1040px, calc(100vw - 48px));
@@ -316,17 +207,18 @@
   gap: 10px;
   margin-top: 4px;
 }
-.rw-menu-actions .rw-menu-btn {
-  justify-content: center;
-  min-width: 132px;
-}
+
 
 /* ---- Settings ---- */
 .rw-settings {
+  max-height: calc(100dvh - 86px);
   width: 720px;
   max-width: 100%;
 }
 .rw-settings-grid {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #907348 #211813;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 22px;
@@ -384,35 +276,32 @@
   accent-color: var(--rw-accent);
   cursor: pointer;
 }
-.rw-seg {
-  display: inline-flex;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 4px;
-  overflow: hidden;
+.rw-settings .rw-seg {
+  grid-column: 2 / -1;
+  display: flex;
 }
-.rw-seg-btn {
-  appearance: none;
-  margin: 0;
-  padding: 5px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 0;
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
+.rw-seg-btn, .rw-setup-format {
+  flex: 1;
+  border: none;
+  padding: 5px;
+  background: none;
   color: var(--rw-muted);
   font: inherit;
-  font-size: 12.5px;
+  font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
 }
-.rw-seg-btn:last-child {
-  border-right: 0;
+:is(.rw-seg-btn, .rw-setup-format):hover { color: white; }
+:is(.rw-seg-btn, .rw-setup-format)[aria-pressed=true] {
+  color: #ffe1a1;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .35em;
+  text-decoration-thickness: 2px;
 }
-.rw-seg-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--rw-text);
-}
-.rw-seg-btn.on {
-  background: rgba(240, 199, 94, 0.18);
-  color: #ffffff;
-  font-weight: 600;
+@media (max-width: 740px) {
+  .rw-settings-grid { grid-template-columns: minmax(0, 1fr); }
+  .rw-settings-row { grid-template-columns: 90px minmax(0, 1fr) 33px; gap: 5px; }
 }
 
 .rw-input {
@@ -455,12 +344,6 @@ select.rw-input option {
 }
 .rw-gamemenu-card {
   min-width: 320px;
-}
-.rw-gamemenu-card > .rw-menu-page:not(.rw-settings) .rw-menu-list {
-  width: 100%;
-}
-.rw-gamemenu .rw-menu-list {
-  width: 300px;
 }
 .rw-confirm {
   max-width: 340px;
@@ -765,11 +648,6 @@ select.rw-input option {
   align-items: center;
   font-size: clamp(23px, 4.4dvh, 36px);
 }
-.rw-loadlist-heading .rw-menu-btn {
-  background: none;
-  border: none;
-  padding-right: 0;
-}
 .rw-loadlist-summary { color: var(--rw-muted); font-size: 15px; }
 .rw-loadlist-summary span:first-child {
   text-transform: uppercase;
@@ -806,11 +684,7 @@ select.rw-input option {
   cursor: pointer;
 }
 .rw-loadlist-row:hover { background: #bb93401a; }
-.rw-loadlist-row[aria-pressed=true] {
-  background: linear-gradient(90deg,#702317ae,#422418);
-  border: 1px solid #af8044;
-  border-radius: 3px;
-}
+.rw-loadlist-row[aria-pressed=true] { color: var(--rw-accent); }
 .rw-loadlist-row:focus-visible { outline: 2px solid var(--rw-accent); outline-offset: -2px; }
 .rw-loadlist-row .rw-licon { width: 43px; height: 43px; }
 .rw-loadlist-row::after { content: '◆'; font-size: 12px; color: transparent; }
@@ -828,23 +702,6 @@ select.rw-input option {
 .rw-loadlist-meta { color: var(--rw-muted); font-size: 15px; }
 .rw-loadlist-old { color: var(--rw-bad); font-weight: 600; }
 .rw-loadlist-buttons { align-items: center; margin-top: 10px; }
-.rw-loadlist .rw-loadlist-btn { min-width: 0; padding: 9px 17px; }
-.rw-loadlist-buttons .rw-menu-btn-danger {
-  color: #e9aa98;
-  background: transparent;
-  border-color: transparent;
-}
-.rw-loadlist .rw-loadlist-btn:first-child { margin-right: auto; padding-left: 5px; }
-.rw-loadlist-buttons .rw-menu-btn-primary {
-  padding: 12px 25px;
-  font: 700 23px/1.2 var(--rw-menu-serif);
-}
-.rw-loadlist-buttons .rw-menu-btn-primary::before, .rw-loadlist-buttons .rw-menu-btn-primary::after {
-  content: "◆";
-  font-size: 11px;
-  margin-inline: 6px;
-}
-.rw-loadlist-buttons button:disabled { opacity: .5; }
 .rw-loadlist-ask { flex: 1; overflow-wrap: anywhere; }
 .rw-loadlist-empty { text-align: center; padding: 25px 5px; color: var(--rw-muted); }
 @media (max-width: 620px) {
@@ -854,7 +711,6 @@ select.rw-input option {
   .rw-loadlist-name { font-size: 18px; }
   .rw-loadlist-meta { font-size: 12px; }
   .rw-loadlist-buttons { flex-wrap: wrap; }
-  .rw-loadlist-buttons .rw-menu-btn-primary { padding: 9px 14px; font-size: 18px; }
   .rw-loadlist-ask { flex-basis: 100%; }
 }
 .rw-saveprompt {
@@ -982,21 +838,6 @@ select.rw-input option {
   height: 1.35em;
   pointer-events: none;
 }
-.rw-menu-btn.rw-has-licon {
-  justify-content: flex-start;
-}
-.rw-menu-actions .rw-menu-btn.rw-has-licon {
-  justify-content: center;
-}
-.rw-menu-btn.rw-has-licon .rw-licon {
-  width: 22px;
-  height: 22px;
-  margin: -3px 0;
-}
-.rw-menu-btn-quiet.rw-has-licon .rw-licon {
-  width: 18px;
-  height: 18px;
-}
 /* Painted icons are full colour: grey them on disabled buttons (currentColor greying does not reach them). */
 .rw-menu-btn:disabled img.rw-picon,
 .rw-time-btn:disabled img.rw-picon,
@@ -1023,19 +864,6 @@ select.rw-input option {
 }
 .rw-age-ico[hidden] {
   display: none;
-}
-
-/* Economy Governor focus buttons: the icon over the label. */
-.rw-gov-focus.rw-has-licon {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 0 3px;
-}
-.rw-gov-focus .rw-licon {
-  width: 24px;
-  height: 24px;
 }
 
 /* Panel close buttons (rw-x). */
@@ -1067,10 +895,6 @@ select.rw-input option {
 }
 .rw-outcome-icon[hidden] {
   display: none;
-}
-.rw-btn.rw-outcome-close .rw-licon {
-  width: 18px;
-  height: 18px;
 }
 
 /* Post-match: result icon by the title, crests and age icons in the table. */

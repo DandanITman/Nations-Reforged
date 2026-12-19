@@ -13,7 +13,6 @@
   letter-spacing: .05em;
 }
 .rw-online .rw-setup-header > :not(h2, .rw-setup-engraving) { flex: none; }
-.rw-online .rw-setup-header .rw-menu-btn, .rw-online .rw-setup-section-heading .rw-menu-btn { padding: 7px 12px; }
 .rw-online .rw-online-network, .rw-online .rw-online-help, .rw-online-access {
   font-size: .9em;
   color: var(--muted);
@@ -71,8 +70,7 @@
   letter-spacing: 0;
   gap: .35em;
 }
-.rw-online-directory .rw-setup-header .rw-licon { width: 1.26em; height: 1.26em; }
-.rw-online-directory .rw-setup-header .rw-menu-btn { padding-inline: 0; background: none; border: 0; }
+.rw-online-directory .rw-setup-header h2 .rw-licon { width: 1.26em; height: 1.26em; }
 .rw-online-directory .rw-setup-section-heading .rw-settings-title { font-size: clamp(22px, 2.25vw, 31px); }
 .rw-online-directory .rw-setup-section-heading .rw-settings-title::after { display: none; }
 .rw-online-directory .rw-setup-formats { min-height: var(--control); }
@@ -103,7 +101,6 @@
 .rw-online .rw-setup-truce { flex-direction: column; align-items: stretch; gap: 6px; }
 .rw-online .rw-setup-peace { flex: none; }
 .rw-online-directory .rw-setup-combat .rw-setup-check { align-self: end; height: var(--control); }
-.rw-online-directory .rw-setup-footer .rw-menu-btn-primary { font-size: 20px; }
 .rw-online-filters {
   display: grid;
   grid-template-columns: minmax(140px, 1fr) 25% 19% auto;
@@ -135,14 +132,6 @@
 .rw-online-listing .rw-online-help { font-size: .86em; line-height: 1.17; letter-spacing: .045em; }
 .rw-online-listing .rw-open { color: #b2d9ac; }
 .rw-online-listing .rw-locked { color: #f3ce87; }
-.rw-online-directory .rw-online-listing .rw-menu-btn { padding: 7px 6px; font-size: 1em; }
-.rw-online-directory .rw-open ~ .rw-menu-btn:enabled {
-  background: linear-gradient(#ffe5a6, #e6b65e 66%, #c69845);
-  color: #3c210c;
-  border-color: #ffedba;
-  font-weight: 650;
-}
-.rw-online-listing .rw-menu-btn:enabled:hover { filter: brightness(1.14); }
 .rw-online-pages { display: flex; align-items: center; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
 .rw-online-pages .rw-setup-count { margin-right: auto; }
 .rw-page-number { font: inherit; background: none; color: var(--rw-text); padding: 4px 9px; border: 1px solid transparent; }
@@ -151,7 +140,6 @@
 @media (max-height: 710px) {
   .rw-online-directory { --gap: 10px; }
   .rw-online-directory .rw-setup-header { padding-bottom: 9px; }
-  .rw-online-directory .rw-setup-footer .rw-menu-btn-primary { font-size: 17px; }
 }
 @media (max-width: 1030px) {
   .rw-online-filters { grid-template-columns: 1fr 1fr; }
@@ -190,12 +178,9 @@
 }
 .rw-online-empty .rw-licon { width: clamp(55px, 11dvh, 90px); height: auto; margin-bottom: 8px; }
 .rw-online-empty strong { font: 600 1.4em var(--serif); color: var(--gold); }
-.rw-online-listing .rw-menu-btn { justify-content: center; color: var(--gold); }
-.rw-online-listing .rw-menu-btn:disabled { color: var(--muted); }
 .rw-online-rules, .rw-online-wins { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--gap); }
 .rw-online .rw-setup-check { gap: 6px; padding: 3px 8px; }
 .rw-online .rw-setup-check .rw-setup-win-ico { width: 28px; height: 28px; }
-.rw-online .rw-dice .rw-licon { display: flex; order: -1; width: 24px; height: 24px; }
 .rw-online .rw-setup-section-heading { gap: 10px; }
 .rw-online .rw-online-seats { width: auto; min-width: 130px; height: 32px; font-size: .93em; }
 .rw-online select:disabled, .rw-online input.rw-input:disabled, .rw-online .rw-setup-nation:disabled {
@@ -209,7 +194,7 @@
 .rw-online select.rw-input:disabled { padding-right: 5px; }
 .rw-online .rw-setup-human { font-size: .92em; white-space: nowrap; color: var(--muted); padding: 0; }
 .rw-online .rw-online-ready { color: #9cdeab; }
-.rw-online .rw-setup-remove .rw-licon { width: 24px; height: 24px; }
+.rw-online .rw-setup-remove .rw-licon { width: 100%; height: 100%; }
 .rw-online-swatch { position: relative; display: grid; place-content: center; }
 .rw-online-swatch .rw-input { position: absolute; inset: 0; width: 100%; max-height: 100%; opacity: 0; }
 .rw-online-swatch:focus-within { outline: 2px solid var(--gold); }
@@ -242,9 +227,14 @@
 .rw-online-history strong { color: var(--gold); margin-right: 9px; }
 .rw-online-dialog[open] { display: grid; gap: 14px; width: min(395px, 92vw); }
 .rw-online-dialog .rw-menu-heading { font-size: 18px; }
-.rw-online-dialog .rw-menu-btn { padding: 9px 14px; min-width: 85px; }
 /* On short laptops let the map shrink before the new rules push chat and victories below the fold. */
 @media (min-width: 761px) {
+  .rw-online:not(.rw-online-directory) :is(.rw-setup-battlefield, .rw-setup-right) {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #907348 #211813;
+  }
   .rw-online .rw-mapprev { min-height: 128px; }
 }
 @media (max-width: 930px) {
@@ -257,7 +247,7 @@
   .rw-online .rw-online-list { max-height: 36dvh; }
   .rw-online .rw-setup-header { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 7px 13px; }
   .rw-online .rw-setup-header h2 { font-size: 17px; max-width: 100%; }
-  .rw-online .rw-setup-header .rw-licon { display: none; }
+  .rw-online .rw-setup-header h2 .rw-licon { display: none; }
   .rw-online .rw-setup-header .rw-setup-engraving { display: none; }
   .rw-online-chat { max-height: 240px; }
 }
@@ -266,5 +256,4 @@
   .rw-online .rw-setup-section-heading h3 { flex-basis: 100%; }
   .rw-online .rw-setup-section-heading .rw-setup-count { margin-right: auto; }
   .rw-online .rw-online-seats { min-width: 0; }
-  .rw-online .rw-setup-section-heading .rw-menu-btn { padding: 6px; }
 }

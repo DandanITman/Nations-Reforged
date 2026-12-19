@@ -3,11 +3,12 @@
 // whose Start hands GameOptions to `onStart`; Tutorial lists the tutorials; Load Game lists the saves and
 // hands the chosen one to `onLoad`. It sits over the animated backdrop.
 
+import { menuAction, setMenuAction } from './menuAction';
 import type { GameOptions } from '../game/Game';
 import { isTypingTarget } from '../render/camera/RTSCamera';
 import type { SaveSlot } from '../save';
 import { settings, updateSettings } from '../settings/settings';
-import { el, withIcon } from '../ui/dom';
+import { el } from '../ui/dom';
 import LOGO_URL from '../assets/branding/nations-reforged-logo-web.webp?url';
 import { defaultLobby, nextLobby, type LobbyState } from './lobby';
 import { LoadList } from './LoadList';
@@ -40,7 +41,7 @@ export class MainMenu {
   private readonly title: HTMLDivElement;
   private readonly card: HTMLDivElement;
   private readonly note: HTMLDivElement;
-  private readonly sound = el('button', 'rw-menu-sound');
+  private readonly soundLabel = el('span', 'rw-menu-caption');
   private setup: SkirmishSetup | null = null;
   private multiplayer: MultiplayerPage | null = null;
   private settings: SettingsScreen | null = null;
@@ -60,15 +61,15 @@ export class MainMenu {
     this.home = el('div', 'rw-menu-home');
     const list = el('div', 'rw-menu-list');
     list.append(
-      this.button('Skirmish', 'menu', 'skirmish', () => this.open('skirmish'), 'rw-menu-btn-primary'),
+      menuAction('Skirmish', 'menu/skirmish', () => this.open('skirmish'), 'rw-menu-btn-primary'),
       this.multiplayerButton(),
-      this.button('Load Game', 'menu', 'loadGame', () => this.open('load')),
-      this.button('Tutorial', 'menu', 'tutorial', () => this.open('tutorial')),
+      menuAction('Load Game', 'menu/loadGame', () => this.open('load')),
+      menuAction('Tutorial', 'menu/tutorial', () => this.open('tutorial')),
     );
     const secondary = el('div', 'rw-menu-secondary');
     secondary.append(
-      this.button('Settings', 'hud', 'settings', () => this.open('settings')),
-      this.button('Return to title', 'menu', 'quit', () => this.open('title')),
+      menuAction('Settings', 'hud/settings', () => this.open('settings')),
+      menuAction('Return to title', 'menu/quit', () => this.open('title')),
     );
     this.note = el('div', 'rw-menu-note');
     this.note.hidden = true;
@@ -82,10 +83,12 @@ export class MainMenu {
     credits.target = '_blank';
     credits.rel = 'noopener';
     footer.append(discord, credits);
-    this.sound.type = 'button';
-    this.sound.setAttribute('aria-keyshortcuts', 'M');
-    this.sound.addEventListener('click', () => this.toggleSound());
-    this.home.append(this.logo(), list, this.note, secondary, footer, this.sound);
+    const sound = el('button', 'rw-menu-action rw-menu-sound');
+    sound.type = 'button';
+    sound.append(this.soundLabel);
+    sound.setAttribute('aria-keyshortcuts', 'M');
+    sound.addEventListener('click', () => this.toggleSound());
+    this.home.append(this.logo(), list, this.note, secondary, footer, sound);
 
     this.title = el('div', 'rw-menu-title');
     this.title.append(this.logo(), el('div', 'rw-menu-prompt', 'Click or press any key'));
@@ -137,7 +140,7 @@ export class MainMenu {
 
   private toggleSound(): void {
     updateSettings({ muted: !settings.muted });
-    this.sound.textContent = settings.muted ? 'Unmute' : 'Mute';
+    this.soundLabel.textContent = settings.muted ? 'Unmute' : 'Mute';
   }
 
   private key(e: KeyboardEvent): void {
@@ -193,7 +196,7 @@ export class MainMenu {
       this.tutorials = new TutorialList(this.card, { debug: this.debug, onStart: this.onStart, onBack: () => this.open('home') });
       this.tutorials.firstButton?.focus({ preventScroll: true });
     } else if (view === 'home') {
-      this.sound.textContent = settings.muted ? 'Unmute' : 'Mute';
+      this.soundLabel.textContent = settings.muted ? 'Unmute' : 'Mute';
       this.home.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
     }
   }
@@ -225,20 +228,12 @@ export class MainMenu {
   /** An embedded build can send players to the origin trusted by the lobby. */
   private multiplayerButton(): HTMLAnchorElement | HTMLButtonElement {
     const page = import.meta.env.VITE_MULTIPLAYER_PAGE;
-    if (!page) return this.button('Multiplayer', 'hud', 'pop', () => this.openMultiplayer());
-    const link = withIcon(el('a', 'rw-menu-btn', 'Multiplayer'), 'hud', 'pop');
+    if (!page) return menuAction('Multiplayer', 'hud/pop', () => this.openMultiplayer());
+    const link = setMenuAction(el('a', 'rw-menu-btn'), 'Multiplayer', 'hud/pop');
     link.href = page;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.title = 'Open the multiplayer lobby in a new tab';
     return link;
-  }
-
-  /** A menu button with its painted icon (`category/id`) beside the label. */
-  private button(text: string, category: string, id: string, onClick: () => void, extra = ''): HTMLButtonElement {
-    const b = withIcon(el('button', `rw-menu-btn ${extra}`.trim(), text), category, id);
-    b.type = 'button';
-    b.addEventListener('click', onClick);
-    return b;
   }
 }

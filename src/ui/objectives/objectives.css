@@ -17,61 +17,29 @@
   line-height: 1.3;
   color: #ddd2b3;
 }
-.rw-league-btn {
-  color: #f6daa1;
-  text-align: left;
-  border: 1px solid #866436;
-  border-radius: 3px;
-  background: linear-gradient(#453927,#31291f);
-  padding: 4px 6px;
-  font: 600 11.5px/1.2 "Segoe UI", sans-serif;
-  cursor: pointer;
-}
-.rw-league-btn:hover { color: #fff5cf; border-color: #ffdf9f; }
-.rw-league-btn.off { opacity: .58; cursor: default; }
 .rw-trade { flex-shrink: 0; }
-.rw-trade-title, .rw-trade-town, .rw-caravan, .rw-treaty {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.rw-trade-title {
-  color: #efd59b;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.rw-trade-title .rw-cost, .rw-treaty .rw-cost { margin-left: auto; gap: 6px; }
-.rw-trade-title .rw-cost-part, .rw-treaty .rw-cost-part { flex-direction: row-reverse; }
-.rw-trade-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 118px);
-  gap: 3px 5px;
-}
-.rw-trade-town { gap: 1px; }
-.rw-trade-number {
+.rw-trade-title, .rw-trade-town { display: flex; align-items: center; gap: 5px; }
+.rw-trade-title { color: #efd59b; font-size: 13px; white-space: nowrap; }
+.rw-trade-title .rw-cost { margin-left: auto; gap: 6px; }
+.rw-trade-grid { display: grid; grid-template-columns: repeat(2, 137px); gap: 4px 8px; }
+.rw-trade-town { --rw-ibtn: 36px; }
+.rw-trade-town .rw-trade-number {
   order: -1;
-  height: 36px;
-  width: 19px;
-  text-align: center;
-  padding: 0;
+  --rw-ibtn: 26px;
+  font: 700 14px var(--rw-body);
+  color: var(--rw-accent);
 }
-.rw-caravan {
-  flex: 1;
-  padding: 2px 4px;
-  min-height: 36px;
+.rw-trade-town .rw-command-label { gap: 5px; }
+.rw-trade-town .rw-command-caption { font-size: 13px; gap: 1px; }
+.rw-trade-title .rw-caravan-icon { width: 24px; height: 24px; }
+.rw-caravan-status { font-size: 11px; color: #f9f3da; }
+.rw-bottom .rw-command-label > .rw-ibtn:is(.trading, .active) {
+  border-color: #88ac68;
+  background: linear-gradient(#415837, #243522);
 }
-.rw-caravan-label { display: grid; gap: 1px; }
-.rw-caravan-icon, .rw-caravan-icon > * {
-  display: block;
-  width: 24px;
-  height: 24px;
-}
-.rw-caravan-status { font-size: 10px; color: #f9f3da; }
-.rw-caravan.off { opacity: 1; border-color: #645540; color: #d3c4a5; }
-.rw-caravan.off .rw-caravan-icon { filter: grayscale(.75); }
-.rw-caravan.trading { border-color: #70975c; background: #243522; }
-.rw-caravan.trading .rw-caravan-icon { filter: none; }
-.rw-caravan.trading .rw-caravan-status { color: #c2ec93; }
+.rw-bottom .rw-ibtn:is(.trading, .active) .rw-ibtn-ico { opacity: 1; filter: none; }
+.rw-bottom .rw-command-label > .rw-ibtn:is(.trading, .active) .rw-ibtn-ico img.rw-picon { filter: none; }
+.rw-caravan.trading + .rw-command-caption .rw-caravan-status, .rw-treaty-active { color: #c2ec93; }
 .rw-objpanel .rw-binfo-head .rw-x {
   align-self: flex-start;
 }
@@ -179,13 +147,8 @@
 .rw-obj-side {
   width: 176px;
 }
-.rw-obj-btn {
-  width: 100%;
-  box-sizing: border-box;
-}
-.rw-obj-btn .rw-bico {
-  color: var(--rw-player, #d7dde4);
-}
+.rw-obj-side .rw-command-label { --rw-ibtn: 48px; }
+.rw-obj-btn { color: var(--rw-player, #d7dde4); }
 .rw-obj-reason,
 .rw-obj-note {
   font-size: 11px;
@@ -339,10 +302,6 @@
 }
 
 /* ---- Icon round: painted icons (src/ui/iconFiles.ts) ---- */
-/* A greyed button greys its painted icon too (currentColor no longer reaches it). */
-.rw-obj-btn.off img.rw-picon {
-  filter: grayscale(1) brightness(0.7);
-}
 /* A relic dot with its painted icon: a larger ring round the picture, filled softly while housed. */
 .rw-obj-relic[data-pic] {
   display: inline-flex;

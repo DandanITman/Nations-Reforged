@@ -2,6 +2,7 @@
 // camera speed, graphics quality and the FPS readout. Every change is saved at once. Used by the main
 // menu and the in-game menu.
 
+import { menuAction } from './menuAction';
 import { ALERTS, type AlertKind } from '../data/alerts';
 import { QUALITY_NAMES } from '../settings/quality';
 import {
@@ -69,12 +70,8 @@ export class SettingsScreen {
     this.toggle(gfx, 'Show FPS', () => settings.showFps, (on) => updateSettings({ showFps: on }));
 
     const bar = el('div', 'rw-menu-actions');
-    const reset = el('button', 'rw-menu-btn rw-menu-btn-quiet', 'Reset to defaults');
-    reset.type = 'button';
-    reset.addEventListener('click', () => resetSettings());
-    const back = el('button', 'rw-menu-btn rw-menu-btn-primary', 'Back');
-    back.type = 'button';
-    back.addEventListener('click', () => onBack());
+    const reset = menuAction('Reset to defaults', 'commands/repeat', () => resetSettings(), 'rw-menu-btn-quiet');
+    const back = menuAction('Back', 'hud/slower', onBack, 'rw-menu-btn-primary');
     bar.append(reset, back);
     this.root.append(bar);
     parent.append(this.root);
@@ -158,7 +155,6 @@ export class SettingsScreen {
       button.addEventListener('click', () => updateSettings({frameLimit: limit}));
       seg.append(button);
       this.sync.push(() => {
-        button.classList.toggle('on', settings.frameLimit === limit);
         button.setAttribute('aria-pressed', String(settings.frameLimit === limit));
       });
     }
@@ -179,7 +175,7 @@ export class SettingsScreen {
     row.append(seg);
     parent.append(row);
     this.sync.push(() => {
-      QUALITIES.forEach((q, i) => buttons[i]!.classList.toggle('on', settings.quality === q));
+      QUALITIES.forEach((q, i) => buttons[i]!.setAttribute('aria-pressed', String(settings.quality === q)));
     });
   }
 }

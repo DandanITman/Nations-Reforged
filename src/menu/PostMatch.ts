@@ -2,6 +2,7 @@
 // economy, territory and age per player in player colours, the totals from PlayerState.stats, and the
 // Main Menu and Rematch buttons.
 
+import { menuAction } from './menuAction';
 import { ageDef } from '../data/ages';
 import { NATIONS } from '../data/nations';
 import { RESOURCES } from '../data/resources';
@@ -99,13 +100,9 @@ export class PostMatch {
     card.append(this.table());
 
     const bar = el('div', 'rw-menu-actions');
-    const menu = withIcon(el('button', 'rw-menu-btn', 'Main Menu'), 'menu', 'mainMenu');
-    menu.type = 'button';
-    menu.addEventListener('click', () => deps.onMenu());
-    const again = withIcon(el('button', 'rw-menu-btn rw-menu-btn-primary', deps.online ? 'Multiplayer' : 'Rematch'), 'menu', 'rematch');
-    again.type = 'button';
+    const menu = menuAction('Main Menu', 'menu/mainMenu', () => deps.onMenu());
+    const again = menuAction(deps.online ? 'Multiplayer' : 'Rematch', 'menu/rematch', () => deps.onRematch(), 'rw-menu-btn-primary');
     again.title = 'Play again with the same options';
-    again.addEventListener('click', () => deps.onRematch());
     bar.append(menu, again);
     card.append(bar);
 

@@ -107,6 +107,12 @@ export class HudTip {
   private tipTarget(from: EventTarget | null): HTMLElement | null {
     for (let n = from instanceof Element ? from : null; n !== null && n !== this.scope; n = n.parentElement) {
       if (n === this.root) return null;
+      // Pointing at an action's external caption should show its live cost,
+      // hotkey and refusal just like pointing at the square itself.
+      if (n.tagName === 'LABEL') {
+        const button = (n as HTMLLabelElement).control;
+        if (button?.tagName === 'BUTTON' && (button.title || button === this.cur)) return button;
+      }
       if (n instanceof HTMLElement && (n.title !== '' || n === this.cur)) return n;
     }
     return null;

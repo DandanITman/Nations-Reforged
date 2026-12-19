@@ -11,6 +11,7 @@ import './ui/imperial.css';
 import './ui/buildingDock.css';
 import './ui/objectives/cityDock.css';
 import './ui/armyDock.css';
+import './menu/squareActions.css';
 import { App } from './game/App';
 import { buildOptions, defaultLobby, parseSeed, randomSeed } from './menu/lobby';
 import { loadSettings } from './settings/settings';

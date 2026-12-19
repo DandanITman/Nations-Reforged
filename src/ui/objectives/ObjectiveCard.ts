@@ -20,7 +20,9 @@ import { unitTypeIconUrl } from '../badge';
 import { captureOnObjectiveCard } from '../cityText';
 import { CLOSE_ICON, cssColor, el, isolatePointer, NEUTRAL_COLOR, playerColor, setText } from '../dom';
 import { CAPTURE_ICON } from '../icons';
-import { ActionSet, bar, costRow, panelButton, svgSpan, type Action } from '../panelKit';
+import { ActionSet, bar, captionedButton, costRow, panelButton, svgSpan, type Action } from '../panelKit';
+import { iconOr } from '../iconFiles';
+import { costText } from '../econText';
 import { objectiveCardIcon, objectiveIcon } from './objectiveIcons';
 import { freeCityKey, freeCityTreaties } from './FreeCities';
 import {
@@ -434,20 +436,19 @@ export class ObjectiveCard {
     const section = el('div', 'rw-bsection');
     const head = kind === 'bribe' ? 'Bribe' : kind === 'hire' ? 'Hire' : 'Explore';
     if (kind !== 'bribe') section.append(el('div', 'rw-bsection-head', head));
-    const btn = panelButton('rw-rbtn rw-obj-btn');
-    const top = el('span', 'rw-rbtn-top');
     const label = kind === 'bribe' ? 'Bribe' : kind === 'hire' ? 'Hire mercenaries' : 'Explore with a scout';
-    top.append(svgSpan('rw-bico', objectiveIcon(o.kind)), el('span', 'rw-rbtn-name', label));
     const code = PANEL_KEYS[0]!;
-    top.append(el('kbd', '', keyLabel(code)));
+    const icon = kind === 'bribe' ? iconOr('notes', 'bribed', objectiveIcon(o.kind)) : objectiveIcon(o.kind);
+    const command = captionedButton('rw-obj-btn', icon, label, keyLabel(code));
+    const btn = command.root;
     const effect =
       kind === 'bribe'
         ? 'Pay it to join you now. Refused while enemy squads stand in its square.'
         : kind === 'hire'
           ? 'A strong squad joins you at the camp. Needs a squad of yours near it.'
           : `A scout stands there ${RUIN_EXPLORE_TIME} s for a one-time reward. Sends your nearest idle scout.`;
-    btn.append(top);
-    if (kind !== 'bribe') btn.append(el('span', 'rw-rbtn-effect', effect));
+    section.append(command.label);
+    if (kind !== 'bribe') section.append(el('span', 'rw-binfo-hint', effect));
     const id = o.id;
     let title: string;
     let check: () => string;
@@ -466,9 +467,10 @@ export class ObjectiveCard {
         return offerCost(objectiveOffer(w, this.deps.humanPlayer, id), fallback);
       };
       const cost = read();
-      const bottom = el('span', 'rw-tbtn-bottom');
+      const bottom = el('span', 'rw-obj-price');
       bottom.append(costRow(cost));
-      btn.append(bottom);
+      command.caption.append(bottom);
+      btn.ariaDescription = costText(cost);
       this.price = { box: bottom, key: costKey(cost), read };
       title = kind === 'bribe' ? effect : 'Hire a mercenary squad';
       const missing = kind === 'bribe' ? 'It cannot be bribed now' : 'Nothing to hire now';
@@ -490,7 +492,7 @@ export class ObjectiveCard {
     this.reason.hidden = true;
     this.note = el('div', 'rw-obj-note');
     this.note.hidden = true;
-    section.append(btn, this.reason, this.note);
+    section.append(this.reason, this.note);
     side.append(section);
     return side;
   }
@@ -563,6 +565,7 @@ export class ObjectiveCard {
       if (key !== this.price.key) {
         this.price.key = key;
         this.price.box.replaceChildren(costRow(cost));
+        if (this.action) this.action.root.ariaDescription = costText(cost);
       }
     }
     this.patchTrade?.();
