@@ -28,7 +28,7 @@
 .rw-bottom:has(.rw-roster-open) {
   --rw-ibtn: 48px;
   --rw-ibtn-sm: 34px;
-  grid-template-columns: minmax(0, 1fr) 155px 178px 340px 177px 161px;
+  grid-template-columns: minmax(0, 1fr) 149px 170px 330px 168px 158px;
   min-height: 166px;
 }
 .rw-bottom:has(.rw-military:not([hidden])):not(:has(.rw-roster-open)) .rw-build:not([hidden]) {
@@ -112,7 +112,7 @@
   gap: 10px 14px;
   align-content: flex-start;
   max-height: 162px;
-  margin-right: 16px;
+  margin-right: 12px;
   border-right: 1px solid #765636;
 }
 .rw-roster-hint:not([hidden]) {
@@ -227,31 +227,6 @@
 }
 .rw-military .rw-tile.rw-automatic .rw-tile-state { top: 15px; }
 
-/* Always reachable next to Idle Citizens, even with no units or an open build menu. */
-.rw-ibtn.rw-roster-btn {
-  position: absolute;
-  bottom: 257px;
-  right: 111px;
-  width: 128px;
-  height: 40px;
-  gap: 6px;
-  background: var(--rw-button);
-  border: 1px solid var(--rw-rim);
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1px #150f0a;
-  font: 700 17px/1 var(--rw-head);
-  color: #ffe4b1;
-}
-.rw-ibtn.rw-roster-btn:is(:hover, :focus-visible, .on) { background: #724628; border-color: #ffda89; }
-.rw-ibtn.rw-roster-btn .rw-ibtn-ico { width: 32px; height: 32px; }
-.rw-ibtn.rw-roster-btn > kbd {
-  position: static;
-  font: 700 16px/18px var(--rw-body);
-  padding: 1px 4px;
-  color: #ffdf9a;
-  background: #16120f;
-  border: 1px solid #a9824b;
-}
 .rw-bottom .rw-roster-unit { width: 44px; height: 44px; }
 .rw-bottom .rw-roster-unit > img { width: 38px; height: 38px; }
 .rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list .rw-roster-unit { width: 38px; height: 38px; }
@@ -354,3 +329,28 @@
 .rw-military .rw-cmdrow:has(:nth-child(6 of .rw-ibtn:not([hidden],.rw-delete-btn))) { --rw-ibtn: 34px; }
 .rw-bottom:has(.rw-military:not([hidden])) .rw-ordermenu .rw-obtn.off .rw-obtn-ico { opacity: .7; }
 .rw-bottom:has(.rw-military:not([hidden])) .rw-skills .rw-skillbtn.off .rw-ibtn-ico { opacity: .7; }
+
+/* The far-left slot stays available even when the rest of the dock is empty. */
+.rw-bottom .rw-armies .rw-roster-btn {
+  position: absolute;
+  right: 100%;
+  bottom: 0;
+  width: var(--rw-armies-width);
+  min-height: 96px;
+  height: 100%;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: auto;
+  background: var(--rw-dock);
+  border-block: 2px solid var(--rw-rim);
+  border-radius: 0;
+  font: 700 18px/1 var(--rw-head);
+  color: #ffe4b1;
+}
+.rw-bottom .rw-armies .rw-roster-btn .rw-ibtn-ico { width: 54px; height: 54px; }
+.rw-bottom .rw-armies .rw-roster-btn > kbd { inset: 3px 3px auto auto; }
+.rw-bottom:has(> .rw-defmenu:not([hidden])) .rw-roster-btn { max-height: 172px; }
+.rw-bottom:has(.rw-military:not([hidden]), .rw-roster-open) .rw-roster-btn {
+  bottom: -2px;
+  height: calc(100% + 4px);
+}

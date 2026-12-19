@@ -125,7 +125,6 @@ export class Hud {
     // The armies bar, army panel and skill buttons, the build and city menus, and the building and trap
     // panels share the bottom strip with the squad panel.
     this.armiesBar = new ArmiesBar(this.panel.root, { world, selection, camera, humanPlayer, issue, organize: this.panel.organize });
-    root.append(this.armiesBar.toggle);
     this.dockRow = el('div', 'rw-dock-row');
     this.dockRow.hidden = true;
     this.panel.root.append(this.dockRow);

@@ -249,7 +249,7 @@ const STEPS: readonly StepDef[] = [
   },
   {
     title: 'Defend City',
-    text: 'Select your soldiers and click Make Army. Open Armies above the minimap if needed. Click Defend City (the shield on a wall), then click your city. The army guards the gates and the square.',
+    text: 'Select your soldiers and click Make Army. Open Armies at the bottom left if needed. Click Defend City (the shield on a wall), then click your city. The army guards the gates and the square.',
     tick: driveRaid,
     done: defending,
     highlight: (c, out) => {
