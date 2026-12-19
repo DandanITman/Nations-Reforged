@@ -34,48 +34,80 @@ function panel(w: World): { root: FakeEl; selection: Selection; sent: Command[];
 }
 
 describe('Armies bar', () => {
-  it('keeps army shortcuts live across the Town Hall, Build, defense and military panels', () => {
+  it('opens even with no troops and restores the covered selection and menu on Escape', () => {
     const w = world();
-    const root = new FakeEl('div');
     const selection = new Selection();
+    const root = new FakeEl('div');
+    const { ui } = selection;
     const bar = new ArmiesBar(asHtml(root), {
       world: w, selection, humanPlayer: 0, issue: () => {}, camera: { focus() {} } as never,
     });
     selection.selectBuilding(7);
-    bar.refresh();
-    root.find('rw-roster-btn')[0]!.dispatch('click');
-    expect(selection.building).toBe(7); // Empty roster leaves the current panel intact.
+    ui.setDefenseMenu('fortify', 3);
+    let fortify = 0;
+    ui.setHotkeys('defense', new Map([['KeyZ', () => fortify++]]));
+    const button = root.find('rw-roster-btn')[0]!;
+    button.dispatch('click');
+    expect(bar.root.classList.contains('rw-roster-open')).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(root.find('rw-roster-hint')[0]!.textContent).toContain('No troops available');
+    expect(selection.building).toBe(7);
+    expect(ui.runHotkey('KeyZ', false)).toBe(false);
+    expect(ui.closeTop()).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(ui.defenseMenu).toBe('fortify');
+    ui.runHotkey('KeyZ', false);
+    expect(fortify).toBe(1);
+    selection.clear();
+    button.dispatch('click');
+    expect(ui.armyRoster).toBe(true);
+    button.dispatch('click');
+    expect(ui.armyRoster).toBe(false);
+  });
+
+  it('browses without selecting troops, follows live counts, and leaves Build when choosing an army', () => {
+    const w = world();
     const own = squads(w, 0, 'jp_yari_ashigaru', 3);
     const a = army(w, 0, own.slice(0, 2));
     const citizen = squads(w, 0, 'jp_citizen', 1)[0]!;
-    const checkBar = () => {
-      bar.refresh();
-      expect(bar.root.hidden).toBe(false);
-      expect(root.find('rw-roster-btn')[0]!.hidden).toBe(false);
-      expect(root.find('rw-achip')[0]!.textContent).toContain(a.name);
-    };
-    selection.ui.setDefenseMenu('fortify', 3);
-    checkBar();
-    expect(root.find('rw-armies-btn')[0]!.hidden).toBe(true);
-    expect(selection.ui.runHotkey('Backquote', false)).toBe(true);
-    expect(selection.ids()).toEqual(a.squads);
-    expect(selection.ui.defenseMenu).toBeNull();
-    expect(root.find('rw-roster-unit')).toHaveLength(3);
+    const { root, selection, p, sent } = panel(w);
+    const { ui } = selection;
+    const bar = new ArmiesBar(asHtml(root), {
+      world: w, selection, humanPlayer: 0, organize: p.organize, issue: c => sent.push(c), camera: { focus() {} } as never,
+    });
     selection.select([citizen.id]);
-    selection.ui.setBuildMenu(true);
-    checkBar();
-    expect(root.find('rw-roster-unit')).toHaveLength(0);
-    expect(selection.ui.buildMenu).toBe(true);
-    const count = root.find('rw-achip-count')[0]!;
+    p.sync();
+    ui.setBuildMenu(true);
+    expect(ui.runHotkey('Backquote', false)).toBe(true);
+    expect(selection.ids()).toEqual([citizen.id]);
+    expect(ui.buildMenu).toBe(true);
+    expect(ui.runHotkey('Delete', false)).toBe(false);
+    expect(root.find('rw-roster-unit')).toHaveLength(3);
+    expect(root.find('rw-reserves')[0]!.classList.contains('on')).toBe(false);
+    const count = root.find('rw-achip-count')[1]!;
     const before = Number.parseInt(count.textContent);
     own[0]!.soldiers[0]!.alive = false;
-    checkBar();
+    bar.refresh();
     expect(count.textContent).toBe(`${before - 1} troops`);
-    root.find('rw-achip')[0]!.dispatch('click');
-    expect(selection.ui.buildMenu).toBe(false);
+    root.find('rw-achip')[1]!.dispatch('click');
+    p.sync();
+    expect(ui.buildMenu).toBe(false);
     expect(selection.ids()).toEqual(a.squads);
-    checkBar();
-    expect(root.find('rw-achip')[0]!.classList.contains('on')).toBe(true);
+    expect(ui.armyRoster).toBe(true);
+    expect(root.find('rw-achip')[1]!.classList.contains('on')).toBe(true);
+    expect(ui.runHotkey('KeyZ', false)).toBe(true);
+    expect(ui.tool?.kind).toBe('armyPick');
+    root.find('rw-roster-btn')[0]!.dispatch('click');
+    expect(ui.tool).toBeNull();
+    expect(ui.armyRoster).toBe(false);
+    expect(selection.ids()).toEqual(a.squads);
+    ui.setPlacing('house');
+    ui.runHotkey('Backquote', false);
+    expect(ui.placing).toBeNull();
+    selection.selectBuilding(4);
+    expect(ui.armyRoster).toBe(false);
+    expect(root.find('rw-roster-unit')).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
   it('toggles grouped portraits with backquote, leaves Shift + backquote inactive and forms an army on Enter', () => {
@@ -93,7 +125,7 @@ describe('Armies bar', () => {
     selection.select(ids);
     bar.refresh();
     expect(root.find('rw-armies-btn')).toHaveLength(1);
-    expect(root.find('rw-achip')).toHaveLength(1);
+    expect(root.find('rw-achip')).toHaveLength(0);
     selection.ui.runHotkey('Backquote', true);
     expect(sent).toHaveLength(0);
     expect(root.find('rw-armies-pop')).toHaveLength(0);

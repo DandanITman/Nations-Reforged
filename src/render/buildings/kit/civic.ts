@@ -5,7 +5,7 @@ import { COMMON, tone, type Style } from './style';
 import type { Mesher } from './Mesher';
 import { banner, chimney, curvedRoof, door, facade, gableRoof, hall, hearth, onFace, pad, PAD_Y, patch, plinthOf, wallTopOf, windowAt } from './parts';
 import { battlements, clockFace, column, domeOnDrum, minaret, obelisk, palm, pylon, roundhouse, spireTower, standingStone, torii, yardTree } from './forms';
-import { barrel, cart, crate, fence, lantern, sack, stall } from './props';
+import { barrel, cart, crate, fence, lantern, readingTable, sack, stall } from './props';
 import { marketPortico, romeLibrary, romeTemple, romeUniversityCourt, tholos } from './rome';
 
 /** Japanese storey: walls from y0 with a curved roof; returns the wall top and the roof top. */
@@ -156,11 +156,17 @@ export function market(m: Mesher, s: Style, w: number, d: number): void {
 export function library(m: Mesher, s: Style, w: number, d: number): void {
   if (s.nation === 'rome') {
     romeLibrary(m, s, w, d);
+    readingTable(m, s, -3, 3.55, -.06);
     return;
   }
   const hw = w / 2;
   const hd = d / 2;
   pad(m, w, d, s.ground);
+  // Turn the table into the far corner to clear the two circular foundations.
+  if ((s.nation === 'england' && s.era === 3) || (s.nation === 'egypt' && s.era === 4)) {
+    readingTable(m, s, 3.12, 3.5, .4);
+  } else if (s.nation === 'egypt') readingTable(m, s, 2.65, 3.85, -.07);
+  else readingTable(m, s, 2.96, 2.59, .21);
   if (s.nation === 'japan') {
     if (s.era === 1) {
       // A raised storehouse and a timber lookout tower.

@@ -1,13 +1,11 @@
-/* Imperial Standard. Both ranks of commands share the bottom strip, which the HUD scales
-   with the minimap. Keeping slots fixed lets a roster selection change without moving orders. */
-.rw-bottom:has(.rw-military:not([hidden])) {
+/* One bottom strip. The army roster replaces the active selection without changing it. */
+.rw-bottom:has(:where(.rw-military:not([hidden]), .rw-roster-open)) {
   --rw-ibtn: 54px;
   --rw-ibtn-sm: 37px;
   --rw-tile: 55px;
   display: grid;
-  grid-template-columns: 116px 161px 210px minmax(112px, 1fr) 261px 195px 186px;
-  /* Army shortcuts and portraits share the upper rank alongside squad orders. */
-  grid-template-rows: min-content auto auto;
+  grid-template-columns: minmax(0, 1fr) 205px 261px 195px 186px;
+  min-height: 126px;
   align-items: start;
   justify-content: stretch;
   padding: 0 14px;
@@ -19,30 +17,27 @@
   color: var(--rw-text);
   isolation: isolate;
 }
-#ui > .rw-bottom:has(.rw-military:not([hidden])) { pointer-events: auto; }
-.rw-bottom:has(.rw-military:not([hidden]))::before {
-  content: "";
-  grid-area: 1/1/3/-1;
-  align-self: stretch;
-  margin-inline: -14px;
-  min-height: 126px;
-  background: var(--rw-dock);
-  border-bottom: 2px solid var(--rw-rim);
-  box-shadow: inset 0 2px #130f0c, 0 2px #130f0c;
-  z-index: -1;
+#ui > .rw-bottom:has(.rw-military:not([hidden]), .rw-roster-open) { pointer-events: auto; }
+.rw-bottom .rw-armies,
+.rw-bottom:has(.rw-military:not([hidden])) :is(.rw-military, .rw-cmds):not([hidden]),
+.rw-bottom:has(.rw-roster-open) :is(.rw-dock-row, .rw-army):not([hidden]) { display: contents; }
+.rw-bottom:not(:has(.rw-roster-open)) > .rw-dock-row,
+.rw-armies:not(.rw-roster-open) .rw-armies-list,
+.rw-bottom:has(.rw-roster-open) > :not(.rw-armies, .rw-dock-row, .rw-military),
+.rw-bottom:has(.rw-roster-open) .rw-military :is(.rw-tilecol, .rw-cmdrow, .rw-stance, .rw-abil) { display: none; }
+.rw-bottom:has(.rw-roster-open) {
+  --rw-ibtn: 48px;
+  --rw-ibtn-sm: 34px;
+  grid-template-columns: minmax(0, 1fr) 155px 178px 340px 177px 161px;
+  min-height: 166px;
 }
-.rw-bottom:has(.rw-military:not([hidden])) :is(.rw-sel, .rw-armies, .rw-dock-row, .rw-army, .rw-cmds):not([hidden]) {
-  display: contents;
-}
-.rw-bottom:has(.rw-military:not([hidden])) .rw-build:not([hidden]) {
-  grid-area: 1/1/2/-1;
-  align-self: end;
+.rw-bottom:has(.rw-military:not([hidden])):not(:has(.rw-roster-open)) .rw-build:not([hidden]) {
   position: absolute;
   bottom: 100%;
   left: 0;
   right: 0;
 }
-.rw-bottom:has(.rw-military:not([hidden])) :is(.rw-cmdrow, .rw-stance, .rw-abil, .rw-ordermenu, .rw-skills, .rw-army-side, .rw-armies-launch, .rw-organize) {
+.rw-bottom:has(.rw-military:not([hidden])) :is(.rw-cmdrow, .rw-stance, .rw-abil, .rw-ordermenu, .rw-skills, .rw-army-side, .rw-organize) {
   position: relative;
   align-self: start;
   box-sizing: border-box;
@@ -50,7 +45,7 @@
   margin: 0;
   padding: 44px 0 12px;
 }
-.rw-bottom:has(.rw-military:not([hidden])) :is(.rw-cmdrow, .rw-stance, .rw-abil, .rw-ordermenu, .rw-skills, .rw-armies-launch, .rw-organize)::before {
+.rw-bottom:has(.rw-military:not([hidden])) :is(.rw-cmdrow, .rw-stance, .rw-abil, .rw-ordermenu, .rw-skills, .rw-organize)::before {
   position: absolute;
   top: 10px;
   left: 0;
@@ -59,7 +54,7 @@
   text-shadow: 0 1px 2px #150f09;
   white-space: nowrap;
 }
-.rw-military .rw-cmdrow { grid-area: 1/5/3; flex-wrap: wrap; }
+.rw-military .rw-cmdrow { grid-area: 1/3; flex-wrap: wrap; }
 .rw-military .rw-cmdrow::before { content: "Squad orders"; }
 .rw-military .rw-cmdrow .rw-delete-btn {
   position: absolute; top: 7px; right: 24px; width: 29px; height: 29px;
@@ -69,7 +64,7 @@
   --rw-ibtn: 43px;
   padding-right: 13px;
 }
-.rw-military .rw-stance { grid-area: 1/6/3; }
+.rw-military .rw-stance { grid-area: 1/4; }
 .rw-military .rw-stance::before { content: "Tactics"; }
 .rw-military .rw-stance .rw-seg {
   display: grid;
@@ -81,7 +76,7 @@
 .rw-military .rw-stance .rw-stance-key { position: absolute; top: 13px; left: 77px; }
 .rw-military .rw-form-btn { order: -1; }
 .rw-military .rw-stance .rw-holdfire { width: 54px; height: 54px; }
-.rw-military .rw-abil { grid-area: 1/7/3; flex-wrap: wrap; }
+.rw-military .rw-abil { grid-area: 1/5; flex-wrap: wrap; }
 .rw-military .rw-abil .rw-ibtn { width: var(--rw-ibtn); height: var(--rw-ibtn); }
 .rw-military .rw-dig-works { left: 0; right: auto; bottom: 0; }
 .rw-military .rw-dig-works img.rw-picon { width: 9px; height: 9px; }
@@ -90,21 +85,21 @@
   --rw-ibtn: 41px;
 }
 
-/* The roster replaces the selection portraits in the same slot, not the orders. */
+/* Long selections and large rosters scroll inside their own column. */
 .rw-military .rw-tilecol, .rw-bottom .rw-roster-open .rw-armies-list {
-  grid-area: 1/1/3/5;
+  grid-area: 1/1;
   align-self: stretch;
   padding: 11px 4px 10px 0;
   width: auto;
   margin-right: 6px;
   box-sizing: border-box;
-  max-height: 232px;
+  max-height: 176px;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #956f42 #1d1611;
 }
-.rw-military .rw-tilecol { grid-row-start: 2; gap: 11px; }
+.rw-military .rw-tilecol { gap: 11px; }
 .rw-military .rw-tiles { gap: 5px; width: 100%; max-height: 130px; }
 .rw-military .rw-sel-head, .rw-army .rw-army-name {
   font: 700 19px/24px var(--rw-head);
@@ -112,13 +107,32 @@
   min-height: 24px;
   text-shadow: 0 1px 2px #150f09;
 }
-.rw-bottom:has(.rw-roster-open) .rw-military .rw-tilecol { display: none; }
-.rw-bottom:has(.rw-military:not([hidden])) .rw-armies:not(.rw-roster-open) .rw-armies-list:not(:empty) {
-  grid-area: 1/1/2/5;
-  gap: 5px;
-  margin: 9px 10px 0 0;
+.rw-bottom .rw-roster-open .rw-armies-list {
+  display: flex;
+  gap: 10px 14px;
+  align-content: flex-start;
+  max-height: 162px;
+  margin-right: 16px;
+  border-right: 1px solid #765636;
 }
-.rw-bottom .rw-roster-open .rw-armies-list { display: flex; gap: 12px 16px; align-content: flex-start; }
+.rw-roster-hint:not([hidden]) {
+  grid-area: 1/1;
+  margin: 12px 0;
+  color: var(--rw-muted);
+  font: 500 16px/22px var(--rw-body);
+}
+.rw-roster-hint:not([hidden])::before {
+  content: 'Armies';
+  display: block;
+  font: 700 21px/30px var(--rw-head);
+  color: #ffdda2;
+}
+.rw-bottom .rw-roster-hint:not([hidden]) + .rw-armies-list {
+  grid-column: 2/-1;
+  border: 0;
+  margin: 0;
+}
+.rw-roster-open:has(.rw-armies-list:empty) .rw-roster-hint { grid-column: 1/-1; }
 .rw-roster-open .rw-regiment { max-width: 100%; }
 .rw-roster-open .rw-achip {
   display: flex;
@@ -132,8 +146,27 @@
 .rw-roster-open .rw-achip-name { max-width: none; font: 700 19px/24px var(--rw-head); }
 .rw-roster-open .rw-achip:is(:hover,.on) .rw-achip-name { color: #ffd26e; text-shadow: 0 1px 2px #100b05; }
 .rw-roster-open .rw-achip-count { font: 500 14px/20px var(--rw-body); color: var(--rw-muted); }
-.rw-roster-portraits { display: flex; gap: 10px 5px; flex-wrap: wrap; margin-top: 11px; }
+.rw-roster-portraits { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
 .rw-roster-portraits:empty { display: none; }
+/* Beside the orders, keep each regiment's name alongside its portraits to fit three ranks. */
+.rw-bottom .rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding-block: 6px;
+}
+.rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list .rw-regiment {
+  display: grid;
+  grid-template-columns: 109px minmax(0, 1fr);
+  align-items: start;
+}
+.rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list .rw-achip {
+  flex-direction: column;
+  align-items: start;
+  gap: 0;
+  height: auto;
+}
+.rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list .rw-roster-portraits { margin: 0; }
 .rw-roster-unit, .rw-military .rw-tile {
   box-sizing: border-box;
   flex: none;
@@ -194,49 +227,41 @@
 }
 .rw-military .rw-tile.rw-automatic .rw-tile-state { top: 15px; }
 
-/* The launcher and action slots stay in the same positions on switching armies. */
-.rw-bottom .rw-armies:not([hidden]) { background: var(--rw-dock); padding: 6px 12px; gap: 12px; }
-.rw-bottom:has(.rw-citizens:not([hidden])) .rw-armies { justify-self: start; }
-.rw-armies-list:empty { display: none; }
-.rw-armies:not(.rw-roster-open) .rw-achip { gap: 7px; height: 34px; font-size: 15px; }
-.rw-bottom .rw-armies .rw-roster-btn { width: 52px; height: 52px; }
-.rw-bottom .rw-armies .rw-roster-btn .rw-ibtn-ico { width: 84%; height: 84%; }
-.rw-bottom:has(.rw-military:not([hidden])) .rw-armies-launch {
-  grid-area: 3/1;
-  padding-top: 47px;
-  min-height: 164px;
+/* Always reachable next to Idle Citizens, even with no units or an open build menu. */
+.rw-ibtn.rw-roster-btn {
+  position: absolute;
+  bottom: 257px;
+  right: 111px;
+  width: 128px;
+  height: 40px;
+  gap: 6px;
+  background: var(--rw-button);
+  border: 1px solid var(--rw-rim);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #150f0a;
+  font: 700 17px/1 var(--rw-head);
+  color: #ffe4b1;
 }
-.rw-bottom:has(.rw-military:not([hidden])) .rw-armies-launch::before { content: "Armies"; }
-.rw-bottom:has(.rw-military:not([hidden])) .rw-armies .rw-roster-btn {
-  background: linear-gradient(#643a27, #411f1b); width: 96px; height: 96px;
+.rw-ibtn.rw-roster-btn:is(:hover, :focus-visible, .on) { background: #724628; border-color: #ffda89; }
+.rw-ibtn.rw-roster-btn .rw-ibtn-ico { width: 32px; height: 32px; }
+.rw-ibtn.rw-roster-btn > kbd {
+  position: static;
+  font: 700 16px/18px var(--rw-body);
+  padding: 1px 4px;
+  color: #ffdf9a;
+  background: #16120f;
+  border: 1px solid #a9824b;
 }
-.rw-bottom:has(.rw-military:not([hidden])) .rw-armies-btn:not([hidden]) {
-  grid-area: 3/2;
-  margin-top: 46px;
-  width: 88px;
-  height: 88px;
-}
-.rw-bottom:has(.rw-army.rw-no-army:not([hidden])) :is(.rw-armies-btn, .rw-assign-btn):not([hidden]) {
-  z-index: 2;
-  grid-area: 3/3;
-  margin: 44px 0 0;
-  width: 54px; height: 54px;
-}
-.rw-bottom:has(.rw-army.rw-no-army:not([hidden])) .rw-assign-btn:not([hidden]) { margin-left: 60px; }
-
-.rw-bottom:has(.rw-military:not([hidden])) .rw-organize::before { pointer-events: none; }
+.rw-bottom .rw-roster-unit { width: 44px; height: 44px; }
+.rw-bottom .rw-roster-unit > img { width: 38px; height: 38px; }
+.rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list .rw-roster-unit { width: 38px; height: 38px; }
+.rw-roster-open .rw-roster-hint[hidden] + .rw-armies-list .rw-roster-unit > img { width: 32px; height: 32px; }
+.rw-choosing-army .rw-achip:not(.rw-reserves) { color: #f5c457; }
 .rw-army.rw-no-army .rw-army-side .rw-ibtn {
   filter: saturate(.2); opacity: .45; cursor: default;
 }
-.rw-choosing-army .rw-achip:not(.rw-reserves) { color: #f5c457; }
-.rw-bottom:has(.rw-army:not(.rw-no-army,[hidden])) .rw-armies-btn:not([hidden]) {
-  margin: 105px 0 0 100px;
-  width: 43px;
-  height: 43px;
-  z-index: 2;
-}
 .rw-army .rw-army-id {
-  grid-area: 3/2;
+  grid-area: 1/2;
   width: auto;
   margin: 11px 12px 0 0;
   gap: 6px;
@@ -252,11 +277,16 @@
 .rw-army .rw-army-aura, .rw-army .rw-army-wounded { color: #dac8b0; }
 .rw-army .rw-army-aura.rw-army-aura-out { color: #f6b571; }
 .rw-army .rw-army-side {
-  grid-area: 3/3;
+  grid-area: 1/3;
   display: grid;
-  grid-template-columns: 114px 54px;
+  grid-template-columns: 106px 48px;
 }
-.rw-military .rw-organize { grid-area: 3/3; display: flex; width: fit-content; z-index: 1; }
+.rw-military .rw-organize { grid-area: 1/2; display: flex; width: fit-content; z-index: 1; }
+.rw-bottom:has(.rw-roster-open) .rw-organize { grid-area: 1/3; }
+.rw-bottom:has(.rw-roster-open) .rw-organize:has(> :nth-child(3 of button:not([hidden]))) {
+  --rw-ibtn: 33px;
+  gap: 3px;
+}
 .rw-military .rw-organize::before { content: "Organize"; }
 
 .rw-army .rw-army-docrow { grid-area: 1/1; align-self: end; position: relative; }
@@ -265,15 +295,15 @@
   position: absolute; top: -17px; left: 0; line-height: 13px; font-size: 11px;
 }
 .rw-army .rw-army-acts { grid-area: 1/2; flex-direction: column; gap: 6px; }
-.rw-bottom .rw-army-acts .rw-ibtn { width: 54px; height: 54px; }
-.rw-army .rw-ordermenu-army { grid-area: 3/4/4/6; }
+.rw-bottom .rw-army-acts .rw-ibtn { width: var(--rw-ibtn); height: var(--rw-ibtn); }
+.rw-army .rw-ordermenu-army { grid-area: 1/4; }
 .rw-army .rw-ordermenu-army::before { content: "Army orders"; }
-.rw-army .rw-army-gencmds { grid-area: 3/6; border: none; padding: 0; }
+.rw-army .rw-army-gencmds { grid-area: 1/5; border: none; padding: 0; }
 .rw-army .rw-army-gencmds-ico { display: none; }
 .rw-army .rw-ordermenu-gen::before { content: "General orders"; }
 .rw-army .rw-orow { gap: 6px; }
 .rw-bottom:has(.rw-military:not([hidden])) .rw-skills {
-  grid-area: 3/7;
+  grid-area: 1/6;
   background: none;
   border: none;
   box-shadow: none;
@@ -318,14 +348,6 @@
   color: #ffdf9a;
   background: #16120f;
   font: 700 14px/16px var(--rw-body);
-}
-.rw-armies .rw-roster-btn kbd::after { content: " ~"; }
-.rw-bottom .rw-armies .rw-roster-btn > kbd { font-size: 16px; padding: 2px 5px; }
-/* When a selection spans multiple armies, both membership commands are available.
-   Leave the creation control beside the count, outside their picking area. */
-.rw-bottom:has(.rw-military .rw-join-btn:not([hidden])):has(.rw-no-army) .rw-armies-btn:not([hidden]) {
-  grid-area: 3/2;
-  margin: 104px 0 0 0;
 }
 .rw-bottom .rw-army .rw-army-docrow .rw-seg > .rw-ibtn { margin: 0; }
 .rw-military .rw-stance .rw-seg > .rw-ibtn { margin: 0; }

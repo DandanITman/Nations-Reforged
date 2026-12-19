@@ -4,14 +4,16 @@
 // fires, the legion's muster, relay riders and the Nile's glow, hidden under fog of war.
 
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Rng } from '../../src/core/rng';
 import { BUILDINGS, type BuildingTypeId } from '../../src/data/buildings';
 import type { PlayerInfo } from '../../src/data/players';
+import { SIGNATURE, SIGNATURES } from '../../src/data/signatures';
 import { BUILDING_PICK_HEIGHT } from '../../src/input/buildingPick';
 import { buildModel, NATION_IDS } from '../../src/render/buildings/models';
 import { FogFilter } from '../../src/render/effects/fog';
 import { SignatureEffects } from '../../src/render/effects/SignatureEffects';
+import { createArmy } from '../../src/sim/armies';
 import { placeBuilding } from '../../src/sim/economy/construction';
 import { applySignatureCommand, stepSignatures } from '../../src/sim/signature';
 import type { Army, Building, City } from '../../src/sim/types';
@@ -186,6 +188,33 @@ describe('signature power effects', () => {
     // Gone after the power.
     run(fx, world, 30, 450, 300);
     expect(fx.riderCount).toBe(0);
+    fx.dispose();
+  });
+
+  it('Fresh Remounts signals the Mongol army and Yam Station without a courier crossing the map', () => {
+    const world = new World(flatMap(600), {
+      players: [{ ...PLAYERS[0]!, nation: 'mongols' }], seed: 4,
+    });
+    const station = built(world, 0, 'relay_station', 250, 100);
+    const squad = world.spawnSquad(0, 'mo_elite', { x: 250, z: 400 }, 0);
+    createArmy(world, 0, [squad.id]);
+    const fx = new SignatureEffects(new THREE.Scene(), world, new Rng(1), new FogFilter(world, 0));
+    const glow = vi.spyOn(fx.glow, 'emit');
+    cast(world, station);
+    world.events.forEachSince(0, e => {
+      if (e.kind === 'signaturePower') fx.handle(e);
+    });
+    expect(squad.speedMult).toBe(SIGNATURE.relay.marchSpeed);
+    for (let frame = 0; frame < SIGNATURES.mongols.power.duration * 10; frame++) {
+      world.time = frame / 10;
+      fx.update(0.1, 250, 250, 0);
+      expect(fx.riderCount).toBe(0);
+    }
+    const positions = glow.mock.calls.map(([, , , z]) => z);
+    glow.mockRestore();
+    expect(positions.some(z => Math.abs(z - station.z) < 10)).toBe(true);
+    expect(positions.some(z => Math.abs(z - squad.anchor.z) < 10)).toBe(true);
+    expect(positions.some(z => z > station.z + 10 && z < squad.anchor.z - 10)).toBe(false);
     fx.dispose();
   });
 

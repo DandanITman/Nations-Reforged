@@ -1,8 +1,8 @@
 // Townsfolk (play-test round 10): every finished House has a family, one adult and one or two kids.
 // They are ambient life, not units: no population, no selection, no orders, no gathering, and they do
-// not count for victory. Adults stroll between their house, the Town Hall square, the market and other
-// buildings of their city and stop to chat; kids run and chase each other near home and the square or
-// tag along after their parent. Enemies near, the town bell or a death in the family sends them
+// not count for victory. Adults stroll between their house, the Town Hall square and the market.
+// Kids play near home or the square and sometimes tag along after a parent.
+// Enemies near, the town bell or a death in the family sends them
 // running indoors; enemies can kill them, and a dead one comes back after a while if the house stands.
 
 export const TOWNSFOLK = {
@@ -36,10 +36,9 @@ export const TOWNSFOLK = {
   wanderShare: 0.8,
   /** Kids play within this distance (m) of home or the square. */
   kidRange: 14,
-  /** Chase loops round a centre: radius (m) and length (s). */
-  loopRadius: 3.5,
-  loopMin: 4,
-  loopMax: 9,
+  /** Seconds a kid rests between trips. */
+  kidPauseMin: 6,
+  kidPauseMax: 14,
   /** Seconds a kid tags along after its parent. */
   followMin: 8,
   followMax: 16,

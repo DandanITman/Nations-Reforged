@@ -172,6 +172,7 @@ export class SelectionPanel {
   private readonly deps: SelectionPanelDeps;
   /** Full-width layout strip (passes clicks through); the panel sits inside it. */
   readonly root: HTMLDivElement;
+  readonly organize = el('div', 'rw-organize');
   private readonly panel: HTMLDivElement;
   private readonly head: HTMLDivElement;
   private readonly ranks = el('div', 'rw-gun-ranks');
@@ -231,6 +232,7 @@ export class SelectionPanel {
   /** Auto Scout lit state shown: 1 all on, 2 some, 0 none, -1 not yet drawn. */
   private autoScoutState = -1;
   private readonly squadKeys = new Map<string, HotkeyAction>();
+  private readonly membershipKeys = new Map<string, HotkeyAction>();
   private digShown: string | null = null;
   private disarmShown: string | null = null;
   private toolShown = '';
@@ -330,10 +332,9 @@ export class SelectionPanel {
     );
 
     this.stanceBox = this.buildStances();
-    const organize = el('div', 'rw-organize');
-    organize.append(this.addButton.root, this.leaveButton.root);
+    this.organize.append(this.addButton.root, this.leaveButton.root);
     this.abilityBar = new AbilityBar(this.orders, deps);
-    this.orders.append(row, this.stanceBox, this.abilityBar.root, organize);
+    this.orders.append(row, this.stanceBox, this.abilityBar.root, this.organize);
     this.panel.append(col, this.orders);
     this.root.append(this.panel);
     isolatePointer(this.panel);
@@ -425,6 +426,7 @@ export class SelectionPanel {
       this.grid.replaceChildren();
       this.panel.hidden = true;
       this.deps.selection.ui.setHotkeys(SQUAD_KEYS_OWNER, null);
+      this.deps.selection.ui.setHotkeys('membership', null);
       this.abilityBar.setSquads([]);
       return;
     }
@@ -534,10 +536,11 @@ export class SelectionPanel {
   /** Show Dig In, Auto Scout, Disarm, Retreat, Add to army and Remove from army for the selection, each on its fixed key (commandKeys.ts). */
   private bindSquadButtons(military: boolean, scouts: boolean, disarmers: boolean): void {
     this.squadKeys.clear();
-    const bind = (button: IconButton, on: boolean, code: string, run: () => void): void => {
+    this.membershipKeys.clear();
+    const bind = (button: IconButton, on: boolean, code: string, run: () => void, keys = this.squadKeys): void => {
       button.root.hidden = !on;
       setKeyCap(button.kbd, code);
-      if (on) this.squadKeys.set(code, run);
+      if (on) keys.set(code, run);
     };
     // One army selected: the army panel gives Attack Area on the same key.
     const { world, selection, humanPlayer } = this.deps;
@@ -548,8 +551,9 @@ export class SelectionPanel {
     const retreaters = this.own.some(joinsArmies);
     bind(this.retreatButton, retreaters, SQUAD_BUTTON_KEYS.retreat, () => this.pressRetreat());
     const inArmy = this.inArmy();
-    bind(this.addButton, inArmy, SQUAD_BUTTON_KEYS.addToArmy, () => this.pressAdd());
-    bind(this.leaveButton, inArmy, SQUAD_BUTTON_KEYS.leaveArmy, () => this.pressLeave());
+    bind(this.addButton, inArmy, SQUAD_BUTTON_KEYS.addToArmy, () => this.pressAdd(), this.membershipKeys);
+    bind(this.leaveButton, inArmy, SQUAD_BUTTON_KEYS.leaveArmy, () => this.pressLeave(), this.membershipKeys);
+    selection.ui.setHotkeys('membership', this.membershipKeys);
     // A new selection starts unarmed.
     this.deleteArm.disarm();
     bind(this.deleteButton, this.own.length > 0, DELETE_KEY, () => this.pressDelete(true));

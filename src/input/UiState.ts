@@ -82,6 +82,8 @@ export const SEND_ALL_KEYS = 'sendAll';
 
 /** Hotkey owners checked first: the menu toggles, then the menus that float over the panels. */
 const MENU_OWNERS: readonly string[] = [MENU_TOGGLES, 'defense', 'build', SEND_ALL_KEYS];
+/** While browsing armies the covered city, build and squad controls must not receive panel keys. */
+const ROSTER_OWNERS = ['armies', 'membership', 'army', 'skills'];
 
 /**
  * A target tool (milestone 5). `army`: an army order waiting for its target (`army` -1 sends it to every
@@ -109,6 +111,7 @@ export type Tool =
 export type ToolPicker = (x: number, z: number, button: number) => boolean;
 
 export class UiState {
+  private rosterOpen = false;
   private buildMenuOpen = false;
   private buildCityId = -1;
   private governorOpen = false;
@@ -138,6 +141,16 @@ export class UiState {
   /** True while a citizen or Town Hall build menu is open. */
   get buildMenu(): boolean {
     return this.buildMenuOpen;
+  }
+
+  get armyRoster(): boolean {
+    return this.rosterOpen;
+  }
+
+  setArmyRoster(open: boolean): void {
+    if (this.rosterOpen === open) return;
+    this.rosterOpen = open;
+    this.emit();
   }
 
   get governor(): boolean {
@@ -197,6 +210,7 @@ export class UiState {
     if (!open) city = -1;
     if (open === this.buildMenuOpen && city === this.buildCityId) return;
     if (city >= 0) this.closeDefense();
+    if (open) this.rosterOpen = false;
     this.buildMenuOpen = open;
     this.buildCityId = city;
     this.emit();
@@ -366,13 +380,14 @@ export class UiState {
    */
   runHotkey(code: string, shift: boolean): boolean {
     if (shift && !code.startsWith(SHIFT_PREFIX) && this.runHotkey(shiftKey(code), true)) return true;
-    for (const owner of MENU_OWNERS) {
+    for (const owner of this.rosterOpen ? ROSTER_OWNERS : MENU_OWNERS) {
       const action = this.hotkeys.get(owner)?.get(code);
       if (action) {
         action(shift);
         return true;
       }
     }
+    if (this.rosterOpen) return false;
     for (const [owner, keys] of this.hotkeys) {
       if (MENU_OWNERS.includes(owner)) continue;
       const action = keys.get(code);

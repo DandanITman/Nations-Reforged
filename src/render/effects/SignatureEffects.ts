@@ -6,7 +6,8 @@
 //     'signaturePower' event; the veteran squads themselves are real sim squads).
 //   Swift Relay (Japan): the lookout fire burns on the relay station; courier riders gallop from its
 //     gate toward each of the owner's armies (army centres from world.armies), and small signal fires
-//     light along each route behind the first rider.
+//     light along each route behind the first rider. Fresh Remounts (Mongols) keeps the lookout
+//     fire and flashes on the troops themselves, without drawing a cross-country courier route.
 //   Nile Inundation (Egypt): the water near each of the owner's cities glows blue-gold and rises (soft
 //     additive glows on the shore water), and gold motes rise over every farm near water.
 // Fog of war: effects of a side the viewer cannot see are not drawn (the viewer's own side and allies
@@ -17,6 +18,7 @@ import * as THREE from 'three';
 import { patchFaceDepth } from '../faceDepth';
 import type { Rng } from '../../core/rng';
 import { BUILDINGS } from '../../data/buildings';
+import { SIGNATURE } from '../../data/signatures';
 import { beaconLightAt, beaconLit, farmNearWater, inundationOn, powerCastAt, powerUntil, relayOn } from '../../sim/signature';
 import type { Building, SimEvent } from '../../sim/types';
 import type { World } from '../../sim/World';
@@ -78,6 +80,7 @@ const GATE_FLASH = puff({ life: 0.9, lifeJitter: 0.1, size0: 6, size1: 12, alpha
 const GOLD_SPARK = puff({ life: 1.6, lifeJitter: 0.3, size0: 0.7, size1: 0.2, alpha: 1, r: 2.7, g: 2.0, b: 0.6, drag: 1.2, lift: 0.9, wind: 0.2, fadeIn: 0.08, fadePow: 1.1, frame: FRAME_TWINKLE, spin: 2.4 });
 const GLINT = puff({ life: 0.7, lifeJitter: 0.1, size0: 1.4, size1: 3.2, alpha: 1, r: 3.2, g: 2.6, b: 1.2, drag: 0, lift: 0, wind: 0, fadeIn: 0.15, fadePow: 1.4, frame: FRAME_TWINKLE, spin: 1.5, big: true });
 const GLINT_HALO = puff({ life: 1.0, lifeJitter: 0.1, size0: 2.5, size1: 4.5, alpha: 0.4, r: 2.4, g: 1.9, b: 0.8, drag: 0, lift: 0, wind: 0, fadeIn: 0.1, fadePow: 1.6, frame: FRAME_DOT, spin: 0, big: true });
+const REMOUNT_GLOW = { ...GLINT_HALO, r: 0.5, g: 1.6, b: 2.5, big: false };
 /** The Nile's glow: a soft blue-gold sheen on the water that swells and rises a little. */
 const WATER_GLOW = puff({ life: 3.2, lifeJitter: 0.3, size0: 4, size1: 8, alpha: 0.28, r: 0.9, g: 1.5, b: 1.9, drag: 0.5, lift: 0.08, wind: 0.1, fadeIn: 0.3, fadePow: 1.5, frame: FRAME_DOT, spin: 0, big: true });
 const WATER_GOLD = { ...WATER_GLOW, r: 2.0, g: 1.6, b: 0.7, alpha: 0.22, size0: 3, size1: 6 };
@@ -213,6 +216,7 @@ export class SignatureEffects {
     } else if (e.power === 'swiftRelay') {
       toWorld(this.world, b, RELAY_FIRE[0], RELAY_FIRE[1], RELAY_FIRE[2], this.at);
       this.glow.emit(IGNITE, this.at[0]!, this.at[1]! + 0.6, this.at[2]!, 0, 0, 0, -1e9);
+      if (this.world.players[e.owner]?.nation === 'mongols') this.remounts(e.owner);
     } else if (e.power === 'nileInundation') {
       this.inundationBurst(e.owner);
     }
@@ -378,6 +382,22 @@ export class SignatureEffects {
 
   // ---- Swift Relay ----
 
+  /** One shimmer across each boosted front rank. ArmyEffects supplies dust as the squads move. */
+  private remounts(owner: number): void {
+    for (const sq of this.world.squads) {
+      if (sq.owner !== owner || sq.army < 0 || sq.destroyed || sq.garrison >= 0 || sq.speedMult !== SIGNATURE.relay.marchSpeed) continue;
+      const { x, z } = sq.anchor;
+      if (!this.shown(owner, x, z)) continue;
+      const y = this.world.surfaceY(x, z) + (sq.type.mount === 'horse' ? 2 : 1.2);
+      const dx = Math.cos(sq.facing);
+      const dz = -Math.sin(sq.facing);
+      this.glow.emit(REMOUNT_GLOW, x, y, z, 0, 0, 0, -1e9);
+      for (let k = -1; k <= 1; k++) {
+        this.glow.emit(GOLD_SPARK, x + k * dx, y, z + k * dz, 0, 1, 0, -1e9, 1, (k + 1) * 0.08);
+      }
+    }
+  }
+
   /** Station fires, couriers and route fires of every Swift Relay that runs; riders are hidden when none does. */
   private relays(dt: number, focusX: number, focusZ: number, emit: boolean, on: boolean, strategicT: number): void {
     const world = this.world;
@@ -387,7 +407,7 @@ export class SignatureEffects {
       for (let p = 0; p < players.length && p < this.routesFor.length; p++) {
         if (!relayOn(world, p)) continue;
         const cast = powerCastAt(world, p);
-        if (this.routesFor[p] !== cast) this.layRoutes(p, cast);
+        if (players[p]!.nation !== 'mongols' && this.routesFor[p] !== cast) this.layRoutes(p, cast);
         this.stationFire(dt, p, focusX, focusZ, emit);
       }
       const now = world.time;

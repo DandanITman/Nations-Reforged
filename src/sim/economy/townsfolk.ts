@@ -2,10 +2,9 @@
 // man or a woman) and one or two kids. They are ambient life, not squads: no population, never
 // selected or ordered, no gathering, not counted for victory, and nothing else in the sim reads them.
 //
-// Adults stroll between their house, the Town Hall square, the market and the other finished buildings
-// of their city, stand a while at each stop and now and then walk over to another adult of the city to
-// chat (as scholars do, scholars.ts). Kids run to spots near home or the square, chase each other in
-// small loops, and sometimes tag along after their parent. Each one decides only every few seconds;
+// Adults stroll between their house, the Town Hall square and the market, sometimes stopping to chat.
+// Kids take occasional trips near home or the square and sometimes tag along after their parent.
+// Each one decides only every few seconds;
 // straight walks need no path, and the rest share a small path budget of their own (TOWNSFOLK).
 //
 // Trouble (enemy military within TOWNSFOLK.dangerNear, the city's bell, or a death in the family close
@@ -47,8 +46,6 @@ export const FM_MEET = 2;
 export const FM_TALK = 3;
 /** A kid running (straight) to a spot. */
 export const FM_PLAY = 4;
-/** A kid running round a small loop, chasing another. */
-export const FM_LOOP = 5;
 /** A kid tagging along after its parent. */
 export const FM_FOLLOW = 6;
 /** Running for shelter. */
@@ -80,18 +77,13 @@ export interface Folk {
   calmSince: number;
   /** Building sheltered in or run to, or -1. */
   shelter: number;
-  /** Chat or loop partner (folk id), or -1. */
+  /** Chat partner (folk id), or -1. */
   partner: number;
   /** Waypoints left (x, z pairs) and the next one. */
   path: number[];
   next: number;
   /** Speed (m/s) of the current walk or run. */
   pace: number;
-  /** Loop: centre, angle (rad) and its rate (rad/s). */
-  cx: number;
-  cz: number;
-  ang: number;
-  rate: number;
   /** The house is gone (razed, captured): the next shelter is the last. */
   homeless: boolean;
   /** Taken out of the world (the list drops it). */
@@ -291,10 +283,6 @@ export function makeFolk(id: number, b: Building, nation: NationId, kind: number
     path: [],
     next: 0,
     pace: 0,
-    cx: 0,
-    cz: 0,
-    ang: 0,
-    rate: 0,
     homeless: false,
     gone: false,
   };
@@ -523,24 +511,12 @@ function stepFolk(world: World, fw: FolkWorld, f: Folk, dt: number, check: boole
       return;
     }
     case FM_PLAY:
-      if (walkPath(f, dt)) pause(fw, f, time, 0.5, 2.5);
+      if (walkPath(f, dt)) pause(fw, f, time, TOWNSFOLK.kidPauseMin, TOWNSFOLK.kidPauseMax);
       return;
-    case FM_LOOP: {
-      if (time >= f.until) {
-        f.partner = -1;
-        pause(fw, f, time, 0.5, 2);
-        return;
-      }
-      f.ang += f.rate * dt;
-      const tx = f.cx + Math.sin(f.ang) * TOWNSFOLK.loopRadius;
-      const tz = f.cz + Math.cos(f.ang) * TOWNSFOLK.loopRadius;
-      moveTo(so, tx, tz, TOWNSFOLK.kidRun * 1.2, dt, 0);
-      return;
-    }
     case FM_FOLLOW: {
       const p = fw.byId.get(f.parent);
       if (time >= f.until || p === undefined || p.gone || !folkOut(p) || p.mode === FM_FLEE) {
-        pause(fw, f, time, 0.5, 2);
+        pause(fw, f, time, TOWNSFOLK.kidPauseMin, TOWNSFOLK.kidPauseMax);
         return;
       }
       // A step behind and beside the parent; a blocked straight line ends the walk (no paths for kids).
@@ -551,7 +527,7 @@ function stepFolk(world: World, fw: FolkWorld, f: Folk, dt: number, check: boole
       const tx = ps.pos.x - s * 1.2 + c * side;
       const tz = ps.pos.z - c * 1.2 - s * side;
       if (check && !lineClear(world, f.owner, so.pos.x, so.pos.z, tx, tz)) {
-        pause(fw, f, time, 0.5, 2);
+        pause(fw, f, time, TOWNSFOLK.kidPauseMin, TOWNSFOLK.kidPauseMax);
         return;
       }
       const d = Math.hypot(tx - so.pos.x, tz - so.pos.z);
@@ -577,7 +553,7 @@ function pause(fw: FolkWorld, f: Folk, time: number, a: number, b: number): void
 
 // ---- Adults ----
 
-/** Walk on: to someone to chat with (sometimes), else to the square, the market, another building or home. */
+/** Walk over to chat, visit the square or market, or stay near home. */
 function adultThink(world: World, fw: FolkWorld, f: Folk): void {
   const rng = fw.rng;
   const time = world.time;
@@ -598,10 +574,10 @@ function adultThink(world: World, fw: FolkWorld, f: Folk): void {
       tmp.x = px;
       tmp.z = pz;
     }
-  } else if (r < 0.75 && city !== undefined) {
-    const b = pickStop(world, fw, f, city, r < 0.5 ? 'market' : null) ?? home;
-    spotPosition(world, b, rng.int(0, STOP_SPOTS - 1), tmp);
-  } else spotPosition(world, home, rng.int(0, STOP_SPOTS - 1), tmp);
+  } else {
+    const market = r < 0.5 && city !== undefined ? pickMarket(world, fw, f, city) : undefined;
+    spotPosition(world, market ?? home, rng.int(0, STOP_SPOTS - 1), tmp);
+  }
   // Stay in the city.
   if (city !== undefined) {
     const lim = city.radius * TOWNSFOLK.wanderShare;
@@ -615,15 +591,14 @@ function adultThink(world: World, fw: FolkWorld, f: Folk): void {
   f.pace = TOWNSFOLK.walk * (0.9 + 0.2 * rng.next());
 }
 
-/** A finished own building of the city (of type `type` when given, else any but houses) near its centre. */
-function pickStop(world: World, fw: FolkWorld, f: Folk, city: City, type: string | null): Building | undefined {
+/** A finished market near the centre of the family's city. */
+function pickMarket(world: World, fw: FolkWorld, f: Folk, city: City): Building | undefined {
   stops.length = 0;
   const r = city.radius * TOWNSFOLK.wanderShare;
   const list = world.buildings;
   for (let i = 0; i < list.length; i++) {
     const b = list[i]!;
-    if (b.owner !== f.owner || b.city !== city.id || b.state !== 'done') continue;
-    if (type !== null ? b.type !== type : b.type === 'house' || BUILDINGS[b.type].kind !== 'normal') continue;
+    if (b.type !== 'market' || b.owner !== f.owner || b.city !== city.id || b.state !== 'done') continue;
     if ((b.x - city.x) ** 2 + (b.z - city.z) ** 2 > r * r) continue;
     stops.push(b);
   }
@@ -682,7 +657,7 @@ function startTalk(world: World, fw: FolkWorld, f: Folk, p: Folk): void {
 
 // ---- Kids ----
 
-/** Next game: tag along after the parent, chase another kid round a loop, or run to a spot near home or the square. */
+/** Follow a parent or make a single trip near home or the square. */
 function kidThink(world: World, fw: FolkWorld, f: Folk): void {
   const rng = fw.rng;
   const time = world.time;
@@ -696,7 +671,6 @@ function kidThink(world: World, fw: FolkWorld, f: Folk): void {
       return;
     }
   }
-  if (rng.chance(0.4) && startLoop(world, fw, f)) return;
   // A spot near home (mostly) or the square.
   const home = world.getBuilding(f.house);
   const city = world.getCity(f.city);
@@ -712,7 +686,7 @@ function kidThink(world: World, fw: FolkWorld, f: Folk): void {
   const tx = tmp.x + Math.sin(a) * r;
   const tz = tmp.z + Math.cos(a) * r;
   if (!lineClear(world, f.owner, so.pos.x, so.pos.z, tx, tz)) {
-    pause(fw, f, time, 0.5, 1.5);
+    pause(fw, f, time, TOWNSFOLK.kidPauseMin, TOWNSFOLK.kidPauseMax);
     return;
   }
   f.path.length = 0;
@@ -720,60 +694,6 @@ function kidThink(world: World, fw: FolkWorld, f: Folk): void {
   f.next = 0;
   f.mode = FM_PLAY;
   f.pace = rng.chance(0.65) ? TOWNSFOLK.kidRun : TOWNSFOLK.kidWalk;
-}
-
-/** Chase another kid near by round a small loop (both run it, the chaser a little behind). False when there is no room or nobody. */
-function startLoop(world: World, fw: FolkWorld, f: Folk): boolean {
-  const rng = fw.rng;
-  const x = f.so.pos.x;
-  const z = f.so.pos.z;
-  let buddy: Folk | undefined;
-  let bestD = 20 * 20;
-  const list = fw.list;
-  for (let i = 0; i < list.length; i++) {
-    const o = list[i]!;
-    if (o === f || !o.kid || o.gone || o.city !== f.city || (o.mode !== FM_STAND && o.mode !== FM_PLAY)) continue;
-    const d = (o.so.pos.x - x) ** 2 + (o.so.pos.z - z) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      buddy = o;
-    }
-  }
-  const cx = buddy !== undefined ? (x + buddy.so.pos.x) / 2 : x;
-  const cz = buddy !== undefined ? (z + buddy.so.pos.z) / 2 : z;
-  // Room for the loop: open ground all round it, and a clear run to it.
-  const r = TOWNSFOLK.loopRadius;
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2;
-    if (!lineClear(world, f.owner, cx, cz, cx + Math.sin(a) * (r + 0.6), cz + Math.cos(a) * (r + 0.6))) return false;
-  }
-  if (!lineClear(world, f.owner, x, z, cx, cz)) return false;
-  if (buddy !== undefined && !lineClear(world, f.owner, buddy.so.pos.x, buddy.so.pos.z, cx, cz)) buddy = undefined;
-  const until = world.time + rng.range(TOWNSFOLK.loopMin, TOWNSFOLK.loopMax);
-  const rate = (TOWNSFOLK.kidRun / r) * (rng.chance(0.5) ? 1 : -1);
-  const ang = Math.atan2(x - cx, z - cz);
-  f.mode = FM_LOOP;
-  f.cx = cx;
-  f.cz = cz;
-  f.rate = rate;
-  f.until = until;
-  if (buddy === undefined) {
-    f.ang = ang;
-    f.partner = -1;
-    return true;
-  }
-  // The one being chased runs ahead of the chaser.
-  f.ang = ang;
-  f.partner = buddy.id;
-  buddy.mode = FM_LOOP;
-  buddy.cx = cx;
-  buddy.cz = cz;
-  buddy.rate = rate;
-  buddy.until = until;
-  buddy.ang = ang + (rate > 0 ? 1.1 : -1.1);
-  buddy.partner = f.id;
-  buddy.path.length = 0;
-  return true;
 }
 
 // ---- Shelter ----

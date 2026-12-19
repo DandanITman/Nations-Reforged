@@ -1,5 +1,4 @@
-// The army dock groups the player's available squads by army. The same headers are quick
-// selection buttons across all selections and build menus.
+// Armies temporarily replaces the selection dock. Opening it leaves the selection alone.
 import { abilitiesOf } from '../data/abilities';
 import { NATIONS } from '../data/nations';
 import type { Selection } from '../input/Selection';
@@ -18,6 +17,7 @@ import { unitTypeIconUrl } from './badge';
 import { JOIN_ICON } from './commandIcons';
 import { cssColor, el, isolatePointer, playerColor, setText } from './dom';
 import { healthCss, healthLine } from './healthBar';
+import { setAuraHover } from './generalAura';
 import { iconOr } from './iconFiles';
 import { ARMY_ICON, PLUS_ICON } from './icons';
 import { iconButton, panelButton, setKeyCap } from './panelKit';
@@ -29,6 +29,7 @@ export interface ArmiesBarDeps {
   camera: RTSCamera;
   humanPlayer: number;
   issue: (cmd: Command) => void;
+  organize?: HTMLElement;
 }
 
 interface Portrait {
@@ -48,7 +49,7 @@ interface Regiment {
 export class ArmiesBar {
   readonly root = el('div', 'rw-panel rw-armies');
   private readonly make: HTMLButtonElement;
-  private readonly toggle: HTMLButtonElement;
+  readonly toggle: HTMLButtonElement;
   private readonly join: HTMLButtonElement;
   private choosingArmy = false;
   private readonly list = el('div', 'rw-armies-list');
@@ -56,7 +57,7 @@ export class ArmiesBar {
   private readonly centre = { x: 0, z: 0 };
   private readonly hotkeys = new Map<string, HotkeyAction>();
   private readonly deps: ArmiesBarDeps;
-  private expanded = false;
+  private readonly hint = el('div', 'rw-roster-hint');
   private makeReason = '\u0000';
   private listKey = '';
 
@@ -65,7 +66,7 @@ export class ArmiesBar {
     const toggle = iconButton('rw-roster-btn', iconOr('commands', 'generalOrders', ARMY_ICON), 'Armies');
     this.toggle = toggle.root;
     setKeyCap(toggle.kbd, ARMIES_BAR_KEYS.roster);
-    this.toggle.title = 'Armies: switch between your full roster and the selected squads.';
+    toggle.name.classList.remove('rw-sr');
     this.toggle.addEventListener('click', () => this.toggleRoster());
     const make = iconButton('rw-armies-btn', iconOr('commands', 'makeArmy', PLUS_ICON), 'Make Army', 'Enter');
     this.make = make.root;
@@ -76,20 +77,35 @@ export class ArmiesBar {
     this.join.hidden = true;
     setKeyCap(join.kbd, SQUAD_BUTTON_KEYS.addToArmy);
     this.join.addEventListener('click', () => this.chooseArmy());
-    const launch = el('div', 'rw-armies-launch');
-    launch.append(this.toggle);
-    this.root.append(launch, this.make, this.join, this.list);
+    isolatePointer(this.toggle);
+    this.root.append(this.toggle, this.hint, this.list);
+    (deps.organize ?? this.root).append(this.make, this.join);
     isolatePointer(this.root);
     parent.append(this.root);
     this.hotkeys.set(ARMIES_BAR_KEYS.roster, shift => { if (!shift) this.toggleRoster(); });
-    deps.selection.ui.setHotkeys('armies', this.hotkeys);
-    deps.selection.ui.addCloser(() => {
-      if (!this.expanded) return false;
-      if (this.choosingArmy) this.choosingArmy = false;
-      else this.expanded = false;
+    const { selection, humanPlayer, world } = deps;
+    const { ui } = selection;
+    ui.setHotkeys('armies', this.hotkeys);
+    selection.onChange(() => {
+      // A new non-military selection needs its own controls back immediately.
+      if (ui.armyRoster && !armyCandidates(world, selection.selected, humanPlayer).length) ui.setArmyRoster(false);
       this.refresh();
+    });
+    ui.onChange(() => {
+      if (ui.tool?.kind === 'armyPick' && !ui.armyRoster && armyCandidates(world, selection.selected, humanPlayer).length) {
+        ui.setArmyRoster(true);
+      }
+      if (this.root.classList.contains('rw-roster-open') !== ui.armyRoster) this.refresh();
+    });
+    ui.addCloser(() => {
+      if (!ui.armyRoster) return false;
+      if (this.choosingArmy) {
+        this.choosingArmy = false;
+        this.refresh();
+      } else ui.setArmyRoster(false);
       return true;
     });
+    this.refresh();
   }
 
   private chooseArmy(): void {
@@ -98,27 +114,18 @@ export class ArmiesBar {
       return this.deps.selection.ui.toast('Form an army first');
     }
     this.choosingArmy = !this.choosingArmy;
-    this.expanded = true;
+    this.deps.selection.ui.setArmyRoster(true);
     if (this.choosingArmy) this.deps.selection.ui.toast('Choose an army to join', 'info');
     this.refresh();
   }
 
   private toggleRoster(): void {
-    const { selection, world, humanPlayer } = this.deps;
-    if (!armyCandidates(world, selection.selected, humanPlayer).length) {
-      const army = armiesOf(world, humanPlayer)[0];
-      if (army) this.selectArmy(army.id);
-      else {
-        const reserves = this.reserves();
-        if (!reserves.length) return selection.ui.toast('Train troops to form your first army.', 'info');
-        this.leavePlacement();
-        selection.select(reserves.map(sq => sq.id));
-      }
-      this.expanded = true;
-    } else {
-      this.expanded = !this.expanded;
-    }
-    this.refresh();
+    const { ui } = this.deps.selection;
+    ui.setPlacing(null);
+    ui.setPlacingTrap(null);
+    ui.setTool(null);
+    ui.setFortGhost(null, false);
+    ui.setArmyRoster(!ui.armyRoster);
   }
 
   private reserves(): Squad[] {
@@ -131,13 +138,15 @@ export class ArmiesBar {
     const { world, selection, humanPlayer } = this.deps;
     const armies = armiesOf(world, humanPlayer);
     const candidates = armyCandidates(world, selection.selected, humanPlayer);
-    // Browsing the city keeps the compact shortcuts and drops squad-only actions.
-    if (!candidates.length) this.expanded = false;
-    else if (selection.ui.tool?.kind === 'armyPick') this.expanded = true;
-    if (!this.expanded) this.choosingArmy = false;
-    this.root.classList.toggle('rw-roster-open', this.expanded);
-    this.toggle.classList.toggle('on', this.expanded);
-    this.toggle.setAttribute('aria-expanded', String(this.expanded));
+    const expanded = selection.ui.armyRoster;
+    if (!expanded) {
+      this.choosingArmy = false;
+      if (this.root.classList.contains('rw-roster-open')) setAuraHover(selection, null);
+    }
+    this.root.classList.toggle('rw-roster-open', expanded);
+    this.toggle.classList.toggle('on', expanded);
+    this.toggle.setAttribute('aria-expanded', String(expanded));
+    this.toggle.title = expanded ? 'Armies: return to the selection panel (Esc).' : 'Armies: view squads, form armies and give orders.';
     const current = selectedArmy(world, selection.selected, humanPlayer);
     const free = candidates.length > 0 && candidates.every(id => world.getSquad(id)?.army === -1);
     this.join.hidden = !free;
@@ -157,11 +166,21 @@ export class ArmiesBar {
       else this.hotkeys.delete('Enter');
     }
     this.make.hidden = !candidates.length || (current !== null && reason !== '');
-    const groups: { army?: Army; members: Squad[] }[] = [];
-    if (this.expanded) {
-      const reserves = this.reserves();
-      if (reserves.length) groups.push({ members: reserves });
+    this.hint.hidden = !expanded || candidates.length > 0;
+    if (!expanded) {
+      if (this.groups.length) {
+        this.groups.length = 0;
+        this.listKey = '';
+        this.list.replaceChildren();
+      }
+      return;
     }
+    const groups: { army?: Army; members: Squad[] }[] = [];
+    const reserves = this.reserves();
+    if (reserves.length) groups.push({ members: reserves });
+    setText(this.hint, armies.length || reserves.length
+      ? 'Select an army by name or choose individual squads.'
+      : 'No troops available. Train soldiers or bring them out of garrison to form an army.');
     for (const army of armies) {
       const members: Squad[] = [];
       for (const id of armySquadIds(world, army)) {
@@ -173,7 +192,7 @@ export class ArmiesBar {
       groups.push({ army, members });
     }
     const key = groups.map(({ army, members }) => String(army?.id ?? -1) + ':' +
-      (this.expanded ? members.map(s => s.id + '/' + s.type.id).join(',') : '')).join('|');
+      members.map(s => s.id + '/' + s.type.id).join(',')).join('|');
     if (key !== this.listKey) {
       this.listKey = key;
       this.groups.length = 0;
@@ -186,10 +205,10 @@ export class ArmiesBar {
       for (const [j, sq] of members.entries()) {
         const alive = aliveCount(sq);
         total += alive;
-        if (this.expanded) this.patchPortrait(group.tiles[j]!, sq, alive);
+        this.patchPortrait(group.tiles[j]!, sq, alive);
       }
       setText(group.total, total + (total === 1 ? ' troop' : ' troops'));
-      group.header.classList.toggle('on', army ? army.id === current?.id : candidates.every(id => world.getSquad(id)?.army === -1));
+      group.header.classList.toggle('on', army ? army.id === current?.id : free);
       group.header.title = army ? armyTitle(world, army) : 'Select all unassigned troops.';
     }
   }
@@ -205,7 +224,10 @@ export class ArmiesBar {
     header.addEventListener('click', () => {
       if (army && this.choosingArmy) this.addSelected(id);
       else if (army) this.selectArmy(id);
-      else this.deps.selection.select(this.reserves().map(s => s.id));
+      else {
+        this.leavePlacement();
+        this.deps.selection.select(this.reserves().map(s => s.id));
+      }
     });
     if (army) {
       header.addEventListener('dblclick', () => this.jumpTo(id));
@@ -215,27 +237,25 @@ export class ArmiesBar {
       });
     }
     root.append(header, row);
-    if (this.expanded) {
-      const color = playerColor(this.deps.world.players, this.deps.humanPlayer);
-      for (const sq of members) {
-        const tile = panelButton('rw-roster-unit');
-        tile.dataset.id = String(sq.id);
-        tile.style.setProperty('--rw-player', cssColor(color));
-        const icon = el('img');
-        icon.draggable = false;
-        icon.alt = '';
-        icon.src = unitTypeIconUrl(color, sq.type);
-        const count = el('span', 'rw-tile-count');
-        const bar = el('span', 'rw-tile-bar');
-        const fill = el('span', 'rw-tile-fill');
-        const wound = el('span', 'rw-tile-wound');
-        bar.append(fill, wound);
-        tile.append(icon, count, bar);
-        row.append(tile);
-        const squadId = sq.id;
-        tile.addEventListener('click', e => this.pickPortrait(squadId, e.shiftKey));
-        tiles.push({ root: tile, count, fill, wound });
-      }
+    const color = playerColor(this.deps.world.players, this.deps.humanPlayer);
+    for (const sq of members) {
+      const tile = panelButton('rw-roster-unit');
+      tile.dataset.id = String(sq.id);
+      tile.style.setProperty('--rw-player', cssColor(color));
+      const icon = el('img');
+      icon.draggable = false;
+      icon.alt = '';
+      icon.src = unitTypeIconUrl(color, sq.type);
+      const count = el('span', 'rw-tile-count');
+      const bar = el('span', 'rw-tile-bar');
+      const fill = el('span', 'rw-tile-fill');
+      const wound = el('span', 'rw-tile-wound');
+      bar.append(fill, wound);
+      tile.append(icon, count, bar);
+      row.append(tile);
+      const squadId = sq.id;
+      tile.addEventListener('click', e => this.pickPortrait(squadId, e.shiftKey));
+      tiles.push({ root: tile, count, fill, wound });
     }
     return { root, header, total, tiles };
   }
@@ -281,8 +301,11 @@ export class ArmiesBar {
         issue({ kind: 'armyRemove', player: humanPlayer, squadIds: [id] });
       }
       if (!shift) selection.ui.setTool(null);
-    } else if (shift) selection.toggle([id]);
-    else selection.select([id]);
+    } else {
+      this.leavePlacement();
+      if (shift && armyCandidates(world, selection.selected, humanPlayer).length) selection.toggle([id]);
+      else selection.select([id]);
+    }
   }
 
   private makeArmy(): void {
@@ -296,6 +319,7 @@ export class ArmiesBar {
       return;
     }
     issue({ kind: 'createArmy', player: humanPlayer, squadIds: armyCandidates(world, selection.selected, humanPlayer) });
+    selection.ui.setArmyRoster(true);
   }
 
   private selectArmy(id: number): void {

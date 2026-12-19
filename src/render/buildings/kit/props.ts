@@ -3,7 +3,7 @@
 // shadufs and lanterns. Everything here is on the prop layer (hidden early in strategic zoom).
 
 import type { RGB } from '../../world/palette';
-import { Layer, type Mesher } from './Mesher';
+import { Layer, type Mesher, type P3 } from './Mesher';
 import { PAD_Y } from './parts';
 import { COMMON, tone, type Style } from './style';
 
@@ -15,6 +15,66 @@ function at(m: Mesher, x: number, z: number, rot: number, fn: () => void): void 
   fn();
   m.pop();
   m.layer = l;
+}
+
+/** A tunic and striped linen on a sagging line. The rope and pegs stay still.
+ * Shared panel edges carry the same wind weights all the way to the hem. */
+export function clothesline(m: Mesher, s: Style, x: number, y: number, z: number, width: number, rot = 0): void {
+  at(m, x, z, rot, () => {
+    m.move(0, y, 0);
+    const half = width / 2;
+    const height = (u: number) => 1.64 + .12 * Math.abs(u / half);
+    for (const end of [-half, half]) {
+      m.set(s.timber).block(end, 0, 0, .085, 1.86, .085);
+      m.set(COMMON.rope).beam([end, height(end), 0], [0, height(0), 0], .036);
+    }
+    for (const u of [-.79, -.17, .16, .79]) {
+      m.set(s.fresh).block(u * half, height(u * half) - .064, 0, .048, .13, .061);
+    }
+    const [nx, nz] = m.axisZ();
+    const wind = Math.abs(nz) > Math.abs(nx) ? 1 : -1;
+    const sway = m.sway;
+    m.sway = (u, v) => wind * Math.max(0, height(u) - v) * (u < 0 ? .52 : .73);
+    const pt = (u: number, drop: number): P3 =>
+      [u * half, height(u * half) - drop, Math.sin(drop * 5 + u * 4) * drop * .065];
+    function strip(a: number, b: number, top: number, bottom: number): void {
+      m.panel(pt(a, top), pt(b, top), pt(b, bottom), pt(a, bottom), [0, 0, 1]);
+    }
+    const japan = s.nation === 'japan';
+    const sleeve = japan ? .42 : .25;
+    m.set(japan ? s.accent : COMMON.white);
+    strip(-.85, -.69, 0, sleeve);
+    strip(-.69, -.26, 0, sleeve);
+    strip(-.26, -.1, 0, sleeve);
+    strip(-.69, -.26, sleeve, .69);
+    m.set(japan ? COMMON.white : s.accent);
+    strip(.10, .85, 0, .64);
+    strip(.10, .85, .72, .83);
+    m.set(japan ? COMMON.waterDeep : s.cloth);
+    strip(.10, .85, .64, .72);
+    m.sway = sway;
+  });
+}
+
+/** A reading table with an open scroll, ink pot and two rolled manuscripts. */
+export function readingTable(m: Mesher, s: Style, x: number, z: number, rot: number): void {
+  at(m, x, z, rot, () => {
+    m.move(0, PAD_Y, 0);
+    m.set(s.timber);
+    for (const side of [-1, 1]) m.block(.67 * side, 0, 0, .14, .84, .76);
+    m.block(0, .28, 0, 1.26, .12, .14);
+    m.set(s.wood).block(0, .84, 0, 1.87, .14, .99);
+    m.set(COMMON.white).block(-.12, .98, 0, .98, .03, .72);
+    for (const side of [-1, 1]) {
+      const u = -.12 + side * .49;
+      m.set(s.cloth).rod([u, 1.075, -.4], [u, 1.075, .4], .10, 8);
+      const v = .71 + side * .113;
+      m.set(side > 0 ? s.accent : COMMON.canvas).rod([v, 1.09, -.4], [v, 1.09, .4], .10, 8);
+      m.set(COMMON.gold).rod([v, 1.09, -.06], [v, 1.09, .06], .11, 8, false);
+    }
+    m.set(COMMON.charred).cyl(-.82, .28, .98, 1.21, .09, .075, 6);
+    m.set(s.fresh).beam([-.82, 1.19, .28], [-.9, 1.55, .14], .044);
+  });
 }
 
 /** A log with bark sides and fresh-cut ends, from a to b. */
@@ -270,6 +330,14 @@ export function target(m: Mesher, s: Style, x: number, z: number, rot: number): 
     m.set(COMMON.straw).rod([0, PAD_Y + 1.0, -0.05], [0, PAD_Y + 1.0, 0.12], 0.5, 10);
     m.set(COMMON.white).rod([0, PAD_Y + 1.0, 0.12], [0, PAD_Y + 1.0, 0.14], 0.36, 10);
     m.set(COMMON.vermilion).rod([0, PAD_Y + 1.0, 0.14], [0, PAD_Y + 1.0, 0.16], 0.18, 8);
+    // Leave a pair of fletched practice arrows in the straw.
+    if (s.era <= 2) for (const side of [-1, 1]) {
+      const u = side * .13, y = PAD_Y + 1 + side * .09;
+      m.set(s.wood).beam([u, y, .1], [u * 1.5, y + .11, .85], .039);
+      m.set(side < 0 ? COMMON.white : s.accent);
+      m.panel([u * 1.4, y + .14, .67], [u * 1.5, y + .19, .85],
+        [u * 1.5, y + .035, .85], [u * 1.4, y + .015, .67], [1, 0, 0]);
+    }
   });
 }
 

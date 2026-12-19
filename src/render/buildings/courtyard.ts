@@ -1,20 +1,15 @@
 import { BYZANTINE_FLOOR_Y } from '../forgeWork';
-import { PAD_Y } from './kit/parts';
 import type { BuildingModel } from './models';
 import { serviceLook } from './serviceLooks';
 import type { TownRole } from './townspeople';
 
-/** Local coordinates on the finished model. Stationary residents face their partner.
- * A porter follows a straight stretch of the yard, stops at each end, then returns. */
+/** Local coordinates of a stationary market trader facing their partner. */
 export interface Resident {
   role: TownRole;
   x: number;
   y: number;
   z: number;
   facing: number;
-  dx: number;
-  dz: number;
-  length: number;
 }
 
 const STEP = .4;
@@ -27,12 +22,8 @@ const cached = new WeakMap<BuildingModel, Resident[]>();
  * people on paving, clear of stall counters, posts, steps, and under the open sky.
  * This grid is local to a model and has no connection to the simulation's pathfinder. */
 function yard(model: BuildingModel) {
-  // The first body of a stepped ceremonial building is its open upper platform.
-  const stepped = model.type === 'temple'
-    && (model.nation === 'mexica' || model.nation === 'inca' || model.nation === 'khmer');
-  const floor = stepped ? model.bodies[4]! - PAD_Y :
-    model.nation === 'byzantines'
-      ? Math.max(0, serviceLook(model.variant)?.base ?? model.variant) * BYZANTINE_FLOOR_Y : 0;
+  const floor = model.nation === 'byzantines'
+    ? Math.max(0, serviceLook(model.variant)?.base ?? model.variant) * BYZANTINE_FLOOR_Y : 0;
   const cols = 1 + Math.floor((model.w - MARGIN * 2) / STEP);
   const rows = 1 + Math.floor((model.d - MARGIN * 2) / STEP);
   const x0 = (cols - 1) * STEP * -.5, z0 = (rows - 1) * STEP * -.5;
@@ -71,26 +62,20 @@ function yard(model: BuildingModel) {
   return { y, cols, x0, z0 };
 }
 
-/** Use a few different routines, fitted to the open space each national kit provides. */
+/** Only markets have decorative residents. Real workers and Khmer pilgrims are separate. */
 export function residents(model: BuildingModel): readonly Resident[] {
   const existing = cached.get(model);
   if (existing) return existing;
   const people: Resident[] = [];
   cached.set(model, people);
-  const type = model.type;
-  const market = type === 'market';
+  if (model.type !== 'market') return people;
   // The twin awnings on these markets screen the rows behind them from the camera.
-  const frontStalls = market && (model.nation === 'mexica' || model.nation === 'khmer');
-  const hall = type === 'castra' || type === 'royal_keep';
-  const study = type === 'library' || type === 'university' || type === 'temple';
-  const supply = type === 'stable' || type === 'royal_stables' || type === 'relay_station' ||
-    type === 'barracks' || type === 'siege_works' || type === 'supply_fort';
-  if (!market && !hall && !study && !supply && type !== 'house') return people;
+  const frontStalls = model.nation === 'mexica' || model.nation === 'khmer';
 
   const { y, cols, x0, z0 } = yard(model);
   const x = (k: number) => x0 + k % cols * STEP;
   const z = (k: number) => z0 + Math.floor(k / cols) * STEP;
-  // Reserve an entire walking lane so even two different walking speeds never collide.
+  // Keep other traders out of the gap where the goods change hands.
   function reserve(a: number, b: number): void {
     const ax = x(a), az = z(a), bx = x(b), bz = z(b);
     for (let k = 0; k < y.length; k++) {
@@ -100,63 +85,35 @@ export function residents(model: BuildingModel): readonly Resident[] {
       if (dx * dx + dz * dz < SPACE * SPACE) y[k] = -1;
     }
   }
-  function place(k: number, role: TownRole, facing: number, end = k): void {
-    const dx = x(end) - x(k), dz = z(end) - z(k);
-    people.push({ role, x: x(k), y: y[k]!, z: z(k), facing, dx, dz, length: Math.hypot(dx, dz) });
-  }
-  // Prefer the front of the courtyard. Try both orientations so narrow aisles
-  // work just as well as long porches. Keep moving figures on level ground.
-  function lane(role: TownRole, min: number, max: number, partner?: TownRole): boolean {
+  // Find a level, unobstructed 1.6 m gap in either orientation.
+  function pair(customer: TownRole): void {
     let best = -Infinity, a = -1, b = -1;
-    const targetZ = model.d * (frontStalls && partner ? .43 : .21);
+    const targetZ = model.d * (frontStalls ? .43 : .21);
     for (const step of [1, cols]) {
       for (let k = 0; k < y.length; k++) {
         if (y[k]! <= 0) continue;
         let n = 0;
-        while (n < max) {
+        while (n < 4) {
           const next = k + (n + 1) * step;
           if (next >= y.length || (step === 1 && next % cols === 0) || Math.abs(y[next]! - y[k]!) > .055) break;
           n++;
         }
-        if (n < min) continue;
+        if (n < 4) continue;
         const end = k + n * step;
         const cz = (z(k) + z(end)) / 2, cx = (x(k) + x(end)) / 2;
-        const score = n * .5 - Math.abs(cz - targetZ) * .84
-          - Math.abs(Math.abs(cx) - (partner ? model.w * .24 : 0)) * .5
+        const score = -Math.abs(cz - targetZ) * .84
+          - Math.abs(Math.abs(cx) - model.w * .24) * .5
           + (step === 1 ? .22 : 0);
         if (score > best) { best = score; a = k; b = end; }
       }
     }
-    if (a < 0) return false;
+    if (a < 0) return;
     const facing = Math.atan2(x(b) - x(a), z(b) - z(a));
-    if (partner) {
-      place(a, role, facing);
-      place(b, partner, facing + Math.PI);
-    } else place(a, role, facing, b);
+    people.push({ role: 'seller', x: x(a), y: y[a]!, z: z(a), facing });
+    people.push({ role: customer, x: x(b), y: y[b]!, z: z(b), facing: facing + Math.PI });
     reserve(a, b);
-    return true;
   }
-  if (type === 'house') {
-    lane('basket', 4, 8);
-    return people;
-  }
-  // Leave the aisle between the two stalls for the porter.
-  if (frontStalls) {
-    lane('seller', 4, 4, 'basket');
-    lane('seller', 4, 4, 'talk');
-    lane('basket', 5, 17);
-    lane('sack', 5, 11);
-    return people;
-  }
-  lane(market ? 'basket' : supply ? 'sack' : 'walker', 5, 17);
-  const speaker = market ? 'seller' : study || hall ? 'scribe' : 'talk';
-  if (!lane(speaker, 4, 4, market || hall ? 'basket' : 'talk') && (market || hall)) {
-    lane(speaker, 0, 0);
-  }
-  if (market || hall) {
-    lane(market ? 'sack' : 'basket', 5, 11);
-    lane(market ? 'seller' : 'talk', 4, 4, 'talk');
-  }
-  if (!people.length) lane(speaker, 0, 0);
+  pair('basket');
+  pair('talk');
   return people;
 }

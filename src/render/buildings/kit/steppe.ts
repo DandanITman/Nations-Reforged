@@ -8,7 +8,7 @@ import { flutter, flame, turnHoops } from './life';
 import { lin } from '../../world/palette';
 import { Layer, type Mesher } from './Mesher';
 import { PAD_Y as G, pad } from './parts';
-import { barrel, cart, dummy, sack, stall, target } from './props';
+import { barrel, cart, clothesline, dummy, sack, stall, target } from './props';
 import type { Style } from './style';
 
 const felt = lin(0xffefd2), shadow = lin(0x452e24), wood = lin(0x935235);
@@ -464,6 +464,7 @@ export function steppe(m: Mesher, s: Style, nation: NationId, type: BuildingType
     if (type === 'university') teachingCircle(m, s);
     if (type === 'house') {
       ger(m, 0, -.12, 1.55 + s.era*.032, false);
+      clothesline(m, s, 2.1, G, .14, 2.42, Math.PI / 2);
       if (s.era>1) for (const x of [-1.33,-.97]) {
         m.set(wood).cyl(x,1.39,G,.53,.19,.17,7);
         m.set(gilt).cyl(x,1.39,.41,.46,.191,.19,7);

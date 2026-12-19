@@ -1,4 +1,4 @@
-// The army dock (docs/TECH.md sections 24.7 and 32, GDD 10) sits below the squad panel. The order slots
+// The army dock (docs/TECH.md sections 24.7 and 32, GDD 10) replaces the squad panel. The order slots
 // stay visible for free squads. Left: army name, general mark, squads and soldiers, and label. Middle: the
 // order menu (every army order as an icon, target picking, Retreat among them). Right: the doctrine as three
 // joined icons, then Reinforce (a switch), Leave Army for part of an army, and Disband. A retreating army
