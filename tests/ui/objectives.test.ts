@@ -244,7 +244,7 @@ describe('what an objective gives', () => {
   it('names the city-state unit, the relic at a relic site and the dam state', () => {
     const w = objWorld();
     const cs = objective(w, 'cityState', 100, 100, { owner: NEUTRAL, unit: 'en_longbowman' });
-    expect(givesLines(w, cs, 0)[0]).toBe('Its Town Hall trains its unique unit beside the citizen');
+    expect(givesLines(w, cs, 0)).toEqual(['Gain land, population and output.']);
     expect(unitName('en_longbowman')).not.toBe('en_longbowman');
     expect(unitName('nope')).toBe('nope');
     const site = objective(w, 'relicSite', 300, 300);

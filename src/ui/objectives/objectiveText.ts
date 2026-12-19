@@ -199,7 +199,7 @@ export function givesLines(world: World, o: Objective, viewer: number): string[]
   const age = bonusAge(world, o, viewer);
   switch (o.kind) {
     case 'cityState':
-      return ['Its Town Hall trains its unique unit beside the citizen', 'Its land, people and output'];
+      return ['Gain land, population and output.'];
     case 'neutralFort':
       return ['It shoots at enemies near it', `Vision and supply within ${def.effectRadius} m`];
     case 'signalTower': {
