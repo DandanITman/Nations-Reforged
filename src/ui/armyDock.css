@@ -24,7 +24,7 @@
 .rw-bottom:not(:has(.rw-roster-open)) > .rw-dock-row,
 .rw-armies:not(.rw-roster-open) .rw-armies-list,
 .rw-bottom:has(.rw-roster-open) > :not(.rw-armies, .rw-dock-row, .rw-military),
-.rw-bottom:has(.rw-roster-open) .rw-military :is(.rw-tilecol, .rw-cmdrow, .rw-stance, .rw-abil) { display: none; }
+.rw-bottom:has(.rw-roster-open) .rw-military :is(.rw-tilecol, .rw-cmdrow, .rw-stance) { display: none; }
 .rw-bottom:has(.rw-roster-open) {
   --rw-ibtn: 48px;
   --rw-ibtn-sm: 34px;
@@ -81,7 +81,7 @@
 .rw-military .rw-dig-works { left: 0; right: auto; bottom: 0; }
 .rw-military .rw-dig-works img.rw-picon { width: 9px; height: 9px; }
 .rw-military .rw-abil::before { content: "Abilities"; }
-.rw-military .rw-abil:has(.rw-skill:not([hidden]) ~ .rw-skill:not([hidden]) ~ .rw-skill:not([hidden]) ~ .rw-skill:not([hidden])) {
+.rw-bottom:not(:has(.rw-roster-open)) .rw-abil:has(:nth-child(4 of .rw-skill:not([hidden]))) {
   --rw-ibtn: 41px;
 }
 
@@ -287,6 +287,24 @@
 .rw-bottom:has(.rw-military:not([hidden])) .rw-skills::before { content: "General skills"; }
 .rw-bottom:has(.rw-military:not([hidden])) .rw-skills-head { display: none; }
 .rw-bottom .rw-skills-grid { gap: 6px; }
+/* Keep the same unit buttons, cooldowns and Auto switches in both views. Give the
+   last column back to portraits when no selected squad has a unit ability. */
+.rw-bottom:has(.rw-roster-open):has(.rw-abil:not([hidden])) {
+  --rw-ibtn: 43px;
+  grid-template-columns: minmax(0, 1fr) 140px 158px 289px 148px 148px 141px;
+}
+.rw-bottom:has(.rw-roster-open):has(.rw-abil:not([hidden])) :is(.rw-orow, .rw-skills-grid) { gap: 4px; }
+.rw-bottom:has(.rw-roster-open) .rw-military .rw-abil { grid-area: 1/7; gap: 4px; }
+.rw-bottom:has(.rw-roster-open) .rw-abil::before { content: "Unit abilities"; }
+/* Mixed armies can have more than six different abilities. Fit three ranks
+   into the existing dock and keep the Auto target clear of the key cap. */
+.rw-bottom:has(.rw-roster-open) .rw-military .rw-abil:has(:nth-child(7 of .rw-skill:not([hidden]))) {
+  --rw-ibtn: 32px;
+  padding-bottom: 8px;
+}
+.rw-bottom:has(.rw-roster-open) .rw-abil:has(:nth-child(7 of .rw-skill:not([hidden]))) .rw-skill-auto {
+  width: 16px; height: 16px; font-size: 12px;
+}
 .rw-bottom .rw-skill-auto {
   width: 20px; height: 20px;
   left: -2px; top: -2px; right: auto; bottom: auto;
@@ -300,6 +318,9 @@
 }
 .rw-bottom .rw-skill-auto:hover { box-shadow: 0 0 0 1px #ffda87; }
 .rw-bottom .rw-skill-time { font: 700 16px/1 var(--rw-body); }
+.rw-bottom:has(.rw-roster-open) .rw-abil:has(:nth-child(7 of .rw-skill:not([hidden]))) .rw-skill-time {
+  font-size: 13px; top: 8px;
+}
 .rw-bottom :is(.rw-military, .rw-army, .rw-skills, .rw-armies) :is(.rw-ibtn, .rw-obtn) {
   border-radius: 3px;
   border: 1px solid #9c7950;
@@ -325,6 +346,9 @@
   font: 700 14px/16px var(--rw-body);
 }
 .rw-bottom .rw-army .rw-army-docrow .rw-seg > .rw-ibtn { margin: 0; }
+.rw-bottom:has(.rw-roster-open) .rw-organize .rw-armies-btn > kbd {
+  padding-inline: 1px; font-size: 11px; line-height: 12px;
+}
 .rw-military .rw-stance .rw-seg > .rw-ibtn { margin: 0; }
 .rw-military .rw-cmdrow:has(:nth-child(6 of .rw-ibtn:not([hidden],.rw-delete-btn))) { --rw-ibtn: 34px; }
 .rw-bottom:has(.rw-military:not([hidden])) .rw-ordermenu .rw-obtn.off .rw-obtn-ico { opacity: .7; }

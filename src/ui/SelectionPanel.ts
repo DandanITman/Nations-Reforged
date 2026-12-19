@@ -90,7 +90,7 @@ export interface SelectionPanelDeps {
   camera?: RTSCamera;
 }
 
-/** Hotkey owner of the squad buttons (Dig In, Disarm). */
+/** Hotkey owner of actions confined to the squad panel, including Delete. */
 export const SQUAD_KEYS_OWNER = 'squad';
 
 /**
@@ -232,7 +232,7 @@ export class SelectionPanel {
   /** Auto Scout lit state shown: 1 all on, 2 some, 0 none, -1 not yet drawn. */
   private autoScoutState = -1;
   private readonly squadKeys = new Map<string, HotkeyAction>();
-  private readonly membershipKeys = new Map<string, HotkeyAction>();
+  private readonly troopKeys = new Map<string, HotkeyAction>();
   private digShown: string | null = null;
   private disarmShown: string | null = null;
   private toolShown = '';
@@ -426,7 +426,7 @@ export class SelectionPanel {
       this.grid.replaceChildren();
       this.panel.hidden = true;
       this.deps.selection.ui.setHotkeys(SQUAD_KEYS_OWNER, null);
-      this.deps.selection.ui.setHotkeys('membership', null);
+      this.deps.selection.ui.setHotkeys('troops', null);
       this.abilityBar.setSquads([]);
       return;
     }
@@ -536,8 +536,11 @@ export class SelectionPanel {
   /** Show Dig In, Auto Scout, Disarm, Retreat, Add to army and Remove from army for the selection, each on its fixed key (commandKeys.ts). */
   private bindSquadButtons(military: boolean, scouts: boolean, disarmers: boolean): void {
     this.squadKeys.clear();
-    this.membershipKeys.clear();
-    const bind = (button: IconButton, on: boolean, code: string, run: () => void, keys = this.squadKeys): void => {
+    this.troopKeys.clear();
+    // Armies shares the selected troops' commands. Keep civilian actions and Delete on the squad panel.
+    const troops = this.own.some(joinsArmies);
+    const commands = troops ? this.troopKeys : this.squadKeys;
+    const bind = (button: IconButton, on: boolean, code: string, run: () => void, keys = commands): void => {
       button.root.hidden = !on;
       setKeyCap(button.kbd, code);
       if (on) keys.set(code, run);
@@ -548,15 +551,14 @@ export class SelectionPanel {
     bind(this.digButton, military, SQUAD_BUTTON_KEYS.digIn, () => this.pressDigIn());
     bind(this.autoScoutButton, scouts, SQUAD_BUTTON_KEYS.autoScout, () => this.pressAutoScout());
     bind(this.disarmButton, disarmers, SQUAD_BUTTON_KEYS.disarm, () => this.pressDisarm());
-    const retreaters = this.own.some(joinsArmies);
-    bind(this.retreatButton, retreaters, SQUAD_BUTTON_KEYS.retreat, () => this.pressRetreat());
+    bind(this.retreatButton, troops, SQUAD_BUTTON_KEYS.retreat, () => this.pressRetreat());
     const inArmy = this.inArmy();
-    bind(this.addButton, inArmy, SQUAD_BUTTON_KEYS.addToArmy, () => this.pressAdd(), this.membershipKeys);
-    bind(this.leaveButton, inArmy, SQUAD_BUTTON_KEYS.leaveArmy, () => this.pressLeave(), this.membershipKeys);
-    selection.ui.setHotkeys('membership', this.membershipKeys);
+    bind(this.addButton, inArmy, SQUAD_BUTTON_KEYS.addToArmy, () => this.pressAdd());
+    bind(this.leaveButton, inArmy, SQUAD_BUTTON_KEYS.leaveArmy, () => this.pressLeave());
+    selection.ui.setHotkeys('troops', troops ? this.troopKeys : null);
     // A new selection starts unarmed.
     this.deleteArm.disarm();
-    bind(this.deleteButton, this.own.length > 0, DELETE_KEY, () => this.pressDelete(true));
+    bind(this.deleteButton, this.own.length > 0, DELETE_KEY, () => this.pressDelete(true), this.squadKeys);
     this.deleteShown = null;
     this.addShown = null;
     this.retreatShown = null;
