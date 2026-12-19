@@ -360,6 +360,42 @@ describe('objective card', () => {
     expect(issued).toHaveLength(2);
   });
 
+  it('combines a city with its own hall and keeps capture, focus and Bribe available across selection changes', () => {
+    const { w, card, sel, issued, focus, hud } = rig();
+    const id = w.newCityId();
+    const hall = bld(w, 'town_hall', NEUTRAL, 200, 200, { city: id });
+    w.addCity({
+      id, owner: NEUTRAL, name: 'Merv', x: 200, z: 200, level: 2, capital: false, radius: 60,
+      townHall: hall.id, region: 0, farmSlots: [], founded: 0, ...cityDefaults(),
+      freeCity: { specialty: 'timber', level: 2, protector: -1, embassies: [], deliveries: 0, nextTax: 15 },
+    });
+    const site = obj(w, 'cityState', 200, 200, { owner: NEUTRAL, city: id, building: hall.id, unit: 'jp_samurai' });
+    offer.value = { cost: { wealth: 300 }, problem: null };
+    w.player(0).resources.wealth = 500;
+
+    sel.selectObjective(site.id);
+    hud.update(0.2);
+    expect(card.find('rw-obj-holder')).toHaveLength(1);
+    expect(card.classList.contains('rw-city-pair')).toBe(false);
+    sel.selectObjective(site.id, hall.id);
+    hud.update(0.016);
+    expect(card.classList.contains('rw-city-pair')).toBe(true);
+    expect(card.find('rw-obj-holder')).toHaveLength(0);
+    expect(card.find('rw-obj-capture')).toHaveLength(1);
+    expect(card.find('rw-caravan')).toHaveLength(1);
+    expect(card.find('rw-treaty')).toHaveLength(0);
+    expect(flat(card.find('rw-obj-unit')[0]!)).toContain('Samurai');
+    card.find('rw-obj-name')[0]!.click();
+    expect(focus).toHaveBeenCalledWith(200, 200);
+    expect(sel.ui.runHotkey('KeyZ', false)).toBe(true);
+    expect(issued).toEqual([{ kind: 'bribe', player: 0, objective: site.id }]);
+    card.find('rw-x')[0]!.click();
+    expect(sel.building).toBe(hall.id);
+    expect(sel.objective).toBe(-1);
+    expect(sel.ui.runHotkey('KeyZ', false)).toBe(false);
+    expect(card.hidden).toBe(true);
+  });
+
   it('prices Bribe from the sim offer, greys it for a shortfall and follows a new price', () => {
     const { w, card, sel, issued, hud } = rig();
     const cs = obj(w, 'cityState', 200, 200, { owner: NEUTRAL });

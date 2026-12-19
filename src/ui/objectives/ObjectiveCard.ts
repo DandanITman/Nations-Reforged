@@ -17,6 +17,7 @@ import type { Cost } from '../../data/resources';
 import type { Command, Objective } from '../../sim/types';
 import type { World } from '../../sim/World';
 import { unitTypeIconUrl } from '../badge';
+import { captureOnObjectiveCard } from '../cityText';
 import { CLOSE_ICON, cssColor, el, isolatePointer, NEUTRAL_COLOR, playerColor, setText } from '../dom';
 import { CAPTURE_ICON } from '../icons';
 import { ActionSet, bar, costRow, panelButton, svgSpan, type Action } from '../panelKit';
@@ -124,7 +125,14 @@ export class ObjectiveCard {
       if (this.builtId !== -1 || !this.root.hidden) this.hide();
       return;
     }
-    if (o.id !== this.builtId) this.build(o, this.keyOf(o));
+    // A market opens the same city without its hall. Picking the hall afterwards
+    // changes the layout even though the selected objective id stays the same.
+    const hall = o.kind === 'cityState' && selection.building >= 0 ? world.getBuilding(selection.building) : undefined;
+    const paired = !!hall && captureOnObjectiveCard(world, o.id, hall);
+    if (o.id !== this.builtId || paired !== this.root.classList.contains('rw-city-pair')) {
+      this.root.classList.toggle('rw-city-pair', paired);
+      this.build(o, this.keyOf(o));
+    }
   }
 
   /** Age the refused-click note (every frame). */
@@ -226,15 +234,18 @@ export class ObjectiveCard {
     const color = o.owner >= 0 ? playerColor(world.players, o.owner) : NEUTRAL_COLOR;
     this.root.style.setProperty('--rw-player', cssColor(color));
     this.root.classList.toggle('rw-enemy', heldByPlayer(world, o.owner) && hostile(world, o.owner, humanPlayer));
+    this.root.classList.toggle('rw-city-card', o.kind === 'cityState');
 
-    this.root.append(this.buildInfo(o));
+    const info = this.buildInfo(o);
+    this.root.append(info);
     const body = el('div', 'rw-bbody');
     body.append(this.buildGives(o));
     this.patchTrade = freeCityTreaties(body, this.deps, this.actions, o);
     this.buildKindRows(o, body);
     this.root.append(body);
     const kind = actionKindOf(world, o);
-    if (kind !== 'none') this.root.append(this.buildAction(o, kind));
+    if (kind === 'bribe') info.append(this.buildAction(o, kind));
+    else if (kind !== 'none') this.root.append(this.buildAction(o, kind));
     this.deps.selection.ui.setHotkeys(HOTKEY_OWNER, this.hotkeys.size > 0 ? this.hotkeys : null);
     this.root.hidden = false;
     this.patch(o);
@@ -260,6 +271,7 @@ export class ObjectiveCard {
     title.append(name, sub);
     const close = panelButton('rw-x');
     close.title = 'Close';
+    close.ariaLabel = 'Close';
     close.innerHTML = CLOSE_ICON;
     close.addEventListener('click', () => {
       this.deps.selection.objective = -1;
@@ -268,7 +280,8 @@ export class ObjectiveCard {
     head.append(svgSpan('rw-bico rw-bico-lg', objectiveCardIcon(world, o)), title, close);
     info.append(head);
 
-    if (isHeldKind(o)) {
+    // A paired Town Hall already identifies its owner.
+    if (isHeldKind(o) && !this.root.classList.contains('rw-city-pair')) {
       const row = el('div', 'rw-binfo-row');
       const val = el('span', 'rw-binfo-val rw-obj-holder');
       this.holderDot = el('span', 'rw-obj-dot');
@@ -289,12 +302,12 @@ export class ObjectiveCard {
       info.append(box);
       this.capture = { box, key, text, fill: p.fill };
     }
+    if (o.kind === 'cityState' && heldByPlayer(world, o.owner)) return info;
     const noQuest = o.kind === 'cityState' && (free || world.rules.raiders === false);
-    const rule = noQuest ? 'Besiege it and hold its square, or bribe it' : holdRule(o);
+    const rule = noQuest ? 'Hold the city square or pay a bribe' : holdRule(o);
     if (rule !== '') info.append(el('div', 'rw-binfo-hint', `${rule}.`));
-    info.append(el('div', 'rw-binfo-hint', free
-      ? 'Independent cities trade with caravans. Annexation ends foreign trade and pays 40 wealth per minute after unrest.'
-      : noQuest ? 'Once yours, this city trains its unique unit. Neutral raiders are disabled.' : def.help));
+    if (o.kind !== 'cityState') info.append(el('div', 'rw-binfo-hint', def.help));
+    else if (!free && noQuest) info.append(el('div', 'rw-binfo-hint', 'Neutral raiders are disabled.'));
     return info;
   }
 
@@ -317,7 +330,7 @@ export class ObjectiveCard {
     const { world, humanPlayer } = this.deps;
     const box = el('div', 'rw-bsection rw-obj-gives');
     const head = o.kind === 'dam' ? 'Effect' : o.kind === 'ruins' ? 'Reward' : o.kind === 'mercenaryCamp' ? 'Offers' : o.kind === 'relicSite' ? 'Bonus while housed' : 'Gives its holder';
-    box.append(el('div', 'rw-bsection-head', head));
+    box.append(el('div', 'rw-bsection-head', o.kind === 'cityState' ? 'City benefits' : head));
     for (const line of givesLines(world, o, humanPlayer)) box.append(el('div', 'rw-obj-line', line));
     return box;
   }
@@ -330,14 +343,18 @@ export class ObjectiveCard {
         if (unitIds.has(o.unit)) {
           const type = getUnitType(o.unit);
           const row = el('div', 'rw-obj-unit');
+          row.title = `The Town Hall trains ${type.name} alongside citizens.`;
           const img = el('img', 'rw-tbtn-icon');
           img.src = unitTypeIconUrl(playerColor(world.players, heldByPlayer(world, o.owner) ? o.owner : humanPlayer), type);
           img.alt = '';
           img.draggable = false;
           const text = el('div', '');
-          text.append(el('div', 'rw-obj-unit-name', type.name), el('div', 'rw-muted', 'Unique unit'));
+          text.append(el('div', 'rw-obj-unit-name', type.name), el('div', 'rw-muted', 'Unique Town Hall unit'));
           row.append(img, text);
           gives.append(row);
+        }
+        if (world.getCity(o.city)?.freeCity && !heldByPlayer(world, o.owner)) {
+          gives.append(el('div', 'rw-binfo-hint', 'Annexation ends trade and pays 40 wealth/min after unrest.'));
         }
         if (world.rules.raiders !== false && !heldByPlayer(world, o.owner) && !world.getCity(o.city)?.freeCity) {
           const box = el('div', 'rw-bsection rw-obj-quest');
@@ -416,7 +433,7 @@ export class ObjectiveCard {
     const side = el('div', 'rw-bside rw-obj-side');
     const section = el('div', 'rw-bsection');
     const head = kind === 'bribe' ? 'Bribe' : kind === 'hire' ? 'Hire' : 'Explore';
-    section.append(el('div', 'rw-bsection-head', head));
+    if (kind !== 'bribe') section.append(el('div', 'rw-bsection-head', head));
     const btn = panelButton('rw-rbtn rw-obj-btn');
     const top = el('span', 'rw-rbtn-top');
     const label = kind === 'bribe' ? 'Bribe' : kind === 'hire' ? 'Hire mercenaries' : 'Explore with a scout';
@@ -429,7 +446,8 @@ export class ObjectiveCard {
         : kind === 'hire'
           ? 'A strong squad joins you at the camp. Needs a squad of yours near it.'
           : `A scout stands there ${RUIN_EXPLORE_TIME} s for a one-time reward. Sends your nearest idle scout.`;
-    btn.append(top, el('span', 'rw-rbtn-effect', effect));
+    btn.append(top);
+    if (kind !== 'bribe') btn.append(el('span', 'rw-rbtn-effect', effect));
     const id = o.id;
     let title: string;
     let check: () => string;
@@ -452,7 +470,7 @@ export class ObjectiveCard {
       bottom.append(costRow(cost));
       btn.append(bottom);
       this.price = { box: bottom, key: costKey(cost), read };
-      title = kind === 'bribe' ? 'Bribe the city-state to join you' : 'Hire a mercenary squad';
+      title = kind === 'bribe' ? effect : 'Hire a mercenary squad';
       const missing = kind === 'bribe' ? 'It cannot be bribed now' : 'Nothing to hire now';
       check = () => {
         const w = this.deps.world;

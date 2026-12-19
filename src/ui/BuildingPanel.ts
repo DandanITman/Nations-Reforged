@@ -832,7 +832,7 @@ export class BuildingPanel {
     const city = world.getCity(b.city);
     const sub = el('div', 'rw-binfo-sub');
     if (def.kind === 'fort' && structureName(b, nation) !== def.name) sub.append(el('span', '', def.name));
-    if (city) sub.append(el('span', '', city.name));
+    if (city) sub.append(el('span', 'rw-building-city', city.name));
     if (city?.capital) sub.append(el('span', 'rw-capital', 'Capital'));
     if (city && b.type === 'town_hall' && b.state !== 'razed') sub.append(el('span', 'rw-level', `Level ${city.level}`));
     if (b.state === 'razed') sub.append(el('span', 'rw-tag-razed', 'Razed'));
@@ -1993,7 +1993,9 @@ ${costText(cost)}, ${formatDuration(time)}.`,
       const problem = v.ruined ? 'Ruined' : captureProblem(world, this.deps.humanPlayer, city.id);
       const hint = rows.hintProblemOnly ? (problem ?? '') : captureHint(problem, city.capital);
       setText(rows.hint, hint);
-      rows.hint.hidden = hint === '';
+      // The shield countdown and ruin warning already have their own rows.
+      rows.hint.hidden = hint === '' || (rows.hintProblemOnly &&
+        (v.ruined || (v.shield > 0 && hint.startsWith('Capture shield:'))));
     }
   }
 

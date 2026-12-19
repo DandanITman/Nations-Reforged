@@ -95,19 +95,23 @@ export function freeCityTreaties(body: HTMLElement, deps: Deps, actions: ActionS
   if (!c || !f) return;
   const persian = world.players[player]?.nation === 'persians';
   const panel = el('div','rw-bsection rw-league');
-  panel.append(el('div','rw-bsection-head', 'Free City · ' + f.specialty + ' · ' + f.level));
+  panel.append(el('div', 'rw-bsection-head', f.specialty + ' trade · Lv ' + f.level));
   const neutral = isNeutral(world, c.owner);
   if (neutral) panel.append(tradeHeading(deps, 'Caravan'));
   const patch = neutral ? caravanButton(panel, deps, actions, c) : undefined;
   const rate = Math.round((persian ? f.protector === player ? 90 : 60 : 25) * (1 + .15 * (f.level - 1)));
   const bonus = f.embassies.includes(player) ? 12 : 6;
   const info = el('span', 'rw-league-hint', c.ruined ? 'In ruins' : neutral ?
-    '~' + rate + ' wealth/min · ' + bonus + ' ' + f.specialty + ' per delivery' :
+    '~' + rate + ' wealth/min · ' + bonus + ' ' + f.specialty + '/trip' :
     c.owner === player ? 'Annexed · +40 wealth/min' : 'Annexed');
   panel.append(info);
   body.append(panel);
   if (!persian) return patch;
   const options: Policy[] = neutral ? ['embassy','protect','develop'] : c.owner === player ? ['liberate'] : [];
+  if (!options.length) return patch;
+  const treaties = el('div', 'rw-bsection rw-treaties');
+  treaties.append(el('div', 'rw-bsection-head', 'Diplomacy'));
+  body.append(treaties);
   for (const policy of options) {
     const t = TREATIES[policy];
     const paid = policy === 'embassy' && f.embassies.includes(player) || policy === 'protect' && f.protector === player;
@@ -126,7 +130,7 @@ export function freeCityTreaties(body: HTMLElement, deps: Deps, actions: ActionS
       }
       deps.issue({ kind: 'freeCity', player, objective: o.id, policy });
     });
-    panel.append(button);
+    treaties.append(button);
   }
   return patch;
 }
