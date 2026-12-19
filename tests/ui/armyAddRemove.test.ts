@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { SQUAD_BUTTON_KEYS } from '../../src/input/commandKeys';
 import { Selection } from '../../src/input/Selection';
 import { keyLabel } from '../../src/input/UiState';
+import { applyAbilityCommand, slotOf } from '../../src/sim/abilities';
 import type { Command, Squad } from '../../src/sim/types';
 import type { World } from '../../src/sim/World';
 import { armyCandidates, makeArmyReason } from '../../src/ui/armyText';
@@ -108,6 +109,78 @@ describe('Armies bar', () => {
     expect(ui.armyRoster).toBe(false);
     expect(root.find('rw-roster-unit')).toHaveLength(0);
     expect(sent).toHaveLength(0);
+  });
+
+  it('allows Dig In on Y while the roster is open but blocks the hidden Delete action', () => {
+    const w = world();
+    const a = army(w, 0, squads(w, 0, 'jp_yari_ashigaru', 2));
+    const { root, selection, sent, p } = panel(w);
+    new ArmiesBar(asHtml(root), {
+      world: w, selection, humanPlayer: 0, organize: p.organize, issue: c => sent.push(c), camera: { focus() {} } as never,
+    });
+    selection.selectArmy(a.id, a.squads);
+    p.sync();
+    root.find('rw-roster-btn')[0]!.dispatch('click');
+    const { ui } = selection;
+    expect(ui.armyRoster).toBe(true);
+    expect(ui.runHotkey('Delete', false)).toBe(false);
+    expect(ui.runHotkey('KeyY', false)).toBe(true);
+    expect(ui.tool).toEqual({ kind: 'digIn' });
+    expect(ui.runHotkey('KeyY', false)).toBe(true);
+    expect(sent).toEqual([{ kind: 'digIn', squadIds: a.squads, facing: null }]);
+    expect(ui.armyRoster).toBe(true);
+  });
+
+  it('keeps manual casts, both ability keys and Auto available when selecting an army from the roster', () => {
+    const w = world();
+    const spears = squads(w, 0, 'jp_yari_ashigaru', 2);
+    const shock = squads(w, 0, 'jp_sohei', 1, 80)[0]!;
+    const a = army(w, 0, [...spears, shock]);
+    const reserve = squads(w, 0, 'jp_yari_ashigaru', 1, 110)[0]!;
+    const priest = squads(w, 0, 'jp_priest', 1, 140)[0]!;
+    const { root, selection, sent, p } = panel(w);
+    const bar = new ArmiesBar(asHtml(root), {
+      world: w, selection, humanPlayer: 0, organize: p.organize, issue: c => sent.push(c), camera: { focus() {} } as never,
+    });
+    root.find('rw-roster-btn')[0]!.dispatch('click');
+    root.find('rw-achip').find(b => !b.classList.contains('rw-reserves'))!.dispatch('click');
+    p.sync();
+    const { ui } = selection;
+    expect(ui.armyRoster).toBe(true);
+    const apply = (expected: Command): void => {
+      expect(sent).toEqual([expected]);
+      applyAbilityCommand(w, sent.pop()!);
+      p.refresh();
+      bar.refresh();
+    };
+    const setSpears = root.find('rw-abtn').find(b => b.shown && b.title.startsWith('Set Spears'))!;
+    const ids = spears.map(s => s.id);
+    setSpears.dispatch('click');
+    apply({ kind: 'ability', player: 0, squadIds: ids, ability: 'setSpears', mode: 'on' });
+    expect(slotOf(reserve, 'setSpears')?.on).toBe(false);
+    expect(ui.runHotkey('Digit0', false)).toBe(true);
+    apply({ kind: 'ability', player: 0, squadIds: ids, ability: 'setSpears', mode: 'off' });
+    expect(ui.runHotkey('Digit0', true)).toBe(true);
+    apply({ kind: 'ability', player: 0, squadIds: [shock.id], ability: 'charge', mode: 'use' });
+
+    const auto = setSpears.parent!.find('rw-skill-auto')[0]!;
+    auto.dispatch('click');
+    apply({ kind: 'ability', player: 0, squadIds: [ids[0]!], ability: 'setSpears', mode: 'auto', playerWide: true });
+    expect(auto.classList.contains('on')).toBe(true);
+    expect(slotOf(reserve, 'setSpears')?.auto).toBe(true);
+    setSpears.dispatch('contextmenu');
+    apply({ kind: 'ability', player: 0, squadIds: [ids[0]!], ability: 'setSpears', mode: 'manual', playerWide: true });
+    expect(auto.classList.contains('on')).toBe(false);
+    expect(slotOf(reserve, 'setSpears')?.auto).toBe(false);
+    expect(selection.ids()).toEqual(a.squads);
+    expect(ui.armyRoster).toBe(true);
+
+    root.find('rw-roster-unit').find(b => b.dataset.id === String(priest.id))!.dispatch('click');
+    p.sync();
+    expect(ui.armyRoster).toBe(true);
+    expect(root.find('rw-abtn').some(b => b.shown)).toBe(false);
+    expect(ui.runHotkey('Digit0', false)).toBe(false);
+    expect(ui.runHotkey('Digit0', true)).toBe(false);
   });
 
   it('toggles grouped portraits with backquote, leaves Shift + backquote inactive and forms an army on Enter', () => {

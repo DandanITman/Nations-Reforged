@@ -82,8 +82,8 @@ export const SEND_ALL_KEYS = 'sendAll';
 
 /** Hotkey owners checked first: the menu toggles, then the menus that float over the panels. */
 const MENU_OWNERS: readonly string[] = [MENU_TOGGLES, 'defense', 'build', SEND_ALL_KEYS];
-/** While browsing armies the covered city, build and squad controls must not receive panel keys. */
-const ROSTER_OWNERS = ['armies', 'membership', 'army', 'skills'];
+/** Keep troop commands available in Armies without forwarding keys to covered menus or Delete. */
+const ROSTER_OWNERS = ['armies', 'army', 'skills', 'abilities', 'troops'];
 
 /**
  * A target tool (milestone 5). `army`: an army order waiting for its target (`army` -1 sends it to every
