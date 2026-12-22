@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { runnerImport, type Plugin, type PreviewServer, type ViteDevServer } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -57,6 +57,55 @@ const devIconFiles = (): Plugin => {
 };
 
 /**
+ * Build only: the unit portraits go into SVGs of up to PACK portraits of one nation, and iconFiles.ts gets the URL
+ * `units-jp-<hash>.svg#jp_samurai`, which shows that one portrait in an <img> or a background. itch.io takes at most
+ * 1,000 files in a ZIP, and the build had 999. Keep the packs small: Firefox reads the whole file again for every
+ * portrait it shows, and with a whole nation in one file that took 4 times as long as single files.
+ */
+const unitPacks = (): Plugin => {
+  let root = '';
+  const PACK = 8;
+  const SIDE = 128;
+  /** Clear ground between two portraits, so a scaled one shows nothing of the next. */
+  const STEP = SIDE + 16;
+  return {
+    name: 'unit-packs',
+    apply: 'build',
+    enforce: 'pre',
+    configResolved(config) {
+      root = config.root;
+    },
+    transform(code, id) {
+      if (!id.replace(/\\/g, '/').endsWith('/src/ui/iconFiles.ts')) return null;
+      const glob = ICON_GLOB.exec(code)?.[0];
+      if (glob === undefined) this.error('iconFiles.ts: the icon glob changed, so the unit portraits cannot be packed.');
+      const dir = join(root, 'src/assets/icons/units');
+      const packs: { nation: string; ids: string[] }[] = [];
+      for (const f of readdirSync(dir).sort()) {
+        if (!f.endsWith('.webp')) continue;
+        this.addWatchFile(join(dir, f));
+        const nation = f.slice(0, f.indexOf('_'));
+        const last = packs.at(-1);
+        if (last?.nation === nation && last.ids.length < PACK) last.ids.push(f.slice(0, -5));
+        else packs.push({ nation, ids: [f.slice(0, -5)] });
+      }
+      const urls: string[] = [];
+      for (const { nation, ids } of packs) {
+        const art = ids.map((unit, i) => {
+          const data = readFileSync(join(dir, `${unit}.webp`)).toString('base64');
+          return `<view id="${unit}" viewBox="0 ${i * STEP} ${SIDE} ${SIDE}"/><image y="${i * STEP}" width="${SIDE}" height="${SIDE}" href="data:image/webp;base64,${data}"/>`;
+        });
+        const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIDE}" height="${SIDE}" viewBox="0 0 ${SIDE} ${SIDE}">\n${art.join('\n')}\n</svg>\n`;
+        const ref = this.emitFile({ type: 'asset', name: `units-${nation}.svg`, source });
+        for (const unit of ids) urls.push(`${JSON.stringify(`../assets/icons/units/${unit}.webp`)}: import.meta.ROLLUP_FILE_URL_${ref} + '#${unit}'`);
+      }
+      const rest = glob.replace("'../assets/icons/**/*.{webp,png}'", "['../assets/icons/**/*.{webp,png}', '!../assets/icons/units/*.webp']");
+      return { code: code.replace(glob, () => `{ ...${rest}, ${urls.join(', ')} }`), map: null };
+    },
+  };
+};
+
+/**
  * Dev only: POST a PNG to /__shot?name=foo and it is saved as .shots/foo.png.
  * Used to inspect full-size frames of the game canvas while play-testing.
  */
@@ -85,7 +134,7 @@ const devShots = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [devShots(), devIconFiles(), {
+  plugins: [devShots(), devIconFiles(), unitPacks(), {
     name: 'local-multiplayer', configureServer: attachLobby, configurePreviewServer: attachLobby,
   }],
   // The watcher skips the backups (about 42,000 files) and the source art; watching them kept the dev server

@@ -4,7 +4,8 @@
 // art/icons-png). A PNG dropped here for a new icon id shows at once; a repainted PNG of an icon that already has
 // a WebP shows only after the script has run (the WebP wins, see iconKeyMap). In the dev
 // server the glob below becomes a plain object of URLs (devIconFiles in vite.config.ts): one module per icon
-// made the first page load slow.
+// made the first page load slow. The build packs the unit portraits, 8 to a file (unitPacks in vite.config.ts), so
+// the URL of one can be `units-jp-<hash>.svg#jp_samurai`.
 
 import { CAMP_UNITS, UNIT_TYPES } from '../data/units';
 import { WONDERS } from '../data/wonders';
