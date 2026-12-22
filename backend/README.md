@@ -29,6 +29,8 @@ The host can change **Peace time** and **Neutral raiders** before starting. The 
 
 Deploy the updated lobby Worker alongside the game to enable these controls online. An older server or player limits a room to the default rules. A player with an older game must refresh before joining or resuming a room that uses custom rules.
 
+Host and guest must run the same version of the game. The host turns away a tab from before an update and names the player who must refresh the page (`BUILD` in `src/multiplayer/Session.ts`, the save version).
+
 ## During play
 
 The host controls pause and speed. Opening the game menu leaves the other players running. A guest sends orders and receives a filtered view of the battlefield. The host runs AI, economy and combat. The host is trusted, so these rooms are for casual games. Local saves and loads are disabled during online play.

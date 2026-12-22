@@ -5,6 +5,7 @@ import { abilitiesOfSquad } from '../sim/abilities/state';
 import { shieldStripUntil, stripShield } from '../sim/abilities/hooks';
 import { allied } from '../sim/cities/sides';
 import { civOf, econOf } from '../sim/economy/state';
+import { heroBuffOf, standsHigh } from '../sim/heroes/buffs';
 import type { Soldier, Squad } from '../sim/types';
 import type { World } from '../sim/World';
 
@@ -52,6 +53,8 @@ export function packSquad(world: World, viewer: number, sq: Squad) {
     stripped: type.shield === 'none' ? undefined : soldiers.map(s => shieldStripUntil(sq, s)),
     work: civ && { phase: civ.phase, building: civ.building, rare: civ.rare, tree: civ.tree, deposit: civ.deposit },
     healing: friendly ? econ.cityHeal.get(sq) : undefined,
+    // Pachacuti's cry: the guest's Rolling Stones button asks for no slope.
+    high: friendly && standsHigh(sq, world.time) ? heroBuffOf(sq).highUntil : undefined,
     slots: friendly ? abilitiesOfSquad(world, sq).slots.map(({ on, live, since, until, readyAt, auto }) =>
       ({ on, live, since, until, readyAt, auto })) : undefined,
   };
@@ -62,7 +65,7 @@ export function packMotion({ id, anchor, facing, gun, soldiers }: Squad) {
 }
 
 export function applySquad(world: World, row: ReturnType<typeof packSquad>, motion: ReturnType<typeof packMotion>): Squad {
-  const { data, type, boosts, work, healing, slots } = row;
+  const { data, type, boosts, work, healing, high, slots } = row;
   const { id, anchor, facing, gun, men } = motion;
   if (data.id !== id) throw new Error('Mismatched squad rows');
   const old = world.getSquad(id);
@@ -83,6 +86,7 @@ export function applySquad(world: World, row: ReturnType<typeof packSquad>, moti
   else econ.civ.delete(sq);
   if (healing) econ.cityHeal.set(sq, healing);
   else econ.cityHeal.delete(sq);
+  if (high) heroBuffOf(sq).highUntil = high;
   if (slots?.length) {
     const targets = abilitiesOfSquad(world, sq).slots;
     slots.forEach((s, i) => {

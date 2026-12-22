@@ -527,7 +527,8 @@ export class BuildingPanel {
   /** Show the queue strips in `host` (the card at the building), or null: as a tab on this panel. */
   hostQueues(host: HTMLElement | null): void {
     this.queueHost = host ?? this.root;
-    if (this.prod) this.queueHost.append(this.prod.queues);
+    // Called each frame the camera moves: adding it again would drop a click under way.
+    if (this.prod && this.prod.queues.parentElement !== this.queueHost) this.queueHost.append(this.prod.queues);
   }
 
   private get queues() {

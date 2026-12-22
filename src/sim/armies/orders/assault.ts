@@ -3199,7 +3199,9 @@ function tryElsewhere(c: Ctx, o: CityInfo): void {
     for (const sq of c.squads) if (atStructure(c, sq)) d.pieces.add(sq.targetBuilding);
   }
   d.seen = o.pieces.length;
-  const foot = c.squads.find(isInfantry) ?? c.squads[0]!;
+  // Nobody left to order (the last squad runs, or the player moves it by hand).
+  const foot = c.squads.find(isInfantry) ?? c.squads[0];
+  if (foot === undefined) return;
   const from = c.world.map.nav.cellAt(foot.anchor.x, foot.anchor.z);
   let near: Building | null = null;
   let nearD = Infinity;

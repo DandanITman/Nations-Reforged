@@ -137,7 +137,7 @@ export class TerrainView {
     applyGroundFog(horizonMat, ground);
     this.add(buildHorizon(map, this.builder.baseY, horizonMat));
 
-    this.materials.push(terrainMat, this.propMat, this.treeMat, this.treeShadowMat, woodMat, horizonMat);
+    this.materials.push(terrainMat, this.propMat, this.treeMat, this.treeShadowMat, this.shadowMat, woodMat, horizonMat);
     this.watchFlood();
     scene.add(this.group);
   }

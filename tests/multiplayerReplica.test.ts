@@ -7,6 +7,7 @@ import { worldHash } from '../src/save/hash';
 import { setMantlets, hasMantlets, dropMantlets } from '../src/sim/combat/siegeCover';
 import { siegeOf, siegeStateOf } from '../src/sim/combat/siegeState';
 import { civOf, econOf } from '../src/sim/economy/state';
+import { heroBuffOf, standsHigh } from '../src/sim/heroes/buffs';
 import { fellTree, plantTrees, TREE_SAPLING, TREE_STANDING, TREE_STUMP, treesOf } from '../src/sim/economy/trees';
 import { addSmoke, smokeClouds } from '../src/sim/nations/smoke';
 import { CURRENT_MAP_GENERATION } from '../src/sim/map/types';
@@ -91,6 +92,18 @@ describe('multiplayer host snapshots', () => {
     expect(treesOf(fresh).stage.slice(first)).toEqual(ts.stage.slice(first));
     expect(fresh.map.nav.isWalkable(own.x, own.z)).toBe(true);
     expect(fresh.map.nav.isWalkable(hidden.x, hidden.z)).toBe(false);
+  });
+
+  it('tells a guest that his own squad needs no slope for Rolling Stones, and nothing about an enemy squad', () => {
+    const host = small(), guest = small();
+    const encoder = createReplica(host, 1);
+    advance(host, 4);
+    const own = host.squads.find(s => s.owner === 1)!;
+    for (const sq of host.squads) heroBuffOf(sq).highUntil = host.time + 10;
+    applyReplica(guest, encoder.capture(true), 1);
+    expect(standsHigh(guest.getSquad(own.id)!, guest.time)).toBe(true);
+    expect(standsHigh(guest.getSquad(own.id)!, guest.time + 11)).toBe(false);
+    for (const sq of guest.squads) if (sq.owner === 0) expect(standsHigh(sq, guest.time)).toBe(false);
   });
 
   it('keeps siege animations on their host targets and clears them when the order ends', () => {

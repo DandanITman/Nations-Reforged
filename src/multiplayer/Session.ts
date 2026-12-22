@@ -1,5 +1,6 @@
 import type { Game, GameOptions, OnlinePlay } from '../game/Game';
 import type { LoadedMatch } from '../game/load';
+import { SAVE_VERSION } from '../save/types';
 import type { Command } from '../sim/types';
 import { el, setText } from '../ui/dom';
 import { onlineOptions } from './onlineLobby';
@@ -32,6 +33,8 @@ interface Link {
 const FULL_MS = 3500;
 const RETRY_MS = 5000;
 const LOST_MS = 18000;
+/** Host and guest must run the same rules. An open tab from before an update does not, and froze on a new kind of place. */
+const BUILD = SAVE_VERSION;
 
 /** One session per match, kept alive while the lobby screen is hidden. */
 export class Session implements OnlinePlay {
@@ -39,6 +42,8 @@ export class Session implements OnlinePlay {
   waiting = true;
   private game?: Game;
   private readonly links = new Map<number, Link>();
+  /** Seats turned away because their game is another version. */
+  private readonly outdated = new Set<number>();
   private readonly status = el('div', 'rw-paused');
   private readonly timer: number;
   private journal = new Journal();
@@ -148,18 +153,26 @@ export class Session implements OnlinePlay {
 
   private request(): void {
     this.lastRequest = performance.now();
-    this.send({ type:'signal', to:this.room.host, data:{ request:true } });
+    this.send({ type:'signal', to:this.room.host, data:{ request:true, build:BUILD } });
   }
 
   signal(from: number, raw: unknown): void {
     if (!raw || typeof raw !== 'object' || !this.room.members.some(m => m.seat === from)) return;
-    const signal = raw as { request?: boolean; id?: string; rtc?: unknown; start?: boolean };
+    const signal = raw as { request?: boolean; id?: string; rtc?: unknown; start?: boolean; build?: number };
     if (this.host && signal.request && this.game) {
+      if (signal.build !== BUILD) {
+        this.outdated.add(from);
+        return;
+      }
+      this.outdated.delete(from);
       const id = crypto.randomUUID();
-      this.send({type:'signal', to:from, data:{id, start:true}});
+      this.send({type:'signal', to:from, data:{id, start:true, build:BUILD}});
       this.link(from, id);
     } else if (typeof signal.id === 'string') {
-      if (!this.host && signal.start && from === this.room.host) this.link(from,signal.id);
+      if (!this.host && signal.start && from === this.room.host) {
+        if (signal.build !== BUILD) return this.hooks.fail('The host has another version of the game. Both refresh the page, then try again.');
+        this.link(from,signal.id);
+      }
       const link = this.links.get(from);
       if (link?.id === signal.id && signal.rtc) link.peer.signal(signal.rtc);
     }
@@ -276,7 +289,8 @@ export class Session implements OnlinePlay {
       return this.hooks.fail('Could not connect to the host. Try another network or a different host.');
     }
     let text = absent ? 'Connecting to ' + absent.name + '…' : 'Waiting for players…';
-    if (delay > 18000) text = 'Still connecting. Check the network or leave with Esc.';
+    if (absent && this.outdated.has(absent.seat)) text = absent.name + ' has another version of the game and must refresh the page.';
+    else if (delay > 18000) text = 'Still connecting. Check the network or leave with Esc.';
     this.notice(this.waiting && !this.game.matchOver ? text : '');
     if (this.host) for (const link of this.links.values()) {
       if (link.loaded && link.peer.writable && !link.pending) void this.publish(link, now);

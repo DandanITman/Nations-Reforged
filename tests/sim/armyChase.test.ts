@@ -63,6 +63,31 @@ describe('an army that chases', () => {
     expect(far).toBeLessThan(260);
   });
 
+  it('lets riders go and reaches its goal in a battle line, also with other armies on the map', () => {
+    const w = flatWorld(9, 900);
+    w.vision.revealAll = true;
+    const own = ['jp_yari_ashigaru', 'jp_samurai', 'jp_samurai', 'jp_yari_ashigaru'].map((t, i) => w.spawnSquad(0, t, { x: 180 + i * 14, z: 100 }, 0));
+    const foes = [0, 1, 2].map((i) => w.spawnSquad(1, 'en_knight', { x: 185 + i * 16, z: 190 }, Math.PI));
+    const others = [820, 850].map((x) => w.spawnSquad(0, 'jp_samurai', { x, z: 40 }, 0));
+    for (const squads of [own, [others[0]!], [others[1]!]]) w.issue({ kind: 'createArmy', player: 0, squadIds: squads.map((q) => q.id) });
+    w.step();
+    const a = w.armies.find((q) => q.squads.includes(own[0]!.id))!;
+    w.issue({ kind: 'armyOrder', player: 0, army: a.id, order: { kind: 'attackRegion', x: 200, z: 420, r: 40 } });
+    let there = false;
+    run(w, 150, () => {
+      if (w.tick % 20 === 0) {
+        for (const f of foes) {
+          const d = Math.min(...own.map((q) => Math.hypot(q.anchor.x - f.anchor.x, q.anchor.z - f.anchor.z)));
+          if (d < 60 && f.order.kind !== 'move') w.issue({ kind: 'move', squadIds: [f.id], target: { x: Math.min(880, f.anchor.x + 45), z: f.anchor.z + 12 }, facing: null, frontage: null });
+        }
+      }
+      there = own.every((q) => Math.hypot(q.anchor.x - 200, q.anchor.z - 420) < 60);
+      return there;
+    });
+    // The chase list was one for all armies: the next army to think wiped it, and this one followed the riders to the map's edge.
+    expect(there).toBe(true);
+  });
+
   /** Archers who shoot from inside their range, run 30 m when somebody comes within 24 m, and come back. */
   const snipe = (w: World, foe: Squad, own: Squad[]): void => {
     if (w.tick % 20 !== 0 || foe.destroyed) return;

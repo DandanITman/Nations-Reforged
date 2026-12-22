@@ -63,13 +63,16 @@ interface Chase {
 interface Chases {
   serial: number;
   list: Map<number, Chase>;
+  /** Whom the army went for since its last think. */
+  hunted: Set<number>;
   /** The squads that answer now. */
   busy: Set<Squad>;
 }
 
 const all = new WeakMap<Brain, Chases>();
+/** The lists of the army that thinks now. */
 let now: Map<number, Chase> | null = null;
-const hunted = new Set<number>();
+let hunted = new Set<number>();
 
 /** True when the army that thinks now has let this enemy go. */
 export const letGo = (e: Contact): boolean => now !== null && now.get(e.id)?.gone === true;
@@ -85,10 +88,11 @@ const chaseOf = (e: Contact, t: number, hunt: number): Chase => ({ x: 0, z: 0, o
 export function noteChases(c: Ctx): void {
   let st = all.get(c.b);
   if (st === undefined || st.serial !== c.b.serial) {
-    st = { serial: c.b.serial, list: new Map(), busy: new Set() };
+    st = { serial: c.b.serial, list: new Map(), hunted: new Set(), busy: new Set() };
     all.set(c.b, st);
   }
   const list = (now = st.list);
+  hunted = st.hunted;
   // Nobody the brain may order (its last squad runs, say): nobody chases.
   if (c.squads.length === 0) {
     list.clear();

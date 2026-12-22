@@ -1345,9 +1345,10 @@ body {
   background: var(--rw-bad);
 }
 
-/* The Last Bell: one big button while the capital falls. */
+/* The Last Bell: one big button while the capital falls. It lies over the raid and wonder banners in the same spot. */
 .rw-lastbell {
   position: absolute;
+  z-index: 1;
   left: 50%;
   top: 64px;
   display: flex;
