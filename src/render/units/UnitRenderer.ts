@@ -437,9 +437,10 @@ export class UnitRenderer {
       }
       const b = this.batchFor(type);
       const set = this.setFor(type, b);
-      const onCart = type.mount === 'cart';
-      const mounted = type.mount === 'horse' || onCart;
-      const elephant = type.id === 'kh_elite';
+      // The old work elephant of the Khmer start is a caravan squad without a cart.
+      const elephant = type.id === 'kh_elite' || sq.hauls === true;
+      const onCart = type.mount === 'cart' && !elephant;
+      const mounted = type.mount === 'horse' || onCart || elephant;
       const chariot = type.mount === 'chariot';
       const light = type.role === 'scout' || type.line === 'lightCav';
       const cartKind: CartKind = type.role === 'caravan' ? wagonKind(movingService(sq)) : 'supply';
@@ -607,6 +608,8 @@ export class UnitRenderer {
             ? this.carts.add(so.id, sx, sy, sz, facing, a.vel, a.stride, this.color, type.nation, cartKind)
             : this.mount.add(so.id, sx, sy, sz, facing, a.vel, a.stride, this.color, type.nation, light, so.action === 'point' ? pawOf(this.now - so.actionStart) : 0, elephant);
           y = sy + seat.y - HIP_HEIGHT * k;
+          // The Last Bell (round 17): a loose elephant has nobody on its back.
+          if (sq.riderless) continue;
         } else if (chariot && a.down === Down.None) {
           // The fighter stands at the car's stand point, facing his own way (over the side in a duel).
           stand = this.chariots.add(so.id, sx, sy, sz, carFacing, a.vel, this.color, type.nation);

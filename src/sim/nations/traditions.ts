@@ -1,10 +1,12 @@
-import type { LegacyChoice } from '../../data/legacy';
+import { PERSONALITY, planBuilding } from '../../data/ai';
+import type { BuildingTypeId } from '../../data/buildings';
+import { legacyService, type LegacyChoice } from '../../data/legacy';
 import type { Building, Command } from '../types';
 import type { World } from '../World';
 import { missing, notEnough, pay, refreshPlayer } from '../economy/players';
 import { annexChoices, annexSite, startAnnex } from './annex';
 import { easternChoices, easternProblem, easternInfo, applyEastern, stepEastern } from './eastern';
-import { has, ready } from './easternRules';
+import { FULL_STORE, has, ready, sealed } from './easternRules';
 import { applyVisit, visitorChoices, visitorInfo, stepVisitors } from './visitors';
 import { westernChoices, westernProblem, westernInfo, applyWestern, stepWestern } from './western';
 
@@ -17,6 +19,7 @@ export function traditionInfo(w: World, b: Building): string {
 }
 export function traditionProblem(w: World, b: Building, c: LegacyChoice): string {
   if (!ready(w,b)) return 'Needs a completed building under your control';
+  if (sealed(b)) return FULL_STORE;
   if (c.active) return c.site ? 'Already built or under construction' : 'Already active';
   const ps = w.player(b.owner);
   if (ps.age < (c.age ?? 1)) return 'Requires age ' + c.age;
@@ -66,11 +69,26 @@ export function stepTraditions(w: World, dt: number): void {
     if (!p || p.isHuman || p.neutral || p.difficulty === undefined || ps.defeated ||
         w.time < 35 || (Math.floor(w.time)+ps.id) % 19 !== 0) continue;
     let selected: {b: Building;c: LegacyChoice;score:number} | undefined;
+    // What opens a missing service goes first: soldiers, the building the nation's plan is built round,
+    // wealth (a Market, for every age) and knowledge (a University, for the later ones).
+    const plan = planBuilding(PERSONALITY[p.nation]);
+    const lacks = (t: BuildingTypeId) => !w.buildings.some(b => b.owner === ps.id && b.type === t && b.state !== 'razed');
+    const unarmed = w.time >= 180 && lacks('barracks');
+    // Nothing else takes the timber the first Barracks waits for, unless its host has no room for one.
+    const saving = unarmed && !w.buildings.some(b => b.owner === ps.id && ready(w,b) &&
+      annexChoices(w,b).some(c => c.site === 'barracks' && typeof annexSite(w,b,'barracks') === 'string'));
+    const first = ([unarmed && 'barracks', ps.age >= 2 && plan, 'market', ps.age >= 3 && 'university'] as const).filter(t => t && lacks(t));
+    // A Khmer temple has few courtyards: they go to these four first, and a wider enclosure makes room for more.
+    const crowded = p.nation === 'khmer' && (['barracks','stable','market','forge'] as const).some(lacks);
     for (const b of w.buildings) {
       if (b.owner !== ps.id || !ready(w,b)) continue;
       for (const c of traditionChoices(w,b)) {
-        if (!automatic(b,c) || traditionProblem(w,b,c) || ps.resources.timber < (c.cost.timber ?? 0)+60) continue;
-        const score = (c.site === 'barracks' && !c.active ? 6 : c.site ? 4 : 1) + ((b.id*37 + w.tick + c.id.length)%23)/23;
+        if (crowded && /^(attach_house|kh_grain|kh_monastery)$/.test(c.id)) continue;
+        const widen = c.id === 'kh_inner' || c.id === 'kh_outer';
+        const rank = widen ? first.length : first.findIndex(t => c.site === t || t && legacyService(p.nation,t) === c.id);
+        const needed = rank >= 0;
+        if (saving && !needed || !automatic(b,c) || traditionProblem(w,b,c) || !needed && ps.resources.timber < (c.cost.timber ?? 0)+60) continue;
+        const score = (needed ? 12-rank : c.site === 'barracks' && !c.active ? 6 : c.site ? 4 : 1) + ((b.id*37 + w.tick + c.id.length)%23)/23;
         if (selected && selected.score >= score) continue;
         if (c.site && typeof annexSite(w,b,c.site) === 'string') continue;
         selected = {b,c,score};

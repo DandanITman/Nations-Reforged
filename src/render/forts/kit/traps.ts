@@ -315,11 +315,16 @@ export function trapMarker(m: Mesher, id: string, def: TrapDef | undefined, nati
       return;
     }
     case 'drawbridge': {
-      m.set(s.wood);
-      if (spent) m.beam([0, -0.2, -0.4], [0, 0.9, 1.6], 0.2);
-      else m.box(-1.3, 0, -1.5, 1.3, 0.16, 1.5);
+      if (spent) m.set(s.wood).beam([0, -0.2, -0.4], [0, 0.9, 1.6], 0.2);
+      else {
+        // A planked deck on two ground beams.
+        for (let i = 0; i < 6; i++) m.set(tone(s.wood, i % 2 ? 0.86 : 1.04)).box(-1.4, 0.06, -1.5 + i * 0.5, 1.4, 0.18, -1.02 + i * 0.5);
+        m.set(s.timber);
+        for (const sx of [-1, 1]) m.box(sx * 1.15 - 0.12, -0.5, -1.6, sx * 1.15 + 0.12, 0.24, 1.6);
+      }
+      // The chains run up into the corners of the gate's passage, which lies back between its towers.
       m.set(IRON);
-      for (const sx of [-1, 1]) m.beam([sx * 1.2, 0.12, spent ? -0.2 : 1.4], [sx * 1.2, 2.4, -1.5], 0.05);
+      for (const sx of [-1, 1]) m.beam([sx * 1.2, 0.2, spent ? -0.2 : 1.45], [sx * 1.95, 3.4, -3.1], 0.06);
       return;
     }
     case 'flag':

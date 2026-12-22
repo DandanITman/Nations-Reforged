@@ -11,7 +11,8 @@ import { GENERAL_SKILLS } from '../../data/armies';
 import { isGunId } from '../../data/forge';
 import { NAGASHINO } from '../../data/japan';
 import { isDown, type CombatState, type SquadCombat } from '../combat/state';
-import type { Soldier, Squad } from '../types';
+import type { Squad } from '../types';
+import { leadOf } from '../units/formation';
 import type { World } from '../World';
 
 interface Signal {
@@ -30,13 +31,6 @@ const signals = new WeakMap<Squad, Signal>();
 /** True for a squad of hand gunners (foot or mounted), the squads the signal reaches. */
 export const handGuns = (sq: Squad): boolean =>
   sq.type.role === 'military' && sq.type.ranged !== null && sq.gun === null && isGunId(sq.type.ranged);
-
-/** Lead soldier of a squad, or undefined. */
-function leadOf(sq: Squad): Soldier | undefined {
-  const s = sq.soldiers;
-  for (let i = 0; i < s.length; i++) if (s[i]!.alive) return s[i];
-  return undefined;
-}
 
 /**
  * Cast by general `g` standing at (gx, gz): he raises his arm, and every own hand gun squad within the

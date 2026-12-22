@@ -1,27 +1,18 @@
-// Army sense (play-test round 16b, armybrain: "figure out how to make attacks better and follow more
-// logic so units don't just suicide ... they walk to their deaths"). What an army under a hands-off order
-// (Attack Area, Conquer City, Chain Conquest, Siege, Capture Objective; Raid keeps its own rule and runs from
-// a stronger group, orders/raid.ts) does besides its order:
-//  - it weighs every fight (strength.ts sideValue: counters, shooters with or without a line in front, the
-//    general's aura, men on walls, towers in reach), every think while it fights;
-//  - clearly losing (its value under LOSING of the enemy's in the fight with LOST of its starting men gone,
-//    ROUTED with LOST_ROUTED gone, the whole army under BREAK_NOW of an enemy that is at it before it lost
-//    much, or the general in danger with no guard) it breaks off in order: shooters, engines and the general
-//    first, the foot after COVER s, the riders last, to a rally point out of reach (the last safe point on its
-//    way, else toward its nearest own city), where it holds in a line ("Fell back: enemy too strong", one
-//    armyFellBack event for the player's alert). It goes in again only once its value is back above the
-//    enemy's it remembers there, or on a new order. An even fight is fought out;
-//  - before it commits it weighs the enemy it knows at the goal (holdBack): too strong, it does not close
-//    with him. When he cannot outshoot it, it stands at its shooters' range and shoots ("Enemy too strong to
-//    close with: shooting from range"); else it waits out of reach ("Enemy too strong: holding back") and
-//    looks again now and then;
-//  - it knows the enemy's shooting structures it has seen (towers, forts, Town Halls: shootersOf, reachOf)
-//    so an order can keep out of their reach (standOff);
-//  - before contact it waits for its stragglers, for a short while and never under fire (gatherBefore);
-//  - a squad that runs ahead of the line before the lines meet is called back, a chase after a won fight
-//    ends CHASE m from the army, and nobody follows an enemy under towers the order did not clear (reins).
-// Under the walls of a siege the siege's own rules hold (orders/assault.ts): the break-off works on the way
-// and at the stage only.
+// Army sense: what an army that is not committed to its order (ctx.ts committed: a computer's Attack Area, and
+// Capture Objective) does besides that order:
+//  - it weighs every fight, each think (strength.ts sideValue: counters, shooters with or without a line in
+//    front, the general's aura, men on walls, towers in reach);
+//  - clearly losing, or with its general in danger, it breaks off in order (shooters, engines and the general
+//    first, the foot after COVER s, the riders last) to a rally point out of reach and holds there in a line. It
+//    goes in again once its value is back above the enemy's it remembers there. An even fight is fought out;
+//  - before it commits it weighs the enemy it knows at the goal (holdBack): too strong, it stands at its
+//    shooters' range and shoots when he cannot outshoot it, else it waits out of reach.
+// For every army under an attack order:
+//  - it knows the enemy's shooting structures it has seen (shootersOf, reachOf), so an order can keep out of
+//    their reach (standOff);
+//  - before contact it waits a short while for its stragglers, never under fire (gatherBefore);
+//  - a squad that runs ahead of the line before the lines meet is called back, a chase after a won fight ends
+//    CHASE m from the army, and nobody follows an enemy under towers the order did not clear (reins).
 // The state lives beside the brain (not saved: a save replays the commands, which give the same brain).
 
 import { hostile } from '../cities/sides';
@@ -30,6 +21,7 @@ import { squadCombatOf } from '../combat/state';
 import { structureShots, structureWeapon } from '../combat/structureFire';
 import { shotRange } from '../combat/targeting';
 import { onWall } from '../combat/wallMen';
+import { mustStand } from '../heroes/buffs';
 import type { Army, ArmyOrder, Building, Squad } from '../types';
 import type { World } from '../World';
 import { setSprint } from '../units/group';
@@ -38,23 +30,24 @@ import { committed, dist, roleOf, type Ctx } from './ctx';
 import { attackSquad, halt, moveTo, setStance, wasTold } from './drive';
 import { keepsShot } from './engage';
 import { lineSlots, slotX, slotZ } from './layout';
+import { enemyWithin, holdZone } from './orders/common';
 import { nearestOwnCity } from './retreat';
 import { writeLine } from './route';
 import { armiesOf, clearMarch, recOf, type Brain, type Contact } from './state';
 import { aliveOf, shootsSquads, sideValue, strengthOf, towerValue, type Weighed } from './strength';
 
 /** Enemy squads within this of an own squad are in the fight (m)... */
-export const FIGHT_R = 60;
+const FIGHT_R = 60;
 /** ...and own squads within this of one of them count on the army's side (m). */
 const OWN_R = 90;
 /** A squad hit by an enemy squad, or shot at by a structure, this recently is in a fight (s). */
 const HIT_RECENT = 10;
 /** Break off: the army's value under LOSING of the enemy's with LOST of its starting men gone... */
-export const LOSING = 0.5;
-export const LOST = 0.35;
+const LOSING = 0.5;
+const LOST = 0.35;
 /** ...or under ROUTED of it with LOST_ROUTED gone (a fight that was lost from the start). */
-export const ROUTED = 0.35;
-export const LOST_ROUTED = 0.2;
+const ROUTED = 0.35;
+const LOST_ROUTED = 0.2;
 /**
  * ...or under BREAK_NOW of it while it has lost less than BREAK_EARLY of its men and the enemy is at it (in a
  * melee, within 20 m, or hitting it) and the whole army is under BREAK_NOW of all the enemy it knows there (a
@@ -63,30 +56,8 @@ export const LOST_ROUTED = 0.2;
  * even fight is fought out: only LOSING and ROUTED end it. Methodical; bold and raider scale with their
  * engage ratio.
  */
-export const BREAK_NOW = 0.55;
-export const BREAK_EARLY = 0.15;
-/**
- * Round 16b (guard, the lead's play-test: "the break-off came after the melee was gone"): break off on the
- * trend. Since the fight began the army's hand-to-hand squads (foot and riders) have lost TREND_OWN of their
- * men while the enemy in the fight has lost under TREND_FOE times that share of his: the front is being
- * eaten, and it falls back while there is still a line to cover the shooters. A fight not seen for TREND_GAP s
- * is over: the next one starts a new count. Not for a front of fewer than TREND_MEN men. It runs in the field
- * battle of a siege order only (Conquer City at a town with no walls, fieldPhase).
- */
-export const TREND_OWN = 0.6;
-export const TREND_FOE = 1 / 3;
-/**
- * ...and once TREND_HALF of them are gone while TREND_HOLD of the enemy's hand-to-hand men still stand, unless
- * the enemy has lost TREND_AHEAD times the share of his men that the army lost of all of its own since the
- * fight began (then it is winning, and fights on).
- */
-export const TREND_HALF = 0.7;
-export const TREND_HOLD = 0.4;
-export const TREND_AHEAD = 1.5;
-/** The second rule is for a fight the army is not clearly winning by its weighing (its value under this many times the enemy's in the fight). */
-export const TREND_ODDS = 1.5;
-const TREND_GAP = 20;
-const TREND_MEN = 12;
+const BREAK_NOW = 0.55;
+const BREAK_EARLY = 0.15;
 /** The general is in danger: no guard screens him (combat/screen.ts) and an enemy squad stands this close (m), or hit him this recently (s). */
 const GENERAL_NEAR = 22;
 const GENERAL_HIT = 4;
@@ -108,9 +79,9 @@ const SAFE_R = 110;
 const HOLD_R = 45;
 const HOLD_LEASH = 60;
 /** It goes in again once its value is this many times the enemy's it remembers. */
-export const REENGAGE = 1.1;
+const REENGAGE = 1.1;
 /** Before it commits: an army whose value is under this share of the enemy's it knows at the goal holds back (methodical; bold and raider scale with their engage ratio). */
-export const COMMIT = 0.6;
+const COMMIT = 0.6;
 const COMMIT_DOCTRINE = 1.4;
 /** A hold-back with no enemy seen or remembered at the place for this long looks again (s). */
 const WAIT_FORGET = 120;
@@ -136,8 +107,7 @@ export const REACH_PAD = 6;
 const GATHER_GAP = 46;
 const GATHER_SEE = 150;
 const TOGETHER = 32;
-/** ...when fewer than this share of its fighting squads stand together, for GATHER_CAP s at most, once per GATHER_AGAIN s. */
-const GATHER_SHARE = 1;
+/** ...for GATHER_CAP s at most, once per GATHER_AGAIN s. */
 const GATHER_CAP = 25;
 const GATHER_AGAIN = 60;
 /** With this share of its fighting strength still on the way and able to make it, it waits up to GATHER_LONG s. */
@@ -155,17 +125,13 @@ const AHEAD = 40;
 const AHEAD_ENEMY = 70;
 const AHEAD_BACK = 12;
 /** After a won fight (the army was in a melee within WON_RECENT s, nobody is now) a squad chases no farther than this from the army's centre (m). */
-export const CHASE = 60;
+const CHASE = 60;
 const WON_RECENT = 40;
 
-/** Orders that run hands-off toward an enemy: these weigh their fights and break off (Raid runs from a stronger group by its own rule). */
+/** Orders that run hands-off toward an enemy: these rein their squads in, and weigh their fights when the army is not committed (weighs). */
 const HANDS_OFF: ReadonlySet<ArmyOrder['kind']> = new Set(['attackRegion', 'conquer', 'chainConquest', 'siege', 'captureObjective']);
-/**
- * Conquer City, Chain Conquest and Siege weigh and break off on the way and at the stage only: under the
- * walls the siege has its own rules (orders/assault.ts: Too weak to storm, the storm's strength checks).
- */
-const FIELD_PHASES: ReadonlySet<string> = new Set(['', 'scout', 'approach', 'stage']);
-
+/** True for an army that may think twice: a computer's Attack Area, a group's, and Capture Objective (Raid runs from a stronger group by its own rule). */
+const weighs = (c: Ctx): boolean => HANDS_OFF.has(c.army.order.kind) && !committed(c);
 type Why = 'strong' | 'general' | 'wait';
 
 interface Caution {
@@ -200,29 +166,9 @@ interface Caution {
   meleeAt: number;
   /** Holding back, its shooters shoot from their range (the enemy cannot outshoot them): the shortest shot of its shooter squads (m), 0: it keeps out of reach. */
   skirmish: number;
-  /** When a siege order last said its think was a field fight (fieldPhase; -Infinity: never). */
-  fieldAt: number;
-  /** The trend of the fight: when it was last weighed (-Infinity: no fight yet), the hand-to-hand men and all the men the army had when it began, and the most men seen alive in each enemy squad of it. */
-  trendAt: number;
-  trendOwn: number;
-  trendAll: number;
-  trendFoe: Map<number, number>;
 }
 
 const cautions = new WeakMap<Brain, Caution>();
-
-/** Tests switch the whole module off to measure an army without it (scenarioArmyBrain). Always on in a game. */
-let senseOn = true;
-export function setArmySense(on: boolean): void {
-  senseOn = on;
-}
-export const armySense = (): boolean => senseOn;
-/** Tests leave single rules out to weigh them (bits: 1 break-off, 2 reins, 4 the rear guard, 8 room to form, 16 hold-back, 32 gather, 64 the reaction on the march). 0 in a game. */
-let senseSkip = 0;
-export function setSenseSkip(mask: number): void {
-  senseSkip = mask;
-}
-export const senseSkips = (bit: number): boolean => (senseSkip & bit) !== 0;
 
 /** What the army's sense is doing, for tests and the notes: its mode, why, and the odds of its fight at the last think. */
 export function senseOf(b: Brain): { mode: string; why: string; ratio: number } | null {
@@ -234,7 +180,7 @@ function stateOf(c: Ctx): Caution {
   const b = c.b;
   let s = cautions.get(b);
   if (s === undefined) {
-    s = { serial: -1, mode: 'none', why: 'strong', at: 0, rx: 0, rz: 0, rf: 0, fx: 0, fz: 0, foe: 0, knownAt: 0, safeX: Number.NaN, safeZ: Number.NaN, falls: 0, gatherAt: Number.NaN, gatheredAt: -Infinity, towersOk: false, ratio: Infinity, meleeAt: -Infinity, skirmish: 0, fieldAt: -Infinity, trendAt: -Infinity, trendOwn: 0, trendAll: 0, trendFoe: new Map() };
+    s = { serial: -1, mode: 'none', why: 'strong', at: 0, rx: 0, rz: 0, rf: 0, fx: 0, fz: 0, foe: 0, knownAt: 0, safeX: Number.NaN, safeZ: Number.NaN, falls: 0, gatherAt: Number.NaN, gatheredAt: -Infinity, towersOk: false, ratio: Infinity, meleeAt: -Infinity, skirmish: 0 };
     cautions.set(b, s);
   }
   if (s.serial !== b.serial) {
@@ -247,9 +193,6 @@ function stateOf(c: Ctx): Caution {
     s.towersOk = false;
     s.meleeAt = -Infinity;
     s.skirmish = 0;
-    s.fieldAt = -Infinity;
-    s.trendAt = -Infinity;
-    s.trendFoe.clear();
   }
   return s;
 }
@@ -257,13 +200,11 @@ function stateOf(c: Ctx): Caution {
 // ---- Shooting structures ----
 
 const structs: Building[] = [];
-const NONE: readonly Building[] = [];
 let structsBrain: Brain | null = null;
 let structsTime = -1;
 
 /** The enemy's finished shooting structures the owner has seen within STRUCT_R of the army (towers, forts, Town Halls). Worked out once per think. */
 export function shootersOf(c: Ctx): readonly Building[] {
-  if (!senseOn) return NONE;
   if (structsBrain === c.b && structsTime === c.time) return structs;
   structsBrain = c.b;
   structsTime = c.time;
@@ -281,7 +222,6 @@ export function shootersOf(c: Ctx): readonly Building[] {
 
 /** How many seen enemy shooting structures reach (x, z) with `pad` m to spare. */
 export function reachOf(c: Ctx, x: number, z: number, pad = REACH_PAD): number {
-  if (!senseOn) return 0;
   const list = shootersOf(c);
   let n = 0;
   for (let i = 0; i < list.length; i++) {
@@ -373,19 +313,13 @@ export interface Odds {
 
 const odds: Odds = { own: 0, foe: 0, ratio: Infinity, ex: Number.NaN, ez: Number.NaN };
 
-function settle(c: Ctx, towers: number): Odds {
+function settle(towers: number): Odds {
   let ex = 0;
   let ez = 0;
   let w = 0;
   foeSide.length = 0;
-  // Round 16b (siege3): at a siege (Conquer City, Chain Conquest, Siege) the towers and the men on the walls
-  // are the order's own business (orders/assault.ts: the storm rule, the work and hold losses). Only squads on
-  // the ground are weighed there, or an army taking fire at the walls fell back for good ("enemy too strong").
-  const kind = c.army.order.kind;
-  const siege = kind === 'conquer' || kind === 'chainConquest' || kind === 'siege';
   for (let k = 0; k < inFight.length; k++) {
     const e = inFight[k]!;
-    if (siege && e.visible && onWall(e.sq)) continue;
     const it = item(e.sq, e.strength, e.x, e.z, !e.visible || !e.sq.moving);
     it.wall = e.visible && onWall(e.sq);
     foeSide.push(it);
@@ -394,7 +328,7 @@ function settle(c: Ctx, towers: number): Odds {
     w += Math.max(1, e.strength);
   }
   odds.own = sideValue(ownSide, foeSide);
-  odds.foe = sideValue(foeSide, ownSide) + (siege ? 0 : towers);
+  odds.foe = sideValue(foeSide, ownSide) + towers;
   odds.ratio = odds.foe > 0 ? odds.own / odds.foe : Infinity;
   odds.ex = w > 0 ? ex / w : Number.NaN;
   odds.ez = w > 0 ? ez / w : Number.NaN;
@@ -452,7 +386,7 @@ export function weighFight(c: Ctx): Odds {
     for (let k = 0; k < inFight.length && !near; k++) if (dist(sq.anchor.x, sq.anchor.z, inFight[k]!.x, inFight[k]!.z) <= OWN_R) near = true;
     if (near) ownSide.push(item(sq, strengthOf(sq, aliveOf(sq)), sq.anchor.x, sq.anchor.z, !sq.moving));
   }
-  return settle(c, towers);
+  return settle(towers);
 }
 
 /**
@@ -475,7 +409,7 @@ export function weighPlace(c: Ctx, x: number, z: number, r: number, seenOnly = f
     // The army weighs whether to close: the closing volley is the enemy's (strength.ts GUN_CLOSE), not its own.
     ownSide.push(item(sq, strengthOf(sq, aliveOf(sq)), sq.anchor.x, sq.anchor.z, false));
   }
-  return settle(c, towersValue(c, x, z, r * 0.5));
+  return settle(towersValue(c, x, z, r * 0.5));
 }
 
 // ---- Breaking off ----
@@ -609,7 +543,7 @@ function fall(c: Ctx, s: Caution): void {
     const goes = role === 'cavalry' ? t >= cover + SCREEN || !sq.engaged : hand ? t >= cover || !covering(c, sq) : true;
     if (dist(sq.anchor.x, sq.anchor.z, slotX[i]!, slotZ[i]!) <= RALLY_NEAR) there++;
     if (!goes) continue;
-    setFallStance(sq);
+    setStance(sq, 'defensive');
     if (moveTo(c.world, c.st, sq, slotX[i]!, slotZ[i]!, s.rf, true) && sq.order.kind === 'move') setSprint(sq, dist(sq.anchor.x, sq.anchor.z, slotX[i]!, slotZ[i]!) > RALLY_NEAR * 2);
   }
   if (there >= c.squads.length * RALLY_SHARE || t > FALL_MAX) {
@@ -628,17 +562,6 @@ function covering(c: Ctx, sq: Squad): boolean {
     if (e.visible && e.military && dist(e.x, e.z, sq.anchor.x, sq.anchor.z) <= 25) return true;
   }
   return false;
-}
-
-/** The stance of a squad falling back or holding back: it does not chase (set by the caller's module to avoid a cycle). */
-let setFallStance: (sq: Squad) => void = () => undefined;
-/** Hold the rally point in line and fight what comes at it (orders/common.ts holdZone, set by brain.ts to avoid an import cycle). */
-let holdAt: (c: Ctx, x: number, z: number, r: number, leash: number, facing: number) => void = () => undefined;
-
-/** Wire the two steps this module borrows from orders/common.ts (which imports this module's helpers). */
-export function wireCaution(stance: (sq: Squad) => void, hold: (c: Ctx, x: number, z: number, r: number, leash: number, facing: number) => void): void {
-  setFallStance = stance;
-  holdAt = hold;
 }
 
 /**
@@ -683,7 +606,7 @@ function held(c: Ctx, s: Caution): boolean {
     skirmishLine(c, s);
     return true;
   }
-  holdAt(c, s.rx, s.rz, HOLD_R, HOLD_LEASH, s.rf);
+  holdZone(c, s.rx, s.rz, HOLD_R, HOLD_LEASH, s.rf, 0, true);
   c.army.label = c.b.attacking > 0 ? 'Fighting at the rally point' : s.why === 'wait' ? 'Enemy too strong: holding back' : fallLabel(s.why, true);
   c.army.path.length = 0;
   return true;
@@ -721,15 +644,7 @@ function underAttack(c: Ctx): boolean {
 const UNDER_FIRE = 5;
 
 /** True when a squad of the army is in a melee, or a seen enemy military squad stands within PRESSED m of one. */
-function pressed(c: Ctx): boolean {
-  for (let i = 0; i < c.squads.length; i++) if (c.squads[i]!.engaged) return true;
-  for (let k = 0; k < c.contacts.length; k++) {
-    const e = c.contacts[k]!;
-    if (!e.visible || !e.military) continue;
-    for (let i = 0; i < c.squads.length; i++) if (dist(c.squads[i]!.anchor.x, c.squads[i]!.anchor.z, e.x, e.z) < PRESSED) return true;
-  }
-  return false;
-}
+const pressed = (c: Ctx): boolean => enemyWithin(c, PRESSED);
 
 /** True for a squad that shoots enemy squads from the line (bows, guns, field guns). */
 function shooter(sq: Squad): boolean {
@@ -771,7 +686,7 @@ function skirmishLine(c: Ctx, s: Caution): void {
         }
       }
     }
-    setFallStance(sq);
+    setStance(sq, 'defensive');
     moveTo(c.world, c.st, sq, slotX[i]!, slotZ[i]!, s.rf);
   }
   c.b.attacking += shooting;
@@ -803,7 +718,7 @@ function skirmishShot(c: Ctx): number {
 }
 
 /**
- * Round 16c (the user: "i select all my army to be aggressive"): true when half or more of the army's squads
+ * True when half or more of the army's squads
  * carry the player's Aggressive stance. Such an army commits to every fight, does not hold back before a
  * stronger enemy, and breaks off only when routed.
  */
@@ -830,35 +745,31 @@ function commitRatio(c: Ctx): number {
 export function cautious(c: Ctx): boolean {
   const s = stateOf(c);
   const kind = c.army.order.kind;
-  // A siege (Conquer City, Siege) runs its own rules under the walls (orders/assault.ts).
+  // An army sent at a city may fight under its towers.
   s.towersOk = kind === 'conquer' || kind === 'chainConquest' || kind === 'siege';
   s.ratio = Infinity;
-  if (!senseOn || !HANDS_OFF.has(kind) || c.squads.length === 0 || committed(c)) {
+  if (!weighs(c) || c.squads.length === 0) {
     s.mode = 'none';
     return false;
   }
   if (s.mode === 'none') {
-    if (s.towersOk && !FIELD_PHASES.has(c.b.phase) && c.time - s.fieldAt > FIELD_SAID) return false;
     const o = weighFight(c);
     s.ratio = o.ratio;
     if (o.foe <= 0) {
       noteSafe(c, s);
       return false;
     }
+    // Squads that stand with Theodora (heroes/cries.ts) do not fall back.
+    if (c.members.some(mustStand)) return false;
     const lost = lostShare(c);
-    if (senseSkips(1)) return false;
     // An Attack Area that is only shot at from under the enemy's towers (nobody in a melee) keeps out of
     // their reach by its own rule (orders/field.ts standOffGoal): no fall-back for that.
     if (kind === 'attackRegion' && onlyTowers(c)) return false;
-    // The trend rule runs for a siege order's field battle only (fieldPhase). On Attack Area it broke off even
-    // fights in their first clash that the army went on to win (scenarioField, scenarioArmyFire): there an even
-    // fight is fought out, as before.
-    const eaten = c.time - s.fieldAt <= FIELD_SAID && trend(c, s, o.ratio);
-    // Round 16c: an army the player set to Aggressive fights it out; it breaks off only when routed.
+    // An army the player set to Aggressive fights it out; it breaks off only when routed.
     if (armyAggressive(c)) {
       if (o.ratio < ROUTED && lost >= LOST) startFall(c, s, 'strong', o);
       else return false;
-    } else if (eaten || (o.ratio < LOSING && lost >= LOST) || (o.ratio < ROUTED && lost >= LOST_ROUTED) || (o.ratio < breakRatio(c) && lost < BREAK_EARLY && underAttack(c) && outmatched(c, o))) startFall(c, s, 'strong', o);
+    } else if ((o.ratio < LOSING && lost >= LOST) || (o.ratio < ROUTED && lost >= LOST_ROUTED) || (o.ratio < breakRatio(c) && lost < BREAK_EARLY && underAttack(c) && outmatched(c, o))) startFall(c, s, 'strong', o);
     else if (generalInDanger(c) && o.ratio < GENERAL_ODDS) startFall(c, s, 'general', o);
     else return false;
   }
@@ -867,68 +778,6 @@ export function cautious(c: Ctx): boolean {
     return true;
   }
   return held(c, s);
-}
-
-/** A siege order's word that its think is a field fight (fieldPhase) holds this long (s: the brain thinks about once a second). */
-const FIELD_SAID = 2.5;
-
-/**
- * Round 16b (guard): a siege order (Conquer City, Chain Conquest, Siege) says this think is a field fight (a
- * town with no walls and its field force, orders/assault.ts openField): the army weighs it and may break off
- * as on the way, whatever the order's phase.
- */
-export function fieldPhase(c: Ctx): void {
-  stateOf(c).fieldAt = c.time;
-}
-
-/** Men alive in the army's hand-to-hand squads (foot and riders). */
-function handMen(c: Ctx): number {
-  let n = 0;
-  for (let i = 0; i < c.members.length; i++) {
-    const role = roleOf(c.members[i]!);
-    if (role === 'melee' || role === 'spear' || role === 'cavalry') n += aliveOf(c.members[i]!);
-  }
-  return n;
-}
-
-/**
- * Round 16b (guard): the trend of the fight just weighed (weighFight: inFight). True when the army's
- * hand-to-hand squads have lost TREND_OWN of the men they had when the fight began while the enemy squads of
- * the fight have lost under TREND_FOE times that share of theirs.
- */
-function trend(c: Ctx, s: Caution, ratio: number): boolean {
-  if (c.time - s.trendAt > TREND_GAP) {
-    s.trendOwn = handMen(c);
-    s.trendAll = c.soldiers;
-    s.trendFoe.clear();
-  }
-  s.trendAt = c.time;
-  for (let k = 0; k < inFight.length; k++) {
-    const e = inFight[k]!;
-    const n = aliveOf(e.sq);
-    if (n > (s.trendFoe.get(e.id) ?? 0)) s.trendFoe.set(e.id, n);
-  }
-  if (s.trendOwn < TREND_MEN) return false;
-  const own = 1 - handMen(c) / s.trendOwn;
-  if (own < TREND_OWN) return false;
-  let had = 0;
-  let left = 0;
-  let hadHand = 0;
-  let leftHand = 0;
-  for (const [id, n] of s.trendFoe) {
-    had += n;
-    const sq = c.world.getSquad(id);
-    const now = sq !== undefined && !sq.destroyed ? Math.min(n, aliveOf(sq)) : 0;
-    left += now;
-    if (sq !== undefined && sq.type.ranged === null && sq.type.gun === null) {
-      hadHand += n;
-      leftHand += now;
-    }
-  }
-  if (had <= 0) return false;
-  if (1 - left / had < own * TREND_FOE) return true;
-  const all = s.trendAll > 0 ? 1 - c.soldiers / s.trendAll : 0;
-  return ratio < TREND_ODDS && own >= TREND_HALF && hadHand > 0 && leftHand >= hadHand * TREND_HOLD && 1 - left / had < all * TREND_AHEAD;
 }
 
 /** True when nobody of the army is in a melee and every enemy squad of the last weighing stands under seen enemy towers (or it was towers alone). */
@@ -947,12 +796,6 @@ function noteSafe(c: Ctx, s: Caution): void {
   if (reachOf(c, c.cx, c.cz, 20) > 0) return;
   s.safeX = c.cx;
   s.safeZ = c.cz;
-}
-
-/** True while the army has broken off (falling back, or holding at its rally point after a lost fight). */
-export function brokeOff(b: Brain): boolean {
-  const s = cautions.get(b);
-  return s !== undefined && s.serial === b.serial && s.mode !== 'none' && s.why !== 'wait';
 }
 
 /** An army that has held back from an enemy too strong for it for this long has given up its attack (s). */
@@ -979,7 +822,7 @@ export function armyGaveUp(world: World, army: Army): boolean {
  */
 export function holdBack(c: Ctx, x: number, z: number, r: number): boolean {
   const s = stateOf(c);
-  if (!senseOn || senseSkips(16) || !HANDS_OFF.has(c.army.order.kind) || committed(c) || armyAggressive(c)) return false;
+  if (!weighs(c) || armyAggressive(c)) return false;
   const o = weighPlace(c, x, z, r);
   if (o.foe <= 0 || inFight.length === 0 || o.ratio >= commitRatio(c)) return false;
   // Where to wait: where it stands, or back along its way until WAIT_GAP from the nearest of them.
@@ -1050,7 +893,6 @@ function fighter(sq: Squad): boolean {
  */
 export function gatherBefore(c: Ctx, skip: ((e: Contact) => boolean) | null = null): boolean {
   const s = stateOf(c);
-  if (!senseOn || senseSkips(32)) return false;
   if (s.gatherAt !== s.gatherAt && c.time - s.gatheredAt < GATHER_AGAIN) return false;
   const end = (): boolean => {
     if (s.gatherAt === s.gatherAt) s.gatheredAt = c.time;
@@ -1159,7 +1001,7 @@ export function gatherBefore(c: Ctx, skip: ((e: Contact) => boolean) | null = nu
     }
     if (pass === 0 && behind >= all * GATHER_MANY) break;
   }
-  if (coming === 0 || together >= total * GATHER_SHARE) return end();
+  if (coming === 0 || together >= total) return end();
   if (s.gatherAt !== s.gatherAt) s.gatherAt = c.time;
   const f = Math.atan2(ex - bx, ez - bz);
   // Too near them to stand and wait: the body steps back out of their shot.
@@ -1169,7 +1011,7 @@ export function gatherBefore(c: Ctx, skip: ((e: Contact) => boolean) | null = nu
   const uz = (bz - ez) / l;
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
-    // A shooter with a live shot keeps it (play-test round 13: steady orders).
+    // A shooter with a live shot keeps it (steady orders).
     if (keepsShot(c, sq)) continue;
     const d = dist(sq.anchor.x, sq.anchor.z, bx, bz);
     if (d <= together_r) {
@@ -1207,7 +1049,7 @@ function chaseOf(sq: Squad): number {
  * the army's foot with an enemy near. A reined squad goes back toward the army and holds.
  */
 export function reins(c: Ctx): void {
-  if (!senseOn || senseSkips(2) || !HANDS_OFF.has(c.army.order.kind) || c.squads.length < 2) return;
+  if (!HANDS_OFF.has(c.army.order.kind) || c.squads.length < 2) return;
   // Keep the scout with the column until the army forms up. Once it commits,
   // leave the actual fights to the order's own pursuit bounds.
   if (committed(c) && c.b.phase !== 'scout' && c.b.phase !== 'approach') return;
@@ -1244,7 +1086,7 @@ export function reins(c: Ctx): void {
     // (1) Under towers the order did not clear. A shooter may shoot in from outside their reach; a squad
     // already in the melee there finishes it.
     if (!s.towersOk && !sq.engaged && reachOf(c, e.x, e.z, 0) > 0) {
-      const range = sq.type.ranged !== null && (role === 'ranged' || role === 'gun') ? structureRangeOf(sq) : 0;
+      const range = sq.type.ranged !== null && (role === 'ranged' || role === 'gun') ? shotRange(sq, squadCombatOf(sq)) : 0;
       if (range <= 0 || !outsideShot(c, sq, e, range)) back = true;
     }
     // (2) The fight is won: the chase is short.
@@ -1260,7 +1102,7 @@ export function reins(c: Ctx): void {
           // Back to AHEAD_BACK m in front of the foot, on its own side of the line.
           const ux = (e.x - mx) / l;
           const uz = (e.z - mz) / l;
-          setFallStance(sq);
+          setStance(sq, 'defensive');
           moveTo(c.world, c.st, sq, sq.anchor.x - ux * (ahead - AHEAD_BACK), sq.anchor.z - uz * (ahead - AHEAD_BACK), Math.atan2(ux, uz), true);
           continue;
         }
@@ -1275,14 +1117,9 @@ export function reins(c: Ctx): void {
       bx = pt.x;
       bz = pt.z;
     }
-    setFallStance(sq);
+    setStance(sq, 'defensive');
     moveTo(c.world, c.st, sq, bx, bz, Number.NaN, true);
   }
-}
-
-/** A shooter's range at squads (m). */
-function structureRangeOf(sq: Squad): number {
-  return shotRange(sq, squadCombatOf(sq));
 }
 
 /**

@@ -6,8 +6,9 @@ import type { NationId } from '../../data/nations';
 import { releaseCombat } from '../combat';
 import { squadCombatOf } from '../combat/state';
 import { boostSquad, spawnFor } from '../economy/players';
-import { leadOf, nearestFor, walkTo } from '../economy/work';
+import { nearestFor, walkTo } from '../economy/work';
 import type { Squad } from '../types';
+import { leadOf } from '../units/formation';
 import type { World } from '../World';
 import type { ObjState } from './state';
 import { BLOCKED_RETRY, SHORT_PATH } from './tuning';
@@ -160,6 +161,11 @@ export function changeOwner(world: World, squads: readonly Squad[], to: number):
     sq.target = -1;
     sq.targetBuilding = -1;
     sq.stance = 'defensive';
+    // Whatever it was told to do was for its old side.
+    sq.order = { kind: 'hold' };
+    sq.queue.length = 0;
+    sq.path = [];
+    squadCombatOf(sq).combatPath = false;
     boostSquad(world, sq);
     moved.add(sq);
   }

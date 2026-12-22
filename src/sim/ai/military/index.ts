@@ -17,16 +17,16 @@ import { CommandBudget } from './budget';
 import type { Mil } from './ctx';
 import { Forces } from './forces';
 import { useHeroes } from './heroes';
+import { ringLastBell } from './lastBell';
 import { useSignature } from './signature';
+import { useThieves } from './thieves';
 import { Messenger } from './messages';
 import { Perception } from './perception';
 import { Scouting } from './scouting';
 import { Strategist } from './strategist';
 import { COMMAND_BURST, COMMAND_BURST_S, COMMAND_SHARE } from './tuning';
 
-export type { ArmyRole, Slot } from './armies';
 export type { KnownCity, Sighting, ThreatPoint } from './perception';
-export type { Moment } from './messages';
 
 export class AiMilitary implements Mil {
   readonly me: number;
@@ -82,6 +82,8 @@ export class AiMilitary implements Mil {
       if (!atPeace(this.world)) useHeroes(this);
       // Play-test round 10b: the signature building's power (signature.ts).
       useSignature(this);
+      ringLastBell(this);
+      useThieves(this);
       this.scouting.update();
     }
     this.messages.flush();

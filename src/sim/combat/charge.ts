@@ -6,7 +6,8 @@ import { angleDiff } from '../../core/math';
 import { CHARGE_BOOST } from '../../data/abilities';
 import { TESTUDO } from '../../data/rome';
 import { runnersKill } from '../nations/egypt';
-import { armCuts, chargeKnocks, chargeTaken, holdSpears, kirikomiOn, setBrace, spearsSet, squareBrace, squareOn } from '../abilities/hooks';
+import { truced } from '../heroes/buffs';
+import { armCuts, chargeKnocks, chargeTaken, feintKill, holdSpears, kirikomiOn, outOfOrder, setBrace, shyForce, spearsSet, squareBrace, squareOn } from '../abilities/hooks';
 import { KIRIKOMI } from '../../data/japan';
 import type { Squad } from '../types';
 import { motionOf } from '../units/motion';
@@ -47,7 +48,7 @@ export function stepCharges(world: World, cs: CombatState): void {
     const sc = cs.scs[q]!;
     sc.burst = false;
     if (sq.destroyed) continue;
-    if (sq.retreating || sq.order.kind !== 'attack' || sq.garrison >= 0) {
+    if (sq.retreating || sq.order.kind !== 'attack' || sq.garrison >= 0 || truced(sq, time)) {
       sq.charging = false;
       continue;
     }
@@ -154,7 +155,8 @@ function resolveImpacts(world: World, cs: CombatState, sq: Squad): boolean {
         nearest = j;
       }
       // Gunners with Plug Bayonets (Forge, play-test round 10b) brace as spears do (gear.ts braceOf).
-      if (isBracing(e, time)) {
+      // Men who chased a feint (Mongols, round 17) are out of order: their spears stop nobody.
+      if (isBracing(e, time) && !outOfOrder(esq, time)) {
         const brace = braceOf(esq);
         // Set Spears (abilities/hooks.ts, round 10b): +0.1 against a charge at the front half, none from behind.
         const set = setBrace(esq, e, Math.atan2(-dx, -dz));
@@ -170,7 +172,7 @@ function resolveImpacts(world: World, cs: CombatState, sq: Squad): boolean {
     if (nearest === -1) continue;
     cs.chargeHit[c.id] = 1;
     const def = itemSquad[nearest]!;
-    const force = (type.mass * c.speed) / 1000;
+    const force = ((type.mass * c.speed) / 1000) * shyForce(sq, time);
     const intoSpears = spears > 0;
 
     if (!sc.impacted) {
@@ -222,7 +224,7 @@ function resolveImpacts(world: World, cs: CombatState, sq: Squad): boolean {
       // Couched Lances (Forge, play-test round 10b) raise the lance kill (gear.ts; CHARGE_KILL_LANCE without).
       // Play-test round 13: the kill roll is the hit roll, a hit one man's HP off the pool (killSoldier).
       // Men cutting in (Kirikomi, round 16) have no ranks to hold a cavalry charge: more of them die (chargeTaken).
-      if (rng.chance((lance ? squadCombatOf(sq).gear.lanceKill : horse ? horseKill : knocks ? CHARGE_BOOST.kill : CHARGE_KILL_FOOT) * chargeTaken(esq, horse))) killSoldier(world, cs, e, esq, sq, 'charge', c.pos.x, c.pos.z, FORCE_CHARGE);
+      if (rng.chance((lance ? squadCombatOf(sq).gear.lanceKill : horse ? horseKill : knocks ? CHARGE_BOOST.kill : CHARGE_KILL_FOOT) * chargeTaken(esq, horse) * feintKill(sq, esq, time))) killSoldier(world, cs, e, esq, sq, 'charge', c.pos.x, c.pos.z, FORCE_CHARGE);
       else knockDown(world, cs, e, esq, c.pos.x, c.pos.z, Math.min(1, force / 6));
     }
     cs.swingT[c.id] = 0;

@@ -7,9 +7,10 @@ import type { AlertKind } from '../data/alerts';
 import type { ArmyOrderKind, AutoSkill, Doctrine, GeneralSkill } from '../data/armies';
 import type { FieldworkKind } from '../data/fieldworks';
 import type { FortLayout, TowerWeapon, WallMaterial } from '../data/forts';
+import type { ExpansionId, NationId } from '../data/nations';
 import type { PieceUpgradeId } from '../data/castle';
 import type { TradeGood } from '../data/market';
-import type { ObjectiveKind, RuinReward } from '../data/objectives';
+import type { ObjectiveKind, RuinReward, ThiefPrize } from '../data/objectives';
 import type { Cost, Resource } from '../data/resources';
 import type { SignaturePowerId } from '../data/signatures';
 import type { UnitLine, UnitTypeDef } from '../data/units';
@@ -229,9 +230,13 @@ export interface Squad {
   levyPop?: number;
   /** Sim time of the player's last direct move order; the Economy Governor leaves the unit alone for a while after. */
   manualAt: number;
+  /** An elephant let loose by the Khmer Last Bell (sim/capture/lastBell.ts): nobody sits on it. */
+  riderless?: true;
   /** A packed settlement travels under its own orders until it lands. */
   delivery?: boolean;
   migrationCity?: number;
+  /** The Khmer start's old work elephant (nations/workElephant.ts). */
+  hauls?: boolean;
   /** Shift-queued orders, next first (units/queue.ts). Any order that is not queued clears it. */
   queue: QueuedOrder[];
   /** Civil units: Shift-queued job buildings (ids), next first (economy/work.ts nextQueuedJob). */
@@ -260,6 +265,8 @@ export interface PlayerState {
   prestige?: number;
   /** The Mexica final levy is spent for the whole empire, even if its hall falls. */
   levyUsed?: boolean;
+  /** The Last Bell (sim/capture/lastBell.ts) was rung: once a match. */
+  bellUsed?: boolean;
   id: number;
   resources: Record<Resource, number>;
   /** Gathered per minute over the last minute (UI). */
@@ -320,6 +327,8 @@ export interface City {
     deadline: number;
     unpack: number;
     retryAt: number;
+    /** Match start: the tent has not stood yet. It began here, and `waits` until its owner picks a place. */
+    start?: { x: number; z: number; waits: boolean };
   };
   campReadyAt?: number;
   seasonalCamp?: { x: number; z: number };
@@ -492,11 +501,11 @@ export interface Objective {
   capturer: number;
   /** Sight (m) it gives its holder (signal towers, the landmark's vision age), 0 for none. */
   sight: number;
-  /** Ruins explored, or a used one-time site. */
+  /** Ruins explored, a thieves' camp whose prize is taken or that left, or a used one-time site. */
   used: boolean;
-  /** Seconds left of a cooldown (mercenary camps, city-state quests), 0 when ready. */
+  /** Seconds left of a cooldown (mercenary camps, city-state quests), 0 when ready. Thieves' camps: until they leave, then until the winner must choose. */
   timer: number;
-  /** City-states: their unique unit type id; ruins: the reward they hold. */
+  /** City-states: their unique unit type id; thieves' camps: their unit type id (ThiefKind); ruins: the reward they hold. */
   unit: string;
   reward: RuinReward | null;
   /** City-states: the player on a quest for it, or -1, and the seconds the quest has left. */
@@ -683,8 +692,12 @@ export interface Projectile {
   building: number;
   /** A flaming arrow (a Watch Fort's fire arrows, play-test round 10): a hit may set the man on fire. */
   fire?: boolean;
+  /** A Chinese rocket arrow (round 17): a fire arrow with a bigger flame. */
+  rocket?: boolean;
   /** A thrown javelin (Velites, Rome's pila, round 10b): render draws a javelin, not an arrow. */
   javelin?: boolean;
+  /** A boulder (Inca Rolling Stones, round 17): what rolling costs it (m/s per second); the slope adds or takes. It knocks men down, and render draws it big. */
+  roll?: number;
   x: number;
   y: number;
   z: number;
@@ -796,6 +809,8 @@ export type SimEvent = EventBase &
     | { kind: 'hallBroken'; city: number; owner: number; by: number; x: number; z: number }
     /** The broken Town Hall countdown for `by` started (`on`, it ends at `endsAt` unless paused) or was cancelled. */
     | { kind: 'hallCountdown'; city: number; owner: number; by: number; on: boolean; endsAt: number; x: number; z: number }
+    /** `owner` rang the Last Bell of a falling capital (data/lastBell.ts); `by` was taking it. What it does lasts until `until`. */
+    | { kind: 'lastBell'; nation: NationId; city: number; owner: number; by: number; x: number; z: number; until: number }
     /** A city changed hands. `capital`: it was `from`'s capital, so `from` is out (play-test round 12: capitals are captured, not destroyed). */
     | { kind: 'cityCaptured'; city: number; from: number; to: number; x: number; z: number; capital?: boolean }
     /** A capital was destroyed: its buildings are razed and its owner is out. Never pushed now (play-test round 12 captures capitals, and saves replay with the current sim); kept so its readers still compile. */
@@ -826,7 +841,12 @@ export type SimEvent = EventBase &
      */
     | { kind: 'campStruck'; building: number; owner: number; squad: number; reason: 'order' | 'moved' | 'died' | 'burned'; x: number; z: number }
     /** Play-test round 4: a hero's war cry (sim/heroes), and a hero who fell (his nation retrains him after a wait). */
-    | { kind: 'heroAbility'; squad: number; owner: number; x: number; z: number }
+    /** Round 17, the expansion heroes' own cries: `nation`, and `at`, the squads or buildings the cry reached. */
+    | { kind: 'heroAbility'; squad: number; owner: number; x: number; z: number; nation?: ExpansionId; at?: Vec2[] }
+    /** Round 17: an enemy squad fell near Itzcoatl during his cry (sim/heroes/cries.ts): one prestige for `owner`. `squad` is the hero. */
+    | { kind: 'cryPaid'; squad: number; owner: number; x: number; z: number }
+    /** Play-test round 17: a squad used its nation's signature war move (data/horizonWar.ts WAR_MOVES), going along `dir` (facing angle). */
+    | { kind: 'warMove'; nation: ExpansionId; squad: number; owner: number; x: number; z: number; dir: number }
     | { kind: 'heroFell'; squad: number; owner: number; typeId: string; x: number; z: number }
     | { kind: 'fieldworkDone'; fieldwork: number; owner: number }
     | { kind: 'fieldworkRazed'; fieldwork: number; owner: number; x: number; z: number }
@@ -842,6 +862,13 @@ export type SimEvent = EventBase &
     | { kind: 'questStarted'; objective: number; owner: number }
     | { kind: 'questDone'; objective: number; owner: number; won: boolean }
     | { kind: 'mercenariesHired'; objective: number; owner: number; squad: number }
+    /** Thieves' camps (play-test round 17): `owner` first saw one, beat it (or `paid` them), took its prize, or saw it leave. */
+    | { kind: 'thievesFound'; objective: number; owner: number; x: number; z: number }
+    | { kind: 'thievesBeaten'; objective: number; owner: number; paid: boolean; x: number; z: number }
+    | { kind: 'thievesPrize'; objective: number; owner: number; prize: ThiefPrize; x: number; z: number }
+    | { kind: 'thievesLeft'; objective: number; owner: number; x: number; z: number }
+    /** Thieves working for a player robbed a caravan: `amount` of wealth to `owner`, less than 0 for its victim. */
+    | { kind: 'thievesRobbed'; owner: number; other: number; amount: number }
     | { kind: 'relicTaken'; relic: number; owner: number; from: number; x: number; z: number }
     | { kind: 'relicHoused'; relic: number; owner: number; building: number }
     | { kind: 'relicDropped'; relic: number; owner: number; x: number; z: number }
@@ -968,6 +995,8 @@ export type Command =
   | { kind: 'houseRelic'; squadIds: number[]; building: number }
   /** Hire a mercenary squad at a camp the player's squads stand near. */
   | { kind: 'hireMercenaries'; player: number; objective: number }
+  /** A thieves' camp (play-test round 17): the winner takes a prize, or a trader nation pays them to go. */
+  | { kind: 'thieves'; player: number; objective: number; choice: ThiefPrize | 'pay' }
   // ---- Last round ----
   /** Siege engines and field guns fire on an enemy field work. */
   | { kind: 'attackFieldwork'; squadIds: number[]; fieldwork: number }
@@ -984,6 +1013,8 @@ export type Command =
   | { kind: 'tradition'; player: number; building: number; choice: string }
   | { kind: 'districtProject'; player: number; building: number; project: string; target?: Vec2 }
   | { kind: 'mexicaLevy'; player: number; building: number; eligible: number }
+  /** Ring the Last Bell of the own capital while its capture countdown runs (sim/capture/lastBell.ts). */
+  | { kind: 'lastBell'; player: number; city: number }
   | { kind: 'signaturePower'; player: number; building: number }
   // ---- Play-test round 10b: squad abilities ----
   /** Use a squad ability (data/abilities.ts, sim/abilities): cast it, switch a toggle on or off, or set its auto-cast. */

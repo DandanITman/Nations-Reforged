@@ -74,7 +74,7 @@ export interface FortDeps {
   materials: BuildingMaterials;
   blocks: StrategicBlocks;
   dust: Dust;
-  /** Kit nation of an owner; with the piece, the flavour of a neutral city-state's walls. */
+  /** Kit nation of an owner; with the piece, the owner's own nation or the flavour of a neutral city-state's walls. */
   nationOf: (owner: number, b?: Building) => NationId;
   /** Owner colour (linear), in a shared temporary. */
   colorOf: (owner: number) => THREE.Color;
@@ -328,7 +328,7 @@ export class FortRenderer {
 
   /** Fortify ghost: every planned piece see-through, green when valid, red when not. Null hides it. */
   setGhost(plan: FortPlan | null, valid: boolean): void {
-    this.ghost.setPlan(plan, valid, plan ? this.deps.nationOf(plan.owner) : 'japan');
+    this.ghost.setPlan(plan, valid, plan ? (this.world.players[plan.owner]?.nation ?? this.deps.nationOf(plan.owner)) : 'japan');
   }
 
   /**

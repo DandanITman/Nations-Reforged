@@ -5,7 +5,7 @@
 // one his job needs.
 
 import { Bone } from '../rig';
-import { along, ball, box, chain, cone, cyl, disc, offset, perp, ring, rod, strip, taper, unit, type V3 } from './shapes';
+import { along, ball, box, chain, cone, cyl, disc, offset, perp, ring, rod, sash, strip, taper, unit, type V3 } from './shapes';
 import { ToolGroup, type PartOptions, type Parts, type Slot } from './types';
 
 /** Shaft direction of every work tool in the carry pose (model space): up the right side, a little forward and out. */
@@ -241,18 +241,18 @@ export function staffCross(p: Parts, top: V3, slot: Slot, opts: PartOptions = {}
 /** Leopard skin draped over the left shoulder and across the body: tan hide with dark rosettes. */
 export function leopardSkin(p: Parts): void {
   const hide = { color: 0xc8913c };
-  p.add(Bone.Torso, 'leather', box(0.14, 0.64, 0.262, [0, 1.22, 0], [0, 0, -32]), hide);
+  p.add(Bone.Torso, 'leather', sash(0.19), hide);
   // The paws hang over the left shoulder, front and back.
   p.add(Bone.Torso, 'leather', box(0.06, 0.17, 0.03, [0.15, 1.35, 0.128], [0, 0, 6]), hide);
   p.add(Bone.Torso, 'leather', box(0.06, 0.19, 0.03, [0.16, 1.32, -0.128], [0, 0, 6]), hide);
   const spots: V3[] = [
-    [0.08, 1.4, 0.133],
-    [-0.02, 1.25, 0.136],
-    [-0.11, 1.11, 0.133],
-    [0.04, 1.32, 0.135],
-    [0.09, 1.38, -0.133],
-    [0.0, 1.24, -0.136],
-    [-0.1, 1.08, -0.131],
+    [0.08, 1.4, 0.15],
+    [-0.02, 1.25, 0.15],
+    [-0.11, 1.11, 0.15],
+    [0.04, 1.32, 0.15],
+    [0.09, 1.38, -0.15],
+    [0.0, 1.24, -0.15],
+    [-0.1, 1.08, -0.15],
   ];
   for (const s of spots) p.add(Bone.Torso, 'hair', box(0.04, 0.04, 0.012, s, [0, 0, 20]), { color: 0x2a1c12 });
 }

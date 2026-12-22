@@ -4,14 +4,17 @@
 // slowly: merchants, trade, scholars); Library research by a priority list per personality (commerce
 // for traders, military for raiders, science for builders, one-off upgrades woven in), the gather
 // upgrade lines at a worked camp, mine or farm (the line with the most workers first), Temple techs
-// while a priest is out, never on the price held back for the age. The AI never queues research. The
+// while a priest is out, never on the price held back for the age. The nation's own techs (round 17)
+// come first of all, the ones that unlock a squad ability ahead of the rest: as soon as a unit that uses
+// one is out, at the latest after OWN_AFTER shared Forge tiers. The AI never queues research. The
 // age is researched at a Town Hall (play-test round 10; the capital's first), so it never waits for or
 // holds up a Library.
 
+import { ABILITIES, abilitiesOf } from '../../../data/abilities';
 import type { Cost, Resource } from '../../../data/resources';
 import type { NationId } from '../../../data/nations';
-import { isSimpleRoster } from '../../../data/roster';
-import { GATHER_UPGRADES, getTech, siteTechs, TECHS, type TechDef } from '../../../data/techs';
+import { GATHER_UPGRADES, getTech, TECHS, type TechDef } from '../../../data/techs';
+import type { UnitTypeDef } from '../../../data/units';
 import { AGE_RESEARCH, researchOffer, researchProblem } from '../../economy';
 import type { Building } from '../../types';
 import { costValue } from './budget';
@@ -51,8 +54,7 @@ const TECH_ORDER: Record<'trader' | 'raider' | 'builder' | 'legion', readonly st
 
 /**
  * Forge tiers (play-test round 10b): weapons and armour first, then ranged and horse gear, the gun tiers
- * last (they come with the later ages). Raiders and Rome put their own arm first. The nation's own Forge
- * techs (TechDef.nation) follow these in data order (forgeOrder).
+ * last (they come with the later ages). Raiders and Rome put their own arm first.
  */
 const FORGE_ORDER: Record<'trader' | 'raider' | 'builder' | 'legion', readonly string[]> = {
   trader: [
@@ -73,26 +75,41 @@ const FORGE_ORDER: Record<'trader' | 'raider' | 'builder' | 'legion', readonly s
   ],
 };
 
-/** Forge order of a style and nation: FORGE_ORDER, then the nation's own Forge techs. Cached. */
-const forgeOrders = new Map<string, readonly string[]>();
+/** The same without horse and gun gear, for nations of the simple roster. */
 const mountedOrFirearm = new Set(['horseshoes', 'barding', 'couched_lances', 'paper_cartridges', 'flintlocks', 'plug_bayonets']);
-function forgeOrder(style: keyof typeof FORGE_ORDER, nation: NationId): readonly string[] {
-  const key = `${style}:${nation}`;
-  let order = forgeOrders.get(key);
-  if (order === undefined) {
-    order = [...FORGE_ORDER[style], ...siteTechs('forge', nation, true).map((t) => t.id)];
-    if (isSimpleRoster(nation)) order = order.filter(id => !mountedOrFirearm.has(id));
-    forgeOrders.set(key, order);
-  }
-  return order;
+const SIMPLE_FORGE_ORDER = Object.fromEntries(
+  Object.entries(FORGE_ORDER).map(([style, order]) => [style, order.filter((id) => !mountedOrFirearm.has(id))]),
+) as unknown as typeof FORGE_ORDER;
+
+/** The nation's own techs wait for a unit that uses them only until this many shared Forge tiers are in. */
+const OWN_AFTER = 3;
+/** Squads in the field before the first own tech goes ahead of the next age. */
+const OWN_SQUADS = 3;
+/** Own techs of one kind of unit that unlock no squad ability: the units they are for. */
+const TECH_UNITS: Readonly<Record<string, (t: UnitTypeDef) => boolean>> = {
+  bill_hooks: (t) => t.melee === 'bill',
+  warwolf_train: (t) => t.id === 'en_warwolf',
+  bushido: (t) => t.line === 'shock',
+  yabusame: (t) => t.id === 'jp_bushi_horse_archer',
+  nagashino: (t) => t.line === 'gunpowder',
+  chariot_runners: (t) => t.mount === 'chariot',
+  furusiyya: (t) => t.id === 'eg_mamluk_horse_archer',
+  naft_fire: (t) => t.id === 'eg_naffatun',
+};
+const ABILITY_TECHS = new Set(ABILITIES.flatMap((a) => (a.unlock === 'always' ? [] : [a.unlock.tech])));
+
+/** A unit of type `t` gains from the nation tech `id` (a tech for the whole nation: any unit does). */
+function usesTech(t: UnitTypeDef, id: string): boolean {
+  if (ABILITY_TECHS.has(id)) return abilitiesOf(t).some((a) => a.unlock !== 'always' && a.unlock.tech === id);
+  return TECH_UNITS[id]?.(t) ?? true;
 }
 
-/** A nation's own techs researched away from the Forge, in data order. Cached per nation. */
+/** A nation's own techs, the ones that unlock a squad ability first, else in data order. Cached per nation. */
 const nationOrders = new Map<NationId, readonly TechDef[]>();
 function nationOrder(nation: NationId): readonly TechDef[] {
   let order = nationOrders.get(nation);
   if (order === undefined) {
-    order = TECHS.filter((t) => t.nation === nation && t.at !== 'forge');
+    order = TECHS.filter((t) => t.nation === nation).sort((a, b) => Number(ABILITY_TECHS.has(b.id)) - Number(ABILITY_TECHS.has(a.id)));
     nationOrders.set(nation, order);
   }
   return order;
@@ -134,7 +151,7 @@ export class Learning {
       bank.keepScarce(offer.cost);
       return;
     }
-    if (bank.hasOver(offer.cost, ctx.ageMargin)) {
+    if (bank.hasOver(offer.cost, ctx.ageMargin) && (!ctx.bare || bank.fits(offer.cost))) {
       const hall = freeHall(ctx);
       if (hall === null || !ctx.canIssue || ctx.slip()) {
         bank.hold(offer.cost);
@@ -150,9 +167,29 @@ export class Learning {
     bank.wishFor(offer.cost);
     // A far-off age keeps only its wealth and knowledge in stock (lesser spending would never leave
     // them be); timber, food and the rest go to buildings meanwhile.
-    if (wait < AGE_SAVE_S) bank.hold(offer.cost);
-    else bank.keepScarce(offer.cost);
+    if (wait < AGE_SAVE_S) {
+      bank.hold(offer.cost);
+      ctx.ageCost = offer.cost;
+    } else bank.keepScarce(offer.cost);
   }
+
+  /**
+   * From the Medieval age on, with OWN_SQUADS squads and none of the nation's own techs yet, the first one
+   * goes before the next age: bought, or its price held.
+   */
+  ownTech(ctx: EconCtx): void {
+    const { world, player, ps } = ctx;
+    this.urged = false;
+    if (ps.age < 3 || ctx.view.fighters < OWN_SQUADS || !ctx.canIssue) return;
+    const nation = ctx.view.nation;
+    const own = (id: string): boolean => getTech(id)?.nation === nation;
+    if (ps.techs.some(own) || world.buildings.some((b) => b.owner === player && b.research !== null && own(b.research.id))) return;
+    this.urged = true;
+    this.nationTechs(ctx, nation);
+  }
+
+  /** This think already looked at the nation's own techs (ownTech). */
+  private urged = false;
 
   /**
    * One tech per think at a free library (by the personality's order) or, with none to start, at a free
@@ -161,12 +198,12 @@ export class Learning {
   techs(ctx: EconCtx): void {
     const view = ctx.view;
     if (!ctx.canIssue) return;
+    const nation = ctx.world.players[ctx.player]!.nation;
+    if (!this.urged && this.nationTechs(ctx, nation)) return;
     if (view.libraries.length > 0 && this.pick(ctx, view.libraries, TECH_ORDER[ctx.personality.style])) return;
     // Play-test round 10b: Forge tiers off what the bank spares (pick keeps TECH_KEEP of each), Husbandry at a Stable.
-    const nation = ctx.world.players[ctx.player]!.nation;
-    if (view.forges.length > 0 && this.pick(ctx, view.forges, forgeOrder(ctx.personality.style, nation))) return;
+    if (view.forges.length > 0 && this.pick(ctx, view.forges, view.simpleRoster ? SIMPLE_FORGE_ORDER[ctx.personality.style] : FORGE_ORDER[ctx.personality.style])) return;
     if (!view.simpleRoster && this.stableTech(ctx)) return;
-    if (this.nationTechs(ctx, nation)) return;
     if (this.gatherLine(ctx)) return;
     if (view.temples.length > 0 && view.priestSquads.length > 0) this.pick(ctx, view.temples, TEMPLE_ORDER);
   }
@@ -184,24 +221,28 @@ export class Learning {
   }
 
   /**
-   * The nation's own techs away from the Forge (play-test round 10b: Barracks, Stable, Farm, Temple and the
-   * rest), in data order, each at a free finished own building of its site. True when one was issued or the
+   * The nation's own techs, each at a free finished own building of its site: once a unit that uses it is
+   * out, or OWN_AFTER shared Forge tiers are in. The ones that unlock a squad ability, and all of them after
+   * those tiers, may dip into savings, and what is short is kept back. True when one was issued or the
    * think should stop.
    */
   private nationTechs(ctx: EconCtx, nation: NationId): boolean {
-    const order = nationOrder(nation);
+    const { world, player, ps, bank } = ctx;
+    const order = nationOrder(nation).filter((t) => !ps.techs.includes(t.id) && t.minAge <= ps.age);
     if (order.length === 0) return false;
-    const buildings = ctx.world.buildings;
-    for (let k = 0; k < order.length; k++) {
-      const def = order[k]!;
-      if (ctx.ps.techs.includes(def.id) || def.minAge > ctx.ps.age) continue;
-      for (let i = 0; i < buildings.length; i++) {
-        const b = buildings[i]!;
-        if (b.owner !== ctx.player || b.type !== def.at || b.state !== 'done' || b.research !== null) continue;
-        this.one[0] = b;
-        if (this.pick(ctx, this.one, [def.id])) return true;
-        break;
-      }
+    const late = ps.techs.filter((id) => getTech(id)?.at === 'forge' && getTech(id)!.nation === undefined).length >= OWN_AFTER;
+    for (const def of order) {
+      if (!late && !world.squads.some((sq) => sq.owner === player && !sq.destroyed && usesTech(sq.type, def.id))) continue;
+      const site = world.buildings.find((b) => b.owner === player && b.type === def.at && b.state === 'done' && b.research === null);
+      if (site === undefined) continue;
+      const first = late || this.urged || ABILITY_TECHS.has(def.id);
+      this.one[0] = site;
+      if (this.pick(ctx, this.one, [def.id], first)) return true;
+      const offer = first && researchProblem(world, site, def.id) === '' ? researchOffer(world, player, def.id) : null;
+      if (offer === null || bank.has(offer.cost)) continue;
+      bank.wishFor(offer.cost);
+      bank.hold(offer.cost);
+      return false;
     }
     return false;
   }
@@ -234,8 +275,8 @@ export class Learning {
     return false;
   }
 
-  /** Start the first tech of `order` a free building of `sites` can research and the bank allows; true when one was issued or the think should stop. */
-  private pick(ctx: EconCtx, sites: readonly Building[], order: readonly string[]): boolean {
+  /** Start the first tech of `order` a free building of `sites` can research and the bank allows (`dip`: savings too); true when one was issued or the think should stop. */
+  private pick(ctx: EconCtx, sites: readonly Building[], order: readonly string[], dip = false): boolean {
     const ps = ctx.ps;
     for (let i = 0; i < sites.length; i++) {
       const site = sites[i]!;
@@ -248,7 +289,7 @@ export class Learning {
         if (def.requires !== null && !ps.techs.includes(def.requires)) continue;
         const offer = researchOffer(ctx.world, ctx.player, id);
         if (offer === null) continue;
-        if (!ctx.bank.fits(offer.cost) || !leaves(ctx, offer.cost)) continue;
+        if (dip ? !ctx.bank.has(offer.cost) : !ctx.bank.fits(offer.cost) || !leaves(ctx, offer.cost)) continue;
         if (researchProblem(ctx.world, site, id) !== '') continue;
         if (ctx.slip()) return true;
         if (ctx.issue({ kind: 'research', player: ctx.player, building: site.id, tech: id })) {

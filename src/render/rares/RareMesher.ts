@@ -62,30 +62,6 @@ export class RareMesher extends Mesher {
 }
 
 /**
- * A ground patch: a disc of radius r about (x, z) with a ragged edge, `lift` above the ground, in rings
- * about a meter apart so it can follow the terrain. Raw faces: wrap it in a drape item.
- */
-export function discPatch(m: Mesher, x: number, z: number, r: number, col: RGB, seed: number, lift = 0.05, sectors = 14): void {
-  const rings = Math.max(1, Math.round(r / 1.1));
-  const edge = (i: number): number => r * (0.84 + 0.16 * hash01(seed * 131 + (i % sectors)));
-  const at = (i: number, f: number): P3 => {
-    const a = (i / sectors) * Math.PI * 2;
-    const rr = edge(i) * f;
-    return [x + Math.sin(a) * rr, lift, z + Math.cos(a) * rr];
-  };
-  m.set(col);
-  const up: P3 = [0, 1, 0];
-  for (let k = 0; k < rings; k++) {
-    const f0 = k / rings;
-    const f1 = (k + 1) / rings;
-    for (let i = 0; i < sectors; i++) {
-      if (k === 0) m.tri([x, lift, z], at(i, f1), at(i + 1, f1), up);
-      else m.quad(at(i, f0), at(i + 1, f0), at(i + 1, f1), at(i, f1), up);
-    }
-  }
-}
-
-/**
  * A flat rectangle x0..x1 by z0..z1 at height y, split into cells about `step` m across so it can
  * follow the terrain. Raw faces: wrap it in a drape item.
  */

@@ -4,8 +4,8 @@ import type { GameOptions } from '../game/Game';
 import type { CommandRecord } from '../sim/World';
 
 /** Saves from another version are refused (their record may not replay the same). */
-// Forward camps, ladder crossings and faster breaches change the outcome of a command replay.
-export const SAVE_VERSION = 11;
+// Round 17: starts, thieves' camps, the last bell, war cries and steadier armies change the outcome of a command replay.
+export const SAVE_VERSION = 12;
 
 export interface SaveGame {
   version: number;

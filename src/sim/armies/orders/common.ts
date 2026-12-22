@@ -7,6 +7,7 @@ import { hostile } from '../../cities/sides';
 import { squadCombatOf } from '../../combat/state';
 import type { Squad } from '../../types';
 import { away } from '../catchup';
+import { letGo } from '../chase';
 import { dist, roleOf, type Ctx } from '../ctx';
 import { releaseLine } from '../deploy';
 import { halt, moveTo, setStance, wasTold } from '../drive';
@@ -17,13 +18,13 @@ import { memoryOf, recOf, type Contact } from '../state';
 /** Enemies this close to any squad of the army are fought whatever the order (m). */
 export const CLOSE = 35;
 /**
- * Self-defence on the way (play-test round 10): a squad answers enemies within this of itself and of
+ * Self-defence on the way: a squad answers enemies within this of itself and of
  * the army's route (a shooter: within its range), never farther (m).
  */
 export const SELF_LEASH = 35;
 /**
- * An enemy that hit one of the army's squads this recently is a threat (s)... (play-test round 13: was 4;
- * enemy volleys land every 4.5 to 9 s, so the threat flickered and the march called the army off its fight)
+ * An enemy that hit one of the army's squads this recently is a threat (s): enemy
+ * volleys land every 4.5 to 9 s.
  */
 const THREAT_MEMORY = 12;
 /** ...and so is one standing this close to a squad (m). */
@@ -51,7 +52,7 @@ export function addClose(c: Ctx, r = CLOSE): number {
   const list = c.contacts;
   for (let k = 0; k < list.length; k++) {
     const e = list[k]!;
-    if (!e.visible) continue;
+    if (!e.visible || letGo(e)) continue;
     let near = false;
     for (let i = 0; i < c.squads.length && !near; i++) {
       const sq = c.squads[i]!;
@@ -64,6 +65,23 @@ export function addClose(c: Ctx, r = CLOSE): number {
   return s;
 }
 
+/** True when a squad of the army fights hand to hand now. */
+export function anyEngaged(c: Ctx): boolean {
+  for (let i = 0; i < c.squads.length; i++) if (c.squads[i]!.engaged) return true;
+  return false;
+}
+
+/** True when the army is in contact: a squad in a melee, or a seen enemy military squad within `r` m of one. */
+export function enemyWithin(c: Ctx, r: number): boolean {
+  if (anyEngaged(c)) return true;
+  for (let k = 0; k < c.contacts.length; k++) {
+    const e = c.contacts[k]!;
+    if (!e.visible || !e.military) continue;
+    for (let i = 0; i < c.squads.length; i++) if (dist(c.squads[i]!.anchor.x, c.squads[i]!.anchor.z, e.x, e.z) < r) return true;
+  }
+  return false;
+}
+
 /**
  * Add the visible enemy squads within `r` of (x, z) (military only when `military`; not those `skip`
  * leaves out). Returns their military strength.
@@ -73,7 +91,7 @@ export function addWithin(c: Ctx, x: number, z: number, r: number, military = fa
   const list = c.contacts;
   for (let k = 0; k < list.length; k++) {
     const e = list[k]!;
-    if (!e.visible || (military && !e.military) || (skip !== null && skip(e))) continue;
+    if (!e.visible || letGo(e) || (military && !e.military) || (skip !== null && skip(e))) continue;
     if (dist(e.x, e.z, x, z) > r) continue;
     addTarget(e);
     if (e.military) s += e.strength;
@@ -148,7 +166,7 @@ export function holdZone(c: Ctx, x: number, z: number, r: number, leash: number,
  * With this think's fight candidates gathered: fight them while the army is at least `minRatio` x
  * their strength `enemy` (or `close` enemies are on top of it); squads beyond `leash` of (x, z), and
  * squads with no enemy left to fight, go back to their stations in slotX / slotZ, facing `facing` (or
- * facings[i] when given). Returns the number of squads sent to fight. `line` (round 16 pass 2): the zone's
+ * facings[i] when given). Returns the number of squads sent to fight. `line`: the zone's
  * squads fight as a battle line (engage.ts setLineFight: reserves behind the front, riders on the wings,
  * cavalry.ts), and a reserve or a rider on its ride is not called back to its station.
  */
@@ -177,7 +195,7 @@ export function holdFight(
     const rec = recOf(c.st, sq);
     if (!out && fighting && rec.kind === 'attack' && isTarget(rec.target)) continue;
     if (!out && fighting && rec.kind === 'building') continue;
-    // A shooter with a live attack keeps it (play-test round 13: steady orders).
+    // A shooter with a live attack keeps it (steady orders).
     if (!out && keepsShot(c, sq)) continue;
     stanceFor(sq, 'hold');
     moveTo(c.world, c.st, sq, slotX[i]!, slotZ[i]!, facings !== null ? facings[i]! : facing, out);
@@ -202,7 +220,7 @@ function routeDist(route: readonly Vec2[], x: number, z: number): number {
 }
 
 /**
- * Self-defence on the way (play-test round 10): the visible enemies that hit one of the army's squads
+ * Self-defence on the way: the visible enemies that hit one of the army's squads
  * in the last THREAT_MEMORY s, or stand within MELEE_NEAR of one, into the fight. One that stands more
  * than SELF_LEASH off the army's route (the march's by default; empty: no route check) is left out,
  * unless it shoots at the army: then only the army's own shooters within range answer it (setReach).
@@ -213,7 +231,7 @@ export function addThreats(c: Ctx, skip: ((e: Contact) => boolean) | null = null
   const list = c.contacts;
   for (let k = 0; k < list.length; k++) {
     const e = list[k]!;
-    if (!e.visible || isTarget(e.id) || (skip !== null && skip(e))) continue;
+    if (!e.visible || letGo(e) || isTarget(e.id) || (skip !== null && skip(e))) continue;
     let threat = false;
     let hit = false;
     for (let i = 0; i < c.members.length && !threat; i++) {
@@ -234,7 +252,7 @@ export function addThreats(c: Ctx, skip: ((e: Contact) => boolean) | null = null
 }
 
 /**
- * Fight back on the way (play-test round 10), with this think's candidates gathered (addClose,
+ * Fight back on the way, with this think's candidates gathered (addClose,
  * addThreats): only squads within SELF_LEASH of a candidate (a shooter: within its range) are sent;
  * the general and carts keep behind them; the other foot and riders stop and wait where they are,
  * and a squad that chased past the leash comes back to them; engines and guns walk on. Returns the
@@ -249,10 +267,10 @@ export function fightBack(c: Ctx): number {
     const sq = c.squads[i]!;
     const role = roleOf(sq);
     if (role === 'siege' || role === 'gun' || role === 'general' || role === 'support' || wasSent(sq)) continue;
-    // Play-test round 12: a squad away from the main body (left at home, joining late) does not wait
+    // A squad away from the main body (left at home, joining late) does not wait
     // there; it comes on to the army (catchup.ts).
     if (away(sq)) continue;
-    // A shooter whose target is still seen and near keeps shooting at it (play-test round 13: steady orders).
+    // A shooter whose target is still seen and near keeps shooting at it (steady orders).
     if (keepsShot(c, sq)) continue;
     // A squad still on an attack the brain gave it, its target now out of reach: back where it stands.
     if (sq.order.kind === 'attack' && recOf(c.st, sq).kind === 'attack') moveTo(c.world, c.st, sq, sq.anchor.x, sq.anchor.z, Number.NaN);

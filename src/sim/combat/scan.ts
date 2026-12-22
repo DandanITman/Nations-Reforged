@@ -121,7 +121,14 @@ export function prepare(world: World, cs: CombatState): void {
       // foe(cs, oa, ob), inlined.
       const ob = pairOwner[b]!;
       if (ob === oa || ob < 0 || (oa < np && ob < np && foes[oa * np + ob] !== 1)) continue;
-      const gap = Math.max(0, len(ax - pairX[b]!, az - pairZ[b]!) - ar - pairR[b]!);
+      // Too far to beat either one's nearest so far: no square root.
+      const dx = ax - pairX[b]!;
+      const dz = az - pairZ[b]!;
+      const r = ar + pairR[b]!;
+      const lim = Math.max(gapA, pairGap[b]!) + r + 1e-6;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > lim * lim) continue;
+      const gap = Math.max(0, Math.sqrt(d2) - ar - pairR[b]!);
       if (gap < gapA) {
         gapA = gap;
         nearA = pairId[b]!;

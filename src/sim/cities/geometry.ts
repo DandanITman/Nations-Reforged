@@ -22,10 +22,13 @@ export function pointInRect(
   rot: number,
   pad = 0,
 ): boolean {
-  const c = Math.cos(rot);
-  const s = Math.sin(rot);
   const dx = px - x;
   const dz = pz - z;
+  // Most points are far off: no sine or cosine for them.
+  const far = hw + hd + 2 * pad + TOUCH_EPS;
+  if (dx > far || dx < -far || dz > far || dz < -far) return false;
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
   const lx = dx * c - dz * s;
   const lz = dx * s + dz * c;
   return Math.abs(lx) <= hw + pad && Math.abs(lz) <= hd + pad;
@@ -56,6 +59,8 @@ export function circleHitsRect(
   rot: number,
   pad = 0,
 ): boolean {
+  const far = hw + hd + r + pad;
+  if (Math.abs(cx - x) > far || Math.abs(cz - z) > far) return false;
   return rectDistance(cx, cz, x, z, hw, hd, rot) < r + pad - TOUCH_EPS;
 }
 
@@ -79,7 +84,9 @@ export function rectsOverlap(
   const g = gap * 0.5;
   const dx = bx - ax;
   const dz = bz - az;
-  // Bounding circles first: most pairs are far apart.
+  // Boxes, then bounding circles first: most pairs are far apart.
+  const far = ahw + ahd + bhw + bhd + 2 * gap;
+  if (Math.abs(dx) > far || Math.abs(dz) > far) return false;
   const reach = Math.hypot(ahw + g, ahd + g) + Math.hypot(bhw + g, bhd + g);
   if (dx * dx + dz * dz >= reach * reach) return false;
   const ac = Math.cos(arot);

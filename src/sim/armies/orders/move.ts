@@ -18,7 +18,7 @@ import { writeLine } from '../route';
 import { recOf } from '../state';
 import { addClose, addWithin, keepTargets, stanceFor, stances } from './common';
 
-const joinOpts: MarchOpts = { gather: false, facing: Number.NaN, force: false };
+const joinOpts: MarchOpts = { gather: false, facing: Number.NaN };
 
 /**
  * Retreat (GDD 10.3): the members run on their own (retreat.ts). The army follows the city they run

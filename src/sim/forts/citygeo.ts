@@ -3,9 +3,10 @@
 // and where the nearest enemy lies.
 
 import { BUILDINGS } from '../../data/buildings';
+import { hostile } from '../cities/sides';
 import { cityfortOrder, imperialEncloses, imperialNetwork, isImperial, isRus } from '../cities/urban';
 import { GATE_WIDTH, GATES, RING_MARGIN, TOWER_SIZE } from '../../data/forts';
-import { hostile, styleOf } from './common';
+import { styleOf } from './common';
 import { centroid, convexHull, pointInPoly, simplifyConvex } from './geom';
 import { circleBlocked, gatherObstacles } from './obstacles';
 import type { Built, Ctx, RingOpts } from './ring';

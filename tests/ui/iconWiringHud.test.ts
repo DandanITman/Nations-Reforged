@@ -58,11 +58,13 @@ describe('HUD painted icons', () => {
     expect(lock).toBe(tc.mouseLock);
     expect(lock!.title).toContain('F8');
     expect(lock!.innerHTML).toContain('<svg');
-    expect(painted(pause!.innerHTML, 'hud', 'pause')).toBe(true);
+    const [pauseIcon, playIcon] = parent.find('rw-time-icon');
+    expect(painted(pauseIcon!.innerHTML, 'hud', 'pause')).toBe(true);
     expect(painted(slower!.innerHTML, 'hud', 'slower')).toBe(true);
     expect(painted(faster!.innerHTML, 'hud', 'faster')).toBe(true);
     tc.sync({ paused: true, speed: 1 } as never);
-    expect(painted(pause!.innerHTML, 'hud', 'play')).toBe(true);
+    expect(painted(playIcon!.innerHTML, 'hud', 'play')).toBe(true);
+    expect([pauseIcon!.hidden, playIcon!.hidden]).toEqual([true, false]);
   });
 
   it('the idle citizen button shows hud/idleCitizen', () => {

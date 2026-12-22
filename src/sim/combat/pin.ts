@@ -8,6 +8,7 @@
 
 import type { Squad } from '../types';
 import type { World } from '../World';
+import { truced } from '../heroes/buffs';
 import { PIN_CONTACT, PIN_COOLDOWN, PIN_FOOT, PIN_HOLD, PIN_MOUNTED, PIN_RETRY } from './constants';
 import { len } from './scan';
 import { foe } from './sides';
@@ -36,7 +37,7 @@ export function stepPins(world: World, cs: CombatState): void {
     if (rc.alive === 0 || time < rc.pinFree) continue;
     for (let b = 0; b < squads.length; b++) {
       const p = squads[b]!;
-      if (!pursues(p, r) || !foe(cs, p.owner, r.owner)) continue;
+      if (!pursues(p, r) || !foe(cs, p.owner, r.owner) || truced(p, time)) continue;
       const pc = cs.scs[b]!;
       if (pc.alive === 0) continue;
       if (len(pc.cx - rc.cx, pc.cz - rc.cz) - pc.radius - rc.radius > PIN_CONTACT) continue;

@@ -5,9 +5,9 @@ import { Bone } from '../rig';
 import { addBody, band, hull, TORSO, type Hull } from './body';
 import { bow } from './gear';
 import { ridingSkirt } from './m2Cavalry';
-import { heldShield, patch, quiver, selfBowProfile, SWORD_AXIS } from './m4Gear';
+import { heldShield, patch, quiver, selfBowProfile, shoulderFrame, SWORD_AXIS } from './m4Gear';
 import { longCape } from './r4Heroes';
-import { along, ball, box, cone, cyl, disc, dome, offset, ring, rod, slab, strip, taper, unit, type V3 } from './shapes';
+import { along, ball, box, cone, cyl, disc, dome, offset, ring, rod, sheet, slab, strip, taper, unit, type V3 } from './shapes';
 import { Parts, type Palette, type VisualDef } from './types';
 
 type Culture = 'inca' | 'mexica' | 'haudenosaunee';
@@ -20,6 +20,8 @@ const palettes: Record<Culture, Palette> = {
   mexica: { skin: 0xb46c42, hair: 0x1a181a, cloth1: 0x116c62, cloth2: 0xf3ddac, metal: 0xd59931, wood: 0x6e3520, leather: 0x773d23, accent: JADE },
   haudenosaunee: { skin: 0xb27452, hair: 0x211a1a, cloth1: 0x663571, cloth2: 0xc19763, metal: 0x928173, wood: 0x5a3726, leather: 0x75462e, accent: IVORY },
 };
+/** Spear and dart heads: bronze, obsidian and flint. */
+const POINT: Record<Culture, number> = { inca: 0xc07f2e, mexica: 0x2a2838, haudenosaunee: 0x9a9184 };
 const skirt: Hull = { w0: .43, d0: .31, w1: .335, d1: .23, y0: .65, y1: 1.04 };
 const supported = (type: UnitTypeDef): type is UnitTypeDef & {nation: Culture} =>
   type.nation === 'inca' || type.nation === 'mexica' || type.nation === 'haudenosaunee';
@@ -112,10 +114,24 @@ function face(p: Parts, n: Culture, kind: Dress): void {
       p.add(H, 'accent', slab(star(hero ? .085 : .045, .032, 9), .017, [0, 1.69, .145]), { shine: .95 });
       p.add(H, 'metal', disc(.025, .022, 8, [0, 1.69, .159]));
     } else {
-      p.add(H, 'metal', taper(.12, .058, .08, .044, .105, [0, 1.705, .128], [-12, 0, 0]));
-      p.add(H, 'accent', taper(.09, .021, .055, .021, .106, [0, 1.718, .15], [-12, 0, 0]), { shine: .6 });
+      // Turquoise diadem round the brow, rising to a point at the front, with a gold stud.
+      p.add(H, 'metal', sheet(.142, .131, .052, 6, -66, 132, [0, 1.7, .004], undefined, [1, 1, 1.05]), { double: true });
+      p.add(H, 'metal', slab([[-.052, 0], [.052, 0], [0, .088]], .014, [0, 1.722, .148], [6, 0, 0]));
+      p.add(H, 'accent', disc(.02, .014, 8, [0, 1.708, .153]), { shine: .8 });
     }
   }
+}
+
+/** Shoulder cape: straight over the upper arms, then sloping in to the neck. */
+const CAPE: Hull = { w0: .478, d0: .3, w1: .428, d1: .262, y0: 1.31, y1: 1.464 };
+const YOKE: Hull = { w0: .428, d0: .262, w1: .215, d1: .175, y0: 1.464, y1: 1.508 };
+/** Front face of the cape at height y (m forward). */
+const capeFront = (y: number): number => (CAPE.d0 + (CAPE.d1 - CAPE.d0) * (y - CAPE.y0) / (CAPE.y1 - CAPE.y0)) / 2;
+
+function cape(p: Parts, color: number): void {
+  p.add(T, 'cloth1', hull(CAPE), { color });
+  p.add(T, 'cloth1', hull(YOKE), { color });
+  p.add(T, 'player', band(CAPE, 1.326, .034, .004));
 }
 
 function garment(p: Parts, n: Culture, kind: Dress, riding: boolean): void {
@@ -149,9 +165,9 @@ function garment(p: Parts, n: Culture, kind: Dress, riding: boolean): void {
   }
   if (sun) {
     p.add(T, 'metal', band(TORSO, 1.276, .291, .025), { color: hero ? BRICK : 0xd39228, shine: .6 });
-    p.add(T, 'cloth1', box(.443, .094, .315, [0, 1.413, 0], [0, 0, -6]), { color: BLOOD });
-    p.add(T, 'accent', slab(star(.092, .054, 10), .022, [-.076, 1.379, .174]), { shine: .88 });
-    p.add(T, 'metal', disc(.037, .01, 8, [-.076, 1.379, .192]));
+    cape(p, BLOOD);
+    p.add(T, 'accent', slab(star(.092, .054, 10), .022, [-.076, 1.385, .155]), { shine: .88 });
+    p.add(T, 'metal', disc(.037, .01, 8, [-.076, 1.385, .171]));
     // Alternating woven blocks across both sides of the tunic.
     for (const s of [-1, 1]) for (let row = 0; row < 3; row++) for (let k = 0; k < 6; k++) {
       if ((k + row) % 2) continue;
@@ -181,12 +197,11 @@ function garment(p: Parts, n: Culture, kind: Dress, riding: boolean): void {
     }
     p.add(T, 'leather', strip([[-.157, 1.385, .151], [.139, 1.036, .131]], [.044, .048], .017, [1, 0, 0]));
   } else {
-    p.add(T, 'cloth1', taper(.318, .295, .515, .323, .151, [0, 1.39, 0]), { color: forest ? PLUM : IVORY });
-    p.add(T, 'player', box(.451, .036, .324, [0, 1.406, .005]));
+    cape(p, forest ? PLUM : IVORY);
     for (let i = -3; i <= 3; i++) {
-      const x = i * .056, y = 1.34 + Math.abs(i) * .021;
-      p.add(T, 'accent', box(.044, .044, .012, [x, y, .17], [0, 0, 45]), { color: forest ? IVORY : BRICK });
-      p.add(T, 'cloth1', box(.022, .022, .012, [x, y, .18], [0, 0, 45]));
+      const x = i * .056, y = 1.378 + Math.abs(i) * .013, z = capeFront(y);
+      p.add(T, 'accent', box(.044, .044, .012, [x, y, z + .003], [0, 0, 45]), { color: forest ? IVORY : BRICK });
+      p.add(T, 'cloth1', box(.022, .022, .012, [x, y, z + .007], [0, 0, 45]));
     }
     if (hero) for (let i = -5; i <= 5; i++) {
       p.add(T, 'accent', ball(.022, [i * .028, 1.375 + .004 * i * i, .192], undefined, 6, 3), { shine: .36 });
@@ -262,6 +277,29 @@ function handItem(p: Parts, n: Culture, hero: boolean): void {
   }
 }
 
+/** The two-handed axe of the late line, on the haft and in the carry of the kit's Dane axe. */
+function longAxe(p: Parts, n: Culture): void {
+  const { g, d, at } = shoulderFrame(p);
+  p.hold(R, 'wood', rod(along(g, d, -.35), along(g, d, 1.27), .02, 6, .023));
+  const head = { color: POINT[n], shine: .6 };
+  if (n === 'inca') {
+    // A bronze crescent, a star knob behind it.
+    p.hold(R, 'metal', strip([at(1.13, .01), at(1.13, .1), at(1.12, .17)], [.075, .1, .27], .02, d), head);
+    p.hold(R, 'metal', cone(.034, .1, 6, at(1.13, -.055)), head);
+  } else if (n === 'mexica') {
+    // Obsidian teeth in a broad wooden head.
+    p.hold(R, 'wood', strip([at(.84, 0), at(.92, 0), at(1.22, 0)], [.05, .13, .15], .036, at(0, 1).map((v, i) => v - at(0, 0)[i]!) as unknown as V3), { color: 0x9b5226 });
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+      p.hold(R, 'metal', strip([at(.94 + i * .073, .058 * s), at(.94 + i * .073, .108 * s)], [.064, .04], .018, d), head);
+    }
+  } else {
+    // A ground stone wedge lashed through the haft.
+    p.hold(R, 'metal', strip([at(1.12, -.075), at(1.12, .05), at(1.12, .165)], [.07, .11, .15], .042, d), { ...head, shine: .2 });
+    for (const t of [1.05, 1.19]) p.hold(R, 'leather', rod(along(g, d, t - .02), along(g, d, t + .02), .032, 6));
+  }
+  p.hold(R, 'player', rod(along(g, d, .74), along(g, d, .82), .03, 6));
+}
+
 function kit(type: UnitTypeDef & { nation: Culture }, base: VisualDef, kind: Dress): VisualDef {
   const n = type.nation;
   return {
@@ -274,13 +312,20 @@ function kit(type: UnitTypeDef & { nation: Culture }, base: VisualDef, kind: Dre
       } else if (type.weapon === 'sword') {
         handItem(p, n, kind === 'hero');
         if (type.hasShield) insignia(p, n, kind === 'elite' ? .351 : .294);
+      } else if (type.weapon === 'polearm') {
+        longAxe(p, n);
+        if (type.hasShield) insignia(p, n, .296);
       } else {
         // Keep the authored two-handed and throwing poses, carry-only items and
         // swappable groups for the animation system. No old armour is carried over.
         const equipment = new Parts(p.gripL, p.gripR);
         base.build(equipment);
         for (const part of equipment.list) {
-          if (part.carry && !(type.hasShield && part.bone === L)) p.list.push(part);
+          if (part.carry && !(type.hasShield && part.bone === L)) {
+            // Steel spear and dart heads turn to the nation's own bronze, obsidian or flint.
+            if (part.slot === 'metal' && (type.weapon === 'spear' || type.weapon === 'throw')) part.color = POINT[n];
+            p.list.push(part);
+          }
           else part.geo.dispose();
         }
         if (type.hasShield) insignia(p, n, type.shield === 'small' ? .239 : .296);

@@ -33,7 +33,6 @@ export class MainMenu {
   debug = false;
   onMultiplayer: ((card: HTMLElement, onBack: () => void) => MultiplayerPage) | null = null;
 
-  private readonly root: HTMLElement;
   private readonly onStart: (options: GameOptions) => void;
   private readonly onLoad: LoadHandler;
   private readonly screen: HTMLDivElement;
@@ -52,7 +51,6 @@ export class MainMenu {
 
   constructor(root: HTMLElement, onStart: (options: GameOptions) => void, onLoad: LoadHandler = () => Promise.resolve('Loading is not available.'), initialSeed?: number) {
     this.lobby = defaultLobby(initialSeed);
-    this.root = root;
     this.onStart = onStart;
     this.onLoad = onLoad;
     this.screen = el('div', 'rw-menu-screen rw-mainmenu');

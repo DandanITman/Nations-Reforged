@@ -4,7 +4,7 @@
 // so World.step does not make a full AiPlayer); the test plays the military's part on the blackboard.
 
 import { describe, expect, it } from 'vitest';
-import { DIFFICULTY, PERSONALITY } from '../../src/data/ai';
+import { DIFFICULTY, PERSONALITY, planBuilding } from '../../src/data/ai';
 import { TOWN_BELL } from '../../src/data/alerts';
 import { hash32, Rng } from '../../src/core/rng';
 import { CITY_MIN_SPACING } from '../../src/data/buildings';
@@ -12,6 +12,7 @@ import { DEFAULT_RULES, MAP_SIDE, type GameRules, type MapKind } from '../../src
 import type { NationId } from '../../src/data/nations';
 import { NEUTRAL_COLOR, type Difficulty, type PlayerInfo } from '../../src/data/players';
 import { RESOURCES } from '../../src/data/resources';
+import { getTech } from '../../src/data/techs';
 import { setupSkirmish } from '../../src/game/skirmish';
 import { lineUpgradeFor, queuedAt, setupSkirmishPlayer } from '../../src/sim/economy';
 import { ageUp } from '../../src/sim/economy/research';
@@ -23,10 +24,16 @@ import { newBlackboard, type AiBlackboard } from '../../src/sim/ai/blackboard';
 import { AiEconomy } from '../../src/sim/ai/economy';
 import { EconCtx } from '../../src/sim/ai/economy/ctx';
 import { Defense } from '../../src/sim/ai/economy/defense';
-import { BELL_CALM, BELL_PAD } from '../../src/sim/ai/economy/tuning';
+import { BuildPlanner } from '../../src/sim/ai/economy/builds';
+import { Learning } from '../../src/sim/ai/economy/learn';
+import { People } from '../../src/sim/ai/economy/people';
+import { Rares } from '../../src/sim/ai/economy/rares';
+import { Builder } from '../../src/sim/ai/economy/spots';
+import { BARE_AT, BARRACKS_AT, BELL_CALM, BELL_PAD, STORM_CALM, STORM_R } from '../../src/sim/ai/economy/tuning';
 import { ringBell } from '../../src/sim/fieldworks';
 import { applyFortCommand, upgradeOffer } from '../../src/sim/forts';
 import { generateMap } from '../../src/sim/map/generate';
+import { annexSite } from '../../src/sim/nations/annex';
 import { setupObjectives } from '../../src/sim/objectives';
 import type { Building, Command, SimEvent } from '../../src/sim/types';
 import { SIM_DT, World, type CommandRecord } from '../../src/sim/World';
@@ -136,9 +143,9 @@ describe('AI economy: the opening', () => {
       expect(own(world, 'mine', 'done').length).toBeGreaterThanOrEqual(1);
       expect(own(world, 'library', 'done').length).toBe(1);
       expect(own(world, 'barracks', 'done').length).toBeGreaterThanOrEqual(1);
-      // Citizens on repeat grew the people; the governor runs a preset.
+      // Citizens on repeat grew the people; the governor runs the AI's own weights.
       expect(world.squads.filter((s) => s.owner === 0 && s.type.role === 'citizen').length).toBeGreaterThan(12);
-      expect(ps.governor).toBe('boom');
+      expect(ps.governor).toBe('custom');
       // Few refusals (it checks what it orders), and well inside its command share.
       expect(refusals(run).length).toBeLessThanOrEqual(3);
       expect(run.eco.refusals).toBe(refusals(run).length);
@@ -302,6 +309,81 @@ describe('AI economy: the military, walls and the bell', () => {
     expect(tower.fort!.weapon).toBe(bell ? 'arrows' : null);
   });
 
+  it('orders no wall ring while an enemy army is at the city, or just after a hit', () => {
+    const { world, board } = setup({ nation: 'england', difficulty: 'normal', seed: 7, objectives: false });
+    const ps = world.player(0);
+    ps.resources.timber = 4000;
+    ps.resources.stone = 2000;
+    const city = world.getCity(ps.capital)!;
+    const hall = world.getBuilding(city.townHall)!;
+    board.fortify = [city.id];
+    world.vision.revealAll = true;
+    const enemy = world.spawnSquad(1, 'jp_sohei', { x: city.x + STORM_R - 20, z: city.z }, 0);
+    const ctx = new EconCtx(world, 0, PERSONALITY.england, { ...DIFFICULTY.normal, slip: 0 }, new Rng(5), board);
+    const defense = new Defense();
+    const ordered = (): boolean => {
+      for (let i = 0; i < 4; i++) {
+        ctx.begin(1);
+        defense.save(ctx);
+        defense.walls(ctx);
+        world.step();
+      }
+      return own(world, 'wall').length > 0;
+    };
+    expect(ordered()).toBe(false);
+    enemy.anchor.x = city.x + STORM_R + 60;
+    for (const so of enemy.soldiers) so.pos.x += 80;
+    hall.hitAt = world.time;
+    expect(ordered()).toBe(false);
+    hall.hitAt = world.time - STORM_CALM - 1;
+    expect(ordered()).toBe(true);
+  });
+
+  it('pays for the overdue first Barracks before a wall ring', () => {
+    const { world, board } = setup({ nation: 'japan', difficulty: 'normal', seed: 7, objectives: false });
+    const ps = world.player(0);
+    ps.resources.timber = 4000;
+    const city = world.getCity(ps.capital)!;
+    board.fortify = [city.id];
+    world.time = BARRACKS_AT;
+    const ctx = new EconCtx(world, 0, PERSONALITY.japan, { ...DIFFICULTY.normal, slip: 0 }, new Rng(5), board);
+    const defense = new Defense();
+    const ordered = (): boolean => {
+      for (let i = 0; i < 4; i++) {
+        ctx.begin(1);
+        defense.save(ctx);
+        defense.walls(ctx);
+        world.step();
+      }
+      return own(world, 'wall').length > 0;
+    };
+    expect(ordered()).toBe(false);
+    expect(ctx.bank.holds).toBe(0);
+    placeBuilding(world, 0, 'barracks', city.x + 30, city.z - 30, 0, city.id, true);
+    expect(ordered()).toBe(true);
+  });
+
+  it('calls builders off a wall site an enemy army reaches, and sends none there', () => {
+    const { world, board } = setup({ nation: 'england', difficulty: 'normal', seed: 7, objectives: false });
+    const ps = world.player(0);
+    ps.resources.timber = 4000;
+    ps.resources.stone = 2000;
+    applyFortCommand(world, { kind: 'fortify', player: 0, city: ps.capital, layout: 'tight' });
+    const site = own(world, 'tower')[0]!;
+    const worker = world.squads.find((s) => s.owner === 0 && s.type.role === 'citizen')!;
+    world.issue({ kind: 'work', player: 0, squadIds: [worker.id], building: site.id });
+    world.step();
+    expect(worker.job).toEqual({ kind: 'build', building: site.id });
+    world.vision.revealAll = true;
+    world.spawnSquad(1, 'jp_sohei', { x: site.x + 25, z: site.z }, 0);
+    const ctx = new EconCtx(world, 0, PERSONALITY.england, DIFFICULTY.normal, new Rng(5), board);
+    ctx.begin(1);
+    new BuildPlanner(new Builder(), new Rares()).upkeep(ctx);
+    world.step();
+    expect(worker.job).toBeNull();
+    expect(world.squads.some((s) => s.owner === 0 && s.job?.kind === 'build' && s.job.building === site.id)).toBe(false);
+  });
+
   it('releases sheltered workers when raiders remain visible only beyond the bell radius', () => {
     const { world, board } = setup({ nation: 'england', difficulty: 'normal', seed: 7, objectives: false });
     const city = world.getCity(world.player(0).capital)!;
@@ -339,6 +421,145 @@ describe('AI economy: the military, walls and the bell', () => {
     world.issue({ kind: 'move', squadIds: raiders.map((s) => s.id), target: { x: world.map.width - 40, z: 40 }, facing: null, frontage: null });
     run.step(120, () => !city.bell);
     expect(city.bell).toBe(false);
+  });
+});
+
+describe('AI economy: the nation\'s own techs', () => {
+  /** Rome in age 2 with a Forge, and what its AI researches there next. */
+  function next(unit: string | null, techs: string[], wealth = 5000): string[] {
+    const { world, board } = setup({ nation: 'rome', difficulty: 'normal', seed: 7, rules: { startAge: 2 }, objectives: false });
+    const ps = world.player(0);
+    for (const r of RESOURCES) ps.resources[r] = 5000;
+    ps.resources.wealth = wealth;
+    ps.techs.push(...techs);
+    const city = world.getCity(ps.capital)!;
+    placeBuilding(world, 0, 'forge', city.x + 40, city.z, 0, city.id, true);
+    if (unit !== null) world.spawnSquad(0, unit, { x: city.x - 30, z: city.z }, 0);
+    const ctx = new EconCtx(world, 0, PERSONALITY.rome, { ...DIFFICULTY.normal, slip: 0 }, new Rng(5), board);
+    ctx.begin(60);
+    const got: string[] = [];
+    const issue = world.issue.bind(world);
+    world.issue = (cmd): void => {
+      if (cmd.kind === 'research') got.push(cmd.tech);
+      issue(cmd);
+    };
+    for (let i = 0; i < 4; i++) {
+      new Learning().techs(ctx);
+      world.step();
+    }
+    return got;
+  }
+
+  it('buys Pila before the shared Forge tiers once a squad can throw them', () => {
+    expect(next('ro_hastatus', [])[0]).toBe('pila');
+  });
+
+  it('waits for such a squad, at most until three shared Forge tiers are in', () => {
+    expect(next(null, [])).not.toContain('pila');
+    expect(next(null, ['bronze_edges', 'padded_coats', 'fletching'])).toContain('pila');
+  });
+});
+
+describe('AI economy: the buildings and squads a nation needs first', () => {
+  function readied(nation: NationId, difficulty: Difficulty = 'normal') {
+    const { world, board } = setup({ nation, difficulty, seed: 7, rules: { startAge: 2 }, objectives: false });
+    const ps = world.player(0);
+    const city = world.getCity(ps.capital)!;
+    const barracks = placeBuilding(world, 0, 'barracks', city.x + 40, city.z, 0, city.id, true);
+    const ctx = new EconCtx(world, 0, PERSONALITY[nation], { ...DIFFICULTY[difficulty], slip: 0 }, new Rng(5), board);
+    return { world, board, ps, barracks, ctx };
+  }
+
+  /** The order a rich AI in the Classical age puts up its first Stable and Siege Works in. */
+  function order(nation: NationId): string[] {
+    const run = setup({ nation, difficulty: 'hard', seed: 7, rules: { startAge: 2 }, objectives: false });
+    const kinds = ['stable', 'siege_works'] as const;
+    const got: string[] = [];
+    run.step(600, () => {
+      for (const r of RESOURCES) run.world.player(0).resources[r] = 3000;
+      for (const k of kinds) if (!got.includes(k) && own(run.world, k).length > 0) got.push(k);
+      return got.length === kinds.length;
+    });
+    return got;
+  }
+
+  it('puts up the Siege Works early for a nation of engines, and the Stable first for one of riders', () => {
+    expect(order('rome')).toEqual(['siege_works', 'stable']);
+    expect(order('persians')).toEqual(['stable', 'siege_works']);
+    expect(order('byzantines')).toEqual(['stable', 'siege_works']);
+  });
+
+  it('names the building of the line a plan is built round, and none for a plan without one', () => {
+    expect(planBuilding(PERSONALITY.mongols)).toBe('stable');
+    expect(planBuilding(PERSONALITY.khmer)).toBe('stable');
+    expect(planBuilding(PERSONALITY.mexica)).toBe('barracks');
+    expect(planBuilding(PERSONALITY.rome)).toBeNull();
+  });
+
+  it('keeps the next squad paid for when no soldier is left, but not on Easy or early on', () => {
+    const kept = (difficulty: Difficulty, time: number, soldiers: boolean): boolean => {
+      const { world, board, ps, barracks, ctx } = readied('england', difficulty);
+      world.time = time;
+      board.militaryShare = 0.05;
+      board.wantLines = ['spear'];
+      for (const r of RESOURCES) ps.resources[r] = 0;
+      ps.resources.food = 60;
+      ps.resources.timber = 30;
+      if (soldiers) world.spawnSquad(0, 'en_fyrd_spear', { x: barracks.x, z: barracks.z + 20 }, 0);
+      ctx.begin(1);
+      new People().muster(ctx);
+      return ctx.bank.keep.food >= 60 && ctx.bank.keep.timber >= 30;
+    };
+    expect(kept('normal', BARE_AT, false)).toBe(true);
+    expect(kept('hard', BARE_AT, false)).toBe(true);
+    expect(kept('normal', BARE_AT, true)).toBe(false);
+    expect(kept('normal', BARE_AT - 10, false)).toBe(false);
+    expect(kept('easy', BARE_AT, false)).toBe(false);
+  });
+});
+
+describe('AI economy: the first own tech and the Khmer courtyards', () => {
+  it('holds the price of the first own tech from the Medieval age, once three squads are out', () => {
+    const kept = (squads: number, age: number, techs: string[] = []): number => {
+      const { world, board } = setup({ nation: 'england', difficulty: 'hard', seed: 7, rules: { startAge: age }, objectives: false });
+      const ps = world.player(0);
+      const city = world.getCity(ps.capital)!;
+      for (const r of RESOURCES) ps.resources[r] = 0;
+      ps.techs.push(...techs);
+      for (let i = 0; i < squads; i++) world.spawnSquad(0, 'en_fyrd_spear', { x: city.x + 25 + i * 8, z: city.z + 25 }, 0);
+      const ctx = new EconCtx(world, 0, PERSONALITY.england, DIFFICULTY.hard, new Rng(5), board);
+      ctx.begin(60);
+      new Learning().ownTech(ctx);
+      return ctx.bank.keep.stone;
+    };
+    const price = getTech('murder_holes')!.cost.stone!;
+    expect(kept(3, 3)).toBe(price);
+    expect(kept(2, 3)).toBe(0);
+    expect(kept(3, 2)).toBe(0);
+    expect(kept(3, 3, ['murder_holes'])).toBe(0);
+  });
+
+  it('puts the Khmer Temple where a Market, Stable, Barracks and Forge fit round it', () => {
+    for (const [seed, kind] of [[43, 'goldenBasin'], [7, 'goldenBasin'], [21, 'rollingHills']] as const) {
+      const { world, board } = setup({ nation: 'khmer', difficulty: 'hard', seed, kind, rules: { startAge: 2 }, objectives: false });
+      const city = world.getCity(world.player(0).capital)!;
+      const ctx = new EconCtx(world, 0, PERSONALITY.khmer, DIFFICULTY.hard, new Rng(5), board);
+      const builder = new Builder();
+      let spot = null;
+      for (let i = 0; i < 300 && spot === null; i++) {
+        ctx.begin(1);
+        builder.begin(ctx);
+        spot = builder.ring(ctx, ctx.view.capital!, 'temple', null);
+      }
+      expect(spot).not.toBeNull();
+      const temple = placeBuilding(world, 0, 'temple', spot!.x, spot!.z, spot!.rot, city.id, true);
+      for (const type of ['market', 'stable', 'barracks', 'forge'] as const) {
+        const at = annexSite(world, temple, type);
+        expect(typeof at, `${type} on ${kind} ${seed}`).toBe('object');
+        const site = at as { x: number; z: number; rot: number };
+        placeBuilding(world, 0, type, site.x, site.z, site.rot, city.id, true).annexOf = temple.id;
+      }
+    }
   });
 });
 

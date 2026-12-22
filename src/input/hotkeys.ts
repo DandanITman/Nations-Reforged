@@ -115,6 +115,9 @@ export function routeKey(code: string, mods: KeyMods, placing: boolean): KeyRout
     case 'Comma':
       if (repeat || alt) return route('none', true);
       return route(ctrl ? 'allIdleMilitary' : 'nextIdleMilitary', true);
+    case 'F2':
+      // Play-test round 17: the Last Bell button (ui/LastBellButton.ts).
+      return route(repeat || ctrl || alt ? 'none' : 'panel', true);
     case 'Digit0':
       // Play-test round 10b: the squad ability buttons (AbilityBar) take 0 and Shift + 0 (0 is no group).
       if (repeat || ctrl || alt) return route('none', true);

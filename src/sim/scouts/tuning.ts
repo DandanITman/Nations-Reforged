@@ -16,6 +16,11 @@ export const FLEE_R = 45;
 export const FLEE = 60;
 /** A run is kept this long before the scout looks again (s). */
 export const FLEE_KEEP = 6;
+/** After this many runs with no new ground seen, or with no safe way left, it rides past soldiers and Free Cities for DASH s. */
+export const SCARES = 3;
+export const DASH = 30;
+/** But never a road that goes deeper than this into a Free City's kept distance (m): its arrows kill a lone scout. */
+export const DEEP = 16;
 
 /** Goals and ruins stay this far from visible enemy soldiers (m). */
 export const AVOID = 50;

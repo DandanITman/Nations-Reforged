@@ -121,7 +121,7 @@ describe('BuildingRenderer collapse', () => {
       r.sync(1, 1 / 30, cam, 0);
       expect(drawn(scene, 'ruins:')).toBe(0);
       expect(drawn(scene, 'buildings:barracks')).toBe(1);
-      if (drawn(scene, 'building-dust') > 0) dust = true;
+      if (scene.getObjectByName('building-dust')!.visible) dust = true;
     }
     expect(dust).toBe(true);
     // Past the collapse (the sim has not taken it out yet here): nothing drawn, still no ruin.

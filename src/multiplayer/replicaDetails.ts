@@ -66,8 +66,8 @@ export function detailRows(world: World, viewer: number, cities: City[], planted
       if (!friendly(c.owner) && !visible(c)) return [];
       const h = hall.get(c.id);
       if (!h || !Number.isFinite(h.hallAt)) return [];
-      const { id, hallAt, hallOwner, hallHitBy, hallBy, hallLeft, hallAway, hallPaused } = h;
-      return [{ id, hallAt, hallOwner, hallHitBy, hallBy, hallLeft, hallAway, hallPaused }];
+      const { id, hallAt, hallOwner, hallHitBy, hallBy, hallLeft, hallAway, hallPaused, hallTotal, bellUntil, bellClock } = h;
+      return [{ id, hallAt, hallOwner, hallHitBy, hallBy, hallLeft, hallAway, hallPaused, hallTotal, bellUntil, bellClock }];
     }),
     walls: wall ? [{
       ...wall, pieces: wall.pieces.map(b => b.id), current: wall.current.map(b => b.id),

@@ -38,7 +38,8 @@ describe('player-wide auto-cast', () => {
     const foe = recruit(w, 'cn_bronze_sword', 1);
     const { units, visible, sent } = hud(w);
     units.setSquads([spear, a, bows]);
-    expect(visible('rw-abtn')).toHaveLength(3);
+    // Set Spears, Charge!, Plant Stakes, and the archers' Rocket Swarm (round 17).
+    expect(visible('rw-abtn')).toHaveLength(4);
     visible('rw-abtn')[1]!.dispatch('click');
     w.step();
     const readyAt = slotOf(a, 'charge')!.readyAt;

@@ -105,7 +105,7 @@ describe('research panel', () => {
     expect(plain[0]!.find('bp-qtime')[0]!.textContent).toBe('1:00');
   });
 
-  // Review of round 15: an empty research strip is there to keep the first card's room (styles.css).
+  // An empty research strip is there, but takes no room (queueCard.css).
   it('keeps an empty research strip beside the grid of a research building', () => {
     const w = world();
     const c = city(w, 0, 'Edo', 60, 60, true);
@@ -117,7 +117,7 @@ describe('research panel', () => {
     const queues = strips[0]!.parent!;
     expect(queues.children).toHaveLength(1);
     expect(queues.children[0]).toBe(strips[0]);
-    // A Temple also trains: its empty research strip sits beside the unit strip (styles.css hides it there).
+    // A Temple also trains: its empty research strip follows the unit strip.
     const temple = building(w, 'temple', 0, c.id, 100, 80);
     const both = panel(w, temple.id, []).find('bp-queues')[0]!.children.map((e) => e.className);
     expect(both).toEqual(['bp-queue bp-tqueue', 'bp-queue bp-rqueue']);

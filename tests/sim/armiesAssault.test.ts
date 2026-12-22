@@ -1,8 +1,8 @@
-// Conquer City in phases (play-test round 8, src/sim/armies/orders/assault.ts): a brisk march to the
+// Conquer City in phases (src/sim/armies/orders/assault.ts): a brisk march to the
 // stage (the engines catch up there instead of slowing everyone), forming up out of reach, the engines
 // bombarding one piece while the archers cover them from a support line behind free pavises and the
 // melee wait, the general's rally once the way is open, the storm (archers follow, riders on the flanks),
-// and a sally met in the open. Play-test round 13 (conquer): the spears brace in front of the archers, the
+// and a sally met in the open. The spears brace in front of the archers, the
 // storm goes in as soon as the wall is open (the rally only when no enemy is near), and the engines keep
 // at their piece through a sally, even when defenders reach them.
 

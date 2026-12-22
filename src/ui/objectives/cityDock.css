@@ -1,19 +1,15 @@
 /* A city and its Town Hall share one strip. The hall still owns integrity and
    defense warnings, and the objective owns capture, trade and diplomacy. */
-.rw-bottom:not(:has(> .rw-city-pair:not([hidden]))) .rw-hall.rw-enemy {
-  width: fit-content;
-  align-self: flex-start;
-}
 .rw-bottom:has(> .rw-city-pair:not([hidden])):has(> .rw-hall.rw-enemy:not([hidden])):not(:has(.rw-roster-open)) {
   flex-direction: row;
   align-items: stretch;
 }
 .rw-bottom:has(> .rw-city-pair:not([hidden])) .rw-hall.rw-enemy {
-  flex: 0 0 242px;
-  padding: 12px 15px;
+  flex: 0 0 auto;
+  border-right: 0;
+  border-radius: 0;
   box-shadow: inset 0 2px #160f0b;
 }
-.rw-bottom:has(> .rw-city-pair:not([hidden])) .rw-hall.rw-enemy .rw-binfo { width: 208px; }
 .rw-bottom:has(> .rw-city-pair:not([hidden])) .rw-hall.rw-enemy .rw-building-city { display: none; }
 .rw-bottom:has(> .rw-city-pair:not([hidden])) .rw-hall.rw-enemy .rw-level { right: 0; }
 .rw-bottom:has(> .rw-city-pair:not([hidden])) .rw-hall.rw-enemy .rw-tag-enemy {
@@ -25,11 +21,9 @@
   box-sizing: border-box;
   width: 100%;
   gap: 0;
-  padding: 12px 0;
-  min-height: 172px;
+  padding: 8px 0;
   background: var(--rw-dock);
-  border: 0;
-  border-block: 2px solid var(--rw-rim);
+  border-left: 0;
   box-shadow: inset 0 2px #160f0b;
   font: 500 15px/1.2 var(--rw-body);
 }
@@ -102,6 +96,7 @@
   align-items: center;
   background: #241c17;
   border-top: 1px solid #765636;
+  border-radius: 0;
   box-shadow: none;
 }
 .rw-hall:not(.rw-enemy, [hidden]) ~ .rw-city-pair .rw-bbody > .rw-bsection {

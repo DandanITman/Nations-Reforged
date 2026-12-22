@@ -18,7 +18,6 @@ import { ringMerlons, squareMerlons } from './towers';
 import { stakeRow, wallSegment, type PieceInfo } from './walls';
 
 const NO_SPANS: readonly Span[] = [];
-const ABLAQ: RGB = [0.33, 0.1, 0.05];
 
 /** Width of the open passage of a gate W wide. */
 export function openingOf(W: number): number {
@@ -238,10 +237,10 @@ function twinTower(m: Mesher, l: FortLook, Wo: number, side: number, D: number, 
   merlons(m, l.cap, -side, side, -D / 2 + 0.25, by, 0.6, mh, 0.45, 0.5, shape, NO_SPANS, dmg, rnd);
   for (const sx of [-1, 1]) {
     const cx = sx * tx;
-    m.set(l.base).cyl(cx, tz, SINK, 1.0, r + 0.15, r + 0.15, 10, false);
+    m.set(l.base).cyl(cx, tz, SINK, 1.0, r + 0.15, r + 0.15, 10, true);
     m.set(l.face).cyl(cx, tz, 1.0, yt, r, r * 0.95, 10, true);
     if (!en) {
-      m.set(ABLAQ);
+      m.set(l.band);
       for (const y of [yt * 0.35, yt * 0.6]) m.cyl(cx, tz, y, y + 0.32, r - (r * 0.05 * (y - 1)) / (yt - 1) + 0.03, r - (r * 0.05 * (y + 0.32 - 1)) / (yt - 1) + 0.03, 10, false);
     }
     m.set(l.cap).cyl(cx, tz, yt - 0.2, yt, r * 0.95 + 0.1, r * 0.95 + 0.1, 10, false);
@@ -297,7 +296,7 @@ function romanGate(m: Mesher, l: FortLook, Wo: number, side: number, D: number, 
     }
     m.tri([R, gh, zz], [-R, gh, zz], P(Math.PI / 2, R, zz), [0, 0, out]);
   }
-  m.set(COMMON.brick);
+  m.set(l.band);
   for (let i = 0; i < n; i++) {
     const a0 = (i / n) * Math.PI;
     const a1 = ((i + 1) / n) * Math.PI;
@@ -311,7 +310,7 @@ function romanGate(m: Mesher, l: FortLook, Wo: number, side: number, D: number, 
     m.push().move(sx * tx, 0, tz);
     m.set(l.base).box(-r - 0.12, SINK, -r - 0.12, r + 0.12, 1.0, r + 0.12);
     m.set(l.face).box(-r, 1.0, -r, r, yt, r);
-    m.set(COMMON.brick);
+    m.set(l.band);
     for (const y of [yt * 0.32, yt * 0.6]) m.box(-r - 0.02, y, -r - 0.02, r + 0.02, y + 0.35, r + 0.02);
     m.set(l.cap).box(-r - 0.1, yt - 0.2, -r - 0.1, r + 0.1, yt, r + 0.1);
     squareMerlons(m, l.cap, r + 0.08, yt, 0.55, 0.65, 0.42, 0.45, 'square', dmg, rnd);

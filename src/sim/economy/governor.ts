@@ -5,8 +5,9 @@
 import { BUILDINGS, gatherLimit } from '../../data/buildings';
 import { buildingFire } from '../combat/torches';
 import { hallRepairLock } from '../capture/hall';
-import { hostile } from '../cities/sides';
+import { hostile, inDanger } from '../cities/sides';
 import type { Building, Squad } from '../types';
+import { leadOf } from '../units/formation';
 import type { World } from '../World';
 import { allocate, emptySplit, gatherResource, governorWeights } from './governorShares';
 import { checkCityLevels } from './growth';
@@ -20,7 +21,7 @@ import {
   RING_SPREAD,
 } from './tuning';
 import { campHasTree } from './trees';
-import { assignJob, builderCapFor, countJobs, endJob, leadOf, needsBuilders } from './work';
+import { assignJob, builderCapFor, countJobs, endJob, needsBuilders } from './work';
 
 const KIND_BUILD = 0;
 const KIND_GATHER = 1;
@@ -47,9 +48,10 @@ function siteBand(b: Building): number {
 /**
  * True when the governor may send `player`'s citizens to `b`: on own ground, a standalone fort other
  * than a siege fort on ground that is not enemy territory (open or allied), or a piece of an own
- * city's ring.
+ * city's ring. Never where an enemy army stands.
  */
 function inReach(world: World, player: number, b: Building): boolean {
+  if (inDanger(world, player, b.x, b.z)) return false;
   const land = world.territory.ownerAt(b.x, b.z);
   if (land === player) return true;
   // A siege fort stands by the enemy: only the citizens sent to it build it.

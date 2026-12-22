@@ -16,11 +16,12 @@
 import { TOWN_BELL } from '../../data/alerts';
 import { BUILDINGS } from '../../data/buildings';
 import { releaseCombat } from '../combat';
+import { refuse } from '../economy/players';
 import type { Building, City, Squad } from '../types';
+import { aliveCount, leadOf } from '../units/formation';
 import { motionOf } from '../units/motion';
 import { orderMove } from '../units/orders';
 import type { World } from '../World';
-import { leadOf, refuse } from './common';
 import { shelterCapacity, shelteredIn } from './shelter';
 import { fieldStateOf, swapRemove, type Bell, type FieldState } from './state';
 import { BELL_ENTER, BELL_REPATH, BELL_SWEEP, DOOR_OUT } from './tuning';
@@ -145,13 +146,6 @@ function refreshPlaces(world: World, bell: Bell): void {
   }
 }
 
-/** Living men of a squad. */
-function menOf(sq: Squad): number {
-  let n = 0;
-  for (let j = 0; j < sq.soldiers.length; j++) if (sq.soldiers[j]!.alive) n++;
-  return n;
-}
-
 /** Men inside building `id` plus the men of every bell running to it, but squad `except`. */
 function load(world: World, st: FieldState, id: number, except: number): number {
   let n = shelteredIn(world, id);
@@ -161,7 +155,7 @@ function load(world: World, st: FieldState, id: number, except: number): number 
     for (let k = 0; k < b.going.length; k++) {
       if (b.at[k] !== id || b.going[k] === except) continue;
       const sq = world.getSquad(b.going[k]!);
-      if (sq !== undefined && !sq.destroyed) n += menOf(sq);
+      if (sq !== undefined && !sq.destroyed) n += aliveCount(sq);
     }
   }
   return n;
@@ -172,7 +166,7 @@ function load(world: World, st: FieldState, id: number, except: number): number 
  * counting the men inside and those already on their way. The Town Hall (0) when all are full.
  */
 function pick(world: World, st: FieldState, bell: Bell, sq: Squad): number {
-  const men = menOf(sq);
+  const men = aliveCount(sq);
   let best = 0;
   let bestD = Infinity;
   const places = bell.places;
@@ -299,7 +293,7 @@ function stepGoing(world: World, st: FieldState, bell: Bell, dt: number): void {
     const dx = lead.pos.x - bell.doorX[i]!;
     const dz = lead.pos.z - bell.doorZ[i]!;
     if (dx * dx + dz * dz <= BELL_ENTER * BELL_ENTER) {
-      if (shelteredIn(world, b.id) + menOf(sq) <= shelterCapacity(world, b)) {
+      if (shelteredIn(world, b.id) + aliveCount(sq) <= shelterCapacity(world, b)) {
         shelter(sq, b);
         bell.inside.push(sq.id);
         dropGoing(bell, k);

@@ -14,18 +14,20 @@ import { canDig } from '../../fieldworks/dig';
 import { isTarget } from '../../structures';
 import type { ArmyOrder, Building, Objective, Squad } from '../../types';
 import { buildingSeenSafe } from '../cityinfo';
-import { allowTowers, armyAggressive, armySense, senseSkips, gatherBefore, holdBack, reachOf, REACH_PAD, shootersOf, standOff, weighPlace } from '../caution';
+import { allowTowers, armyAggressive, gatherBefore, holdBack, reachOf, REACH_PAD, shootersOf, standOff, weighPlace } from '../caution';
+import { letGo } from '../chase';
 import { committed, dist, regionName, roleOf, squadsShort, waitLabel, type Ctx } from '../ctx';
 import { arrived, attackSquad, attackStructure, moveTo, setStance, wasTold } from '../drive';
 import { addTarget, beginFight, fight, keepsShot, placesSupport, targetCount, targetNear, wasSent } from '../engage';
-import { deployBusy, formLine, lineBattle, releaseLine } from '../deploy';
+import { bystander, deployBusy, formLine, lineBattle, releaseLine, squadsFacing } from '../deploy';
 import { boxSlots, lineSlots, slotX, slotZ } from '../layout';
 import { haltMarch, marchTo, type MarchOpts } from '../march';
+import { standPlaces } from '../places';
 import { rallyBefore } from '../rally';
 import { writeLine } from '../route';
 import { strengthNear } from '../sense';
 import { clearMarch, recOf, regionById, regionRadius, setPhase, type Contact } from '../state';
-import { addClose, addThreats, addWithin, CLOSE, fightBack, holdFight, holdZone, keepTargets, stanceFor, stances, threatFacing } from './common';
+import { addClose, addThreats, addWithin, anyEngaged, CLOSE, enemyWithin, fightBack, holdFight, holdZone, keepTargets, stanceFor, stances, threatFacing } from './common';
 import { attacksSquads } from '../../combat/siege';
 import { squadCombatOf } from '../../combat/state';
 import { structureWeapon } from '../../combat/structureFire';
@@ -35,13 +37,12 @@ const RALLY_NEAR = 160;
 /** A stand turns to face a threat that lies more than this off its facing (rad). */
 const TURN_TO_THREAT = Math.PI / 4;
 
-const opts: MarchOpts = { gather: true, facing: Number.NaN, force: false, brisk: false };
+const opts: MarchOpts = { gather: true, facing: Number.NaN, brisk: false };
 
 /** March options for a march to (x, z); `brisk` leaves engines and carts out of the pace (march.ts). */
 export function marchOpts(c: Ctx, x: number, z: number, gather = true, facing = Number.NaN, brisk = false): MarchOpts {
   opts.gather = gather;
   opts.facing = facing;
-  opts.force = false;
   opts.brisk = brisk;
   return opts;
 }
@@ -58,7 +59,7 @@ function marchLabel(c: Ctx, state: string, to: string): void {
  */
 function standFacing(c: Ctx, x: number, z: number): number {
   const b = c.b;
-  // Round 16 pass 2: an army that stands on the point already (no way in) keeps the way its squads face.
+  // An army that stands on the point already (no way in) keeps the way its squads face.
   const from = b.goalFacing === b.goalFacing ? b.goalFacing : dist(x, z, c.cx, c.cz) < STAND_ON ? squadsFacing(c) : Math.atan2(x - c.cx, z - c.cz);
   const f = threatFacing(c, x, z, from);
   if (b.goalFacing !== b.goalFacing || Math.abs(wrapAngle(f - b.goalFacing)) > TURN_TO_THREAT) b.goalFacing = f;
@@ -68,41 +69,10 @@ function standFacing(c: Ctx, x: number, z: number): number {
 /** An army within this of its stand's point has no way in to face along (m). */
 const STAND_ON = 8;
 
-/** The mean facing of the army's squads (0 when they cancel out). */
-function squadsFacing(c: Ctx): number {
-  let sx = 0;
-  let sz = 0;
-  for (let i = 0; i < c.squads.length; i++) {
-    sx += Math.sin(c.squads[i]!.facing);
-    sz += Math.cos(c.squads[i]!.facing);
-  }
-  return sx * sx + sz * sz > 1e-6 ? Math.atan2(sx, sz) : 0;
-}
+/** The battle line's one call per think (deploy.ts), under the name the city orders use. */
+export { lineBattle as meetInLine } from '../deploy';
 
-/**
- * Round 16 (battleline): an enemy army near the army on its way (deploy.ts): while the line forms and
- * walks on, or dresses again after a fight, hold this think; once the enemy is near it, send every squad
- * at the enemy squads near (each at the block across from it, engage.ts), on top of the fight already
- * gathered (the caller ran beginFight). Pass 2: foot past the front's need stands in reserve and the
- * riders ride the wings (engage.ts setLineFight, cavalry.ts). `close`: enemies on top of the army now.
- * `skip` leaves contacts out (defenders by their walls). True when the think was spent here. Every order
- * that marches through open ground calls it (field orders, Conquer City, Defend City, Raid).
- */
-export function meetInLine(c: Ctx, close: boolean, skip: ((e: Contact) => boolean) | null = null): boolean {
-  // Round 16b: the battle line's own call (deploy.ts lineBattle); this name stays for the orders that use it.
-  return lineBattle(c, close, skip);
-}
-
-/**
- * Round 16 pass 2: the fight of a battle line, with this think's candidates gathered: foot past the front's
- * need in reserve, riders on the wings (engage.ts setLineFight, cavalry.ts rideWings). The leash as fight().
- * Returns the squads sent or ridden.
- */
-export function lineFight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR = Infinity): number {
-  return releaseLine(c, leashX, leashZ, leashR);
-}
-
-/** Round 16b (armybrain): an enemy force this close to any squad of a marching army stops the march (m)... */
+/** An enemy force this close to any squad of a marching army stops the march (m)... */
 export const WATCH_R = 80;
 /** ...when it has this share of the army's strength (a weaker one is answered on a short leash, fightBack), or when it is at the army's engines or carts with no fighting squad within ORPHAN m of it. */
 const FORCE_SHARE = 0.3;
@@ -126,7 +96,7 @@ const MEET_NOW = 48;
  * or goes in. Whether the enemy leaves room to form is the line's own call (deploy.ts).
  */
 export function roomToForm(c: Ctx): boolean {
-  if (deployBusy(c) || !armySense() || senseSkips(8)) return true;
+  if (deployBusy(c)) return true;
   for (let i = 0; i < c.squads.length; i++) {
     const role = roleOf(c.squads[i]!);
     if (role === 'general' || role === 'support' || role === 'siege' || role === 'gun') continue;
@@ -162,7 +132,7 @@ const meets = new WeakMap<object, Meet>();
 const force: Contact[] = [];
 
 /**
- * Round 16b (armybrain: "they get attacked by other units and get suicided"): react on the march. A seen
+ * React on the march. A seen
  * enemy force (FORCE_SQUADS squads or FORCE_SHARE of the army's strength) within WATCH_R of any squad of the
  * army, engines and stragglers too, or that hit one lately: the whole army stops marching and turns on it, in
  * line when there is room (meetInLine), else as one where it stands (no short leash: the column is not left
@@ -173,7 +143,6 @@ const force: Contact[] = [];
  * candidates alone.
  */
 export function meetThreat(c: Ctx, skip: ((e: Contact) => boolean) | null = null, label = 'Fighting on the way'): boolean {
-  if (!armySense() || senseSkips(64)) return false;
   force.length = 0;
   let s = 0;
   let ex = 0;
@@ -185,7 +154,7 @@ export function meetThreat(c: Ctx, skip: ((e: Contact) => boolean) | null = null
   const list = c.contacts;
   for (let k = 0; k < list.length; k++) {
     const e = list[k]!;
-    if (!e.visible || !e.military || e.sq.retreating || (skip !== null && skip(e))) continue;
+    if (!e.visible || !e.military || e.sq.retreating || letGo(e) || bystander(c, e) || (skip !== null && skip(e))) continue;
     if (reachOf(c, e.x, e.z, 0) > 0) continue;
     let near = false;
     for (let i = 0; i < c.members.length; i++) {
@@ -219,7 +188,7 @@ export function meetThreat(c: Ctx, skip: ((e: Contact) => boolean) | null = null
   ez /= force.length;
   beginFight();
   const outside = (e: Contact): boolean => (skip !== null && skip(e)) || reachOf(c, e.x, e.z, 0) > 0;
-  if (roomToForm(c) && meetInLine(c, close, outside)) return true;
+  if (roomToForm(c) && lineBattle(c, close, outside)) return true;
   // Not at the army yet: form the line toward it where the army stands, then walk on at it in line.
   let m = meets.get(c.b);
   if (m === undefined) {
@@ -245,7 +214,7 @@ export function meetThreat(c: Ctx, skip: ((e: Contact) => boolean) | null = null
   }
   beginFight();
   for (let k = 0; k < force.length; k++) addTarget(force[k]!);
-  if (lineFight(c) === 0) return false;
+  if (releaseLine(c) === 0) return false;
   // Engines that cannot fight come behind the fighting squads.
   const l = Math.max(1e-6, dist(ex, ez, c.cx, c.cz));
   const bx = c.cx - ((ex - c.cx) / l) * TRAIN_BACK;
@@ -284,7 +253,7 @@ function orphaned(c: Ctx): boolean {
   return false;
 }
 
-// ---- Towers over the goal (round 16b, armybrain) ----
+// ---- Towers over the goal ----
 
 /** An army whose value is this many times the enemy's at a goal under towers (the towers counted) goes in anyway; once it stood off, GO_IN_AGAIN times. */
 const GO_IN = 2.5;
@@ -332,7 +301,7 @@ function towersOver(c: Ctx, x: number, z: number, r: number, out: Building[]): n
 const over: Building[] = [];
 
 /**
- * Round 16b (armybrain: "i click attack zone and i feel like they walk to their deaths"): respect towers.
+ * Respect towers.
  * The goal circle lies under seen enemy towers (forts, Town Halls): the army goes in only with the means.
  * 'in': no towers over it, or the army's value is GO_IN times the enemy's there with the towers counted (it
  * wins anyway). 'engines': it has engines that break towers: they shoot the towers down from their range
@@ -438,7 +407,7 @@ function standOffGoal(c: Ctx, x: number, z: number, block: 'engines' | 'hold'): 
   // Hold the line; shooters shoot in from outside.
   lineSlots(c.squads, st.x, st.z, st.f);
   placesSupport();
-  const fighting = targetCount() > 0 && lineFight(c, st.x, st.z, marching ? Infinity : STAND_LEASH) > 0;
+  const fighting = targetCount() > 0 && releaseLine(c, st.x, st.z, marching ? Infinity : STAND_LEASH) > 0;
   let shooting = 0;
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
@@ -446,7 +415,7 @@ function standOffGoal(c: Ctx, x: number, z: number, block: 'engines' | 'hold'): 
     const role = roleOf(sq);
     if (block === 'engines' && breaksTowers(sq) && sq.order.kind === 'attackBuilding' && wasTold(sq)) continue;
     // A shooter takes the nearest enemy it can shoot from outside the towers' reach, and keeps a live shot
-    // while it stands out of their reach itself (play-test round 13: steady orders).
+    // while it stands out of their reach itself (steady orders).
     if ((role === 'ranged' || (role === 'gun' && attacksSquads(sq))) && sq.type.ranged !== null) {
       if (keepsShot(c, sq) && reachOf(c, sq.anchor.x, sq.anchor.z) === 0) {
         shooting++;
@@ -647,7 +616,7 @@ function attackBuildings(c: Ctx): number {
 }
 
 /**
- * Attack Area (play-test round 11; the order kind keeps its old id 'attackRegion'): march to (o.x, o.z),
+ * Attack Area (the order kind keeps its old id 'attackRegion'): march to (o.x, o.z),
  * fighting back on the way when hit. Inside the circle of radius o.r the army is aggressive: it fights
  * every enemy squad it sees there (troops, workers, siege) and any on top of it, sends the squads that
  * fight left free (and rams, ladders and engines) at every enemy building it has seen in the circle,
@@ -662,7 +631,7 @@ export function orderAttackRegion(c: Ctx, o: Extract<ArmyOrder, { kind: 'attackR
   }
   const r = o.r > 0 && Number.isFinite(o.r) ? o.r : ATTACK_AREA.radius;
   const b = c.b;
-  // Round 16b (armybrain: "i click attack zone and i feel like they walk to their deaths"): an area under
+  // An area under
   // towers the army has no means against: it keeps out from under them (towerBlock, standOffGoal), on the way
   // and when the towers are seen only once it is there. An army fighting hand to hand finishes that first.
   const block = committed(c) ? 'in' : towerBlock(c, x, z, r);
@@ -677,28 +646,28 @@ export function orderAttackRegion(c: Ctx, o: Extract<ArmyOrder, { kind: 'attackR
     // On the way: squads that are hit, or have an enemy on top of them, fight back on a short leash.
     beginFight();
     const s = addClose(c) + addThreats(c);
-    // Play-test round 13: a fight with enemies in the circle or near it is the attack itself, and the whole
-    // army goes in (it used to stand and fight back on a short leash, half of it idle under their arrows).
+    // A fight with enemies in the circle or near it is the attack itself, and the whole
+    // army goes in.
     const atArea = s > 0 && targetNear(x, z, r + ATTACK_AREA.leash);
-    // Round 16b (armybrain): weigh the enemy known at the area before it commits (caution.ts holdBack); an
+    // Weigh the enemy known at the area before it commits (caution.ts holdBack); an
     // enemy already at its throat is a fight, not a choice.
-    if (!inContact(c) && holdBack(c, x, z, r + AREA_KNOWN)) return;
-    // Round 16 (battleline): a battle line formed on the way goes in whole (deploy.ts), not on a short leash,
-    // and (pass 2) keeps fighting as a line once it went in, also at the area.
-    // Round 16b (battleline2): also when the fight is "at the area" (a scout that met an enemy scout 60 m
+    if (!enemyWithin(c, AT_THROAT) && holdBack(c, x, z, r + AREA_KNOWN)) return;
+    // A battle line formed on the way goes in whole (deploy.ts), not on a short leash,
+    // and keeps fighting as a line once it went in, also at the area.
+    // Also when the fight is "at the area" (a scout that met an enemy scout 60 m
     // ahead made it so): the line says no by itself when the enemy is too near the army's body to form.
-    if (s > 0 && meetInLine(c, true)) return;
-    // Round 16b: strung out with the enemy in sight: wait for the stragglers out of reach first.
+    if (s > 0 && lineBattle(c, true)) return;
+    // Strung out with the enemy in sight: wait for the stragglers out of reach first.
     if (s === 0 && gatherBefore(c)) return;
     // Enemy troops seen in the circle: the general's rally before the last approach (rally.ts).
     if (!atArea && dist(c.cx, c.cz, x, z) < RALLY_NEAR && strengthNear(c.contacts, x, z, r, true) > 0 && rallyBefore(c, x, z)) {
       haltMarch(c);
       return;
     }
-    // Round 16 (battleline, deploy.ts): an enemy army ahead, not yet on top of the army: form the battle
+    // An enemy army ahead, not yet on top of the army: form the battle
     // line facing it, walk on in it, then go in from that line.
-    if (!atArea && s === 0 && roomToForm(c) && meetInLine(c, false)) return;
-    // Round 16b (armybrain): an enemy force near any squad of the column (or the enemy at the area, seen with
+    if (!atArea && s === 0 && roomToForm(c) && lineBattle(c, false)) return;
+    // An enemy force near any squad of the column (or the enemy at the area, seen with
     // no line to form): the whole army turns on it and goes in together.
     if (!atArea && meetThreat(c)) return;
     if (!atArea && s > 0 && fightBack(c) > 0) {
@@ -708,11 +677,11 @@ export function orderAttackRegion(c: Ctx, o: Extract<ArmyOrder, { kind: 'attackR
     // Scenario field check: enemies that came out to meet the army short of the circle. The 'there' fight
     // leashes squads to the circle, so out here no squad was sent and the army marched into them in
     // column. It fights them where they are, with no leash, and goes on to the circle after.
-    // Round 16b (armybrain): the whole enemy force seen near joins the candidates (not only the squads within
+    // The whole enemy force seen near joins the candidates (not only the squads within
     // CLOSE: with two or three candidates half the army stood in reserve while the enemy's whole line came on),
     // and this holds until the army's centre is in the circle (not only beyond the circle's leash).
-    if (atArea && armySense()) addWithin(c, c.cx, c.cz, WATCH_R + 20, true);
-    if (atArea && (armySense() || dist(c.cx, c.cz, x, z) > r + ATTACK_AREA.leash) && lineFight(c) > 0) {
+    if (atArea) addWithin(c, c.cx, c.cz, WATCH_R + 20, true);
+    if (atArea && releaseLine(c) > 0) {
       c.army.label = 'Attacking the area';
       writeLine(c.army, b, c.cx, c.cz, x, z);
       return;
@@ -734,13 +703,13 @@ export function orderAttackRegion(c: Ctx, o: Extract<ArmyOrder, { kind: 'attackR
   addWithin(c, x, z, r);
   keepTargets(c, x, z, leash);
   buildingsIn(c, x, z, r, areaBuildings);
-  // Round 16b (weigh): an enemy too strong for it, first seen in the circle (the army sees 45 to 60 m, a circle
+  // An enemy too strong for it, first seen in the circle (the army sees 45 to 60 m, a circle
   // can be wider) and not yet at its throat, is weighed as on the way (caution.ts holdBack): it does not go in.
-  if (targetCount() > 0 && !inContact(c) && holdBack(c, x, z, r + AREA_KNOWN)) return;
+  if (targetCount() > 0 && !enemyWithin(c, AT_THROAT) && holdBack(c, x, z, r + AREA_KNOWN)) return;
   if (targetCount() > 0 || areaBuildings.length > 0) {
     // The general's rally before the first attack (rally.ts).
     if (rallyBefore(c, x, z)) return;
-    const fought = targetCount() > 0 ? lineFight(c, x, z, leash) : 0;
+    const fought = targetCount() > 0 ? releaseLine(c, x, z, leash) : 0;
     const burnt = attackBuildings(c);
     if (fought + burnt > 0) {
       // Squads with nothing to do that strayed beyond the leash come back to the circle (not riders on a
@@ -783,36 +752,19 @@ export function orderAttackRegion(c: Ctx, o: Extract<ArmyOrder, { kind: 'attackR
   standAt(c, x, z, 'Area clear, holding', 'the area', r);
 }
 
-/** Round 16b: enemy squads known within this beyond the Attack Area circle are weighed before the army commits (m). */
+/** Enemy squads known within this beyond the Attack Area circle are weighed before the army commits (m). */
 const AREA_KNOWN = 40;
-
-/** True when a squad of the army fights hand to hand now. */
-function anyEngaged(c: Ctx): boolean {
-  for (let i = 0; i < c.squads.length; i++) if (c.squads[i]!.engaged) return true;
-  return false;
-}
 
 /** An enemy squad this close to a squad of the army is at its throat (m). */
 const AT_THROAT = 22;
-
-/** True when the army is in contact: a squad in a melee, or a seen enemy military squad within AT_THROAT of one. */
-function inContact(c: Ctx): boolean {
-  if (anyEngaged(c)) return true;
-  for (let k = 0; k < c.contacts.length; k++) {
-    const e = c.contacts[k]!;
-    if (!e.visible || !e.military) continue;
-    for (let i = 0; i < c.squads.length; i++) if (dist(c.squads[i]!.anchor.x, c.squads[i]!.anchor.z, e.x, e.z) < AT_THROAT) return true;
-  }
-  return false;
-}
 
 /** March to (x, z) and stand there in line, holding the ground around it. */
 function standAt(c: Ctx, x: number, z: number, label: string, to: string, r = 45): void {
   if (c.b.march !== 'arrived' || Math.abs(c.b.goalX - x) > 8 || Math.abs(c.b.goalZ - z) > 8) {
     if (dist(c.cx, c.cz, x, z) > r) {
-      // Round 16 pass 2 (battleline): an enemy army in the way is met in line.
+      // An enemy army in the way is met in line.
       beginFight();
-      if (meetInLine(c, false)) return;
+      if (lineBattle(c, false)) return;
       stances(c, 'march');
       const ms = marchTo(c, x, z, marchOpts(c, x, z));
       marchLabel(c, ms, to);
@@ -825,7 +777,7 @@ function standAt(c: Ctx, x: number, z: number, label: string, to: string, r = 45
     }
   }
   const f = standFacing(c, x, z);
-  lineSlots(c.squads, x, z, f);
+  standPlaces(c, x, z, f);
   holdZone(c, x, z, r, r + 30, f, 0);
   if (c.b.attacking === 0) c.army.label = label;
   else c.army.label = `Fighting near ${to}`;
@@ -868,7 +820,7 @@ export function orderDefendRegion(c: Ctx, o: Extract<ArmyOrder, { kind: 'defendR
 
 // ---- Hold Area ----
 
-/** Round 16 pass 2: an enemy seen within this of the hold circle's edge (m) makes the hold a battle line... */
+/** An enemy seen within this of the hold circle's edge (m) makes the hold a battle line... */
 const HOLD_SEEN = 120;
 /** ...up to this many times the hold radius wide. */
 const HOLD_LINE = 3;
@@ -878,13 +830,12 @@ export function orderHoldArea(c: Ctx, o: Extract<ArmyOrder, { kind: 'holdArea' }
   const d = dist(c.cx, c.cz, o.x, o.z);
   if (c.b.phase !== 'there' && d > r) {
     beginFight();
-    if (addClose(c) > 0) {
-      fight(c);
+    if (addClose(c) > 0 && fight(c) > 0) {
       c.army.label = 'Fighting';
       return;
     }
-    // Round 16 (battleline, deploy.ts): an enemy army in the way is met in line.
-    if (meetInLine(c, false)) return;
+    // An enemy army in the way is met in line.
+    if (lineBattle(c, false)) return;
     stances(c, 'march');
     const ms = marchTo(c, o.x, o.z, marchOpts(c, o.x, o.z));
     marchLabel(c, ms, 'the area');
@@ -892,11 +843,10 @@ export function orderHoldArea(c: Ctx, o: Extract<ArmyOrder, { kind: 'holdArea' }
   }
   setPhase(c.b, 'there', c.time);
   const f = standFacing(c, o.x, o.z);
-  const width = lineSlots(c.squads, o.x, o.z, f);
-  // Round 16 pass 2 (battleline): with an enemy army in sight the hold stands as a battle line up to
-  // HOLD_LINE x the radius wide (a box only past that), and fights as one (reserves, riders on the wings).
+  // With an enemy army in sight the hold stands as a battle line up to HOLD_LINE x the radius wide (a box
+  // only past that), and fights as one (reserves, riders on the wings).
   const seen = strengthNear(c.contacts, o.x, o.z, r + HOLD_SEEN, true) > 0;
-  if (width > r * (seen ? HOLD_LINE : 1.6)) boxSlots(c.squads, o.x, o.z, f, r * 0.8);
+  standPlaces(c, o.x, o.z, f, r * (seen ? HOLD_LINE : 1.6), r * 0.8, seen);
   holdZone(c, o.x, o.z, r, r + 6, f, 0, true);
   c.army.label = c.b.attacking > 0 ? 'Fighting in the area' : 'Holding';
   c.army.path.length = 0;
@@ -929,14 +879,13 @@ export function orderCaptureObjective(c: Ctx, o: Extract<ArmyOrder, { kind: 'cap
   const z = ob !== null ? ob.z : o.z;
   if (c.b.phase !== 'there' && dist(c.cx, c.cz, x, z) > holdR + 20) {
     beginFight();
-    if (addClose(c) > 0) {
-      fight(c);
+    if (addClose(c) > 0 && fight(c) > 0) {
       c.army.label = `Fighting near ${name}`;
       return;
     }
     // The enemy known to hold the point outweighs the doctrine's engage ratio: wait for more.
     const known = strengthNear(c.contacts, x, z, holdR + 40);
-    if (known > 0 && c.strength < known * c.doc.engageRatio) {
+    if (!committed(c) && known > 0 && c.strength < known * c.doc.engageRatio) {
       haltMarch(c);
       stances(c, 'hold');
       c.army.label = waitLabel(squadsShort(c, known, c.doc.engageRatio));
@@ -949,10 +898,10 @@ export function orderCaptureObjective(c: Ctx, o: Extract<ArmyOrder, { kind: 'cap
         return;
       }
     }
-    // Round 16b (armybrain): gather the stragglers before contact; a force near the column is fought by all.
+    // Gather the stragglers before contact; a force near the column is fought by all.
     if (gatherBefore(c)) return;
-    // Round 16 pass 2 (battleline): an enemy army in the way is met in line.
-    if (roomToForm(c) && meetInLine(c, false)) return;
+    // An enemy army in the way is met in line.
+    if (roomToForm(c) && lineBattle(c, false)) return;
     if (meetThreat(c)) return;
     stances(c, 'march');
     const ms = marchTo(c, x, z, marchOpts(c, x, z));
@@ -982,8 +931,7 @@ export function orderPatrol(c: Ctx, o: Extract<ArmyOrder, { kind: 'patrol' }>): 
   // Fight what it meets, unless it is hopeless.
   beginFight();
   const close = addClose(c, 50);
-  if (close > 0 && c.strength >= close * 0.5) {
-    fight(c);
+  if (close > 0 && c.strength >= close * 0.5 && fight(c) > 0) {
     c.army.label = 'Fighting';
     return;
   }
@@ -993,8 +941,8 @@ export function orderPatrol(c: Ctx, o: Extract<ArmyOrder, { kind: 'patrol' }>): 
     standAt(c, p.x, p.z, 'Holding', 'the point');
     return;
   }
-  // Round 16 pass 2 (battleline): an enemy army in the way is met in line.
-  if (meetInLine(c, false)) return;
+  // An enemy army in the way is met in line.
+  if (lineBattle(c, false)) return;
   stances(c, 'march');
   const ms = marchTo(c, p.x, p.z, marchOpts(c, p.x, p.z, false));
   if (ms === 'arrived') {
@@ -1009,13 +957,12 @@ export function orderPatrol(c: Ctx, o: Extract<ArmyOrder, { kind: 'patrol' }>): 
 export function orderDigIn(c: Ctx, o: Extract<ArmyOrder, { kind: 'digIn' }>): void {
   if (c.b.phase !== 'there' && dist(c.cx, c.cz, o.x, o.z) > 25) {
     beginFight();
-    if (addClose(c) > 0) {
-      fight(c);
+    if (addClose(c) > 0 && fight(c) > 0) {
       c.army.label = 'Fighting';
       return;
     }
-    // Round 16 pass 2 (battleline): an enemy army in the way is met in line.
-    if (meetInLine(c, false)) return;
+    // An enemy army in the way is met in line.
+    if (lineBattle(c, false)) return;
     stances(c, 'march');
     const ms = marchTo(c, o.x, o.z, marchOpts(c, o.x, o.z, true, o.facing));
     marchLabel(c, ms, 'dig in');

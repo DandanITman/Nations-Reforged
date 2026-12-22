@@ -130,6 +130,9 @@ export class ObjectiveEffects {
   handle(e: SimEvent): void {
     const world = this.world;
     switch (e.kind) {
+      case 'thievesPrize':
+        if (e.prize === 'cart') this.recipes.coins(e.x, e.z, 6, 2);
+        break;
       case 'ruinExplored':
         this.recipes.ruins(e.x, e.z);
         break;

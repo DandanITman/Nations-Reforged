@@ -72,7 +72,7 @@ export function strengthOf(sq: Squad, alive: number): number {
 /** Strength of a squad now. */
 export const squadStrength = (sq: Squad): number => strengthOf(sq, aliveOf(sq));
 
-// ---- Weighing a fight (play-test round 16b, armybrain: "units don't just suicide") ----
+// ---- Weighing a fight ----
 // Before it commits, and every few seconds in a fight, an army weighs itself against the enemy in the
 // fight: the line weights above, times what each squad's class does to the enemy's mix (data/counters.ts),
 // shooters with or without a line of foot in front of them, the general's aura, men on walls, and the
@@ -84,7 +84,7 @@ export const RANGED_COVERED = 1.2;
 export const RANGED_BARE = 0.7;
 const COVER_BARE = 5;
 /**
- * Round 16b (weigh): a gun squad (a volley weapon) that stands (Weighed.stand) counts this much against the
+ * A gun squad (a volley weapon) that stands (Weighed.stand) counts this much against the
  * enemy's hand-to-hand foot, in place of RANGED_COVERED or RANGED_BARE, with a line in front of it or not. That
  * foot must close on it through the closing volley (combat/ranged.ts CLOSE_VOLLEY, volleyStops).
  * Measured (tests/sim/scenarioWeigh.test.ts, Attack Area at 4 standing musketeer squads, 3 seeds each): 4 to 6

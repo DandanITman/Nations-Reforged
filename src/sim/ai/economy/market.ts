@@ -33,7 +33,7 @@ export class Trading {
     const bank = ctx.bank;
     const res = bank.res;
     // Sell: wealth savings and wishes are more than the stock, and some good has plenty to spare.
-    if (opening || bank.keep.wealth + bank.wish.wealth > res.wealth) {
+    if (opening || (!ctx.bare && bank.keep.wealth + bank.wish.wealth > res.wealth)) {
       let best: TradeGood | null = null;
       let bestFree = 0;
       for (const g of TRADE_GOODS) {
@@ -56,7 +56,7 @@ export class Trading {
       return;
     }
     // Buy: plenty of free wealth, and a good short for savings or wishes that is slow to come in.
-    const freeWealth = Math.min(res.wealth, ps.resources.wealth) - bank.keep.wealth;
+    const freeWealth = Math.min(res.wealth, ps.resources.wealth) - (ctx.bare ? 0 : bank.keep.wealth);
     let best: TradeGood | null = null;
     let bestWait = TRADE_BUY_WAIT;
     for (const g of TRADE_GOODS) {

@@ -1,9 +1,9 @@
 // AI opponents (GDD 14, docs/TECH.md section 25): difficulty and nation personalities.
 
-import { fromKits } from './nations';
 import type { Doctrine } from './armies';
 import type { NationId } from './nations';
 import type { Difficulty } from './players';
+import type { UnitLine } from './units';
 
 export interface DifficultyDef {
   id: Difficulty;
@@ -60,7 +60,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
 export interface PersonalityDef {
   nation: NationId;
   name: string;
-  /** Japan raids, Egypt builds wonders and grabs relics, England trades and walls up, Rome marches heavy foot and engines. */
+  /** How it runs its economy and army: raiders ride early, builders grow, traders found cities, legions march heavy foot and engines. */
   style: 'raider' | 'builder' | 'trader' | 'legion';
   doctrine: Doctrine;
   /** Share of military spending on light cavalry and raids. */
@@ -72,15 +72,56 @@ export interface PersonalityDef {
   /** Goes for relics with priests and the wonder when the options are on. */
   relics: boolean;
   wonders: boolean;
+  /** Scales the soldiers an attack wave waits for, and the time between waves (round 17). */
+  waveSize: number;
+  waveEvery: number;
+  /** The unit lines it loves (above 1) and shuns (below 1), on top of its style (round 17). */
+  lines: Partial<Record<UnitLine, number>>;
 }
 
-export const PERSONALITY: Record<NationId, PersonalityDef> = fromKits<PersonalityDef>({
-  japan: { nation: 'japan', name: 'Raider', style: 'raider', doctrine: 'bold', raidShare: 0.35, wallEagerness: 0.4, extraCities: 1, relics: false, wonders: false },
-  egypt: { nation: 'egypt', name: 'Wonder Builder', style: 'builder', doctrine: 'methodical', raidShare: 0.1, wallEagerness: 0.5, extraCities: 1, relics: true, wonders: true },
-  england: { nation: 'england', name: 'Trader', style: 'trader', doctrine: 'methodical', raidShare: 0.1, wallEagerness: 0.9, extraCities: 2, relics: false, wonders: false },
+type Plan = Omit<PersonalityDef, 'nation'>;
+
+const PLANS: Record<NationId, Plan> = {
+  japan: { name: 'Raider', style: 'raider', doctrine: 'bold', raidShare: 0.35, wallEagerness: 0.4, extraCities: 1, relics: false, wonders: false, waveSize: 1, waveEvery: 1, lines: {} },
+  egypt: { name: 'Wonder Builder', style: 'builder', doctrine: 'methodical', raidShare: 0.1, wallEagerness: 0.5, extraCities: 1, relics: true, wonders: true, waveSize: 1, waveEvery: 1, lines: {} },
+  england: { name: 'Trader', style: 'trader', doctrine: 'methodical', raidShare: 0.1, wallEagerness: 0.9, extraCities: 2, relics: false, wonders: false, waveSize: 1, waveEvery: 1, lines: {} },
   // Play-test round 8: heavy infantry in shield blocks, siege engines, few riders and almost no raids.
-  rome: { nation: 'rome', name: 'Legion', style: 'legion', doctrine: 'methodical', raidShare: 0.04, wallEagerness: 0.6, extraCities: 2, relics: false, wonders: false },
-}, (base, nation) => ({ ...base, nation }));
+  rome: { name: 'Legion', style: 'legion', doctrine: 'methodical', raidShare: 0.04, wallEagerness: 0.6, extraCities: 2, relics: false, wonders: false, waveSize: 1, waveEvery: 1, lines: {} },
+  // Round 17: the nine expansion nations play their own way (before, each was a copy of its source kit).
+  // Holds the high ground behind walls, founds many cities, then comes down with one big spear and sling host.
+  inca: { name: 'Mountain Lord', style: 'builder', doctrine: 'methodical', raidShare: 0.04, wallEagerness: 0.85, extraCities: 3, relics: false, wonders: false, waveSize: 1.2, waveEvery: 1.2, lines: { spear: 1.5, archers: 1.3 } },
+  // Small, frequent wars by shock troops: every fight feeds its prestige.
+  mexica: { name: 'Captive Taker', style: 'raider', doctrine: 'bold', raidShare: 0.12, wallEagerness: 0.2, extraCities: 1, relics: false, wonders: false, waveSize: 0.85, waveEvery: 0.65, lines: { shock: 1.9, archers: 1.2, spear: 0.7, lightCav: 0.4, heavyCav: 0.3 } },
+  // Everyone rides: constant raids, quick waves, no walls.
+  mongols: { name: 'Horde', style: 'raider', doctrine: 'bold', raidShare: 0.5, wallEagerness: 0.05, extraCities: 1, relics: false, wonders: false, waveSize: 0.85, waveEvery: 0.7, lines: { lightCav: 1.8, heavyCav: 1.5, archers: 1.3, spear: 0.5, shock: 0.5 } },
+  // Bow bands that strike often and keep their villages open.
+  haudenosaunee: { name: 'Ambusher', style: 'raider', doctrine: 'bold', raidShare: 0.2, wallEagerness: 0.3, extraCities: 2, relics: false, wonders: false, waveSize: 0.85, waveEvery: 0.75, lines: { archers: 1.8, spear: 0.8 } },
+  // Grows rice and temples, then sends elephants.
+  khmer: { name: 'Elephant King', style: 'builder', doctrine: 'bold', raidShare: 0.04, wallEagerness: 0.5, extraCities: 2, relics: true, wonders: true, waveSize: 1.2, waveEvery: 1.25, lines: { heavyCav: 2, spear: 1.2, lightCav: 0.5 } },
+  // Walls first, then armoured riders and fire.
+  byzantines: { name: 'Fortress', style: 'legion', doctrine: 'methodical', raidShare: 0.08, wallEagerness: 1, extraCities: 1, relics: true, wonders: false, waveSize: 1.1, waveEvery: 1.15, lines: { heavyCav: 1.8, siege: 1.2, shock: 0.8 } },
+  // Spreads over the land with many towns, axes and shields.
+  kievan_rus: { name: 'Frontier Prince', style: 'trader', doctrine: 'bold', raidShare: 0.15, wallEagerness: 0.6, extraCities: 3, relics: false, wonders: false, waveSize: 1, waveEvery: 0.9, lines: { shock: 1.6, spear: 1.3, archers: 0.7 } },
+  // Slow and huge: walls, wonders, then crossbows, guns and engines in mass.
+  chinese: { name: 'Dynasty', style: 'builder', doctrine: 'methodical', raidShare: 0.05, wallEagerness: 0.95, extraCities: 2, relics: false, wonders: true, waveSize: 1.4, waveEvery: 1.35, lines: { archers: 1.3, gunpowder: 1.7, artillery: 1.4, siege: 1.3, heavyCav: 0.6 } },
+  // A great mixed host out of many rich cities.
+  persians: { name: 'King of Kings', style: 'trader', doctrine: 'bold', raidShare: 0.2, wallEagerness: 0.4, extraCities: 3, relics: false, wonders: false, waveSize: 1.3, waveEvery: 1, lines: { archers: 1.3, heavyCav: 1.5, spear: 1.3, siege: 0.8 } },
+};
+
+export const PERSONALITY = Object.fromEntries(
+  Object.entries(PLANS).map(([nation, plan]) => [nation, { nation, ...plan }]),
+) as Record<NationId, PersonalityDef>;
+
+/** A line weighted this much is what the nation's army is built round. */
+export const PLAN_LINE = 1.5;
+
+/** The building that trains the line a nation loves most, or null when no line stands out. */
+export function planBuilding(p: Pick<PersonalityDef, 'lines'>): 'barracks' | 'stable' | 'siege_works' | null {
+  let top: UnitLine | null = null;
+  for (const line of Object.keys(p.lines) as UnitLine[]) if (p.lines[line]! >= PLAN_LINE && p.lines[line]! > (top === null ? 0 : p.lines[top]!)) top = line;
+  if (top === null) return null;
+  return top === 'lightCav' || top === 'heavyCav' ? 'stable' : top === 'siege' || top === 'artillery' ? 'siege_works' : 'barracks';
+}
 
 /** At most one AI message every this many seconds per AI (GDD 14). */
 export const AI_MESSAGE_GAP = 60;

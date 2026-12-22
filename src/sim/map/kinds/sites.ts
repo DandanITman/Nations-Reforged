@@ -28,6 +28,8 @@ export const SITE_RADIUS: Record<ObjectiveKind, number> = {
   supplyDepot: 8,
   sacredGrove: 14,
   relicSite: 5,
+  // Not placed by the map: sim/objectives/thieves.ts finds its own ground.
+  thievesCamp: 8,
 };
 
 /** Least distance from any start centre (m) by kind; the rest keep 110 m. */
@@ -215,6 +217,7 @@ export const NAV_RADIUS: Record<ObjectiveKind, number> = {
   supplyDepot: 5,
   sacredGrove: 6,
   relicSite: 4,
+  thievesCamp: 6,
 };
 
 /**

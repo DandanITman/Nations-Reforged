@@ -7,10 +7,10 @@
 import { ScreenProjector } from '../input/ScreenProjector';
 import { BUILDING_PICK_HEIGHT } from '../input/buildingPick';
 import type { RTSCamera } from '../render/camera/RTSCamera';
-import { CAPTURE } from '../data/forts';
 import { hallInfo, newHallInfo } from '../sim/capture/hall';
 import type { World } from '../sim/World';
 import { cssColor, el, playerColor, setText } from './dom';
+import { LastBellButton, type LastBellDeps } from './LastBellButton';
 
 /** Bars fade out between these strategic zoom levels and are hidden above the second. */
 export const BAR_FADE_FROM = 0.4;
@@ -47,9 +47,10 @@ export function barScreenPos(
   return true;
 }
 
-/** A broken Town Hall countdown's label: "Bree falls in 23 s", "Bree contested", or "Bree: 23 s, waiting". */
-export function hallLabel(name: string, left: number, contested: boolean, waiting: boolean): string {
+/** A broken Town Hall countdown's label: "Bree falls in 23 s", "Bree contested", "Bree: 23 s, waiting" or, stopped by the Last Bell, "Bree: 23 s, stopped". */
+export function hallLabel(name: string, left: number, contested: boolean, waiting: boolean, stopped = false): string {
   const s = Math.max(0, Math.ceil(left - 1e-9));
+  if (stopped) return `${name}: ${s} s, stopped`;
   if (waiting) return `${name}: ${s} s, waiting`;
   return contested ? `${name} contested` : `${name} falls in ${s} s`;
 }
@@ -57,6 +58,8 @@ export function hallLabel(name: string, left: number, contested: boolean, waitin
 export interface CaptureBarsDeps {
   world: World;
   camera: RTSCamera;
+  /** The human's Last Bell button (none in tests and for spectators). */
+  bell?: LastBellDeps;
 }
 
 interface Bar {
@@ -79,12 +82,14 @@ export class CaptureBars {
   private readonly proj = new ScreenProjector();
   private readonly pos = { x: 0, y: 0 };
   private readonly hall = newHallInfo();
+  private readonly bell: LastBellButton | null;
   private opacity = -1;
 
   constructor(parent: HTMLElement, deps: CaptureBarsDeps) {
     this.deps = deps;
     this.root = el('div', 'rw-capbars');
     parent.append(this.root);
+    this.bell = deps.bell ? new LastBellButton(parent, deps.bell) : null;
   }
 
   /** Number of bars on screen (tests and debug). */
@@ -96,6 +101,7 @@ export class CaptureBars {
 
   /** Place a bar over every contested city (call every frame after the camera moved). */
   update(): void {
+    this.bell?.update();
     const { world, camera } = this.deps;
     const opacity = captureBarOpacity(camera.strategicT);
     let n = 0;
@@ -117,8 +123,7 @@ export class CaptureBars {
         const z = hall ? hall.z : c.z;
         if (!barScreenPos(this.proj, x, world.groundY(x, z), z, this.pos)) continue;
         if (countdown) {
-          const share = h.left / CAPTURE.hallCountdown;
-          this.place(this.bar(n++), c.id, hallLabel(c.name, h.left, h.contested, h.waiting), share, playerColor(world.players, h.by));
+          this.place(this.bar(n++), c.id, hallLabel(c.name, h.left, h.contested, h.waiting, h.stopped), h.left / h.total, playerColor(world.players, h.by));
         } else {
           const pct = Math.floor(Math.min(1, Math.max(0, c.capture)) * 100);
           this.place(this.bar(n++), c.id, `${c.name} ${pct}%`, c.capture, playerColor(world.players, c.capturer));

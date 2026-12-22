@@ -1,8 +1,8 @@
 // Cheap squad bounds for traps and watch towers: each squad's living centroid and radius, worked out
 // at most once per tick and only when something looks. No allocation after warm-up.
 
+import { hostile } from '../cities/sides';
 import type { World } from '../World';
-import { hostile } from './common';
 import { fortsOf, type FortState } from './state';
 
 /** Bounds of world.squads[q] in st.bx, st.bz, st.br (br < 0 when nobody is alive), fresh for this tick. */

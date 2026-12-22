@@ -4,17 +4,24 @@
 // who a hidden squad is hidden from through ./buffs. One hero alive or queued per player is the
 // EXTRA_UNITS limit (data/roster.ts); economy/training.ts asks heroWait before it trains one.
 
-import { HERO, heroAbilityOf, STEALTH } from '../../data/heroes';
+import { HERO, heroAbilityOf, STEALTH, type HeroAbilityDef } from '../../data/heroes';
+import { bellHidden } from '../capture/bellState';
 import { allied, hostile } from '../cities/sides';
 import { squadCombatOf } from '../combat/state';
+import { AMBUSH } from '../../data/horizonWar';
 import { SMOKE } from '../../data/japan';
 import { smokeAt } from '../nations/smoke';
-import type { Command, Soldier, Squad } from '../types';
+import { ambushAt } from '../nations/warPassives';
+import { warMarks } from '../nations/warState';
+import type { Command, Squad } from '../types';
+import { leadOf } from '../units/formation';
 import type { World } from '../World';
 import { atPeace, PEACE_REASON } from '../peace';
+import { isExpansion, type ExpansionId } from '../../data/nations';
 import { heroBuffOf, peekHeroBuff } from './buffs';
+import { CRIES, stepBirds, type Running } from './cries';
 
-export { heroSpare, hiddenFrom, inHeroAura } from './buffs';
+export { heroSpare, hiddenFrom, inHeroAura, mustStand, standsHigh, truced } from './buffs';
 
 /** A war cry under way: the squads it sped up, at what speed, and when it ends. */
 interface Cry {
@@ -41,6 +48,8 @@ interface HeroesState {
   seen: Map<number, Seen>;
   seenIds: number[];
   cries: Cry[];
+  /** Lasting cries of the expansion heroes (cries.ts). */
+  running: Running[];
   /** Sim time of the next hidden-squad check. */
   stealthAt: number;
 }
@@ -50,7 +59,7 @@ const states = new WeakMap<World, HeroesState>();
 function stateOf(world: World): HeroesState {
   let st = states.get(world);
   if (st === undefined) {
-    st = { ready: new Map(), fell: new Map(), seen: new Map(), seenIds: [], cries: [], stealthAt: 0 };
+    st = { ready: new Map(), fell: new Map(), seen: new Map(), seenIds: [], cries: [], running: [], stealthAt: 0 };
     states.set(world, st);
   }
   return st;
@@ -63,13 +72,6 @@ export function heroTimers(world: World): Pick<HeroesState, 'ready' | 'fell'> {
 
 /** A hero: one famous mounted leader (`special: 'hero'`). */
 export const isHero = (sq: Squad): boolean => sq.type.special === 'hero';
-
-/** First living soldier, or undefined. */
-function leadOf(sq: Squad): Soldier | undefined {
-  const s = sq.soldiers;
-  for (let i = 0; i < s.length; i++) if (s[i]!.alive) return s[i];
-  return undefined;
-}
 
 /** One sim tick of heroes: deaths, auras, war cries that ran out and hidden squads. */
 export function stepHeroes(world: World, dt: number): void {
@@ -116,6 +118,16 @@ export function stepHeroes(world: World, dt: number): void {
     cries[i] = cries[cries.length - 1]!;
     cries.length--;
   }
+  const running = st.running;
+  for (let i = running.length - 1; i >= 0; i--) {
+    const run = running[i]!;
+    const own = ownCry(run.def)!;
+    own.step?.(world, run);
+    if (world.time < run.until) continue;
+    own.end?.(world, run);
+    running.splice(i, 1);
+  }
+  stepBirds(world);
 
   if (world.time + 1e-9 >= st.stealthAt) {
     st.stealthAt = world.time + STEALTH.every;
@@ -167,22 +179,27 @@ export function heroCooldown(world: World, squad: number): number {
   return r === undefined ? 0 : Math.max(0, r - world.time);
 }
 
+/** The expansion nations' heroes have a cry of their own (cries.ts); the first four share the one below. */
+const ownCry = (def: HeroAbilityDef) => (isExpansion(def.nation) ? CRIES[def.nation] : null);
+
 /** Why the hero cannot cry now (short UI text), or null when he can. */
 export function heroAbilityProblem(world: World, h: Squad | undefined): string | null {
   if (h === undefined || h.destroyed || !isHero(h)) return 'Not a hero';
-  if (heroAbilityOf(h.type.id) === undefined) return 'No ability';
+  const def = heroAbilityOf(h.type.id);
+  if (def === undefined) return 'No ability';
   if (atPeace(world)) return PEACE_REASON;
   if (h.retreating) return 'The hero is retreating';
   if (h.garrison >= 0 || leadOf(h) === undefined) return 'The hero cannot be seen';
   const left = heroCooldown(world, h.id);
   if (left > 0) return `Ready in ${Math.ceil(left)} s`;
-  return null;
+  return ownCry(def)?.problem?.(world, h, def) ?? null;
 }
 
 /**
  * The war cry: own squads within the radius (the hero too) move faster (only those at normal speed,
  * so it never rides on Forced March) and shrug off a share of hits for the duration; enemies within
- * it tire when the cry says so. Starts the cooldown and pushes `heroAbility`. True when cast.
+ * it tire when the cry says so. An expansion hero does his own cry instead (cries.ts). Starts the cooldown
+ * and pushes `heroAbility`. True when cast.
  */
 export function castHeroAbility(world: World, squad: Squad | number): boolean {
   const h = typeof squad === 'number' ? world.getSquad(squad) : squad;
@@ -191,6 +208,15 @@ export function castHeroAbility(world: World, squad: Squad | number): boolean {
   const lead = leadOf(h)!;
   const hx = lead.pos.x;
   const hz = lead.pos.z;
+  const st = stateOf(world);
+  st.ready.set(h.id, world.time + def.cooldown);
+  const own = ownCry(def);
+  if (own !== null) {
+    const at = own.cast(world, h, def);
+    if (def.duration > 0) st.running.push({ hero: h.id, owner: h.owner, def, until: world.time + def.duration, x: hx, z: hz, squads: at.filter((o): o is Squad => 'soldiers' in o) });
+    world.events.push({ kind: 'heroAbility', squad: h.id, owner: h.owner, x: hx, z: hz, nation: def.nation as ExpansionId, at: at.map((o) => ('soldiers' in o ? { x: o.anchor.x, z: o.anchor.z } : { x: o.x, z: o.z })) }, world.tick);
+    return true;
+  }
   const r2 = def.radius * def.radius;
   const until = world.time + def.duration;
   const sped: number[] = [];
@@ -216,9 +242,7 @@ export function castHeroAbility(world: World, squad: Squad | number): boolean {
       }
     }
   }
-  const st = stateOf(world);
   if (sped.length > 0) st.cries.push({ squads: sped, speed: def.speed, until });
-  st.ready.set(h.id, world.time + def.cooldown);
   world.events.push({ kind: 'heroAbility', squad: h.id, owner: h.owner, x: hx, z: hz }, world.tick);
   return true;
 }
@@ -252,9 +276,23 @@ function stepStealth(world: World): void {
   const time = world.time;
   const spot2 = STEALTH.spot * STEALTH.spot;
   const smokeSpot2 = SMOKE.spot * SMOKE.spot;
+  const ambush2 = AMBUSH.spot * AMBUSH.spot;
   for (let q = 0; q < squads.length; q++) {
     const sq = squads[q]!;
-    if (!STEALTH.units.has(sq.type.id)) continue;
+    // The Haudenosaunee Last Bell (round 17, sim/capture/lastBell.ts): gone, whoever stands near.
+    if (bellHidden(sq, time)) {
+      let all = 0;
+      for (let p = 0; p < n; p++) if (hostile(world, sq.owner, p)) all |= 1 << p;
+      heroBuffOf(sq).hidden = all;
+      continue;
+    }
+    // Haudenosaunee foot lie in ambush among the trees (round 17, sim/nations/warPassives.ts).
+    const ambush = ambushAt(world, sq);
+    if (!STEALTH.units.has(sq.type.id) && !ambush) {
+      const old = peekHeroBuff(sq);
+      if (old !== undefined) old.hidden = 0;
+      continue;
+    }
     const b = peekHeroBuff(sq) ?? heroBuffOf(sq);
     const sc = squadCombatOf(sq);
     // Japan's Metsubushi (round 10b, sim/nations/smoke.ts): in their own smoke the men are hidden again
@@ -271,8 +309,9 @@ function stepStealth(world: World): void {
     }
     let mask = 0;
     for (let p = 0; p < n; p++) if (hostile(world, sq.owner, p)) mask |= 1 << p;
-    if (mask !== 0) mask = smoked ? unhide(world, sq, mask, n, smokeSpot2, SMOKE.spot) : unhide(world, sq, mask, n, spot2, STEALTH.spot);
+    if (mask !== 0) mask = smoked ? unhide(world, sq, mask, n, smokeSpot2, SMOKE.spot) : unhide(world, sq, mask, n, ambush ? ambush2 : spot2, ambush ? AMBUSH.spot : STEALTH.spot);
     b.hidden = mask;
+    if (ambush && mask !== 0) warMarks(sq).hiddenAt = time;
   }
 }
 

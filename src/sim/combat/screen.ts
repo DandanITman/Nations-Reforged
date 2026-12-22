@@ -11,10 +11,8 @@
 import { GENERAL_SCREEN_RADIUS } from '../../data/armies';
 import type { Squad } from '../types';
 import type { World } from '../World';
+import { len } from './scan';
 import { squadCombatOf, type CombatState, type SquadCombat } from './state';
-
-/** Length of (x, z) (as scan.ts len; not imported, scan.ts imports this file). */
-const len = (x: number, z: number): number => Math.sqrt(x * x + z * z);
 
 /** True while `sq` is a general his own troops screen (as of the last combat tick). */
 export const screened = (sq: Squad): boolean => sq.type.special === 'general' && squadCombatOf(sq).screened;

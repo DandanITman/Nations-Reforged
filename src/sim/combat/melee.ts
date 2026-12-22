@@ -12,7 +12,9 @@ import { duelPull, kirikomiBlow, kirikomiOn, kirikomiSkill, openCut, shieldOf, s
 import { billHook, hooksRiders } from '../nations/billHooks';
 import { networkSkill } from '../nations/network';
 import { bushidoFatigue, bushidoSkill } from '../nations/japan';
+import { warBlow, warSkill } from '../nations/warEdges';
 import { emboldened } from '../generals/buffs';
+import { truced } from '../heroes/buffs';
 import type { MeleeResult, Soldier, Squad } from '../types';
 import type { World } from '../World';
 import {
@@ -120,14 +122,8 @@ export function stepMelee(world: World, cs: CombatState, dt: number): void {
   beginPlaces(world, cs);
 
   // 1. Keep valid duels, count how many enemies hold each soldier as their foe.
-  for (let q = 0; q < squads.length; q++) {
-    const soldiers = squads[q]!.soldiers;
-    for (let i = 0; i < soldiers.length; i++) {
-      const id = soldiers[i]!.id;
-      cs.foeCount[id] = 0;
-      cs.seekCount[id] = 0;
-    }
-  }
+  cs.foeCount.fill(0);
+  cs.seekCount.fill(0);
   for (let q = 0; q < squads.length; q++) {
     const sq = squads[q]!;
     const sc = cs.scs[q]!;
@@ -157,12 +153,14 @@ export function stepMelee(world: World, cs: CombatState, dt: number): void {
     }
   }
   // Free men still walking to a pick (gang-up): drop picks that died, sheltered or got a foe.
+  let seeking = false;
   for (let q = 0; q < squads.length; q++) {
     const soldiers = squads[q]!.soldiers;
     for (let i = 0; i < soldiers.length; i++) {
       const so = soldiers[i]!;
       const t = cs.seek[so.id]!;
       if (t === -1) continue;
+      seeking = true;
       const e = so.alive && so.foe === -1 ? world.soldier(t) : undefined;
       const esq = e === undefined ? undefined : world.squadOfSoldier(e.id);
       if (e === undefined || !e.alive || esq === undefined || esq.garrison >= 0 || screened(esq)) cs.seek[so.id] = -1;
@@ -214,7 +212,7 @@ export function stepMelee(world: World, cs: CombatState, dt: number): void {
     }
   }
   // Squads that do not seek drop their men's picks (an order, a stance change, a retreat).
-  for (let q = 0; q < squads.length; q++) {
+  for (let q = 0; seeking && q < squads.length; q++) {
     const sq = squads[q]!;
     const sc = cs.scs[q]!;
     if (!sq.destroyed && sc.alive > 0 && seeker(sq, sc) > 0 && !leaving(sq, sc, time) && !ramCrew(sq)) continue;
@@ -225,6 +223,11 @@ export function stepMelee(world: World, cs: CombatState, dt: number): void {
   for (let q = 0; q < squads.length; q++) {
     const sq = squads[q]!;
     if (sq.destroyed) continue;
+    // Jigonhsasee's truce (round 17, heroes/cries.ts): nobody strikes, and a blow in the air stops.
+    if (truced(sq, time)) {
+      for (const so of sq.soldiers) cs.strike[so.id] = 0;
+      continue;
+    }
     const w = MELEE[sq.type.melee];
     for (let i = 0; i < sq.soldiers.length; i++) {
       const a = sq.soldiers[i]!;
@@ -440,8 +443,8 @@ function land(world: World, cs: CombatState, asq: Squad, a: Soldier, b: Soldier,
   // England's Network of Castles: men near a castle in a fight are a little better (sim/nations/network.ts).
   // Japan's Bushido: a shock squad in its last stand fights better and as if fresh (sim/nations/japan.ts).
   // Japan's Kirikomi (abilities/hooks.ts kirikomiSkill, round 16): men cutting in fight better.
-  const skillA = effectiveSkill(asq.type.skill - supplySkill(asq) - spearsSkillCut(asq, bsq) + networkSkill(asq) + bushidoSkill(world, asq) + kirikomiSkill(asq), emboldened(asq, world.tick, time));
-  const skillB = effectiveSkill(bsq.type.skill - supplySkill(bsq) - spearsSkillCut(bsq, asq) + networkSkill(bsq) + bushidoSkill(world, bsq) + kirikomiSkill(bsq), emboldened(bsq, world.tick, time));
+  const skillA = effectiveSkill(asq.type.skill - supplySkill(asq) - spearsSkillCut(asq, bsq) + networkSkill(asq) + bushidoSkill(world, asq) + kirikomiSkill(asq) + warSkill(asq, time), emboldened(asq, world.tick, time));
+  const skillB = effectiveSkill(bsq.type.skill - supplySkill(bsq) - spearsSkillCut(bsq, asq) + networkSkill(bsq) + bushidoSkill(world, bsq) + kirikomiSkill(bsq) + warSkill(bsq, time), emboldened(bsq, world.tick, time));
   // Play-test round 4: a rider strikes down at a man on foot, unless he holds a spear or pike; and a
   // spear or pike on foot meets a rider point first.
   const rapid = a.actionDur === KIRIKOMI.swingDur;
@@ -466,7 +469,8 @@ function land(world: World, cs: CombatState, asq: Squad, a: Soldier, b: Soldier,
       side: behind ? REAR_BONUS : fromB > SHIELD_ARC ? FLANK_BONUS : 1,
       // Forge gear (play-test round 10b): A's edges, B's armour.
       // Kirikomi (abilities/hooks.ts kirikomiBlow, round 16): a harder first blow; spears hit men cutting in harder.
-      killMul: squadCombatOf(asq).gear.meleeKill * kirikomiBlow(asq, a, bsq, time),
+      // The expansion nations' ambush and high ground (nations/warEdges.ts, round 17).
+      killMul: squadCombatOf(asq).gear.meleeKill * kirikomiBlow(asq, a, bsq, time) * warBlow(world, asq, bsq),
       armorAdd: armorBonus(squadCombatOf(bsq).gear, bsq.type),
     },
     blow,

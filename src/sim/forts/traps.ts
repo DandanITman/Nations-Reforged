@@ -11,10 +11,11 @@ import { getTrap, TRAP_ARM_TIME, TRAP_LIMIT, TRAP_REVEAL_RADIUS, type TrapDef } 
 import { pointInRect } from '../cities/geometry';
 import { hitShare, struck } from '../combat/damage';
 import { combatStateOf } from '../combat/state';
+import { missing, notEnough, pay, refuse } from '../economy/players';
 import type { Building, Command, Trap } from '../types';
 import type { World } from '../World';
 import { atPeace } from '../peace';
-import { lacking, nationOf, notEnough, payCost, refuse } from './common';
+import { nationOf } from './common';
 import { hostileMasks, squadBounds } from './scan';
 import { GROUND, pointKind } from './terrain';
 import { HOST_TRAPS, REVEAL_TICKS, TOWER_FOOT, TRAP_FORCE, TRAP_SCAN_TICKS, TRAP_SPACING } from './tuning';
@@ -74,7 +75,7 @@ export function trapProblemImpl(world: World, player: number, id: string, x: num
     if (t.owner === player && trapCity(world, t.host >= 0 ? world.getBuilding(t.host) : undefined, t.x, t.z) === cityId) count++;
   }
   if (count >= limit) return 'Trap limit reached';
-  const r = lacking(ps, def.cost);
+  const r = missing(ps, def.cost);
   return r === null ? null : notEnough(r);
 }
 
@@ -87,7 +88,7 @@ export function placeTrap(world: World, cmd: Extract<Command, { kind: 'placeTrap
     return;
   }
   const def = getTrap(cmd.trap)!;
-  payCost(world.player(p), def.cost);
+  pay(world.player(p), def.cost);
   const host = def.trigger === 'step' ? undefined : world.getBuilding(cmd.host);
   const at = triggerPoint(def, host, cmd.x, cmd.z);
   world.addTrap({
@@ -118,12 +119,12 @@ export function rearmTrap(world: World, cmd: Extract<Command, { kind: 'rearmTrap
     return;
   }
   const ps = world.player(p);
-  const r = lacking(ps, def.rearmCost);
+  const r = missing(ps, def.rearmCost);
   if (r !== null) {
     refuse(world, p, notEnough(r));
     return;
   }
-  payCost(ps, def.rearmCost);
+  pay(ps, def.rearmCost);
   t.state = 'arming';
   t.timer = TRAP_ARM_TIME;
   t.charges = def.charges;
@@ -135,7 +136,7 @@ export function rearmOfferImpl(world: World, player: number, trap: number): { co
   const def = t === undefined ? undefined : getTrap(t.type);
   if (t === undefined || def === undefined || t.owner !== player) return null;
   if (t.state !== 'spent') return { cost: def.rearmCost, problem: t.state === 'arming' ? 'Trap is arming' : 'Trap is still armed' };
-  const r = lacking(world.player(player), def.rearmCost);
+  const r = missing(world.player(player), def.rearmCost);
   return { cost: def.rearmCost, problem: r === null ? null : notEnough(r) };
 }
 

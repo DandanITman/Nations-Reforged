@@ -8,11 +8,11 @@
 import { angleDiff } from '../../core/math';
 import { MELEE, RANGED } from '../../data/weapons';
 import { isHeavy } from '../nav/heavy';
+import { hiddenFrom } from '../heroes/buffs';
 import type { Squad } from '../types';
 import { motionOf } from '../units/motion';
 import type { World } from '../World';
 import {
-  ACQUIRE_KEEP,
   ARRIVE_GOAL,
   ATTACKED_MEMORY,
   ATTACKER_REACH,
@@ -21,6 +21,7 @@ import {
   FACE_SLACK,
   GUN_LAY,
   LOST_SLACK,
+  HELP_REACH,
   MELEE_ACQUIRE,
   PAIR_SLACK,
   RANGED_APPROACH,
@@ -43,7 +44,7 @@ import { canSearch, searchPath } from './search';
 import { gearWeapon } from './gear';
 import { lineClear } from './ranged';
 import { foe } from './sides';
-import { aimOf, countShares, moveShare } from './share';
+import { aimOf, countShares, moveShare, shareCost } from './share';
 import { reformStep } from './reform';
 import { autoStructure, siegeTargets, stonesOnly } from './siege';
 import { siegeOf, siegeStateOf } from './siegeState';
@@ -201,8 +202,9 @@ function updateTarget(world: World, cs: CombatState, q: number, sq: Squad, works
   if (sq.target !== -1) {
     const t = world.getSquad(sq.target);
     if (t === undefined || t.destroyed || t.garrison >= 0) {
-      sq.target = -1;
-      targetLost(world, sq, sc);
+      // Away from its place, it looks for the next enemy of this fight before it walks back.
+      sq.target = sc.hasHome ? acquire(world, sq, sc, cs) : -1;
+      if (sq.target === -1) targetLost(world, sq, sc);
     }
   }
   if (!due) return;
@@ -261,10 +263,13 @@ function acquire(world: World, sq: Squad, sc: SquadCombat, cs: CombatState): num
       break;
   }
   const id = nearestFoe(world, cs, sq, sc, reach, attackerReach);
+  if (id === -1) return helpFriend(world, sq, sc, cs);
+  // An enemy who goes for a friend is his fight: the squad walks back after it (helpFriend).
+  if (sq.target === -1 && !sc.hasHome && mayHelp(world, sq) && world.getSquad(world.getSquad(id)?.target ?? -1)?.owner === sq.owner && world.getSquad(id)!.target !== sq.id) setHome(sq, sc);
   // Round 16b (weigh, towerShy.ts): a hand-to-hand squad out of an army, out of reach of seen enemy towers, does
   // not run in under them after a new mark that stands there (one at it is still fought); it takes the next
   // nearest instead. An army's squads are its brain's (caution.ts reins, the siege's own rules).
-  if (id === -1 || ranged || sq.engaged || id === sq.target || sq.army >= 0) return id;
+  if (ranged || sq.engaged || id === sq.target || sq.army >= 0) return id;
   const t = world.getSquad(id);
   if (t === undefined || !shunned(world, sq, t, sq.anchor.x, sq.anchor.z, sc.attackedBy, 0)) return id;
   const next = nearestFoe(world, cs, sq, sc, reach, attackerReach, id);
@@ -272,7 +277,59 @@ function acquire(world: World, sq: Squad, sc: SquadCombat, cs: CombatState): num
   return n !== undefined && !shunned(world, sq, n, sq.anchor.x, sq.anchor.z, sc.attackedBy, 0) ? next : -1;
 }
 
-/** The squad's auto target is gone: stop a chase, and a defensive squad walks back home. */
+/** An idle fighting squad on Aggressive or Defensive, under no army order. */
+function mayHelp(world: World, sq: Squad): boolean {
+  if (sq.order.kind !== 'hold' || (sq.stance !== 'aggressive' && sq.stance !== 'defensive')) return false;
+  if (sq.type.role !== 'military' || sq.type.gun !== null || (sq.type.special !== null && sq.type.special !== 'hero') || offGround(sq)) return false;
+  return sq.army < 0 || (world.getArmy(sq.army)?.order.kind ?? 'none') === 'none';
+}
+
+/**
+ * The enemy of a friend who fights, or was hit in the last ATTACKED_MEMORY s, within HELP_REACH: an idle
+ * squad on Aggressive or Defensive goes to help him, and walks back to its place after it (targetLost). An
+ * enemy who shoots at the squad itself from out of its reach is answered the same way. Distances count from
+ * the place it left, so one fight cannot lead it on to the next. -1 when nobody needs help. Squads of an
+ * army under an order are left to its brain; engines stay where they were put.
+ */
+function helpFriend(world: World, sq: Squad, sc: SquadCombat, cs: CombatState): number {
+  if (!mayHelp(world, sq)) return -1;
+  const x = sc.hasHome ? sc.homeX : sc.cx;
+  const z = sc.hasHome ? sc.homeZ : sc.cz;
+  const squads = world.squads;
+  let best = -1;
+  let bestScore = Infinity;
+  for (let q = 0; q < squads.length; q++) {
+    const f = squads[q]!;
+    const fc = cs.scs[q]!;
+    if (f.owner !== sq.owner || f.destroyed || f.garrison >= 0) continue;
+    const hit = world.time - fc.attackedAt < ATTACKED_MEMORY;
+    if (!hit && !f.engaged) continue;
+    if (f !== sq && len(fc.cx - x, fc.cz - z) - fc.radius - sc.radius > HELP_REACH) continue;
+    const e = world.getSquad(f.engaged && f.target !== -1 ? f.target : hit ? fc.attackedBy : -1);
+    if (e === undefined || e.destroyed || e.garrison >= 0 || !foe(cs, e.owner, sq.owner) || hiddenFrom(e, sq.owner)) continue;
+    const ec = squadCombatOf(e);
+    if (ec.alive === 0 || ec.screened || (sq.type.ranged === null && offGround(e))) continue;
+    const gap = len(ec.cx - x, ec.cz - z) - ec.radius;
+    if (gap > ATTACKER_REACH || shunned(world, sq, e, sq.anchor.x, sq.anchor.z, sc.attackedBy, 0)) continue;
+    const score = gap + shareCost(world, sq, e);
+    if (score < bestScore) {
+      bestScore = score;
+      best = e.id;
+    }
+  }
+  if (best !== -1 && !sc.hasHome) setHome(sq, sc);
+  return best;
+}
+
+/** The place the squad walks back to when its fight is over. */
+function setHome(sq: Squad, sc: SquadCombat): void {
+  sc.hasHome = true;
+  sc.homeX = sq.anchor.x;
+  sc.homeZ = sq.anchor.z;
+  sc.homeFacing = sq.facing;
+}
+
+/** The squad's auto target is gone: stop a chase, and a squad that left its place walks back to it. */
 function targetLost(world: World, sq: Squad, sc: SquadCombat): void {
   sq.charging = false;
   if (sq.order.kind !== 'hold') return;
@@ -281,7 +338,7 @@ function targetLost(world: World, sq: Squad, sc: SquadCombat): void {
     sc.combatPath = false;
     sc.fleeRun = false;
   }
-  if (sq.stance === 'defensive' && sc.hasHome) {
+  if (sc.hasHome) {
     sc.hasHome = false;
     const nav = world.map.nav;
     nav.mover = sq.owner;
@@ -462,12 +519,7 @@ function meleeIntent(world: World, sq: Squad, sc: SquadCombat, t: Squad, tc: Squ
     }
     return;
   }
-  if (!ordered && sq.stance === 'defensive' && !sc.hasHome) {
-    sc.hasHome = true;
-    sc.homeX = sq.anchor.x;
-    sc.homeZ = sq.anchor.z;
-    sc.homeFacing = sq.facing;
-  }
+  if (!ordered && sq.stance === 'defensive' && !sc.hasHome) setHome(sq, sc);
   // Play-test round 13: riders ride round to a flank first; every attacker heads for its own point
   // across the target's frontage, so a few squads on one target do not bunch on its centre.
   if (!(ordered && flankPoint(world, sq, sc, t, tc, goalPt))) spreadPoint(sq, sc, t, tc, goalPt);
@@ -695,7 +747,8 @@ function rangedIntent(world: World, sq: Squad, sc: SquadCombat, t: Squad, tc: Sq
   const dz = tc.cz - (sq.gun?.pos.z ?? sc.cz);
   const d = len(dx, dz);
   const gap = shotGap(sq, sc, t);
-  if (sq.order.kind === 'attack' && !sq.engaged) {
+  // A shooter away from its place helps a friend (helpFriend): it walks into range as under an attack order.
+  if ((sq.order.kind === 'attack' || sc.hasHome) && !sq.engaged) {
     // Walk in, stop, shoot (play-test round 12, constants RANGED_*): a walk in goes on until the gap is
     // RANGED_STOP of the range; a standing squad walks in again only when the target slipped past
     // RANGED_SLIP and it has stood RANGED_SETTLE s, or at once when the target is out of range. After

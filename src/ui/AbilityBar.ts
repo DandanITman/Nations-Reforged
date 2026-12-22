@@ -117,6 +117,35 @@ const FALLBACK: Readonly<Record<AbilityId, string>> = {
       '<path d="M5 11 2 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
       '<path d="M1 5.4h3M1.6 2.6h3" stroke="currentColor" stroke-width="1" opacity="0.5" stroke-linecap="round"/>',
   ),
+  // The war moves of the expansion nations (round 17), for when the painted file is missing.
+  // Riders turning back: a hairpin arrow.
+  feignedRetreat: svg(
+    '<path d="M2 12h8a4 4 0 0 0 0-8H5M7.6 1.4 5 4l2.6 2.6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  // A whistle and its sound.
+  deathWhistle: svg(
+    '<path d="M2 9.5a3 3 0 1 0 6 0V6H2zM10.5 5.5a4 4 0 0 1 0 6M12.8 3.5a7 7 0 0 1 0 10" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  // An arrow straight through a line of men.
+  stampede: svg(
+    '<path d="M1 8h13M11 5l3 3-3 3M6.5 1.5v3.5M6.5 11v3.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  // A jet of flame from a pipe.
+  greekFire: svg(
+    '<path d="M1 8h4M5 6v4M6.5 8c3-4 6-3 8.5-5-1 3 .5 7-1 10-2-2-5-1-7.5-5z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  // Rockets coming down.
+  rocketSwarm: svg(
+    '<path d="M2 2l5 5M7 1l5 5M1 7l5 5M4.5 7H7V4.5M9.5 6H12V3.5M3.5 12H6V9.5M10 11l4 4" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  // Two tall shields.
+  walkingWalls: svg(
+    '<path d="M2 2h5v11l-2.5 1.5L2 13zM9 2h5v11l-2.5 1.5L9 13z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  // Boulders on a slope.
+  rollingStones: svg(
+    '<path d="M1 5l14 9M5 2.5a2 2 0 1 0 .1 0M11 6a2 2 0 1 0 .1 0" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
 };
 
 /** The icon of an ability: the painted file when there is one, else the fallback SVG. */

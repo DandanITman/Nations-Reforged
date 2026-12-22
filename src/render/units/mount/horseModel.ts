@@ -145,7 +145,7 @@ export function buildHorse(faction: HorseVariant, light = false): BuiltRigid {
   const p = new RigidParts();
   addHorse(p, light || nation !== 'england');
   if (light) addLightTack(p, nation);
-  else addTack(p, nation);
+  else addTack(p, nation, faction);
   return buildRigid(p.list, HORSE_JOINTS);
 }
 

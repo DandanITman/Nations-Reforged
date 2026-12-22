@@ -7,10 +7,11 @@ import { unitForAge } from '../../src/data/roster';
 import { getUnitType } from '../../src/data/units';
 import { setupSkirmish } from '../../src/game/skirmish';
 import { killSoldier } from '../../src/sim/combat/damage';
-import { aliveMen, squadHealth, woundSquad } from '../../src/sim/combat/health';
+import { squadHealth, woundSquad } from '../../src/sim/combat/health';
 import { combatStateOf, squadCombatOf } from '../../src/sim/combat/state';
 import { lineResearchId, lineUpgradeFor } from '../../src/sim/economy/lines';
 import { ageUp, researchOffer } from '../../src/sim/economy/research';
+import { aliveCount } from '../../src/sim/units/formation';
 import { World } from '../../src/sim/World';
 import { addBuilding, flat, FORT_PLAYERS } from './fortsHelpers';
 
@@ -73,8 +74,8 @@ describe.each(['inca', 'haudenosaunee'] as const)('%s automatic line progression
         expect(sq.queue).toEqual([{ kind: 'attack', target: foe.id }]);
         for (const s of sq.soldiers) if (old.positions.has(s.id)) expect(s.pos).toEqual(old.positions.get(s.id));
         expect(squadHealth(sq).share).toBeCloseTo(old.health, 9);
-        expect(aliveMen(sq)).toBe(Math.ceil(old.health * getUnitType(next).squadSize));
-        expect(squadCombatOf(sq).alive).toBe(aliveMen(sq));
+        expect(aliveCount(sq)).toBe(Math.ceil(old.health * getUnitType(next).squadSize));
+        expect(squadCombatOf(sq).alive).toBe(aliveCount(sq));
         expect(post.queue[i]).toEqual({ typeId: next, progress: 8, time: 25, paid: { food: 60 } });
       }
       expect(post.repeat).toBe(ps.lineUnit.archers);
@@ -98,7 +99,7 @@ describe.each(['inca', 'haudenosaunee'] as const)('%s automatic line progression
       const squads = lines.map((line, i) => w.spawnSquad(0, ps.lineUnit[line]!, {x: 90 + 25 * i, z: 200}, 0));
       ageUp(w, 0, null);
       for (const sq of squads) {
-        expect(aliveMen(sq)).toBe(sq.type.squadSize);
+        expect(aliveCount(sq)).toBe(sq.type.squadSize);
         expect(squadHealth(sq).share).toBe(1);
       }
       expect(ps.stats.lost).toBe(0);

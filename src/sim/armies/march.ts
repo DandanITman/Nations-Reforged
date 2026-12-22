@@ -3,16 +3,16 @@
 // next leg point; the next leg is given once the slowest squad is half way to its slot, and the
 // squads of a leg pace themselves to reach their slots together (units/group.ts setPace), so the
 // army moves as one box at the pace of its slowest squad with siege engines and carts inside. A brisk
-// march (Conquer City and Siege, play-test round 8) leaves the engines, guns and carts out of the box:
+// march (Conquer City and Siege) leaves the engines, guns and carts out of the box:
 // the rest keep the pace of the slowest foot, and the slow ones walk to their places at the goal at
 // their own speed and catch up there.
-// Play-test round 10: only squads in the box set the pace. A squad more than STRAY behind the box (one that
+// Only squads in the box set the pace. A squad more than STRAY behind the box (one that
 // just joined or was just trained, a straggler) is a stray: it sprints to its slot (group.ts SPRINT), the
 // next leg does not wait for it and the pace leaves it out, until it is within STRAY_BACK of the box. A
 // stray too slow to catch up even sprinting (an engine behind foot) caps the pace at its run speed. Priests
 // never set the pace or hold a leg. Squads far from the army (JOIN_FAR) sprint to it, and a long march's
 // gathering does not wait on them while most of the army is near.
-// Play-test round 13 (steady orders): a shooter with a live attack (engage.ts keepsShot: its target seen
+// A shooter with a live attack (engage.ts keepsShot: its target seen
 // and within reach) is not called back into the box; it shoots on, and neither holds a leg nor the pace.
 
 import type { Vec2 } from '../../core/math';
@@ -20,7 +20,6 @@ import { ARMY } from '../../data/armies';
 import type { ArmyOrder, Squad } from '../types';
 import { setPace, setSprint, setsPace, SPRINT } from '../units/group';
 import { away } from './catchup';
-import { armySense, senseSkips } from './caution';
 import { committed, dist, roleOf, type Ctx } from './ctx';
 import { halt, moveTo } from './drive';
 import { keepsShot } from './engage';
@@ -54,7 +53,7 @@ const STRAY_BACK = 4;
 const CATCH_MIN = 1.1;
 
 /**
- * Play-test round 16b (armybrain: marching order). The march box already has the melee in front, the engines,
+ * The marching order. The march box has the melee in front, the engines,
  * the general and carts in the middle, the shooters behind and the riders on the flanks (layout.ts). Riders
  * scouting 38 m ahead of the box were tried and dropped: in the scenario (scenarioArmyBrain case a) the army
  * won 2 of 12 equal fights with them and 11 of 12 without.
@@ -81,8 +80,6 @@ export interface MarchOpts {
   gather: boolean;
   /** Final facing at the goal (NaN: along the route). */
   facing: number;
-  /** Pull squads out of melee (a retreat). */
-  force: boolean;
   /** Brisk: engines, guns and carts do not set the pace; they walk to the goal on their own (laggard). */
   brisk?: boolean;
 }
@@ -142,7 +139,7 @@ export function marchTo(c: Ctx, gx: number, gz: number, o: MarchOpts): MarchStat
     b.legAt = -Infinity;
   }
   if (b.march === 'gather') {
-    if (gather(c, o)) return 'gather';
+    if (gather(c)) return 'gather';
     b.march = 'march';
     b.legS = 0;
     b.legAt = -Infinity;
@@ -151,7 +148,7 @@ export function marchTo(c: Ctx, gx: number, gz: number, o: MarchOpts): MarchStat
 }
 
 /** Gather at the route start (the army centre when the march began). True while still gathering. */
-function gather(c: Ctx, o: MarchOpts): boolean {
+function gather(c: Ctx): boolean {
   const b = c.b;
   const r0 = b.route[0]!;
   const f = pointAt(b, 1, p);
@@ -166,9 +163,9 @@ function gather(c: Ctx, o: MarchOpts): boolean {
     const sq = c.squads[i]!;
     const d = dist(sq.anchor.x, sq.anchor.z, r0.x, r0.z);
     const far = skipFar && d > JOIN_FAR;
-    if (!o.force && keepsShot(c, sq)) continue;
+    if (keepsShot(c, sq)) continue;
     if (d > near && !far && setsPace(sq)) all = false;
-    moveTo(c.world, c.st, sq, slotX[i]!, slotZ[i]!, f, o.force);
+    moveTo(c.world, c.st, sq, slotX[i]!, slotZ[i]!, f);
     if (sq.order.kind === 'move') setSprint(sq, far);
   }
   c.army.label = 'Gathering';
@@ -191,9 +188,9 @@ function legs(c: Ctx, o: MarchOpts): MarchState {
     const sq = c.squads[i]!;
     if (o.brisk === true && laggard(sq)) continue;
     if (sq === guard) continue;
-    if (!o.force && keepsShot(c, sq)) continue;
+    if (keepsShot(c, sq)) continue;
     if (b.legAt !== -Infinity && dist(sq.anchor.x, sq.anchor.z, p.x, p.z) > JOIN_FAR) {
-      moveTo(world, st, sq, p.x, p.z, Number.NaN, o.force);
+      moveTo(world, st, sq, p.x, p.z, Number.NaN);
       if (sq.order.kind === 'move') setSprint(sq, true);
       recOf(st, sq).stray = true;
       continue;
@@ -203,7 +200,7 @@ function legs(c: Ctx, o: MarchOpts): MarchState {
   if (core.length === 0) {
     for (let i = 0; i < c.squads.length; i++) {
       const sq = c.squads[i]!;
-      if (sq !== guard && (o.brisk !== true || !laggard(sq)) && (o.force || !keepsShot(c, sq))) core.push(sq);
+      if (sq !== guard && (o.brisk !== true || !laggard(sq)) && !keepsShot(c, sq)) core.push(sq);
     }
   }
   if (core.length === 0) {
@@ -256,11 +253,11 @@ function legs(c: Ctx, o: MarchOpts): MarchState {
     pointAt(b, b.legS, p);
     const f = legFacing(c, b.legS, atEnd, o);
     place(c, o, p.x, p.z, f, atEnd);
-    for (let i = 0; i < core.length; i++) moveTo(world, st, core[i]!, slotX[i]!, slotZ[i]!, f, o.force);
+    for (let i = 0; i < core.length; i++) moveTo(world, st, core[i]!, slotX[i]!, slotZ[i]!, f);
     keepPace(st, core, o.brisk === true);
   } else {
     // Keep stragglers walking to their slots of the current leg.
-    for (let i = 0; i < core.length; i++) moveTo(world, st, core[i]!, slotX[i]!, slotZ[i]!, b.goalFacing === b.goalFacing && end ? b.goalFacing : Number.NaN, o.force);
+    for (let i = 0; i < core.length; i++) moveTo(world, st, core[i]!, slotX[i]!, slotZ[i]!, b.goalFacing === b.goalFacing && end ? b.goalFacing : Number.NaN);
     keepPace(st, core, o.brisk === true);
   }
   writePath(c.army, b, c.cx, c.cz, progressOf(b, c.cx, c.cz));
@@ -270,7 +267,7 @@ function legs(c: Ctx, o: MarchOpts): MarchState {
 /**
  * The leg's squads arrive at their slots (slotX / slotZ) together: each walks at the pace that gets it
  * there when the last one gets there at full speed, so the box keeps together instead of the horse
- * running ahead and waiting (play-test round 4). In a brisk march a squad left behind (farther than
+ * running ahead and waiting. In a brisk march a squad left behind (farther than
  * BRISK_FAR from its slot) does not set that pace: it runs at full speed and catches up. Strays (more
  * than STRAY behind the box) and priests do not set it either; strays sprint to their slots.
  */
@@ -336,18 +333,18 @@ function laggards(c: Ctx, o: MarchOpts): void {
     lx += sq.anchor.x;
     lz += sq.anchor.z;
     n++;
-    if (o.force || !keepsShot(c, sq)) moveTo(c.world, c.st, sq, slotX[i]!, slotZ[i]!, f, o.force);
+    if (!keepsShot(c, sq)) moveTo(c.world, c.st, sq, slotX[i]!, slotZ[i]!, f);
   }
-  rearGuard(c, o, lx / n, lz / n);
+  rearGuard(c, lx / n, lz / n);
 }
 
 /**
- * Round 16b (armybrain): the engines of a brisk march, centred on (lx, lz), get a rear guard: the foot squad
+ * The engines of a brisk march, centred on (lx, lz), get a rear guard: the foot squad
  * nearest them (a spear squad before a sword squad), kept for the order, walks GUARD_AHEAD m ahead of them
  * on their way while they are more than GUARD_NEAR m from the rest of the army. Sets `guard`.
  */
-function rearGuard(c: Ctx, o: MarchOpts, lx: number, lz: number): void {
-  if (!armySense() || senseSkips(4) || o.force || !WAR_MARCH.has(c.army.order.kind)) return;
+function rearGuard(c: Ctx, lx: number, lz: number): void {
+  if (!WAR_MARCH.has(c.army.order.kind)) return;
   // The main column reaching its final leg does not mean its slow engines have caught up.
   // Keep their escort until the distance check below releases it.
   let foot = 0;
@@ -461,7 +458,7 @@ function place(c: Ctx, o: MarchOpts, x: number, z: number, f: number, end: boole
 
 /** Stop the march where the army stands (waiting for reinforcements, holding). */
 export function haltMarch(c: Ctx): void {
-  // Play-test round 12: squads away from the main body come on to it (catchup.ts).
+  // Squads away from the main body come on to it (catchup.ts).
   for (let i = 0; i < c.squads.length; i++) if (!away(c.squads[i]!)) halt(c.world, c.st, c.squads[i]!);
   c.b.legAt = c.b.march === 'march' ? c.time : c.b.legAt;
 }

@@ -2,9 +2,9 @@
 // owner orders a lift and reopen only once the deck is fully down, including after a rebuild.
 import { footMask } from '../cities/geometry';
 import { placeBuilding } from '../economy/construction';
+import { refuse } from '../economy/players';
 import type { City, Command } from '../types';
 import type { World } from '../World';
-import { refuse } from './common';
 import { drawbridgeCentre } from './geom';
 import { blockCells } from './pieces';
 import { fortsOf } from './state';

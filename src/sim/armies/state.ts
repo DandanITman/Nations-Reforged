@@ -16,7 +16,7 @@ export const ROUTE_NODES = 12000;
 /** Squad orders (moves, attacks) the brains may give per tick; the rest wait for the next think. */
 export const ORDER_BUDGET = 40;
 /**
- * Path search nodes the brains' move orders may expand per tick (play-test round 10, perf). One long
+ * Path search nodes the brains' move orders may expand per tick. One long
  * search still goes through; the orders after it wait for a later think, so a city's defence orders
  * (sally, patrol, walls) no longer stack three or four long searches into one tick.
  */
@@ -197,7 +197,7 @@ export interface ArmiesState {
   /** Half the distance from each region's centre to the nearest other centre (m). */
   regionR: Map<number, number>;
   /**
-   * Attack Area groups (play-test round 11, groups.ts): squads outside armies on an Attack Area order,
+   * Attack Area groups (groups.ts): squads outside armies on an Attack Area order,
    * each run by the army brain as an army that is not in World.armies. Ids are negative (-1, -2, ...).
    */
   groups: Army[];

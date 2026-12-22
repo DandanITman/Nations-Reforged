@@ -56,7 +56,7 @@ export function townChoices(w: World, b: Building): LegacyChoice[] {
   if (w.players[b.owner]?.nation === 'byzantines') {
     if (b.type === 'house' && !Object.keys(SHOPS).some(k => has(b,k))) {
       for (const [id,[name,description]] of Object.entries(SHOPS)) {
-        out.push(choice(id,name,'One ground-floor shop. '+description,{timber:50,wealth:25}));
+        out.push(choice(id,name,'One ground-floor shop. '+description,amount(b,'byFirstShop') ? {} : {timber:50,wealth:25}));
       }
     }
     if (b.type === 'forge') out.push(...group(b,'by_industry',WORKS,{metal:50,wealth:60}));

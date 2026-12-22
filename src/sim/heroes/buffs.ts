@@ -12,6 +12,11 @@ export interface HeroBuff {
   /** Sim time until which a war cry holds, and the share of hits it shrugs off. */
   cryUntil: number;
   crySpare: number;
+  /** The cries of the expansion nations (cries.ts). Truce: it strikes nobody until then. High: it fights as if on a hill until then. */
+  truceUntil: number;
+  highUntil: number;
+  /** It stands with Theodora: no retreat. Set by her cry, cleared when it ends or the squad walks out of it. */
+  stands: boolean;
   /** Bit p set: the squad is hidden from player p now (STEALTH squads only). */
   hidden: number;
   /** Sim time a hidden squad last fought (engaged or charging): it shows for STEALTH.hold after. */
@@ -24,7 +29,7 @@ const buffs = new WeakMap<Squad, HeroBuff>();
 export function heroBuffOf(sq: Squad): HeroBuff {
   let b = buffs.get(sq);
   if (b === undefined) {
-    b = { auraTick: -1, cryUntil: -Infinity, crySpare: 0, hidden: 0, foughtAt: -Infinity };
+    b = { auraTick: -1, cryUntil: -Infinity, crySpare: 0, truceUntil: -Infinity, highUntil: -Infinity, stands: false, hidden: 0, foughtAt: -Infinity };
     buffs.set(sq, b);
   }
   return b;
@@ -51,6 +56,15 @@ export function heroSpare(sq: Squad, tick: number, time: number): number {
   if (time < b.cryUntil && b.crySpare > c) c = b.crySpare;
   return c;
 }
+
+/** True while a truce holds the squad (Jigonhsasee): it swings, shoots and charges at nobody. */
+export const truced = (sq: Squad, time: number): boolean => time < (buffs.get(sq)?.truceUntil ?? -Infinity);
+
+/** True while flat ground counts as high ground for the squad (Pachacuti). */
+export const standsHigh = (sq: Squad, time: number): boolean => time < (buffs.get(sq)?.highUntil ?? -Infinity);
+
+/** True while the squad cannot retreat (Theodora). */
+export const mustStand = (sq: Squad): boolean => buffs.get(sq)?.stands === true;
 
 /** True when a hidden squad (Iga Shinobi) is hidden from `player` now. */
 export function hiddenFrom(sq: Squad, player: number): boolean {

@@ -3,8 +3,6 @@
 
 import type { RiverInfo } from './river';
 
-export type { RiverInfo } from './river';
-
 export interface CrossingInfo {
   kind: 'ford' | 'bridge';
   x: number;

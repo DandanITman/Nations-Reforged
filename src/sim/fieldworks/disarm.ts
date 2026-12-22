@@ -6,11 +6,11 @@
 import { getTrap } from '../../data/traps';
 import { hostile } from '../cities/sides';
 import { releaseCombat } from '../combat';
+import { refuse } from '../economy/players';
 import type { Squad, Trap } from '../types';
 import { orderMove } from '../units/orders';
 import type { World } from '../World';
 import { atPeace, PEACE_REASON } from '../peace';
-import { nearestMan, refuse } from './common';
 import { isEngineer } from './dig';
 import { fieldStateOf, swapRemove, type DisarmJob, type FieldState } from './state';
 import { DISARM_REPATH, DISARM_SCOUT, DISARM_SLACK, DISARM_STANDOFF, DISARM_TIME } from './tuning';
@@ -119,13 +119,6 @@ function walkTo(world: World, sq: Squad, t: Trap): void {
   orderMove(world.map.nav, [sq], { kind: 'move', squadIds: [sq.id], target: { x: stand.x, z: stand.z }, facing, frontage: null });
 }
 
-/** Share 0 to 1 of the squad's disarm work done, or -1 when it is not disarming a trap. */
-export function disarmProgress(world: World, sq: Squad): number {
-  const jobs = fieldStateOf(world).disarms;
-  for (let i = 0; i < jobs.length; i++) if (jobs[i]!.squad === sq) return Math.min(1, jobs[i]!.done / DISARM_TIME);
-  return -1;
-}
-
 /** One tick of every disarm job: squads at their trap work it off; the rest keep walking there. */
 export function stepDisarm(world: World, st: FieldState, dt: number): void {
   const jobs = st.disarms;
@@ -162,4 +155,19 @@ export function stepDisarm(world: World, st: FieldState, dt: number): void {
     stand.z = job.standZ;
     walkTo(world, sq, t);
   }
+}
+
+/** Distance from (x, z) to the nearest living soldier of `sq` (Infinity when none). */
+function nearestMan(sq: Squad, x: number, z: number): number {
+  let best = Infinity;
+  const s = sq.soldiers;
+  for (let i = 0; i < s.length; i++) {
+    const so = s[i]!;
+    if (!so.alive) continue;
+    const dx = so.pos.x - x;
+    const dz = so.pos.z - z;
+    const d = dx * dx + dz * dz;
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
 }

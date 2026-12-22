@@ -9,7 +9,7 @@ import { regionAt } from '../../cities';
 import { allied } from '../../cities/sides';
 import { squadStrength } from '../../armies';
 import type { Objective, Squad } from '../../types';
-import type { ArmyManager, Slot } from './armies';
+import { fightingMen, type ArmyManager, type Slot } from './armies';
 import { dist } from './ctx';
 import { isFast, isFighter } from './forces';
 import {
@@ -36,6 +36,9 @@ const OBJECTIVE_EVERY = 5;
 const RAID_SEEN = 150;
 /** Most riders in a raid of a raider personality. */
 const RAID_MOST = 3;
+/** One squad raids alone only with this many riders; a raid down to RAID_LEFT comes home. */
+const RAID_MEN = 15;
+const RAID_LEFT = 8;
 /** An army still without the order it was given this long after (s) had it refused. */
 const ORDER_LAG = 3;
 
@@ -107,6 +110,8 @@ export function pickRaiders(from: readonly Squad[], out: Squad[], share: number)
     out.push(sq);
     s += squadStrength(sq);
   }
+  // A handful of riders runs from every guard it meets: they are worth more with the wave.
+  if (out.length < 2 && fightingMen(out) < RAID_MEN) out.length = 0;
 }
 
 /** Raider personalities raid on their own once they have riders at home. */
@@ -132,7 +137,7 @@ function watchRaid(mgr: ArmyManager): void {
   const a = mgr.armyOf(s);
   if (a === undefined || s.setup !== 0) return;
   const time = mgr.m.world.time;
-  if (!s.returning && (a.order.kind === 'retreat' || mgr.beaten(s) || time - s.since > RAID_MAX)) {
+  if (!s.returning && (a.order.kind === 'retreat' || mgr.beaten(s) || time - s.since > RAID_MAX || fightingMen(mgr.squadsOf(s, mgr.list)) <= RAID_LEFT)) {
     if (a.order.kind === 'retreat') {
       s.returning = true;
       s.returnAt = time;

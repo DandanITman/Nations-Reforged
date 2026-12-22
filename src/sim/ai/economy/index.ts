@@ -13,11 +13,13 @@
 //   spots.ts    placement searches (ring, forest, deposits), sites.ts new city sites, reach.ts border
 //               forts that take rare sites
 //   rares.ts    rare sites it knows, merchants trained and sent to them
-//   people.ts   governor, citizens, military training, extras, upgrades, caravans, scholars
-//   workers.ts  gatherers moved from plenty to shortage
+//   people.ts   citizens, military training, extras, upgrades, caravans, scholars
+//   workers.ts  the governor's shares: more gatherers on what is short
 //   learn.ts    ages and research
 //   defense.ts  Fortify (on sim/forts estimates), wall upgrades, traps, the town bell
 //   errands.ts  relic priests, idle scouts to seen ruins
+//   camps.ts    the Mongol camp on the move: worn pastures, a much stronger army
+//   opening.ts  its nation's start: the Mongol wagon, the Qullqa, the first shop
 //   market.ts   sells for the first age-up, plus ongoing trade on Normal and up
 
 import type { DifficultyDef, PersonalityDef } from '../../../data/ai';
@@ -27,11 +29,13 @@ import type { World } from '../../World';
 import type { AiBlackboard } from '../blackboard';
 import { costValue } from './budget';
 import { BuildPlanner, placedCost } from './builds';
+import { Camps } from './camps';
 import { EconCtx } from './ctx';
 import { Defense } from './defense';
 import { Errands } from './errands';
 import { Learning } from './learn';
 import { Trading } from './market';
+import { Opening } from './opening';
 import { People } from './people';
 import { Rares } from './rares';
 import { Builder } from './spots';
@@ -48,6 +52,8 @@ export class AiEconomy {
   private readonly defense = new Defense();
   private readonly errands = new Errands();
   private readonly workers = new Workers();
+  private readonly opening = new Opening();
+  private readonly camps = new Camps();
   /** Market buys and sells (tests read it). */
   readonly trading = new Trading();
   /** Newest event seq handled. */
@@ -70,12 +76,14 @@ export class AiEconomy {
     ctx.begin(dt);
     this.builder.begin(ctx);
     this.readEvents();
+    this.opening.run(ctx);
     const view = ctx.view;
     if (view.count === 0 && view.hallSites.length === 0) return;
     this.rares.read(ctx);
     // Urgent first, then savings for the next age, then spending in order of worth.
     this.defense.bell(ctx);
-    this.people.governor(ctx);
+    this.people.muster(ctx);
+    this.learning.ownTech(ctx);
     this.learning.ages(ctx);
     // A ring the military asks for saves up before the build order spends.
     this.defense.save(ctx);
@@ -85,7 +93,7 @@ export class AiEconomy {
     this.people.citizens(ctx);
     this.people.caravans(ctx);
     this.people.reserve(ctx);
-    this.builds.run(ctx);
+    if (!this.camps.run(ctx, this.builder)) this.builds.run(ctx);
     this.builds.upkeep(ctx);
     this.defense.walls(ctx);
     this.people.military(ctx);
@@ -96,9 +104,9 @@ export class AiEconomy {
     this.people.districts(ctx);
     this.defense.traps(ctx);
     this.errands.run(ctx);
-    // Savings and wishes are all known now: the Market may cover a shortfall, then gatherers move.
+    // Savings and wishes are all known now: the Market may cover a shortfall.
     this.trading.run(ctx);
-    // Last: gatherers move to what this think found short (savings and wishes are all known now).
+    // Last: the governor's shares follow what this think found short.
     this.workers.run(ctx);
     this.commands += ctx.issued;
   }

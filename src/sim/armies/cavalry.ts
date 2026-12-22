@@ -1,4 +1,4 @@
-// Play-test round 16 pass 2 (battleline: cavalry on the wings). When the battle line goes in (deploy.ts
+// Cavalry on the wings. When the battle line goes in (deploy.ts
 // 'go', engage.ts setLineFight) the army's riders do not join the foot's fight across the front. Each rides
 // from its wing: it picks a mark (shooters, engines and the general first, on its own wing first, never a
 // fresh spear block from the front), and when that mark stands behind the enemy front it rides round the
@@ -6,7 +6,7 @@
 // depth) and charges from there. An enemy block already held by the foot is charged at once: targeting.ts
 // flankPoint rides round it to its flank or rear first. Computer commanders and Skirmish riders can
 // pull out and charge again. Other riders commit unless Wheel Away is enabled.
-// Round 16b: the riders never open the fight against the enemy's foot. A foot block no own squad holds in
+// The riders never open the fight against the enemy's foot. A foot block no own squad holds in
 // a melee yet is no mark (the riders wait on their wing until the lines meet, or ride round for the
 // shooters behind); enemy riders are a mark only once they come within RIDERS_NEAR m (a counter-charge).
 // "Once the lines meet": until a foot squad of the army is in a melee or within
@@ -15,7 +15,7 @@
 // does not wait.
 // Runtime only (per squad, like the brain: saves replay commands, which give the same rides).
 
-import { wheeling } from '../abilities/hooks';
+import { ownRide, wheeling } from '../abilities/hooks';
 import { useAbility } from '../abilities/index';
 import { abilitiesOfSquad, type AbilitySlot } from '../abilities/state';
 import { squadCombatOf } from '../combat/state';
@@ -23,7 +23,7 @@ import type { Squad } from '../types';
 import type { World } from '../World';
 import { dist, roleOf, type Ctx } from './ctx';
 import { arrived, attackSquad, halt, moveTo, setStance, usesOwnTargets } from './drive';
-import { candidates } from './engage';
+import { candidates, handBlock } from './engage';
 import type { Contact } from './state';
 
 /** Score bonus (m) for a mark that shoots or is an engine, and for an exposed general. */
@@ -35,7 +35,7 @@ const SPEARS = 90;
 /** A spear block is "seen from its front" when the rider stands within this of its facing (rad). */
 const FRONT_ARC = (60 * Math.PI) / 180;
 /**
- * The ride round passes this far out past the end of the enemy line (m; round 16b: was 15, inside the reach
+ * The ride round passes this far out past the end of the enemy line (m; was 15, inside the reach
  * at which a spear block of the line turns on passing riders, engage.ts SPEAR_REACH, so the end block
  * stepped out and caught them)...
  */
@@ -90,8 +90,6 @@ function wheelSlot(world: World, sq: Squad): AbilitySlot | null {
 
 /** The enemy line: the axis from the army to it, its front (along) and its ends (lateral), from this fight's candidates. */
 const ax = { cx: 0, cz: 0, ux: 0, uz: 1, front: 0, left: 0, right: 0 };
-
-const handBlock = (e: Contact): boolean => e.military && !e.ranged && !e.siege && e.sq.type.special !== 'general';
 
 /** Fill `ax`; false with no candidate. */
 function enemyLine(c: Ctx, list: readonly Contact[]): boolean {
@@ -162,9 +160,9 @@ function pick(sq: Squad, side: number, list: readonly Contact[], wait: boolean):
     const e = list[k]!;
     if (squadCombatOf(e.sq).screened) continue;
     let s = dist(e.x, e.z, sq.anchor.x, sq.anchor.z);
-    // Round 16b: the foot open the fight, not the riders. Fresh enemy foot is no mark, nor are far riders.
+    // The foot open the fight, not the riders. Fresh enemy foot is no mark, nor are far riders.
     if (handBlock(e) && !e.sq.engaged && (!e.cavalry || s > RIDERS_NEAR)) continue;
-    // Round 16b (guard): nor a spear block whose fight is with these riders (it faces them: they rode out of it).
+    // Nor a spear block whose fight is with these riders (it faces them: they rode out of it).
     if (e.sq.type.line === 'spear' && e.sq.target === sq.id && inFront(sq, e)) continue;
     if (wait && !(e.cavalry && s <= RIDERS_NEAR)) continue;
     if (e.ranged || e.siege) s -= PREFER;
@@ -185,8 +183,8 @@ function pick(sq: Squad, side: number, list: readonly Contact[], wait: boolean):
   return best;
 }
 
-/** Round 16b (guard): true when an enemy spear block within SPEARS_ON of rider squad `sq` has it as its target and faces it. */
-function spearsOn(c: Ctx, sq: Squad, list: readonly Contact[]): boolean {
+/** True when an enemy spear block within SPEARS_ON of rider squad `sq` has it as its target and faces it. */
+function spearsOn(sq: Squad, list: readonly Contact[]): boolean {
   for (let k = 0; k < list.length; k++) {
     const e = list[k]!;
     if (e.sq.type.line !== 'spear' || e.cavalry || e.sq.target !== sq.id || !e.sq.engaged) continue;
@@ -195,7 +193,7 @@ function spearsOn(c: Ctx, sq: Squad, list: readonly Contact[]): boolean {
   return false;
 }
 
-/** Round 16b (guard): true when an engine or gun of the army stands within ENGINES_NEAR of rider squad `sq`. */
+/** True when an engine or gun of the army stands within ENGINES_NEAR of rider squad `sq`. */
 function byEngines(c: Ctx, sq: Squad): boolean {
   for (let i = 0; i < c.members.length; i++) {
     const m = c.members[i]!;
@@ -238,7 +236,7 @@ export function rideWings(c: Ctx): number {
     for (let k = 0; k < list.length && !met; k++) if (handBlock(list[k]!) && dist(list[k]!.x, list[k]!.z, sq.anchor.x, sq.anchor.z) < LINES_MEET) met = true;
   }
   if (foot === 0) met = true;
-  // Round 16b (guard): an enemy with no hand-to-hand block in the fight (a gun line) has no line to meet: the
+  // An enemy with no hand-to-hand block in the fight (a gun line) has no line to meet: the
   // riders go at his shooters at once (a closing volley does not stop horse; it beats the foot they waited for).
   let blocks = 0;
   for (let k = 0; k < list.length; k++) if (handBlock(list[k]!)) blocks++;
@@ -265,17 +263,18 @@ export function rideWings(c: Ctx): number {
       moveTo(c.world, c.st, sq, r.px, r.pz, Number.NaN, true);
       continue;
     }
-    // Round 16b (guard): caught again where the ride out ended (the enemy came after them), or a spear block
+    // Caught again where the ride out ended (the enemy came after them), or a spear block
     // has turned on them: they ride on at once, they do not stand in that melee for PULL_AFTER.
-    const caught = sq.engaged && (r.phase === 4 || spearsOn(c, sq, list));
+    const caught = sq.engaged && (r.phase === 4 || spearsOn(sq, list));
     // Wheel Away (heavy cavalry's ability) under way: it rides them out and charges again by itself.
     const wa = wheelSlot(c.world, sq);
-    if (wa !== null && wa.on) continue;
+    // So do a Feigned Retreat and a Stampede (Mongols, Khmer).
+    if ((wa !== null && wa.on) || ownRide(sq)) continue;
     if (sq.engaged) {
       if (r.melee !== r.melee) r.melee = time;
       // Pull back out and charge again: with Wheel Away when its auto-cast is on (the player's switch), else
       // by a ride out.
-      // Round 16b (guard): riders in a melee by the army's engines stay in it: they are what stands between
+      // Riders in a melee by the army's engines stay in it: they are what stands between
       // the enemy and the guns (riders that rode out let a sally's knights through to the battery).
       const pull = (caught || time - r.melee >= PULL_AFTER) && !byEngines(c, sq);
       if (pull && wa !== null && wa.auto && useAbility(c.world, sq, wa, true) === '') {
@@ -291,7 +290,7 @@ export function rideWings(c: Ctx): number {
         let l = Math.hypot(dx, dz);
         dx = l > 1e-6 ? dx / l : -ax.ux;
         dz = l > 1e-6 ? dz / l : -ax.uz;
-        // Round 16b (guard): away from the enemy's hand-to-hand blocks near them too (they rode out along the
+        // Away from the enemy's hand-to-hand blocks near them too (they rode out along the
         // enemy line into the next billmen).
         for (let k = 0; k < list.length; k++) {
           const e = list[k]!;

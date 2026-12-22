@@ -163,12 +163,6 @@ export function douseFire(world: World, b: Building, dt: number, farmer = false)
   return true;
 }
 
-/** Buildings burning now (for render and audio; do not change). */
-export function burningBuildings(world: World): readonly { readonly b: Building; readonly fire: number }[] {
-  return states.get(world)?.burning ?? NONE;
-}
-const NONE: readonly Fire[] = [];
-
 // ---- Who throws ----
 
 /**

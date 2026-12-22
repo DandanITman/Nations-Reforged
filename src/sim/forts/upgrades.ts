@@ -28,11 +28,13 @@ import { DITCH, FORT_STYLES, GATE_WIDTH, type FortStyle } from '../../data/forts
 import type { Cost } from '../../data/resources';
 import { angleDiff } from '../../core/math';
 import { pointInRect } from '../cities/geometry';
+import { hostile } from '../cities/sides';
 import { buildingFire } from '../combat/torches';
 import { leaveWall, pieceTaken, wallPhase } from '../combat/wallMen';
+import { missing, notEnough, pay, refuse } from '../economy/players';
 import type { Building, Command } from '../types';
 import type { World } from '../World';
-import { addCost, hostile, lacking, nationOf, notEnough, payCost, refuse, roundCost } from './common';
+import { addCost, nationOf, roundCost } from './common';
 import { retypePiece } from './pieces';
 import { GREAT_WALL_STYLE, GREAT_WALL_STRENGTH } from './greatWall';
 import { pieceCost, pieceIntegrity, stepMul } from './place';
@@ -234,7 +236,7 @@ export function upgradeProblem(world: World, player: number, b: Building, id: Pi
       break;
     }
   }
-  const r = lacking(world.player(player), upgradeCost(world, b, id));
+  const r = missing(world.player(player), upgradeCost(world, b, id));
   return r === null ? null : notEnough(r);
 }
 
@@ -291,7 +293,7 @@ export function upgradePiece(world: World, cmd: Extract<Command, { kind: 'upgrad
     refuse(world, p, problem);
     return;
   }
-  payCost(world.player(p), upgradeCost(world, b, cmd.upgrade));
+  pay(world.player(p), upgradeCost(world, b, cmd.upgrade));
   const u = recordOf(world, b);
   u.owner = b.owner;
   u.job = cmd.upgrade;

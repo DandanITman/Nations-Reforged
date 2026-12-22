@@ -2,9 +2,9 @@ import { unitForAge } from '../../data/roster';
 import { getUnitType } from '../../data/units';
 import { releaseCombat } from '../combat';
 import { dismissed } from '../demolish';
-import { spawnFor } from '../economy/players';
+import { boostSquad } from '../economy/players';
 import { econOf } from '../economy/state';
-import { endJob } from '../economy/work';
+import { doorOf, endJob } from '../economy/work';
 import { vanish } from '../objectives/util';
 import type { Building, Command, Squad } from '../types';
 import type { World } from '../World';
@@ -66,8 +66,27 @@ export function applyLevy(world: World, c: Extract<Command, { kind: 'mexicaLevy'
   }
   const ps = world.player(c.player);
   ps.levyUsed = true;
+  musterLevy(world, c.player, assigned.slice(0, preview.farmers));
+}
+
+/** The Last Bell's levy (sim/capture/lastBell.ts): farmers first, then every citizen within `reach` of the hall. */
+export function levyPairs(world: World, owner: number, hall: Building, reach: number): Farmer[] {
+  const out = assignedFarmers(world, owner);
+  const have = new Set(out.map(f => f.citizen));
+  for (const citizen of world.squads) {
+    if (citizen.owner === owner && !citizen.destroyed && citizen.type.role === 'citizen' && !have.has(citizen) &&
+        Math.hypot(citizen.anchor.x - hall.x, citizen.anchor.z - hall.z) <= reach) out.push({ citizen, farm: hall });
+  }
+  return out;
+}
+
+/** Every two of `men` become one Eagle Warrior squad of `size` men (undefined: a full one) on the first one's field, or at the hall's door. */
+export function musterLevy(world: World, owner: number, men: Farmer[], size?: number): Squad[] {
   const st = econOf(world);
-  const spent = assigned.slice(0, preview.farmers).map(f => f.citizen);
+  const ps = world.player(owner);
+  const typeId = unitForAge('mexica', 'shock', Math.max(LEVY_AGE, ps.age))!;
+  const spent = men.slice(0, men.length - men.length % 2).map(f => f.citizen);
+  const out: Squad[] = [];
   releaseCombat(world, spent);
   for (const citizen of spent) {
     citizen.jobQueue.length = citizen.queue.length = 0;
@@ -77,10 +96,15 @@ export function applyLevy(world: World, c: Extract<Command, { kind: 'mexicaLevy'
   // Farms are walkable. Muster on the first field of each pair, keeping their population
   // in place so a full empire can mobilize without taking slots from queued training.
   for (let i = 0; i < spent.length; i += 2) {
-    const { farm } = assigned[i]!;
-    const sq = spawnFor(world, c.player, preview.typeId, farm.x, farm.z, farm.rot);
+    const { farm } = men[i]!;
+    const at = { x: farm.x, z: farm.z };
+    if (farm.type !== 'farm') doorOf(world, farm, 3, at);
+    const sq = world.spawnSquad(owner, typeId, at, farm.rot, size);
+    boostSquad(world, sq);
     sq.levyPop = spent[i]!.type.pop + spent[i + 1]!.type.pop;
     ps.stats.trained++;
-    world.events.push({ kind: 'unitTrained', squad: sq.id, building: farm.id, owner: c.player }, world.tick);
+    out.push(sq);
+    world.events.push({ kind: 'unitTrained', squad: sq.id, building: farm.id, owner }, world.tick);
   }
+  return out;
 }

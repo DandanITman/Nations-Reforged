@@ -137,7 +137,6 @@ export function greatShrine(m: Mesher, s: Style, w: number, d: number): void {
 // ---------------------------------------------------------------------------------------------
 
 export function greatBuddhaHall(m: Mesher, s: Style, w: number, d: number): void {
-  const hw = w / 2;
   const hd = d / 2;
   pad(m, w, d, s.ground);
   patch(m, -1.7, 3.4, 1.7, hd - 0.1, COMMON.paving);

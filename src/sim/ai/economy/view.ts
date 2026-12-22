@@ -11,6 +11,7 @@ import { UNIT_TYPES, type UnitLine, type UnitRole, type UnitTypeDef } from '../.
 import type { Building, City, Squad } from '../../types';
 import { cityfortSite } from '../../cities/urban';
 import { campHasTree, countJobs, queuedAt } from '../../economy';
+import { sealed } from '../../nations/easternRules';
 import type { World } from '../../World';
 
 /** Building types in a fixed order, and each type's index. */
@@ -47,6 +48,8 @@ export class CityView {
   /** Standing wall pieces, and the meters of wall among them. */
   pieces = 0;
   wall = 0;
+  /** Sim time one of its buildings was last hit. */
+  hitAt = -Infinity;
 
   reset(city: City): void {
     this.city = city;
@@ -58,6 +61,7 @@ export class CityView {
     this.razed = 0;
     this.pieces = 0;
     this.wall = 0;
+    this.hitAt = -Infinity;
   }
 
   has(type: BuildingTypeId): number {
@@ -161,6 +165,13 @@ export class EconView {
     return null;
   }
 
+  /** Squads in the field that fight (generals, rams and wagons apart). */
+  get fighters(): number {
+    let n = 0;
+    for (const k in this.lineSquads) if (k !== 'support') n += this.lineSquads[k as UnitLine];
+    return n;
+  }
+
   /** Read the player's own state. */
   refresh(world: World, player: number): void {
     this.readCities(world, player);
@@ -245,6 +256,7 @@ export class EconView {
       const b = list[i]!;
       if (b.owner !== player) continue;
       const cv = b.city >= 0 ? this.cityOf(b.city) : null;
+      if (cv !== null && b.hitAt > cv.hitAt) cv.hitAt = b.hitAt;
       if (b.state === 'razed') {
         if (cv !== null) {
           cv.razed++;
@@ -257,6 +269,12 @@ export class EconView {
       const ti = TI[b.type];
       const done = b.state === 'done';
       this.placed[ti]!++;
+      // The Inca start's full Qullqa stands, and does no work yet (opening.ts opens it).
+      if (sealed(b)) {
+        if (cv !== null) cv.placed[ti]!++;
+        this.merchantTrainersPlaced += TRAINS_MERCHANTS[ti]!;
+        continue;
+      }
       if (done) this.done[ti]!++;
       if (TRAINS_MERCHANTS[ti] === 1) {
         this.merchantTrainersPlaced++;

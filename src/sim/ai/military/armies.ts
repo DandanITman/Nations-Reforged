@@ -10,6 +10,7 @@ import { soldiersOf, squadStrength } from '../../armies';
 import { armyGaveUp } from '../../armies/caution';
 import { regionAt } from '../../cities';
 import { hostile } from '../../cities/sides';
+import { aliveMen } from '../../combat/health';
 import { atPeace } from '../../peace';
 import type { Army, ArmyOrder, Squad } from '../../types';
 import { dist, type Mil } from './ctx';
@@ -17,8 +18,8 @@ import { stepDefence } from './defence';
 import { stepDetachments } from './detachments';
 import type { Messenger } from './messages';
 import type { ArmyView, Strategist } from './strategist';
-import { HOME_R, RALLY_MOVE, RALLY_OUT, REGROUP_MIN } from './tuning';
-import { stepWave, waveSize } from './waves';
+import { HOME_R, RALLY_MOVE, RALLY_OUT, REGROUP_MIN, TOWER_WORTH } from './tuning';
+import { resetProgress, stepWave, waveSize } from './waves';
 
 export type ArmyRole = 'home' | 'wave' | 'raid' | 'scout' | 'objective';
 
@@ -45,6 +46,22 @@ export interface Slot {
 const PENDING_MAX = 5;
 /** The home army's hold order is given again at most this often (s). */
 const HOME_REORDER = 8;
+/** An army breaks off once it lost its doctrine's share and is worth under PRESS_ODDS x the enemy seen near it... */
+const PRESS_ODDS = 0.8;
+/** ...or once it lost ROUT_LOST and is worth under ROUT_ODDS x that enemy, or lost REMNANT whatever is near. */
+const ROUT_LOST = 0.25;
+const ROUT_ODDS = 0.4;
+const REMNANT = 0.85;
+/** It stays while the hall of its target is under this share of its strength and the front is this near it (m). */
+const HALL_NEAR = 0.5;
+const HALL_R = 60;
+/** The enemy near it: seen within this far of its front (m), this lately (s). */
+const BEATEN_R = 110;
+const BEATEN_FRESH = 12;
+/** Its own squads farther off (help on the road) count this much. */
+const ON_THE_WAY = 0.5;
+/** Towers of a city that shoot at one front at a time: the ones on its far side do not count. */
+const TOWERS_MET = 4;
 
 const newSlot = (role: ArmyRole): Slot => ({ role, id: -1, pendingSquad: -1, pendingAt: 0, setup: 0, order: null, since: 0, returning: false, returnAt: 0 });
 
@@ -81,8 +98,11 @@ export class ArmyManager implements ArmyView {
   /** Sim time the besieged target's water was cut, NaN while it is not. */
   cutSince = Number.NaN;
   lastWaveEnd = -Infinity;
-  /** The wave was called home to defend. */
+  /** Places the wave has burnt on a sack. */
+  sacked = 0;
+  /** The wave was called home to defend, and how often. */
   recalled = false;
+  recalls = 0;
   /** Sim time the home army first had a wave's worth, NaN when it has not. */
   readySince = Number.NaN;
   /** Sim time surplus home squads were last sent after the wave. */
@@ -106,7 +126,7 @@ export class ArmyManager implements ArmyView {
   homeOrderAt = -Infinity;
 
   // ---- Defence ----
-  /** Answering an incident: the key of what it defends (city id, or region + 1e6, or -2). */
+  /** Answering an incident: the key of what it defends (city id, or region + 1e6, or -2, or -3 for a road). */
   defendKey = Number.NaN;
 
   // Scratch lists (a caller's list is done with before the next call that fills it).
@@ -316,20 +336,8 @@ export class ArmyManager implements ArmyView {
       const o = a.order;
       this.waveTarget = o.kind === 'conquer' || o.kind === 'siege' ? o.city : o.kind === 'chainConquest' ? (o.cities[0] ?? -1) : o.kind === 'attackRegion' ? this.regionCity(regionAt(this.m.world.map, o.x, o.z)) : -1;
       this.waveStart = time;
-      this.doneAt = Number.NaN;
-      this.cutSince = Number.NaN;
-      this.progressAt = time;
-      this.progressDist = Infinity;
-      this.progressHall = Infinity;
-      this.progressWall = Infinity;
-      let n = 0;
-      const list = this.m.forces.squadsOf(a, this.list2);
-      for (let i = 0; i < list.length; i++) {
-        const sq = list[i]!;
-        if (sq.type.special !== null || sq.type.role !== 'military') continue;
-        for (let k = 0; k < sq.soldiers.length; k++) if (sq.soldiers[k]!.alive) n++;
-      }
-      this.waveSoldiers0 = n;
+      resetProgress(this);
+      this.waveSoldiers0 = fightingMen(this.m.forces.squadsOf(a, this.list2));
       // Its first attack was made before.
       if (this.waves === 0) this.waves = 1;
     }
@@ -410,7 +418,7 @@ export class ArmyManager implements ArmyView {
         continue;
       }
       if (sq.type.role !== 'military') continue;
-      for (let k = 0; k < sq.soldiers.length; k++) if (sq.soldiers[k]!.alive) n++;
+      n += aliveMen(sq);
       s += squadStrength(sq);
     }
     this.homeSoldiers = n;
@@ -496,14 +504,18 @@ export class ArmyManager implements ArmyView {
     if (o.kind === 'holdArea' && dist(o.x, o.z, this.rallyX, this.rallyZ) <= RALLY_MOVE) return;
     // A home army falling back is left to finish (the sim refuses orders until its squads arrive).
     if (o.kind === 'retreat') return;
+    // It does not walk out of a fight it can win.
+    if (this.squadsOf(this.home, this.list).some((q) => q.engaged) && !this.beaten(this.home)) return;
     const order = this.holdOrder();
     if (order === null) return;
     if (this.order(this.home, order, 1)) this.homeOrderAt = time;
   }
 
   /**
-   * True when the slot's army lost its doctrine's fall-back share of the soldiers it had when its
-   * order was given (the old retreat rule, now the AI General's call; players press Retreat).
+   * True when the slot's army has lost its fight and should go home, once and for good (players press
+   * Retreat). It pushes on while it is winning: an army past its doctrine's fall-back share breaks off only
+   * when the enemy near it is a match for what is left, or when it is down to a remnant; one that is being
+   * routed breaks off sooner.
    */
   beaten(slot: Slot): boolean {
     const a = this.armyOf(slot);
@@ -511,8 +523,32 @@ export class ArmyManager implements ArmyView {
     // Play-test round 16b (armies/caution.ts): the army broke off a lost fight on its own, or holds back from
     // an enemy too strong for it: the same call home.
     if (armyGaveUp(this.m.world, a)) return true;
+    const lost = 1 - soldiersOf(this.m.world, a) / a.strength0;
+    if (lost < ROUT_LOST) return false;
+    if (lost >= REMNANT) return true;
+    // Weighed at its front, the squad nearest the target (or in a fight): with reinforcements on the road the
+    // army's centre lies on empty ground far behind it.
+    const list = this.squadsOf(slot, this.list2);
+    const t = slot === this.wave ? this.m.seen.city(this.waveTarget) : undefined;
+    let front: Squad | undefined;
+    let key = Infinity;
+    for (const sq of list) {
+      const k = (sq.engaged ? -1e6 : 0) + (t !== undefined ? dist(sq.anchor.x, sq.anchor.z, t.x, t.z) : 0);
+      if (k < key) {
+        key = k;
+        front = sq;
+      }
+    }
+    if (front === undefined) return true;
+    const { x, z } = front.anchor;
+    // With the hall half down it finishes the job: a wave turned round while it burned the hall.
+    if (t !== undefined && t.hallShare < HALL_NEAR && dist(t.x, t.z, x, z) <= HALL_R) return false;
+    let own = 0;
+    for (const sq of list) own += squadStrength(sq) * (dist(sq.anchor.x, sq.anchor.z, x, z) <= BEATEN_R ? 1 : ON_THE_WAY);
+    const towers = t !== undefined && dist(t.x, t.z, x, z) <= BEATEN_R ? Math.min(t.towers, TOWERS_MET) * TOWER_WORTH : 0;
+    const foe = this.m.seen.strengthNear(x, z, BEATEN_R, -1, BEATEN_FRESH) + towers;
     const share = (DOCTRINES[a.doctrine] ?? DOCTRINES.methodical).fallBackAt;
-    return 1 - soldiersOf(this.m.world, a) / a.strength0 >= share;
+    return own < foe * (lost >= share ? PRESS_ODDS : ROUT_ODDS);
   }
 
   /** A detachment heads home: retreat to the nearest own city, then it joins the home army. */
@@ -523,6 +559,13 @@ export class ArmyManager implements ArmyView {
       slot.returnAt = this.m.world.time;
     }
   }
+}
+
+/** Fighting soldiers alive in `squads` (no general, wagons or workers). */
+export function fightingMen(squads: readonly Squad[]): number {
+  let n = 0;
+  for (const sq of squads) if (sq.type.special === null && sq.type.role === 'military') n += aliveMen(sq);
+  return n;
 }
 
 /** How long a failed wave regroups (longer after each wave). */

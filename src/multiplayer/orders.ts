@@ -2,6 +2,7 @@ import { ABILITIES } from '../data/abilities';
 import { BUILDINGS } from '../data/buildings';
 import { PIECE_UPGRADES } from '../data/castle';
 import { LAYOUTS } from '../data/forts';
+import { THIEF_PRIZES } from '../data/objectives';
 import { RESOURCES } from '../data/resources';
 import { getTrap } from '../data/traps';
 import { UNIT_TYPES } from '../data/units';
@@ -90,10 +91,11 @@ const commands: Record<Command['kind'], Fields> = {
   ringBell: { ...city, on: flag }, bribe: { ...p, objective: id }, moveCamp: { ...city, seasonal: flag },
   freeCity: { ...p, objective: id, policy: one('embassy','develop','protect','liberate') },
   exploreRuin: { ...squads, objective: id }, pickRelic: { ...squads, relic: id }, houseRelic: { ...squads, building: ref },
-  hireMercenaries: { ...p, objective: id }, attackFieldwork: { ...squads, fieldwork: id },
+  hireMercenaries: { ...p, objective: id }, thieves: { ...p, objective: id, choice: one(...THIEF_PRIZES, 'pay') }, attackFieldwork: { ...squads, fieldwork: id },
   workRare: { ...unit, site: id }, setAutoScout: { ...squads, on: flag }, manWall: { ...squads, building: id },
   tradition: { ...building, choice: name },
   districtProject: { ...building, project: name, target: optional(point) }, signaturePower: building,
+  lastBell: city,
   mexicaLevy: { ...building, eligible: x => id(x) && Number(x) >= 2 },
   ability: { ...unit, playerWide: yes, ability: one(...ABILITIES.map(a => a.id)), mode: one('use','on','off','auto','manual') },
   deleteBuilding: building, deleteSquads: unit,

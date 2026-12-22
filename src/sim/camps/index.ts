@@ -24,20 +24,14 @@ import { SUPPLY_TICKS } from '../economy/tuning';
 import { campCost, campSpeed, ringCamp, unringCamp } from '../nations/camps';
 import { isStructure } from '../structures';
 import type { Squad } from '../types';
+import { leadOf } from '../units/formation';
 import type { World } from '../World';
 import { campAt, campList, campState, type CampRec } from './state';
 
-export { campAt, campList, campOf, campUp, type CampRec } from './state';
+export { campAt, campList, campOf, type CampRec } from './state';
 
 /** Half the camp's footprint (m): its tents stand inside it. */
 const HALF = Math.max(BUILDINGS.siege_camp.w, BUILDINGS.siege_camp.d) / 2;
-
-/** First living soldier, or undefined. */
-function leadOf(sq: Squad): Squad['soldiers'][number] | undefined {
-  const s = sq.soldiers;
-  for (let i = 0; i < s.length; i++) if (s[i]!.alive) return s[i];
-  return undefined;
-}
 
 /** True when a hostile military squad or structure is within SIEGE_CAMP.clear of (x, z). */
 export function enemiesNear(world: World, owner: number, x: number, z: number): boolean {

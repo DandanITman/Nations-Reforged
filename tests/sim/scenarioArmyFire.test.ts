@@ -11,7 +11,6 @@
 import { appendFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { PlayerInfo } from '../../src/data/players';
-import { setArmySense } from '../../src/sim/armies/caution';
 import type { Army, Squad } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
 import { flatMap } from './helpers';
@@ -180,8 +179,6 @@ function line(r: FireRun): string {
 }
 
 const SEEDS = [5, 6, 7];
-// ARMYFIRE_SENSE=0 measures the same runs with the army sense (armies/caution.ts) switched off.
-setArmySense(process.env.ARMYFIRE_SENSE !== '0');
 const mean = (list: number[]): number => list.reduce((s, x) => s + x, 0) / Math.max(1, list.length);
 
 describe('scenario army fire (play-test round 16b): shooters under an army order fire as on a hand order', () => {

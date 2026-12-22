@@ -66,7 +66,7 @@ import {
 } from './constants';
 import { ignite } from './burning';
 import { addFire } from './torches';
-import { killMen, markAttacked, markShotAt, struck, takeHp } from './damage';
+import { killMen, knockDown, markAttacked, markShotAt, struck, takeHp } from './damage';
 import { hitFieldwork, stopsShots, workEntry } from './fieldworkHits';
 import { foe } from './sides';
 import { shotSplinters } from './siegeShots';
@@ -764,7 +764,10 @@ function rollShot(world: World, cs: CombatState, f: Flight, dt: number): boolean
   const oz = p.z;
   f.t += dt;
   const hs = len(p.vx, p.vz);
-  const slow = Math.max(0, hs - SHOT_ROLL_DECEL * dt);
+  // A boulder gains speed downhill and loses it uphill.
+  const drag = f.proj.roll === undefined ? SHOT_ROLL_DECEL
+    : f.proj.roll - (GRAVITY * (world.groundY(ox, oz) - world.groundY(ox + p.vx * dt, oz + p.vz * dt))) / Math.max(1e-6, hs * dt);
+  const slow = Math.max(0, hs - drag * dt);
   if (slow < SHOT_ROLL_STOP) {
     endShot(world, f);
     return true;
@@ -867,6 +870,7 @@ function shotStrike(world: World, cs: CombatState, f: Flight, tsq: Squad, first:
   const cz = first.pos.z;
   const share = f.rolling ? 0.5 : 1;
   let killed = ballHit(world, cs, f, tsq, first, share, cx, cz, ux, uz, true);
+  if (f.proj.roll !== undefined && first.alive && tsq.type.mass < 1000) knockDown(world, cs, first, tsq, cx - ux, cz - uz, 0.8);
   const squads = world.squads;
   const r2 = SHOT_SPLASH * SHOT_SPLASH;
   for (let q = 0; q < squads.length; q++) {

@@ -1,4 +1,4 @@
-// Defend City (docs/TECH.md section 24.2, GDD 10.3; play-test rounds 3, 7 and 8). The army's archers,
+// Defend City (docs/TECH.md section 24.2, GDD 10.3). The army's archers,
 // crossbows and gunners man the walls (walls.ts). In peace the city looks alive: the foot hold posts
 // spread round the walls (or just past the last building of an open city), the inner streets and the
 // square, and each walks a short beat between 2 or 3 points by its post at a walk, pausing and facing
@@ -22,6 +22,7 @@ import { cityInside, insideAt, type Inside } from '../../forts/inside';
 import type { ArmyOrder, Squad } from '../../types';
 import { setPace } from '../../units/group';
 import type { World } from '../../World';
+import { letGo } from '../chase';
 import { cityInfo, safeRadius, towersCovering, type CityInfo } from '../cityinfo';
 import { dist, roleOf, stickyFacing, type Ctx } from '../ctx';
 import { arrived, moveTo } from '../drive';
@@ -85,7 +86,7 @@ const DUG_NEAR = 5;
 const ALARM_PAD = 50;
 const ALARM_SAFE = 60;
 /** The alarm holds this long after the last enemy was seen (s). */
-const CALM_AFTER = 12;
+const CALM_AFTER = 30;
 /** An open city's inside: this far past its post ring (m). */
 const OPEN_IN = 10;
 /** Sally reach beyond the walls: the cover of the wall archers and towers (at least SALLY_BARE m), plus this slack (m). */
@@ -133,6 +134,8 @@ interface Defence {
   /** Last time an enemy was seen within the alarm range (NaN: never). */
   threatAt: number;
   restUntil: number;
+  /** Sallies in a row whose enemy got away before a blow: each doubles the rest before the next (to 8 times). */
+  misses: number;
   /** The sally's target contact, its last spot, and whether it is a siege engine. */
   target: number;
   tx: number;
@@ -159,6 +162,7 @@ function defOf(b: Brain): Defence {
       since: 0,
       threatAt: Number.NaN,
       restUntil: -Infinity,
+      misses: 0,
       target: -1,
       tx: 0,
       tz: 0,
@@ -283,12 +287,12 @@ export function orderDefendCity(c: Ctx, o: Extract<ArmyOrder, { kind: 'defendCit
   const info = cityInfo(world, c.owner, city);
   const reach = Math.max(city.radius, info.wallR + 30);
   const d = defOf(c.b);
-  // Squads posted on the city's walls hold their posts (walls.ts, play-test round 3).
+  // Squads posted on the city's walls hold their posts (walls.ts).
   const onWalls = keepWallMen(c, city);
   beginFight();
   const close = addClose(c);
   addDefenders(c, info, reach);
-  // Round 16 pass 2 (battleline, field.ts meetInLine): an army that meets the enemy in the open on its way
+  // An army that meets the enemy in the open on its way
   // to the city (a relief army) meets him in line.
   if (dist(c.cx, c.cz, info.cx, info.cz) > reach + 20 && meetInLine(c, close > 0)) return;
   if (dist(c.cx, c.cz, info.cx, info.cz) > reach + 20 && targetCount() === 0) {
@@ -310,7 +314,7 @@ export function orderDefendCity(c: Ctx, o: Extract<ArmyOrder, { kind: 'defendCit
   const alarmed = zone.alarm || (d.threatAt === d.threatAt && c.time - d.threatAt < CALM_AFTER);
   const name = city.name;
   if (!alarmed) {
-    // Peace: patrol (play-test round 8).
+    // Peace: patrol.
     d.mode = 'calm';
     guardPosts(c, info, f, true);
     patrol(c, info);
@@ -423,15 +427,17 @@ function setZone(c: Ctx, o: CityInfo, reach: number): void {
     if (!e.visible) continue;
     const dc = dist(e.x, e.z, o.cx, o.cz);
     if (dc > zone.alarmR) continue;
-    if (isIn(e.x, e.z)) {
+    const inside = isIn(e.x, e.z);
+    if (inside) {
       zone.insideN++;
       if (e.military) zone.insideS += e.strength;
     }
     if (!e.military) continue;
     zone.alarm = true;
-    ax += (Math.sin(Math.atan2(e.x - o.cx, e.z - o.cz)) * e.strength) / Math.max(1, dc);
-    az += (Math.cos(Math.atan2(e.x - o.cx, e.z - o.cz)) * e.strength) / Math.max(1, dc);
-    if (!isIn(e.x, e.z) && dc <= zone.sallyR) {
+    const a = Math.atan2(e.x - o.cx, e.z - o.cz);
+    ax += (Math.sin(a) * e.strength) / Math.max(1, dc);
+    az += (Math.cos(a) * e.strength) / Math.max(1, dc);
+    if (!inside && dc <= zone.sallyR && !letGo(e)) {
       zone.outside.push(e);
       zone.outsideS += e.strength;
     }
@@ -1114,7 +1120,7 @@ function sallyOut(c: Ctx, o: CityInfo, d: Defence, f: number): boolean {
   }
   // Follow the target; when it is gone, the nearest enemy left by its spot.
   const seen = memoryOf(c.st, c.owner).seen.get(d.target);
-  if (seen !== undefined && seen.visible && !isIn(seen.x, seen.z)) {
+  if (seen !== undefined && seen.visible && !letGo(seen) && !isIn(seen.x, seen.z)) {
     d.tx = seen.x;
     d.tz = seen.z;
   } else {
@@ -1128,7 +1134,10 @@ function sallyOut(c: Ctx, o: CityInfo, d: Defence, f: number): boolean {
         next = e;
       }
     }
-    if (next === null) return fallBackNow(c, d, f, 'Sally done: the enemy there is gone');
+    if (next === null) {
+      d.misses = Math.min(3, d.misses + 1);
+      return fallBackNow(c, d, f, 'Sally done: the enemy there is gone');
+    }
     d.target = next.id;
     d.tx = next.x;
     d.tz = next.z;
@@ -1143,6 +1152,7 @@ function sallyOut(c: Ctx, o: CityInfo, d: Defence, f: number): boolean {
     const sq = c.squads[groupIdx[k]!]!;
     gx += sq.anchor.x / groupIdx.length;
     gz += sq.anchor.z / groupIdx.length;
+    if (sq.engaged) d.misses = 0;
   }
   if (zone.insideN > 0) return fallBackNow(c, d, f, 'Sally called back: enemies inside the city');
   if (ours < theirs * ratio) return fallBackNow(c, d, f, `Sally falling back: losing (ours ${Math.round(ours)}, theirs ${Math.round(theirs)})`);
@@ -1204,7 +1214,7 @@ function fallBack(c: Ctx, d: Defence, f: number): void {
     if (!isIn(sq.anchor.x, sq.anchor.z)) home = false;
   }
   holdPart(c, restIdx, f);
-  if (home || c.time - d.since >= BACK_MAX) endSally(c, d, SALLY_REST);
+  if (home || c.time - d.since >= BACK_MAX) endSally(c, d, SALLY_REST * 2 ** d.misses);
 }
 
 /** The sally is over: hold, and no new one for `rest` seconds. */

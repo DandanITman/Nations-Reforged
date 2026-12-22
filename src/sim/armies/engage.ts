@@ -1,7 +1,7 @@
 // Fighting (docs/TECH.md section 24.2, GDD 10.3 target rules): each commandable squad of the army
 // picks one of the enemy squads it may fight by its role (spears seek horses, cavalry hunts archers
 // and siege, guns and engines fire at structures first, ranged squads hold firing positions) and is given the
-// player's attack order. Play-test round 13: focus fire. A target one or two own squads already attack
+// player's attack order. Focus fire. A target one or two own squads already attack
 // draws more (up to FOCUS_CAP), and weak ones (low health share) and dangerous ones (shooters, siege,
 // generals) draw them first; gun squads avoid targets their own friends stand in front of.
 
@@ -18,10 +18,11 @@ import { shotGap, shotRange } from '../combat/targeting';
 import { isStructure } from '../structures';
 import type { Building, Squad } from '../types';
 import { setSprint } from '../units/group';
+import { letGo } from './chase';
 import { buildingSeenSafe } from './cityinfo';
 import { roleOf, type Ctx } from './ctx';
 import { attackSquad, attackStructure, halt, moveTo, setStance, usesOwnTargets } from './drive';
-import { memoryOf, type Contact } from './state';
+import { memoryOf, recOf, type Contact } from './state';
 
 /** Score bonus (m) for a preferred kind of target. */
 const PREFER = 45;
@@ -31,7 +32,7 @@ const FOCUS = 12;
 const FOCUS_CAP = 3;
 const CROWD = 30;
 /**
- * Play-test round 16 (battleline: "npcs kind of crowd together"): focus fire is for shooters. A melee
+ * Focus fire is for shooters. A melee
  * squad (foot or riders) pays SHARE (m) for each own melee squad already sent at a target, and SHARE_FULL
  * more for each past the second, so the army takes the enemy squads across its front one each (two
  * where it has more squads) instead of four blocks closing on one.
@@ -46,7 +47,7 @@ const WEAK = 30;
 const DANGER = 12;
 /** Score penalty (m) for a gun squad whose line to the target runs through own squads. */
 const LINE_BLOCKED = 25;
-/** Score bonus (m) for an enemy general his guard no longer screens (round 10b): the army goes for him. */
+/** Score bonus (m) for an enemy general his guard no longer screens: the army goes for him. */
 const EXPOSED_GENERAL = 45;
 /** A squad keeps its current target unless another scores this much better (m). */
 const KEEP = 12;
@@ -56,8 +57,8 @@ const CLOSE_RANKS = 40;
 const HOME_SLACK = 10;
 /** The general and carts keep this far behind the fighting squads (m)... */
 const BEHIND = 20;
-/** ...and are moved again when farther than this from that spot (m). */
-const BEHIND_SLACK = 10;
+/** ...and are moved only when it is this much farther off, or the place they walk to shifts by this (m). */
+const BEHIND_SLACK = 12;
 
 /** Candidates of this fight and how many own squads (and own melee squads) were sent at each. */
 const cands: Contact[] = [];
@@ -76,19 +77,19 @@ let homeZ: readonly number[] | null = null;
 let homeR = Infinity;
 /** The caller gives the general and carts their places itself (stations, a line, a camp). */
 let supportPlaced = false;
-/** Self-defence (play-test round 10): a squad only takes targets within this of itself, a shooter also within its range (Infinity: any). */
+/** Self-defence: a squad only takes targets within this of itself, a shooter also within its range (Infinity: any). */
 let reachR = Infinity;
 /** Squads the last fight() sent (or kept) at a target. */
 const sentSquads: Squad[] = [];
 /** Score penalty (m) for a volley gun squad on an enemy already in a melee (its shots would hit friends). */
 const IN_MELEE = 40;
 /**
- * Round 16 pass 2 (battleline): a fight of the battle line (deploy.ts 'go', setLineFight). The front takes
+ * A fight of the battle line (deploy.ts 'go', setLineFight). The front takes
  * one foot squad per enemy hand-to-hand block plus FRONT_EXTRA (two to lap the ends); further foot squads
  * stand in reserve RESERVE_BACK m behind a front squad and step in where an enemy block has no own squad
  * on it with more than RESERVE_WEAK of its men left (a gap, or a friend nearly gone). Riders are left to
  * the wings (cavalry.ts rideWings).
- * Round 16b (relief): a worn foot squad (RESERVE_WEAK of its men or fewer) whose enemy a fresh squad of the
+ * A worn foot squad (RESERVE_WEAK of its men or fewer) whose enemy a fresh squad of the
  * army has in contact too steps back out of the melee to REAR_BACK m behind where it fought and rests
  * there; a worn squad out of contact rests too, unless an enemy block has nobody on it. With no fresh foot
  * squad left the worn fight on. A reserve stands its ground (it does not drift into the melee 13 m ahead),
@@ -135,11 +136,11 @@ const volleys = (sq: Squad): boolean => sq.type.ranged !== null && RANGED[sq.typ
 /** A squad charges a shooter that hit it out to the shooter's range plus this (m). */
 const CHARGE_SHOOTER = 8;
 /**
- * "Hit it" means within this many seconds (play-test round 13: was 4, but enemy volleys land every 4.5
+ * "Hit it" means within this many seconds (enemy volleys land every 4.5
  * to 9 s, so the threat flickered on and off and the army called its squads back between volleys).
  */
 const HIT_RECENT = 12;
-/** A ranged squad keeps a live attack while its seen target stays within this share of its range (play-test round 13). */
+/** A ranged squad keeps a live attack while its seen target stays within this share of its range. */
 const KEEP_SHOT = 1.25;
 /**
  * Scenario field check: gun squads switched targets nearly every think (the line and melee penalties flip
@@ -176,7 +177,7 @@ export const candidates = (): readonly Contact[] => cands;
 export const covered = (k: number): boolean => (sentStrong[k] ?? 0) > 0;
 
 /**
- * Self-defence on the way (play-test round 10): each squad only takes a candidate within `r` of
+ * Self-defence on the way: each squad only takes a candidate within `r` of
  * itself (a shooter: within its range too), so the army does not chase off its route.
  */
 export function setReach(r: number): void {
@@ -205,9 +206,9 @@ export function setHomes(xs: readonly number[], zs: readonly number[], r: number
   supportPlaced = true;
 }
 
-/** Add an enemy squad to this fight's candidates (only when the owner sees it now). */
+/** Add an enemy squad to this fight's candidates (only when the owner sees it now, and the army did not let him go, chase.ts). */
 export function addTarget(c: Contact): void {
-  if (!c.visible || cands.includes(c)) return;
+  if (!c.visible || letGo(c) || cands.includes(c)) return;
   cands.push(c);
   sent.push(0);
   sentMelee.push(0);
@@ -245,27 +246,27 @@ function score(c: Ctx, sq: Squad, e: Contact, k: number): number {
   const role = roleOf(sq);
   const n = sent[k]!;
   if (hand(role)) {
-    // Round 16 (battleline): melee squads spread over the enemy's front, and do not walk through one
+    // Melee squads spread over the enemy's front, and do not walk through one
     // enemy block to reach another behind it. A crowd of blocks on one target is still capped (FOCUS_CAP).
     const m = sentMelee[k]!;
     if (m > 0) s += SHARE * m + (m > 1 ? SHARE_FULL * (m - 1) : 0);
     if (n >= FOCUS_CAP) s += CROWD * (n - FOCUS_CAP + 1);
     // Riders ride for the flank instead: going through a line costs them more (their pull to shooters is bigger).
     if (screenedBy(sq, e)) s += role === 'cavalry' ? SCREENED * 2 : SCREENED;
-    // Pass 2: in a line fight a sword block not yet in contact keeps to the enemy foot across from it; a
+    // In a line fight a sword block not yet in contact keeps to the enemy foot across from it; a
     // charging rider block is met by the squad it hits (and by spears), not by the whole centre.
     if (lineFight && role === 'melee' && e.cavalry && !sq.engaged) s += RIDER_COST;
-    // Round 16b: while the enemy still has foot in the fight, a foot block not in contact keeps to that
+    // While the enemy still has foot in the fight, a foot block not in contact keeps to that
     // front (it laps a block a friend holds) and leaves the shooters behind it to the riders and the bows.
     if (lineFight && frontLeft > 0 && role !== 'cavalry' && !sq.engaged && !handBlock(e)) s += LINE_KEEP;
   } else if (n >= FOCUS_CAP) s += CROWD * (n - FOCUS_CAP + 1);
-  // Focus fire (play-test round 13): join the one or two squads already on a target, never more than FOCUS_CAP.
+  // Focus fire: join the one or two squads already on a target, never more than FOCUS_CAP.
   else if (n > 0) s -= FOCUS;
   s -= hurt[k]! * WEAK;
   if (e.ranged || e.siege) s -= DANGER;
   switch (role) {
     case 'spear':
-      // Pass 2: in a line fight the spears keep their place in the line and take the riders that come at
+      // In a line fight the spears keep their place in the line and take the riders that come at
       // them, not a rider block riding round a wing.
       if (e.cavalry && (!lineFight || sq.engaged || s < SPEAR_REACH)) s -= PREFER;
       break;
@@ -282,8 +283,8 @@ function score(c: Ctx, sq: Squad, e: Contact, k: number): number {
   if (!e.military) s += 10;
   if (e.sq.type.special === 'general') s -= EXPOSED_GENERAL;
   // Volley guns need a clear line past friends (ranged.ts lineClear): an enemy already in a melee with
-  // the army is a poor mark for them (play-test round 12: gunmen stood beside such a fight, silent), and
-  // so is one the army's own squads stand in front of (round 13).
+  // the army is a poor mark for them (gunmen stood beside such a fight, silent), and
+  // so is one the army's own squads stand in front of.
   if (volleys(sq)) {
     if (e.sq.engaged) s += IN_MELEE;
     if (lineBlocked(c, sq, e)) s += LINE_BLOCKED;
@@ -295,7 +296,7 @@ function score(c: Ctx, sq: Squad, e: Contact, k: number): number {
 const hand = (role: string): boolean => role === 'melee' || role === 'spear' || role === 'cavalry';
 
 /**
- * Round 16 (battleline): true when another enemy squad of this fight that fights hand to hand stands
+ * True when another enemy squad of this fight that fights hand to hand stands
  * across the way from `sq` to `e`, nearer than `e`: `sq` would have to walk through that block.
  */
 function screenedBy(sq: Squad, e: Contact): boolean {
@@ -329,7 +330,7 @@ function lineBlocked(c: Ctx, sq: Squad, e: Contact): boolean {
 }
 
 /**
- * Steady orders (play-test round 13): true while a ranged squad has a live attack the brain must not
+ * Steady orders: true while a ranged squad has a live attack the brain must not
  * cancel: its target is alive, seen by the owner now, and within KEEP_SHOT times its range (the one
  * range measure, man to man). The march, holding, catching up and fighting back leave such a squad be.
  */
@@ -366,7 +367,7 @@ export function fight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR =
   let n = 0;
   structs.length = 0;
   let structsDone = false;
-  // Round 16 pass 2: the front a line fight can use (one foot squad per enemy block, and the two ends).
+  // The front a line fight can use (one foot squad per enemy block, and the two ends).
   let quota = Infinity;
   let frontSent = 0;
   reserves.length = 0;
@@ -394,7 +395,7 @@ export function fight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR =
     if (homeX !== null && homeZ !== null && Math.hypot(sq.anchor.x - homeX[q]!, sq.anchor.z - homeZ[q]!) > homeR + HOME_SLACK) continue;
     const role = roleOf(sq);
     if (role === 'general' || role === 'support') continue;
-    // Round 16 pass 2: riders of a line fight ride the wings (cavalry.ts), and foot past the front's
+    // Riders of a line fight ride the wings (cavalry.ts), and foot past the front's
     // need is a reserve: it only takes an enemy block nobody strong is on.
     if (lineFight && role === 'cavalry') continue;
     const foot = isFoot(role);
@@ -430,7 +431,7 @@ export function fight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR =
     let bestS = Infinity;
     let cur = -1;
     let curS = Infinity;
-    // A shooter answers what its men can reach (play-test round 13: its range with Forge gear, man to man;
+    // A shooter answers what its men can reach (its range with Forge gear, man to man;
     // was 95 percent of the plain weapon's range anchor to anchor, so gunmen did not answer archers that
     // outranged them by a few meters).
     const shooter = sq.type.ranged !== null && (role === 'ranged' || role === 'gun' || role === 'siege');
@@ -439,7 +440,7 @@ export function fight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR =
     let canFire = false;
     for (let k = 0; k < cands.length; k++) {
       const e = cands[k]!;
-      // A general his guard screens may not be picked (round 10b, combat/screen.ts).
+      // A general his guard screens may not be picked (combat/screen.ts).
       if (screened(e.sq)) continue;
       if (homeX !== null && homeZ !== null && Math.hypot(e.x - homeX[q]!, e.z - homeZ[q]!) > homeR) continue;
       if (spare && (sentStrong[k]! > 0 || !handBlock(e))) continue;
@@ -465,7 +466,7 @@ export function fight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR =
     }
     const keep = canFire && (volleys(sq) || sq.gun !== null) ? KEEP_GUN : KEEP;
     if (cur >= 0 && curS - keep <= bestS) best = cur;
-    // Round 16 (battleline): a block in melee contact fights on where it stands.
+    // A block in melee contact fights on where it stands.
     if (cur >= 0 && sq.engaged && hand(role)) best = cur;
     if (best < 0) {
       if (worn) rest(c, sq, false);
@@ -529,7 +530,7 @@ function relieved(c: Ctx, sq: Squad): boolean {
 }
 
 /**
- * Round 16b (relief): the worn squad goes to its rest place and stays there: REAR_BACK m behind where it
+ * The worn squad goes to its rest place and stays there: REAR_BACK m behind where it
  * stood when it left the fight, away from the enemy it fought (`out`: it is pulled out of a melee) or
  * from the nearest enemy block.
  */
@@ -581,8 +582,8 @@ const resLat: number[] = [];
 const resWide: number[] = [];
 
 /**
- * Round 16 pass 2: the reserve squads stand in one row RESERVE_BACK m behind the front (the foot squads
- * sent at the enemy this think), facing the enemy, ready to step in. Round 16b: the row is laid out as a
+ * The reserve squads stand in one row RESERVE_BACK m behind the front (the foot squads
+ * sent at the enemy this think), facing the enemy, ready to step in. The row is laid out as a
  * row (it was one place behind each front squad, and three reserves took the same place behind three
  * front squads on one enemy block): the reserves keep their order across the line, spread over the front's
  * width, never closer than their block widths. Each stands its ground there, and is left alone while it
@@ -701,7 +702,7 @@ function placeReserves(c: Ctx): void {
 }
 
 /**
- * Round 16 (battleline): fight() takes the squads front first (blocks in melee contact, then by the gap
+ * Fight() takes the squads front first (blocks in melee contact, then by the gap
  * to their nearest candidate), so the squads that meet the enemy pick the blocks across from them and
  * the ones behind take what is left, or join a fight as its second squad.
  */
@@ -718,10 +719,10 @@ function frontFirst(c: Ctx): void {
         const d = Math.hypot(cands[k]!.x - sq.anchor.x, cands[k]!.z - sq.anchor.z);
         if (d < key) key = d;
       }
-      // A line fight (pass 2): a squad already on its way to a block keeps its place in the front ahead
+      // A line fight: a squad already on its way to a block keeps its place in the front ahead
       // of a reserve that stands a little nearer (no swapping of front and reserve each think).
       if (lineFight && sq.order.kind === 'attack' && isTarget(sq.order.target)) key -= KEEP_FRONT;
-      // Round 16b: a worn squad out of contact picks last (the fresh squads take the open blocks first).
+      // A worn squad out of contact picks last (the fresh squads take the open blocks first).
       if (lineFight && isFoot(roleOf(sq)) && isWorn(sq)) key += WORN_LAST;
     }
     orderKey[q] = key;
@@ -736,8 +737,9 @@ function frontFirst(c: Ctx): void {
 
 /**
  * The general and the carts stay behind the fighting squads, on the side away from the enemies they
- * fight (in the aura, out of the melee: the general never charges, TECH 33.x). They are moved when
- * they stand more than BEHIND_SLACK from that spot, or nearer the enemy than the fighting squads are.
+ * fight (in the aura, out of the melee: the general never charges, TECH 33.x). They stay where they are
+ * while the fight is within BEHIND + BEHIND_SLACK and no enemy within BEHIND: its centre jumps from side
+ * to side as squads fall, and they do not run after it.
  */
 function keepClose(c: Ctx): void {
   let fx = 0;
@@ -781,8 +783,10 @@ function keepClose(c: Ctx): void {
     dz /= d;
     const x = fx + dx * BEHIND;
     const z = fz + dz * BEHIND;
-    const ahead = (sq.anchor.x - fx) * dx + (sq.anchor.z - fz) * dz < 0;
-    if (!ahead && Math.hypot(sq.anchor.x - x, sq.anchor.z - z) < BEHIND_SLACK) continue;
+    let safe = Math.hypot(sq.anchor.x - fx, sq.anchor.z - fz) < BEHIND + BEHIND_SLACK;
+    for (let i = 0; safe && i < cands.length; i++) safe = Math.hypot(cands[i]!.x - sq.anchor.x, cands[i]!.z - sq.anchor.z) > BEHIND;
+    const r = recOf(c.st, sq);
+    if (safe || (sq.order.kind === 'move' && r.kind === 'move' && Math.hypot(r.gx - x, r.gz - z) < BEHIND_SLACK)) continue;
     moveTo(c.world, c.st, sq, x, z, Math.atan2(-dx, -dz));
   }
 }

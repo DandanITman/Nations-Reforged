@@ -230,6 +230,7 @@ function hashResources(world: World): string {
     f.bool(ps.defeated);
     if (ps.legacy) for (const key of Object.keys(ps.legacy).sort()) { f.str(key); f.num(ps.legacy[key]!); }
     if (ps.levyUsed) f.str('levyUsed');
+    if (ps.bellUsed) f.str('bellUsed');
     if (ps.nextMerchant !== undefined) f.num(ps.nextMerchant);
     const visit = ps.merchantVisit;
     if (visit) {

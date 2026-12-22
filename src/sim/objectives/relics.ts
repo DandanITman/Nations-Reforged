@@ -5,8 +5,8 @@
 // captured temple's relics change hands with it.
 
 import { RELIC_CARRY_SPEED } from '../../data/relics';
-import { leadOf } from '../economy/work';
 import type { Building, Relic, Squad } from '../types';
+import { leadOf } from '../units/formation';
 import type { World } from '../World';
 import type { ObjState } from './state';
 

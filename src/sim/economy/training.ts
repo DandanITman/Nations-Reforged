@@ -25,6 +25,7 @@ import { missing, nationOf, pay, scaleCost, spawnFor } from './players';
 import { isCavalry } from './rares';
 import { noteScholarTrained, scholarsOfBuilding } from './scholarState';
 import { econOf, type EconState } from './state';
+import { FULL_STORE, sealed } from '../nations/easternRules';
 import { assignRoute, autoAssignCaravan, freeCityRoute } from './trade';
 import { DOOR_WALK } from './tuning';
 import { doorOf, walkTo, workOf } from './work';
@@ -93,6 +94,7 @@ export function trainProblem(world: World, b: Building, typeId: string, building
   if (type === undefined) return 'Unknown unit';
   const def = BUILDINGS[b.type];
   if (b.state !== 'done') return 'Not built yet';
+  if (sealed(b)) return FULL_STORE;
   const ps = world.player(b.owner);
   // A building on loan (a city-state's defenses during a quest) trains nothing for its holder.
   const city = b.city >= 0 ? world.getCity(b.city) : undefined;

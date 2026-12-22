@@ -141,7 +141,7 @@ export function towersCovering(o: CityInfo, x: number, z: number): number {
 }
 
 /**
- * Round 13b (siegetune): finished seen towers of the city whose shots reach (x, z) with `pad` m to spare
+ * Finished seen towers of the city whose shots reach (x, z) with `pad` m to spare
  * (a tower shoots men within its range of its centre, so the pad stands for a squad's half depth).
  */
 export function towersReaching(o: CityInfo, x: number, z: number, pad: number): number {
@@ -151,22 +151,6 @@ export function towersReaching(o: CityInfo, x: number, z: number, pad: number): 
     if (armedTower(b) && b.state === 'done' && towerCovers(b, o.city, x, z) && Math.hypot(b.x - x, b.z - z) <= structureWeapon(b).range + pad) n++;
   }
   return n;
-}
-
-/** The finished tower covering (x, z) nearest to (fx, fz), or null. */
-export function coveringTower(o: CityInfo, x: number, z: number, fx: number, fz: number): Building | null {
-  let best: Building | null = null;
-  let bestD = Infinity;
-  for (let i = 0; i < o.pieces.length; i++) {
-    const b = o.pieces[i]!;
-    if (!armedTower(b) || b.state !== 'done' || !towerCovers(b, o.city, x, z) || Math.hypot(b.x - x, b.z - z) > structureWeapon(b).range + 5) continue;
-    const d = Math.hypot(b.x - fx, b.z - fz);
-    if (d < bestD) {
-      bestD = d;
-      best = b;
-    }
-  }
-  return best;
 }
 
 /** How far from the centre the city's towers and Town Hall cannot reach (m). */
@@ -225,35 +209,20 @@ export function squareReachable(world: World, st: ArmiesState, b: Brain, owner: 
 /**
  * The piece to breach from (fx, fz): rams take the nearest gate (or wall piece), engines the gate or
  * the weakest wall piece on the near side. A tower is taken only when no gate or wall has been seen
- * (razed, it opens the ring too). Null when the city has no seen standing piece.
+ * (razed, it opens the ring too), and one `skip` refuses never. Null when the city has no seen standing piece.
  */
-export function breachPiece(o: CityInfo, fx: number, fz: number, ram: boolean): Building | null {
+export function breachPiece(o: CityInfo, fx: number, fz: number, ram: boolean, skip?: (p: Building) => boolean): Building | null {
   let best: Building | null = null;
   let bestS = Infinity;
   for (let i = 0; i < o.pieces.length; i++) {
     const b = o.pieces[i]!;
+    if (skip?.(b)) continue;
     const d = Math.hypot(b.x - fx, b.z - fz);
     const share = b.maxIntegrity > 0 ? b.integrity / b.maxIntegrity : 1;
     let s = ram ? d - (b.type === 'gate' ? 1000 : 0) : d + share * 60 - (b.type === 'gate' ? 25 : 0);
     if (b.type === 'tower') s += 5000;
     if (s < bestS) {
       bestS = s;
-      best = b;
-    }
-  }
-  return best;
-}
-
-/** The nearest seen finished tower to (x, z) within `r`, or null. */
-export function nearestTower(o: CityInfo, x: number, z: number, r: number): Building | null {
-  let best: Building | null = null;
-  let bestD = r;
-  for (let i = 0; i < o.pieces.length; i++) {
-    const b = o.pieces[i]!;
-    if (b.type !== 'tower' || b.state !== 'done') continue;
-    const d = Math.hypot(b.x - x, b.z - z);
-    if (d < bestD) {
-      bestD = d;
       best = b;
     }
   }

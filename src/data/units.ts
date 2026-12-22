@@ -151,6 +151,10 @@ export type KitVisualId =
   | 'ro_caravan'
   | 'ro_scholar'
   | 'ro_priest'
+  // Thieves' camps (play-test round 17, CAMP_UNITS).
+  | 'thief_club'
+  | 'thief_bow'
+  | 'thief_rider'
   // Guard animals of a walled city (play-test round 5, sim/guards): drawn by render/units/beast, not as soldiers.
   | BeastVisual;
 
@@ -694,7 +698,17 @@ const coreUnits: readonly UnitTypeDef[] = [
 
 export const UNIT_TYPES: readonly UnitTypeDef[] = [...coreUnits, ...horizonUnits(coreUnits)];
 
-const byId = new Map(UNIT_TYPES.map((u) => [u.id, u]));
+/**
+ * Thieves (play-test round 17, sim/objectives/thieves.ts): nobody trains them, so they are not in UNIT_TYPES
+ * and in no roster. A camp beaten may join its winner as one light squad.
+ */
+export const CAMP_UNITS: readonly UnitTypeDef[] = [
+  unit('thief_club', 'Thieves', 'england', 'shock', 'sword', 'thief_club', INFANTRY, { artId: 'en_briton_warband', age: 1, squadSize: 10, files: 5, runSpeed: 3.3, melee: 'axe', armor: 'none', skill: 0.45, hp: 150, cost: {}, pop: 2 }),
+  unit('thief_bow', 'Thief Bowmen', 'england', 'archers', 'bow', 'thief_bow', INFANTRY, { ...ARCHER, artId: 'en_saxon_archer', age: 1, squadSize: 10, files: 5, ranged: 'shortbow', skill: 0.3, hp: 130, cost: {}, pop: 2 }),
+  unit('thief_rider', 'Thief Riders', 'england', 'lightCav', 'sword', 'thief_rider', LIGHT_CAV, { artId: 'en_border_reiver', age: 1, squadSize: 6, files: 3, melee: 'sword', armor: 'none', skill: 0.6, hp: 280, cost: {}, pop: 2 }),
+];
+
+const byId = new Map([...UNIT_TYPES, ...CAMP_UNITS].map((u) => [u.id, u]));
 
 export const getUnitType = (id: string): UnitTypeDef => {
   const u = byId.get(id);

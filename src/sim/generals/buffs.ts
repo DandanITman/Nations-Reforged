@@ -23,9 +23,6 @@ export function buffOf(sq: Squad): GeneralBuff {
   return b;
 }
 
-/** The squad's buff record, or undefined when no general ever touched it (no allocation). */
-export const peekBuff = (sq: Squad): GeneralBuff | undefined => buffs.get(sq);
-
 /**
  * True when the squad stood in its general's aura in the last generals step. The generals step runs
  * after combat, so combat in tick T reads the aura set in tick T - 1.

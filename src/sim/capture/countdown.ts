@@ -71,7 +71,7 @@ function mostNear(cap: CityCap): number {
 /** Start the countdown for `p` (`hallCountdown` on). */
 function start(world: World, city: City, cap: CityCap, p: number, th: Building): void {
   cap.hallBy = p;
-  cap.hallLeft = CAPTURE.hallCountdown;
+  cap.hallLeft = cap.hallTotal = CAPTURE.hallCountdown;
   cap.hallAway = 0;
   cap.hallPaused = false;
   const ev = { kind: 'hallCountdown' as const, city: city.id, owner: city.owner, by: p, on: true, endsAt: world.time + cap.hallLeft, x: th.x, z: th.z };
@@ -132,7 +132,7 @@ export function stepHall(world: World, city: City, cap: CityCap, dt: number): bo
   cap.hallAway = 0;
   cap.hallPaused = cap.defenders > 0 && inSq[p] === 0;
   if (cap.hallPaused) return false;
-  cap.hallLeft -= dt;
+  cap.hallLeft -= world.time < cap.bellUntil ? dt * cap.bellClock : dt;
   if (cap.hallLeft > 1e-9) return false;
   resetHall(cap);
   flipCity(world, city, p);

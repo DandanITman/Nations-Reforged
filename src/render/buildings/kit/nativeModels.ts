@@ -3,6 +3,7 @@ import type { BuildingTypeId } from '../../../data/buildings';
 import { lin } from '../../world/palette';
 import { woodland } from './longhouses';
 import type { Mesher } from './Mesher';
+import { paddockHorse } from './military';
 import { amber, basket, cedar, clay, dark, disc, fire, ivory, jade, leaf, rail, rope, slate, stall, standard, workyard } from './nativeCraft';
 import { nativeField } from './nativeFields';
 import { ceremonial, chamber, frieze, platform, prasat, store, wall, type CourtNation } from './nativeStone';
@@ -229,7 +230,10 @@ function corral(m: Mesher,w: number,d: number): void {
     rail(m,0,0,7.35,7);
     m.pop();
     standard(m,sign*4.74,3.52,4.86,1.66,-sign as 1|-1);
-    for(let i=0;i<3;i++) m.set(rope).block(sign*(2.92+i*.86),.08,1.53,.814,.72+.22*(i%2),1.52);
+    m.push().move(sign*.35,0,.55);
+    paddockHorse(m,sign);
+    m.pop();
+    for(let i=0;i<3;i++) m.set(rope).block(sign*(2.92+i*.86),.08,.35,.814,.72+.22*(i%2),1.52);
   }
 }
 

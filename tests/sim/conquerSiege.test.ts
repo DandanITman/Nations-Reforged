@@ -1,4 +1,4 @@
-// Conquer City takes a walled city (play-test round 13, conquer: "sieges that work"): bombard, cover,
+// Conquer City takes a walled city: bombard, cover,
 // brace, breach, charge. Siege damage numbers (one gun breaks a 10 m stone piece in about a minute, a
 // stone engine in about 90 s, a ram a stone gate in about 20 s), engine shots at buildings as a hit or
 // miss roll by range, the archers' line measured to the men on the walls, the spears' brace line, the

@@ -7,6 +7,7 @@
 
 import { VIAE } from '../../data/nationTechs';
 import type { UnitTypeDef } from '../../data/units';
+import { segDist2 } from '../combat/scan';
 import { tradeRoads } from '../economy/roads';
 import type { Squad } from '../types';
 import type { World } from '../World';
@@ -50,16 +51,16 @@ export function stepViae(world: World, dt: number): void {
     if (sq.garrison < 0) {
       const x = sq.anchor.x;
       const z = sq.anchor.z;
-      if (onOwnRoad(world, sq.owner, x, z)) want = copyOf(roadTypes, base, VIAE.road);
+      if (onOwnRoad(world, sq.owner, x, z, VIAE.roadReach)) want = copyOf(roadTypes, base, VIAE.road);
       else if (world.territory.ownerAt(x, z) === sq.owner) want = copyOf(landTypes, base, VIAE.land);
     }
     if (want !== cur) sq.type = want;
   }
 }
 
-/** True when (x, z) lies within VIAE.roadReach of a trade road of `owner`. */
-function onOwnRoad(world: World, owner: number, x: number, z: number): boolean {
-  const r2 = VIAE.roadReach * VIAE.roadReach;
+/** True when (x, z) lies within `reach` m of a trade road of `owner`. */
+export function onOwnRoad(world: World, owner: number, x: number, z: number, reach: number): boolean {
+  const r2 = reach * reach;
   const roads = tradeRoads(world);
   for (let i = 0; i < roads.length; i++) {
     const road = roads[i]!;
@@ -72,16 +73,4 @@ function onOwnRoad(world: World, owner: number, x: number, z: number): boolean {
     }
   }
   return false;
-}
-
-/** Squared distance from (px, pz) to the segment (ax, az)-(bx, bz). */
-function segDist2(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
-  const vx = bx - ax;
-  const vz = bz - az;
-  const l2 = vx * vx + vz * vz;
-  let t = l2 > 1e-9 ? ((px - ax) * vx + (pz - az) * vz) / l2 : 0;
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  const dx = ax + vx * t - px;
-  const dz = az + vz * t - pz;
-  return dx * dx + dz * dz;
 }

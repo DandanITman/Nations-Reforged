@@ -15,8 +15,6 @@ import { newBlackboard, type AiBlackboard } from './blackboard';
 import { AiEconomy } from './economy';
 import { AiMilitary } from './military';
 
-export { COMMAND_SHARE as MILITARY_COMMAND_SHARE } from './military/tuning';
-
 export class AiPlayer {
   readonly board: AiBlackboard = newBlackboard();
   readonly economy: AiEconomy;

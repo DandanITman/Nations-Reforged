@@ -9,6 +9,7 @@ import { TOWN_BELL } from '../../data/alerts';
 import { BUILDINGS } from '../../data/buildings';
 import { SIGNATURE } from '../../data/signatures';
 import type { Building } from '../types';
+import { aliveCount } from '../units/formation';
 import type { World } from '../World';
 import { fieldStateOf } from './state';
 
@@ -34,7 +35,7 @@ export function shelteredIn(world: World, id: number): number {
     for (let k = 0; k < inside.length; k++) {
       const sq = world.getSquad(inside[k]!);
       if (sq === undefined || sq.destroyed || sq.garrison !== id) continue;
-      for (let j = 0; j < sq.soldiers.length; j++) if (sq.soldiers[j]!.alive) n++;
+      n += aliveCount(sq);
     }
   }
   return n;

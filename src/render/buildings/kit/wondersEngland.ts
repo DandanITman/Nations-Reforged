@@ -22,8 +22,11 @@ const WHITE_STONE = lin(0xe8e3d6);
 
 export function stonehenge(m: Mesher, s: Style, w: number, d: number): void {
   const hd = d / 2;
-  pad(m, w, d, mix(s.ground, COMMON.lawn, 0.75));
   const cz = -0.4;
+  // A round lawn out to the bank, open to the avenue at the front.
+  const lawn = mix(s.ground, COMMON.lawn, 0.75);
+  m.set(lawn).cyl(0, cz, FOUNDATION, PAD_Y, 8.5, 8.45, 36);
+  m.box(-2.5, FOUNDATION, 6, 2.5, PAD_Y - 0.01, hd - 0.05);
   // Bank and ditch, open to the avenue at the front.
   ringBank(m, tone(COMMON.lawn, 0.92), 0, cz, 7.5, 8.45, PAD_Y, 0.5, 36, 0, 0.3);
   ringBand(m, mix(COMMON.lawn, COMMON.soilDark, 0.4), 0, cz, 6.9, 7.5, PAD_Y + 0.015, 36);

@@ -237,26 +237,32 @@ function egypt(p: RigidParts): void {
 
 // ---------------------------------------------------------------- England
 
-function england(p: RigidParts): void {
-  const red = EN.primary;
-  const navy = EN.secondary;
+/** Caparison, and its crinet and trim, per nation that rides in the English war tack. */
+const CAPARISON: Partial<Record<NationId, readonly [number, number]>> = {
+  byzantines: [0x4f2358, 0xc79a3e],
+  kievan_rus: [0x1c4a44, 0xc9b48a],
+};
+
+function england(p: RigidParts, faction: NationId): void {
+  const [navy, red] = CAPARISON[faction] ?? [EN.secondary, EN.primary];
   const hem = 0.53;
-  // Caparison: front and rear covers stand higher than the middle, which carries the saddle.
-  const parts: [number, number, number][] = [
-    [0.48, 0.66, 0.37],
-    [-0.04, 0.38, 0.29],
-    [-0.63, 0.7, 0.37],
+  // Caparison: front and rear covers hang to the hem and stand higher than the pad under the saddle,
+  // which is short: the rider's leg, the stirrup and the lance butt hang in the gap, clear of the cloth.
+  const covers: [number, number][] = [
+    [0.625, 0.37],
+    [-0.565, 0.83],
   ];
-  // Navy, England's second colour: every player colour shows on it, red included.
-  for (const [zc, len, b] of parts) {
-    drape(p, RigidPaint.Fixed, navy, { zc, len, a: 0.31, b, to: 112, hangTo: hem, seg: 6 });
-  }
+  // Dark cloth (navy for England, its second colour): every player colour shows on it, red included.
+  for (const [zc, len] of covers) drape(p, RigidPaint.Fixed, navy, { zc, len, a: 0.31, b: 0.37, to: 112, hangTo: hem, seg: 6 });
+  drape(p, RigidPaint.Fixed, navy, { zc: 0.145, len: 0.62, a: 0.3, b: 0.29, to: 88, seg: 5 });
   // Trim: player colour hem with a red band above it, and player colour front and back edges.
   const side = 0.31 * Math.sin((112 * Math.PI) / 180);
   for (const s of [1, -1]) {
     const x = (side + 0.016) * s;
-    p.add(HB.Body, RigidPaint.Player, WHITE, box(0.014, 0.09, 1.8, [x, hem + 0.045, -0.085]));
-    p.fixed(HB.Body, red, box(0.012, 0.035, 1.8, [x, hem + 0.108, -0.085]));
+    for (const [zc, len] of covers) {
+      p.add(HB.Body, RigidPaint.Player, WHITE, box(0.014, 0.09, len, [x, hem + 0.045, zc]));
+      p.fixed(HB.Body, red, box(0.012, 0.035, len, [x, hem + 0.108, zc]));
+    }
     for (const z of [0.81, -0.98]) p.add(HB.Body, RigidPaint.Player, WHITE, box(0.034, 0.42, 0.04, [side * s, hem + 0.21, z]));
     // Player colour arms on each flank.
     const shield: [number, number][] = [
@@ -268,7 +274,7 @@ function england(p: RigidParts): void {
       [-0.09, -0.1],
       [-0.13, 0],
     ];
-    p.add(HB.Body, RigidPaint.Player, WHITE, slab(shield, 0.012, [(side + 0.02) * s, 0.8, -0.38], [0, 90 * s, 0]));
+    p.add(HB.Body, RigidPaint.Player, WHITE, slab(shield, 0.012, [(side + 0.02) * s, 0.8, -0.5], [0, 90 * s, 0]));
   }
   // Crinet: cloth over the neck.
   const neck: Ring[] = [
@@ -418,7 +424,7 @@ export function addLightTack(p: RigidParts, nation: NationId): void {
 }
 
 /** Add the tack of `nation` to the horse parts. */
-export function addTack(p: RigidParts, nation: NationId): void {
+export function addTack(p: RigidParts, nation: NationId, faction: NationId = nation): void {
   switch (nation) {
     case 'japan':
       japan(p);
@@ -427,7 +433,7 @@ export function addTack(p: RigidParts, nation: NationId): void {
       egypt(p);
       break;
     case 'england':
-      england(p);
+      england(p, faction);
       break;
     case 'rome':
       rome(p);

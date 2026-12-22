@@ -1,4 +1,4 @@
-// Hand-ordered army squads (play-test round 8): a direct order from the player (move, formation drag,
+// Hand-ordered army squads: a direct order from the player (move, formation drag,
 // stop, attack, attack move, structure or field work attack, man the walls, Shift-queued or not) ends the
 // army's standing order for the squads it names. Those squads are marked here and the brain keeps off them
 // (ctx.commandable). When every member but the general is marked, the army's order becomes None: it stands
@@ -6,7 +6,8 @@
 // once (their Shift queue and attack move sweep end; the ARMY.overrideHold wait is skipped). A squad that
 // leaves the army loses its mark.
 // The marks live beside the world in a WeakMap; a replay makes them again from the recorded commands,
-// so saves need nothing new. The AI never gives squad orders to its army squads, so only players mark.
+// so saves need nothing new. The AI gives its army squads no squad orders but the attack move on a
+// thieves' camp (ai/military/thieves.ts), so nearly only players mark.
 
 import type { Command, Squad } from '../types';
 import type { World } from '../World';
@@ -107,7 +108,7 @@ const takes = (cmd: Command, sq: Squad): boolean => cmd.kind !== 'attackMove' ||
  */
 export function endArmyOrders(world: World, squads: readonly Squad[], cmd: Command): void {
   if (!ENDS_ARMY_ORDER.has(cmd.kind)) return;
-  // Play-test round 11: it also ends an Attack Area of squads outside armies (groups.ts).
+  // It also ends an Attack Area of squads outside armies (groups.ts).
   leaveAreaGroups(world, squads.filter((sq) => takes(cmd, sq)));
   let marks: Marks | null = null;
   for (let i = 0; i < squads.length; i++) {

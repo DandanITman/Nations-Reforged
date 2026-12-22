@@ -14,18 +14,22 @@
 // pushes the border, so more sites come within founding reach), and when no site is in reach it puts a
 // border fort toward the best one just past it (StepReach).
 
+import { planBuilding } from '../../../data/ai';
 import { BUILDINGS, FARMS_PER_LEVEL, type BuildingTypeId } from '../../../data/buildings';
 import type { Cost } from '../../../data/resources';
 import { SIGNATURES } from '../../../data/signatures';
+import { TECHS } from '../../../data/techs';
 import { getWonder, WONDERS } from '../../../data/wonders';
 import { rebuildOffer } from '../../capture';
 import { localService } from '../../../data/legacy';
+import { inDanger } from '../../cities/sides';
 import { checkPlacement, hostile, houseLimit, mineDepositAt, nationBuildingProblem, wonderProblem } from '../../cities';
 import { squareManaged } from '../../cities/placement';
 import { squareSite } from '../../cities/squareBuild';
 import { cityfortOrder, cityfortSite, urbanCost } from '../../cities/urban';
 import { basePriceOf, builderCapFor, countJobs, hallCost } from '../../economy';
 import type { Building, Squad } from '../../types';
+import { aliveCount } from '../../units/formation';
 import type { EconCtx } from './ctx';
 import type { Rares } from './rares';
 import type { Builder, Spot } from './spots';
@@ -40,12 +44,15 @@ import {
   HALL_HELP,
   MARKET_FOR_RARES,
   MARKET_FOR_RARES_EARLY,
+  PLAN_PRIO,
   RARE_FORT_AGE,
   RARE_FORT_PRIO,
   RARE_FORTS,
   REBUILD_CLEAR,
   REBUILD_GAP,
   SECOND_KIND_MINE,
+  SIEGE_PRIO,
+  SIEGE_PRIO_LATE,
   SITE_HELP,
   STEP_FORT_PRIO,
   STEP_FORTS,
@@ -163,16 +170,36 @@ export class BuildPlanner {
     for (let i = 0; i < this.n; i++) {
       if (!ctx.canIssue) return;
       const w = this.wants[i]!;
-      if (localService(ctx.world.players[ctx.player]!.nation, w.type)) continue;
       const cost = costOf(ctx, w);
+      if (localService(ctx.world.players[ctx.player]!.nation, w.type)) {
+        // Opened at its host building (nations/traditions.ts): keep the price of the first Market, Barracks
+        // and Stable for it.
+        if ((w.type === 'market' || w.type === 'barracks' || w.type === 'stable') && ctx.view.placed[TI[w.type]] === 0 && bank.holds < ctx.holdsMax) {
+          bank.hold(cost);
+          if (!bank.has(cost)) bank.wishFor(cost);
+        }
+        continue;
+      }
       const spot = w.kind === 'farm' ? null : this.spotFor(ctx, w);
-      if (w.kind !== 'farm' && spot === null) continue;
+      // The first camp's spot is still looked for, or was refused at the last check: keep its price, or a
+      // Library takes the last timber and nothing can ever be built again.
+      const firstCamp = w.type === 'woodcutter' && ctx.view.placed[TI.woodcutter] === 0;
+      if (w.kind !== 'farm' && spot === null) {
+        if (firstCamp) bank.hold(cost);
+        continue;
+      }
       // Play-test round 16: a new city may dip into savings that are far off anyway. A wall ring the
       // military asked for held 1700 stone back for good, so the England AI found a city site and never
       // placed its Town Hall (Desert seed 43, Open Plains seed 44).
       // Saving for Gunpowder cannot block the very first source of Knowledge.
-      const university = w.type === 'university' && !ctx.view.placed[TI.university];
-      const through = (w.kind === 'hall' || university) && bank.has(cost) && waitFor(ctx, cost) > HOLD_WAIT;
+      // Nor the first Stable and Siege Works, nor the Khmer Temple whose courtyards host their Barracks and
+      // University; what a plan is built round never waits.
+      const placed = ctx.view.placed;
+      const first =
+        w.type === 'temple'
+          ? localService(ctx.view.nation, 'barracks') && (placed[TI.barracks] === 0 || (ctx.ps.age >= 3 && placed[TI.university] === 0))
+          : placed[TI[w.type]] === 0 && (w.type === 'university' || w.type === 'stable' || w.type === 'siege_works');
+      const through = (w.kind === 'hall' || first) && bank.has(cost) && (w.prio === PLAN_PRIO || waitFor(ctx, cost) > HOLD_WAIT);
       if (!through && !bank.fits(cost)) {
         if (wished < ctx.holdsMax) {
           bank.wishFor(cost);
@@ -184,14 +211,17 @@ export class BuildPlanner {
         }
         continue;
       }
-      // A mistake: this step is skipped this think (difficulty.slip).
-      if (paced || ctx.slip()) continue;
+      if (paced) continue;
+      // A mistake: nothing is placed this think (difficulty.slip). Never the next want instead: it may
+      // take the last timber the first Woodcutter waits for.
+      if (ctx.slip()) return;
       if (this.place(ctx, w, spot)) {
         bank.take(cost);
         this.lastPlaced = ctx.time;
         ctx.changed = true;
         return;
       }
+      if (firstCamp) bank.hold(cost);
     }
   }
 
@@ -253,7 +283,6 @@ export class BuildPlanner {
           !cv.has('house') && cv.has('woodcutter')) this.add('build','house',cv,78,true);
       const hall = cv.hall;
       if (hall === null || hall.state !== 'done' || cv.city.bell) continue;
-      const level = cv.city.level;
       if (cv.freeSlots > 0 && this.fieldFree(ctx, cv)) {
         const farms = cv.has('farm');
         if (isCap) this.add('farm', 'farm', cv, farms < 2 ? 96 : farms < 4 ? 74 : 63, true);
@@ -266,13 +295,20 @@ export class BuildPlanner {
       if (cv.has('library') === 0 && (isCap || age >= 2)) this.add('build', 'library', cv, isCap ? 88 : 44, true);
       this.addMines(ctx, cv, isCap);
       if (isCap) {
-        if ((age >= 2 || view.aging) && barracks === 0) this.add('build', 'barracks', cv, style === 'raider' ? 80 : 76, true);
-        if (age >= 2 && barracksDone && !view.simpleRoster) {
-          if (view.placed[TI.stable] === 0) this.add('build', 'stable', cv, style === 'raider' ? 74 : 60, true);
-          if (view.placed[TI.siege_works] === 0) this.add('build', 'siege_works', cv, 52, true);
+        const due = ctx.barracksDue;
+        if ((age >= 2 || view.aging || due) && barracks === 0) this.add('build', 'barracks', cv, due ? 97 : style === 'raider' ? 80 : 76, true);
+        if (age >= 2 && barracks > 0 && !view.simpleRoster) {
+          const plan = planBuilding(ctx.personality);
+          const engines = style === 'legion' || (ctx.personality.lines.siege ?? 1) > 1;
+          if (view.placed[TI.stable] === 0) this.add('build', 'stable', cv, plan === 'stable' ? PLAN_PRIO : style === 'raider' ? 74 : 60, true);
+          if (view.placed[TI.siege_works] === 0) this.add('build', 'siege_works', cv, engines ? SIEGE_PRIO : SIEGE_PRIO_LATE, true);
         }
-        // Play-test round 10b: the Forge (gear tiers for the whole nation) once the army has a home.
-        if (age >= 2 && barracksDone && view.placed[TI.forge] === 0) this.add('build', 'forge', cv, style === 'raider' || style === 'legion' ? 56 : 48, true);
+        // Play-test round 10b: the Forge (gear tiers for the whole nation) once the army has a home. Early
+        // when the nation has a tech of its own there (round 17: learn.ts buys those first).
+        if (age >= 2 && barracksDone && view.placed[TI.forge] === 0) {
+          const own = TECHS.some((t) => t.at === 'forge' && t.nation === nation && t.minAge <= age);
+          this.add('build', 'forge', cv, own ? 77 : style === 'raider' || style === 'legion' ? 56 : 48, true);
+        }
         if (age >= 3 && cv.has('university') === 0) this.add('build', 'university', cv, 79, true);
         // Play-test round 10b: the nation's signature building (one per player) once the Medieval age is in.
         const sig = SIGNATURES[ctx.world.players[ctx.player]!.nation].id;
@@ -477,7 +513,7 @@ export class BuildPlanner {
     for (let i = 0; i < sites.length; i++) {
       const b = sites[i]!;
       const have = countJobs(ctx.world, b, 'build');
-      if (have >= HALL_BUILDERS) continue;
+      if (have >= HALL_BUILDERS || inDanger(ctx.world, ctx.player, b.x, b.z)) continue;
       const last = this.helpedAt.get(b.id) ?? -Infinity;
       if (ctx.time - last < HALL_HELP || !ctx.canIssue) continue;
       const squadIds = pickCitizens(ctx, b.x, b.z, HALL_BUILDERS + 1 - have, b);
@@ -492,6 +528,13 @@ export class BuildPlanner {
    * but food; when a piece is done the governor sends them on to the next site.
    */
   private crew(ctx: EconCtx): void {
+    // Builders in reach of an enemy army drop the job. Under a bell they shelter by themselves.
+    const { world: w, player } = ctx;
+    ctx.sendHome(ctx.view.citizenSquads.filter((sq) => {
+      if (sq.job?.kind !== 'build' || !ctx.usable(sq) || sq.garrison >= 0) return false;
+      const b = w.getBuilding(sq.job.building);
+      return b !== undefined && !w.getCity(b.city)?.bell && inDanger(w, player, b.x, b.z);
+    }));
     const view = ctx.view;
     if (view.pieceSites === 0 && view.wonderSites === 0) return;
     if (ctx.time < this.crewAt || !ctx.canIssue) return;
@@ -520,7 +563,7 @@ export class BuildPlanner {
       }
       ring += jobs;
       const room = builderCapFor(b) - jobs;
-      if (room <= 0) continue;
+      if (room <= 0 || inDanger(world, ctx.player, b.x, b.z)) continue;
       const hall = cv.hall;
       const d = hall === null ? 0 : Math.hypot(b.x - hall.x, b.z - hall.z);
       const score = (b.type === 'tower' ? 0 : b.type === 'gate' ? 1e6 : 2e6) + d;
@@ -541,7 +584,7 @@ export class BuildPlanner {
 
   /** Send up to `n` citizens to build `b` (one `work` order). True when ordered. */
   private sendBuilders(ctx: EconCtx, b: Building, n: number): boolean {
-    if (n <= 0 || !ctx.canIssue) return false;
+    if (n <= 0 || !ctx.canIssue || inDanger(ctx.world, ctx.player, b.x, b.z)) return false;
     const squadIds = pickCitizens(ctx, b.x, b.z, n, null);
     if (squadIds.length === 0) return false;
     return ctx.issue({ kind: 'work', player: ctx.player, squadIds, building: b.id });
@@ -597,7 +640,7 @@ export class BuildPlanner {
       if (cv.razed === 0 || cv.city.bell || !ctx.canIssue) continue;
       const id = cv.city.id;
       if (ctx.time - (this.rebuiltAt.get(id) ?? -Infinity) < REBUILD_GAP) continue;
-      if (enemyNear(ctx, cv.city.x, cv.city.z, REBUILD_CLEAR) > 0) continue;
+      if (ctx.stormed(cv) || enemyNear(ctx, cv.city.x, cv.city.z, REBUILD_CLEAR) > 0) continue;
       this.rebuiltAt.set(id, ctx.time);
       const offer = rebuildOffer(ctx.world, id);
       if (offer === null || offer.problem !== null || !ctx.bank.fits(offer.cost)) continue;
@@ -671,7 +714,7 @@ export function enemyNear(ctx: EconCtx, x: number, z: number, r: number): number
     const dx = sq.anchor.x - x;
     const dz = sq.anchor.z - z;
     if (dx * dx + dz * dz > r2 || !hostile(world, p, sq.owner) || !world.vision.squadVisible(p, sq)) continue;
-    for (let k = 0; k < sq.soldiers.length; k++) if (sq.soldiers[k]!.alive) n++;
+    n += aliveCount(sq);
   }
   return n;
 }
@@ -687,7 +730,7 @@ export function ownNear(ctx: EconCtx, x: number, z: number, r: number): number {
     const dx = sq.anchor.x - x;
     const dz = sq.anchor.z - z;
     if (dx * dx + dz * dz > r2) continue;
-    for (let k = 0; k < sq.soldiers.length; k++) if (sq.soldiers[k]!.alive) n++;
+    n += aliveCount(sq);
   }
   return n;
 }

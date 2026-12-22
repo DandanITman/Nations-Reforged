@@ -39,7 +39,11 @@ export function heroView(world: World, hero: Squad): HeroView | null {
   else if (hero.garrison >= 0) reason = 'The hero is in shelter';
   else reason = heroAbilityProblem(world, hero) ?? '';
   const help =
-    `${def.name}: ${def.help} Lasts ${formatDuration(def.duration)}. Within ${def.radius} m. Cooldown ${formatDuration(def.cooldown)}.` +
+    `${def.name}: ${def.help}` +
+    (def.duration > 0 ? ` Lasts ${formatDuration(def.duration)}.` : '') +
+    (def.radius > 0 ? ` Within ${def.radius} m.` : '') +
+    ` Cooldown ${formatDuration(def.cooldown)}.` +
+    (def.counter !== undefined ? `\nWhat stops it: ${def.counter}` : '') +
     `\nAura: own squads within ${HERO.auraRadius} m shrug off ${Math.round(HERO.auraSpare * 100)} percent of hits.`;
   return { name: def.name, help, cooldown: def.cooldown, left: Math.max(0, cd), reason };
 }

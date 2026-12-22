@@ -13,14 +13,11 @@ import type { P3 } from '../buildings/kit/Mesher';
 import { PAD_Y } from '../buildings/kit/parts';
 import { barrel, crate, sack, trough } from '../buildings/kit/props';
 import { yardTree } from '../buildings/kit/forms';
-import { COMMON, mix, styleOf, tone } from '../buildings/kit/style';
+import { COMMON, styleOf, tone } from '../buildings/kit/style';
 import { lin, type RGB } from '../world/palette';
 import { horse } from './horse';
 import { RC } from './looks';
-import { crystal, discPatch, lump, rectPatch, type RareMesher } from './RareMesher';
-
-/** Radius of the ground patch under every prop (m). */
-export const PATCH_RADIUS = 4.3;
+import { crystal, lump, rectPatch, type RareMesher } from './RareMesher';
 
 const RUSTIC = styleOf('england', 1);
 const WARM = styleOf('egypt', 2);
@@ -72,10 +69,6 @@ function jar(m: RareMesher, x: number, z: number, h: number, col: RGB): void {
 
 export function horses(m: RareMesher): void {
   m.jitter = 0.06;
-  m.drape(() => {
-    discPatch(m, 0, 0, PATCH_RADIUS, mix(RC.trampled, RC.meadow, 0.5), 11, 0.04);
-    discPatch(m, 0.2, -0.3, 2.7, mix(RC.trampled, RC.meadow, 0.15), 12, 0.07, 12);
-  });
   // The corral: posts on a ring with an open gate toward the front, two ropes between them.
   const n = 10;
   const gate = 0.36;
@@ -156,7 +149,6 @@ function openSack(m: RareMesher, x: number, z: number, col: RGB, k: number): voi
 export function spices(m: RareMesher): void {
   m.jitter = 0.07;
   m.drape(() => {
-    discPatch(m, 0, 0, PATCH_RADIUS, mix(RC.dust, RC.trampled, 0.35), 21, 0.04);
     // A reed mat with a darker border.
     rectPatch(m, -2.7, 0.3, 0.7, 2.75, 0.08, tone(RC.reed, 0.82), 1);
     rectPatch(m, -2.55, 0.45, 0.55, 2.6, 0.1, RC.reed, 1);
@@ -220,9 +212,6 @@ function bale(m: RareMesher, x: number, y: number, z: number, col: RGB, a: numbe
 
 export function silk(m: RareMesher): void {
   m.jitter = 0.06;
-  m.drape(() => {
-    discPatch(m, 0, 0, PATCH_RADIUS, mix(RC.meadow, RC.trampled, 0.55), 31, 0.04);
-  });
   // The loom, its back to the edge: a frame, the warp running to the breast beam, the woven cloth.
   const lx = -1.55;
   const lz = -1.85;
@@ -352,10 +341,6 @@ function cluster(m: RareMesher, c: Cluster, x: number, y: number, z: number, a: 
 
 export function gems(m: RareMesher): void {
   m.jitter = 0.07;
-  m.drape(() => {
-    discPatch(m, 0, 0, PATCH_RADIUS, mix(RC.scree, RC.trampled, 0.3), 41, 0.04);
-    discPatch(m, -0.4, -0.6, 2.6, tone(RC.scree, 0.92), 42, 0.07, 12);
-  });
   // The outcrop: a big rock with amethyst on top, a smaller one with emeralds beside it.
   m.point(-0.55, -0.85, () => {
     lump(m, -0.55, -0.85, 1.85, 1.45, RC.rock, 5, 8, 0.42);
@@ -421,7 +406,6 @@ function vine(m: RareMesher, x: number, z: number, w: number, i: number): void {
 export function wine(m: RareMesher): void {
   m.jitter = 0.06;
   m.drape(() => {
-    discPatch(m, 0, 0, PATCH_RADIUS, mix(RC.vineSoil, RC.meadow, 0.4), 51, 0.04);
     for (const z of [-2.4, -1.0, 0.4]) rectPatch(m, -2.9, z - 0.35, 2.9, z + 0.35, 0.07, RC.vineSoil, 1.2);
   });
   // Three rows of vines on posts and wires.
@@ -486,7 +470,6 @@ export function salt(m: RareMesher): void {
   const x1 = x0 + cols * pw + (cols + 1) * gap;
   const z1 = z0 + rows * pd + (rows + 1) * gap;
   m.drape(() => {
-    discPatch(m, 0, 0, PATCH_RADIUS, mix(RC.saltFlat, RC.trampled, 0.3), 61, 0.04);
     // The pans: white crust in most, brine in two.
     for (let i = 0; i < cols; i++) {
       for (let k = 0; k < rows; k++) {

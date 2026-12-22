@@ -361,7 +361,7 @@ describe('unit renderer with civil units', () => {
     expect(rider.mounted && !rider.cart).toBe(true);
     // The scout's horse wears light tack (its own batch), not Egypt's war tack.
     const horses = (renderer as unknown as { mount: { batches: { count: number }[] } }).mount.batches;
-    expect(horses.length).toBe(8);
+    expect(horses.length).toBe(10);
     expect(horses[1]!.count).toBe(0);
     expect(horses[5]!.count).toBe(1);
     // Drive the caravan along: still sane.

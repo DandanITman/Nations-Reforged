@@ -22,10 +22,11 @@ import type { Cost } from '../../data/resources';
 import { blockBatch, planFarmSlots } from '../cities';
 import { imperialNetwork, isImperial, isRus, staffCityfortSite } from '../cities/urban';
 import { pointInRect, rectsOverlap } from '../cities/geometry';
+import { missing, notEnough, pay, refuse } from '../economy/players';
 import { structureDefaults } from '../structures';
 import type { Building, City, Command } from '../types';
 import type { World } from '../World';
-import { addCost, assignTowerWeapon, isPalace, lacking, nationOf, notEnough, payCost, refuse, roundCost, styleOf } from './common';
+import { addCost, assignTowerWeapon, isPalace, nationOf, roundCost, styleOf } from './common';
 import { squareMoat } from './ditch';
 import { estimateEntry, estimateOf } from './estimate';
 import type { FortifyOffer, FortPlan, WallUpgradeOffer } from './index';
@@ -91,7 +92,7 @@ export function offerProblem(world: World, city: City, layout: FortLayout, wall:
   let limit = WALL_LIMIT[Math.max(1, Math.min(5, city.level))] ?? 0;
   if (city.capital && isImperial(world, city.owner)) limit *= Math.max(1, imperialNetwork(world, city.owner).length);
   if (wall > 0 && (built ?? cityWall(world, city.id)) + wall > limit + 1e-6) return 'Wall limit reached';
-  const r = lacking(world.player(city.owner), cost);
+  const r = missing(world.player(city.owner), cost);
   return r === null ? null : notEnough(r);
 }
 
@@ -250,7 +251,7 @@ export function fortify(world: World, cmd: Extract<Command, { kind: 'fortify' }>
     return;
   }
   const plan: FortPlan = offer.plan;
-  payCost(world.player(p), plan.cost);
+  pay(world.player(p), plan.cost);
   if (plan.palace) {
     const hall = world.getBuilding(city.townHall)!;
     const share = hall.integrity / hall.maxIntegrity;
@@ -358,7 +359,7 @@ function upgradeFor(world: World, city: City): Upgrade | null {
     return { pieces: [], step: false, cost: price(pieces), problem: 'Walls are up to date' };
   }
   if (up.pieces.some(b => b.type === 'tower')) up.towerWeapon = style.towerWeapon;
-  const r = lacking(world.player(city.owner), up.cost);
+  const r = missing(world.player(city.owner), up.cost);
   if (r !== null) up.problem = notEnough(r);
   return up;
 }
@@ -384,7 +385,7 @@ export function upgradeWalls(world: World, cmd: Extract<Command, { kind: 'upgrad
     refuse(world, p, up?.problem ?? 'No walls to upgrade');
     return;
   }
-  payCost(world.player(p), up.cost);
+  pay(world.player(p), up.cost);
   const { era, style } = styleOf(world, p);
   const step = up.step ? city.fortStep + 1 : city.fortEra === era ? city.fortStep : 0;
   const mul = stepMul(world, p, era, step);
@@ -454,7 +455,7 @@ export function borderPlan(world: World, player: number, from: number, to: numbe
     else if (d.type === 'gate') gates++;
   }
   const cost = piecesPrice(style, wall, 0, gates).cost;
-  const r = lacking(world.player(player), cost);
+  const r = missing(world.player(player), cost);
   return { drafts: built.drafts, cost, problem: r === null ? null : notEnough(r) };
 }
 
@@ -466,7 +467,7 @@ export function borderWall(world: World, cmd: Extract<Command, { kind: 'borderWa
     refuse(world, p, plan.problem);
     return;
   }
-  payCost(world.player(p), plan.cost);
+  pay(world.player(p), plan.cost);
   const { era, style } = styleOf(world, p);
   const ring = nextRing(world);
   // Gate first, then the walls (citizens build gates first).

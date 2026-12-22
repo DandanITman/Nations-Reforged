@@ -54,6 +54,7 @@ export function resetHall(cap: CityCap): void {
   cap.hallLeft = Number.NaN;
   cap.hallAway = 0;
   cap.hallPaused = false;
+  cap.bellUntil = -1;
 }
 
 /** A city changed hands or fell: its Town Hall is whole again as far as capture goes (no events). */
@@ -87,6 +88,10 @@ export interface HallInfo {
   contested: boolean;
   /** The capturer has nobody within CAPTURE.hallReach: the countdown waits (and is cancelled after the grace). */
   waiting: boolean;
+  /** Seconds the full countdown has (60 after Rome's Last Bell). */
+  total: number;
+  /** A Last Bell (lastBell.ts) stops the countdown now. */
+  stopped: boolean;
 }
 
 /** Fill `out` with the city's broken Town Hall state; false (and `out` cleared) when it is not broken. */
@@ -98,7 +103,8 @@ export function hallInfo(world: World, city: City, out: HallInfo): boolean {
     out.by = -1;
     out.left = Number.NaN;
     out.contested = false;
-    out.waiting = false;
+    out.waiting = out.stopped = false;
+    out.total = CAPTURE.hallCountdown;
     return false;
   }
   const running = cap.hallBy >= 0;
@@ -108,11 +114,13 @@ export function hallInfo(world: World, city: City, out: HallInfo): boolean {
   out.left = running ? Math.max(0, cap.hallLeft) : Number.NaN;
   out.contested = running && cap.hallPaused;
   out.waiting = running && cap.hallAway > 0;
+  out.total = cap.hallTotal;
+  out.stopped = running && world.time < cap.bellUntil && cap.bellClock === 0;
   return true;
 }
 
 /** A fresh HallInfo to reuse with hallInfo. */
-export const newHallInfo = (): HallInfo => ({ broken: false, lock: 0, by: -1, left: Number.NaN, contested: false, waiting: false });
+export const newHallInfo = (): HallInfo => ({ broken: false, lock: 0, by: -1, left: Number.NaN, contested: false, waiting: false, total: CAPTURE.hallCountdown, stopped: false });
 
 /** Seconds as a clock, rounded up: "2:40". */
 export function lockClock(seconds: number): string {

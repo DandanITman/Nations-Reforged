@@ -9,6 +9,7 @@ import { CommandRecorder } from '../save/recorder';
 import { countIssued } from '../save/tap';
 import { generateMap } from '../sim/map/generate';
 import { setupObjectives } from '../sim/objectives';
+import { setupStarts } from '../sim/starts';
 import { World } from '../sim/World';
 import { setupTutorial } from '../tutorial';
 import type { GameOptions } from './Game';
@@ -47,7 +48,9 @@ export function createMatch(options: GameOptions): Match {
       }
       setupSkirmish(world);
       setupObjectives(world);
-      if (options.tutorial !== undefined) setupTutorial(world, options.tutorial);
+      // Each nation's own start (data/starts.ts); a lesson keeps the plain one.
+      if (options.tutorial === undefined) setupStarts(world);
+      else setupTutorial(world, options.tutorial);
     }
   });
   return { world, setupQueued };

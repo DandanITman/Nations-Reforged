@@ -4,13 +4,13 @@
 // on the wings). Slots are written into reused arrays indexed like the squad list. A battle line with
 // Roman testudo foot in front closes its front gaps and stands the general close behind the front
 // centre (data/rome.ts TESTUDO_COVER), so one general covers every block (the testudo needs him near).
-// Priests (play-test round 10) never stand in the front line: they join the engines and the general, or
+// Priests never stand in the front line: they join the engines and the general, or
 // stand in a row behind when those make the front.
-// Pike and shot (play-test round 13): gun squads (volley foot) stand in the front line, between the
+// Pike and shot: gun squads (volley foot) stand in the front line, between the
 // melee blocks, so nothing of their own stands in their line of fire; bows and slings, which shoot
 // over friends, stay in the second line. When enemy melee comes close a gun squad steps back behind
 // its melee (combat/targeting.ts screenStep).
-// Reserves (play-test round 16 pass 2): lineSlots takes the most foot squads the front needs (`frontMax`);
+// Reserves: lineSlots takes the most foot squads the front needs (`frontMax`);
 // foot past that stands in the second line, between the archers: worn squads (a third of their men or
 // fewer) first, then the squads that stand farthest back.
 
@@ -209,7 +209,7 @@ export function approachSlots(squads: readonly Squad[], cx: number, cz: number, 
 
 /**
  * Battle line at (cx, cz) facing f: the front line's centre is the point. Returns the front width.
- * `frontMax` (round 16 pass 2): at most this many melee and spear squads stand in the front line; the
+ * `frontMax`: at most this many melee and spear squads stand in the front line; the
  * rest stand in the second line as reserves, in its middle, the archers on both sides of them.
  */
 export function lineSlots(squads: readonly Squad[], cx: number, cz: number, f: number, frontMax = Infinity, deploy?: 'screen' | 'spread'): number {

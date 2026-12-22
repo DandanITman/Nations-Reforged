@@ -674,7 +674,7 @@ describe('mark sizing and icons', () => {
 
   it('has an icon for every objective kind and the wonder', () => {
     const kinds = Object.keys(OBJECTIVE_PATHS) as ObjectiveGlyph[];
-    expect(kinds).toHaveLength(12);
+    expect(kinds).toHaveLength(13);
     for (const k of kinds) expect(objectiveIconSvg(k)).toContain('fill-rule="evenodd"');
   });
 });
@@ -685,7 +685,8 @@ describe('painted objective, landmark, relic and banner icons (icon round)', () 
     for (const k of kinds) {
       const html = objectiveIcon(k);
       expect(html).toContain('rw-picon');
-      expect(html).toContain(`${k}.webp`);
+      // Thieves share the raiders' picture (play-test round 17).
+      expect(html).toContain(k === 'thievesCamp' ? 'raiders.webp' : `${k}.webp`);
     }
     expect(objectiveIcon('wonder')).toContain('countdown.webp');
   });

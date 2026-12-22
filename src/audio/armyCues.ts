@@ -4,6 +4,7 @@
 import { isAttackOrder } from '../data/armies';
 import type { FieldworkKind } from '../data/fieldworks';
 import { worksMaterialOf } from '../render/effects/fieldSites';
+import type { ExpansionId, NationId } from '../data/nations';
 import type { DeathCause, MeleeResult, RangedResult, SimEvent, StructureHitCause } from '../sim/types';
 import type { CueMode } from './economyCues';
 import type { SoundId } from './sounds';
@@ -35,6 +36,48 @@ const WORKS_DONE = cue('knock', 'world', 0.7);
 /** Pitching a siege camp: stakes knocked in, not a horn (play-test round 5). */
 const CAMP_PITCHED = cue('knock', 'world', 0.8);
 const DISARM = cue('disarm', 'world');
+/** The war moves of the expansion nations (round 17); the rockets, stones and shields make their own noise too. */
+const WAR_MOVE: Readonly<Record<ExpansionId, SoundCue>> = {
+  mongols: cue('hooves', 'world'),
+  mexica: cue('warCry', 'world'),
+  khmer: cue('chargeHorn', 'world'),
+  byzantines: cue('firepot', 'world'),
+  haudenosaunee: cue('yell', 'world'),
+  chinese: cue('volley', 'world'),
+  persians: cue('rallyCall', 'world', 0.6),
+  kievan_rus: cue('knock', 'world'),
+  inca: cue('crumble', 'world', 0.6),
+};
+/** The expansion heroes' own cries (round 17), and an enemy squad that falls near Itzcoatl. */
+const CRY: Readonly<Record<ExpansionId, SoundCue>> = {
+  mongols: cue('hooves', 'world'),
+  mexica: cue('drum', 'world'),
+  khmer: cue('relicChime', 'world'),
+  byzantines: cue('warHorn', 'world'),
+  haudenosaunee: cue('chime', 'world'),
+  chinese: cue('gong', 'world'),
+  persians: cue('inspire', 'world'),
+  kievan_rus: cue('whoosh', 'world'),
+  inca: cue('signalHorn', 'world'),
+};
+const CRY_PAID = cue('coins', 'world', 0.8);
+/** The Last Bell (round 17): the bell itself, and what the nation's last stand sounds like. */
+const LAST_BELL_TOLL = cue('bellToll', 'near', 1, 0.7);
+export const LAST_STAND: Readonly<Record<NationId, SoundCue>> = {
+  japan: cue('drum', 'near', 1, 0.4),
+  egypt: cue('damBreak', 'near', 0.8, 0.4),
+  england: cue('volley', 'near', 1, 0.4),
+  rome: cue('fanfare', 'near', 0.8, 0.4),
+  inca: cue('crumble', 'near', 1, 0.4),
+  mexica: cue('warCry', 'near', 1, 0.4),
+  mongols: cue('hooves', 'near', 1, 0.4),
+  haudenosaunee: cue('yell', 'near', 1, 0.4),
+  khmer: cue('chargeHorn', 'near', 1, 0.4),
+  byzantines: cue('torchWhoosh', 'near', 1, 0.4),
+  kievan_rus: cue('bellRing', 'near', 1, 0.5),
+  chinese: cue('relicChime', 'near', 1, 0.5),
+  persians: cue('warHorn', 'near', 1, 0.4),
+};
 const ATTACK_ORDER = cue('clang', 'ui', 0.35);
 const OTHER_ORDER = cue('pageTurn', 'ui', 0.7);
 
@@ -58,7 +101,14 @@ export function armyCue(e: SimEvent, human: number): SoundCue | null {
       return own ? MARCH_OWN : MARCH_SEEN;
     }
     case 'heroAbility':
+      if (e.nation !== undefined) return CRY[e.nation];
       return e.owner === human ? RALLY_OWN : RALLY_SEEN;
+    case 'cryPaid':
+      return CRY_PAID;
+    case 'lastBell':
+      return LAST_BELL_TOLL;
+    case 'warMove':
+      return WAR_MOVE[e.nation];
     case 'generalDied':
       return e.owner === human ? LAMENT_OWN : LAMENT_SEEN;
     case 'fieldworkDone':

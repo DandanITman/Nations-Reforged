@@ -3,34 +3,17 @@
 import { eraOfAge } from '../../data/ages';
 import { BATTERY_SPACING, FORT_STYLES, towerWeaponAtAge, type FortLayout, type FortStyle, type TowerWeapon } from '../../data/forts';
 import type { NationId } from '../../data/nations';
-import type { PlayerInfo } from '../../data/players';
-import { RESOURCE_NAMES, RESOURCES, type Cost, type Resource } from '../../data/resources';
-import type { City, PlayerState } from '../types';
+import { RESOURCES, type Cost } from '../../data/resources';
+import type { City } from '../types';
 import type { World } from '../World';
-
-function infoOf(world: World, player: number): PlayerInfo | undefined {
-  const p = world.players[player];
-  return p !== undefined && p.id === player ? p : world.players.find((q) => q.id === player);
-}
 
 /** Nation of a player. */
 export function nationOf(world: World, player: number): NationId {
-  return infoOf(world, player)?.nation ?? 'japan';
+  return world.players.find((p) => p.id === player)?.nation ?? 'japan';
 }
 
 export function isPalace(world: World, city: City, layout: FortLayout): boolean {
   return layout === 'renkaku' && city.capital && nationOf(world, city.owner) === 'japan';
-}
-
-/** Lobby team of a player, or a team of its own. */
-function teamOf(world: World, player: number): number {
-  const t = (infoOf(world, player) as { team?: unknown } | undefined)?.team;
-  return typeof t === 'number' && Number.isFinite(t) ? t : -1 - player;
-}
-
-/** True when both are players and not on the same side (GDD 13.1). */
-export function hostile(world: World, a: number, b: number): boolean {
-  return a >= 0 && b >= 0 && a !== b && teamOf(world, a) !== teamOf(world, b);
 }
 
 /** Art era a player builds in and its wall style (FORT_STYLES[nation][era - 1]). */
@@ -71,29 +54,6 @@ export function roundCost(c: Cost): Cost {
     if (v !== undefined && Math.round(v) > 0) out[r] = Math.round(v);
   }
   return out;
-}
-
-/** The first resource the player lacks for `cost`, or null. */
-export function lacking(ps: PlayerState, cost: Cost): Resource | null {
-  for (const r of RESOURCES) {
-    const c = cost[r];
-    if (c !== undefined && c > 0 && ps.resources[r] + 1e-9 < c) return r;
-  }
-  return null;
-}
-
-export const notEnough = (r: Resource): string => `Not enough ${RESOURCE_NAMES[r]}`;
-
-export function payCost(ps: PlayerState, cost: Cost): void {
-  for (const r of RESOURCES) {
-    const c = cost[r];
-    if (c !== undefined) ps.resources[r] = Math.max(0, ps.resources[r] - c);
-  }
-}
-
-/** A short refusal for the UI. */
-export function refuse(world: World, owner: number, reason: string): void {
-  world.events.push({ kind: 'refused', owner, reason }, world.tick);
 }
 
 /** True when `p` names a player of this world. */

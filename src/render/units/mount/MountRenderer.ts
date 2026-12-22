@@ -56,8 +56,18 @@ export interface MountRenderStats {
   cpuMs: number;
 }
 
-const NATIONS: readonly NationId[] = ['japan', 'egypt', 'england', 'rome'];
-const NATION_INDEX: Record<NationId, number> = fromKits<number>({ japan: 0, egypt: 1, england: 2, rome: 3 });
+const KITS: readonly NationId[] = ['japan', 'egypt', 'england', 'rome'];
+/** The kits, then the two nations on the English kit whose war tack has its own colours (horseTack.ts CAPARISON). */
+const NATIONS: readonly NationId[] = [...KITS, 'byzantines', 'kievan_rus'];
+const ENGLAND = 2;
+const NATION_INDEX: Record<NationId, number> = { ...fromKits<number>({ japan: 0, egypt: 1, england: 2, rome: 3 }), byzantines: 4, kievan_rus: 5 };
+
+/** The batch a horse draws in (see the constructor). */
+function batchOf(st: HorseState): number {
+  const own = st.nation >= KITS.length;
+  if (st.light) return KITS.length + (own ? ENGLAND : st.nation);
+  return own ? st.nation + KITS.length : st.nation;
+}
 
 /** Coats per nation: body colour, points (mane, tail, lower legs), weight. sRGB hex. */
 const COATS: Record<NationId, readonly (readonly [number, number, number])[]> = fromKits<readonly (readonly [number, number, number])[]>({
@@ -139,9 +149,9 @@ export class MountRenderer {
     this.map = map;
     this.piles = new BonePiles(scene, 'horse', 8);
     const c = new THREE.Color();
-    // Batches: war tack per nation, then light tack (scouts) per nation.
-    for (const light of [false, true]) {
-      for (const n of NATIONS) {
+    // Batches: war tack per kit, light tack (scouts) per kit, then the war tack of the two other nations.
+    for (const [list, light] of [[KITS, false], [KITS, true], [NATIONS.slice(KITS.length), false]] as const) {
+      for (const n of list) {
         const built = buildHorse(n, light);
         this.triangles.push(built.triangles);
         this.batches.push(new RigidBatch(scene, `horses:${n}${light ? ':light' : ''}`, built.geometry, HORSE_BONES, light ? LIGHT_CAPACITY : START_CAPACITY));
@@ -445,7 +455,7 @@ export class MountRenderer {
 
   /** Queue one mount: its root, bones and paint. */
   private write(st: HorseState): void {
-    const b = st.elephant ? this.elephantBatch() : this.batches[st.light ? st.nation + NATIONS.length : st.nation]!;
+    const b = st.elephant ? this.elephantBatch() : this.batches[batchOf(st)]!;
     const i = b.next();
     this.rootV[5] = st.scale;
     b.rootFrom(i, this.rootV);

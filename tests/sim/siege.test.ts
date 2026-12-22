@@ -234,6 +234,19 @@ describe('rams', () => {
     expect(Math.abs((x - gate.x) * c - (z - gate.z) * s)).toBeLessThan(1.5);
   });
 
+  it('two rams at one gate work side by side, not inside each other', () => {
+    const world = flatWorld(4);
+    const gate = piece(world, 1, 'gate', 120, 130, { integrity: 1e5 });
+    piece(world, 1, 'wall', 111.5, 130, { w: 10 });
+    piece(world, 1, 'wall', 128.5, 130, { w: 10 });
+    const rams = [112, 128].map((x) => world.spawnSquad(0, 'en_ram', { x, z: 95 }, 0));
+    world.issue({ kind: 'attackBuilding', squadIds: rams.map((r) => r.id), target: gate.id });
+    run(world, 60);
+    const [a, b] = rams.map((r) => r.gun!.pos);
+    expect(Math.hypot(a!.x - b!.x, a!.z - b!.z)).toBeGreaterThan(2.3);
+    for (const r of rams) expect(r.gun!.firedAt).toBeGreaterThan(0);
+  });
+
   it('a ram rolls to an enemy gate, batters it at full rate and razes it, then holds', () => {
     const world = flatWorld(4);
     const gate = piece(world, 1, 'gate', 120, 130, { integrity: 700 });

@@ -12,7 +12,7 @@
 // hits stop the charge, charge.ts), and guns volley at a tower on the brain's word as bows do.
 
 import { RANGED, type RangedWeaponDef } from '../../data/weapons';
-import { heldVolley, scatterHit, squareLive, VOLLEY_GO, volleyAim } from '../abilities/hooks';
+import { heldVolley, scatterHit, squareLive, VOLLEY_GO, volleyAim, wallsReload } from '../abilities/hooks';
 import { coverAt } from '../fieldworks/cover';
 import { emboldened } from '../generals/buffs';
 import { terrainAt } from '../map/heightfield';
@@ -55,6 +55,8 @@ import { networkReload } from '../nations/network';
 import { stormRate } from '../nations/egypt';
 import { signalAim, signalHold, signalReload, SIGNAL_GO } from '../nations/nagashino';
 import { moveShot, trotOnly } from '../nations/onTheMove';
+import { warAim } from '../nations/warEdges';
+import { truced } from '../heroes/buffs';
 import { smokeAim } from '../nations/smoke';
 
 /** cs.fired value from a shot until its reload is done (0 fresh, 1 fired before and loaded). */
@@ -122,7 +124,8 @@ export function stepRanged(world: World, cs: CombatState, dt: number): void {
     // in a melee too (men in a duel excepted), instead of the squad's one target.
     const inSquare = squareLive(sq);
     const square = inSquare && squareTargets(world, cs, sq, sc, range);
-    const canShoot = inSquare ? square : plainShot;
+    // Nobody shoots in Jigonhsasee's truce (round 17, heroes/cries.ts).
+    const canShoot = !truced(sq, time) && (inSquare ? square : plainShot);
     const aimTime = w.volley ? AIM_GUN : AIM_BOW;
     const broken = sq.retreating;
 
@@ -194,7 +197,7 @@ export function stepRanged(world: World, cs: CombatState, dt: number): void {
       }
     }
     if (inSquare) {
-      if (square) squareVolley(world, cs, sq, range);
+      if (canShoot) squareVolley(world, cs, sq, range);
     } else if (w.volley) stepVolley(world, cs, sq, sc, w, range, canShoot ? tsq : null, canShoot ? tsc : null, canShoot ? bld : null, dt);
   }
 }
@@ -658,6 +661,8 @@ function fire(
       // Round 10b Japan: Metsubushi smoke at either end, the Nagashino signal volley, shooting on the move.
       smokeAim(world, so.pos.x, so.pos.z, tgt.pos.x, tgt.pos.z) *
       signalAim(sq, world.time) *
+      // Round 17: an ambush from the trees, and men out of order after a feint (sim/nations/warEdges.ts).
+      warAim(world, sq, tsq) *
       (kiting ? onMove : 1) *
       past,
   );
@@ -693,7 +698,7 @@ function fire(
   // England's Network of Castles (round 10b, sim/nations/network.ts): men near a castle in a fight reload faster.
   so.reload *= networkReload(sq);
   // Egypt's Arrow Storm and Japan's Nagashino reload (round 10b): faster reloads while they last.
-  so.reload *= stormRate(sq) * signalReload(sq, world.time);
+  so.reload *= stormRate(sq) * signalReload(sq, world.time) * wallsReload(sq);
 }
 
 /** The shot is away: the `fire` clip, then the reload (the aim time counts toward it). */

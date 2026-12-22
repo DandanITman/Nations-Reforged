@@ -16,7 +16,7 @@
 // The per-tick loops do not allocate, except when a detour path is planned.
 
 import { angleDiff, smoothstep, turnToward, wrapAngle, type Vec2 } from '../../core/math';
-import { MELEE, RANGED } from '../../data/weapons';
+import { RANGED } from '../../data/weapons';
 import { chargeBoost } from '../abilities/hooks';
 import { isManual } from '../armies/manual';
 import { CREEP_SPEED, SWARM_MEN } from '../combat/constants';
@@ -27,6 +27,7 @@ import { offGround } from '../combat/wallMen';
 import { testudoPace } from '../nations/cohortDrill';
 import { lastStand } from '../nations/japan';
 import { trotPace } from '../nations/onTheMove';
+import { hillPace } from '../nations/warEdges';
 import { isHeavy } from '../nav/heavy';
 import type { NavGrid } from '../nav/NavGrid';
 import type { Soldier, Squad } from '../types';
@@ -337,17 +338,19 @@ function stepAnchor(world: World, q: number, sq: Squad, m: SquadMotion, sc: Squa
     const remaining = Math.abs(angleDiff(sq.facing, legFacing));
     // Slow right down while wheeling so the block does not swing wide.
     const wheel = 1 - (1 - WHEEL_MIN) * smoothstep(WHEEL_START, WHEEL_FULL, remaining);
-    let terrain = nav.speedFactorAt(a.x, a.z);
+    let terrain = hillPace(sq, nav.speedFactorAt(a.x, a.z));
     if (terrain <= 0) terrain = 0.5;
     // Wait for soldiers that fall far behind (forests, bridges, crowding).
     const cohesion = m.lag > 3 ? Math.max(0.3, 1 - (m.lag - 3) / 6) : 1;
     let step = speed * terrain * wheel * cohesion * dt;
     if (path.length === 1 && !sq.charging) step *= Math.max(0.35, Math.min(1, d / 2));
     // A friendly block ahead (avoid.ts): side-step round it, follow it or wait for it to pass.
-    let ux = dx / d;
-    let uz = dz / d;
+    // freeGoal can pick the very spot the squad stands on: it is there, and has no way to look (0 / 0).
+    const there = d < 1e-4;
+    let ux = there ? 0 : dx / d;
+    let uz = there ? 0 : dz / d;
     let straight = true;
-    if (step > 0 && avoidAhead(world, q, sq, sc, nav, ux, uz, step / dt, step, wp, dt, steer)) {
+    if (step > 0 && !there && avoidAhead(world, q, sq, sc, nav, ux, uz, step / dt, step, wp, dt, steer)) {
       step *= steer.scale;
       if (steer.x !== ux || steer.z !== uz) {
         ux = steer.x;
@@ -355,7 +358,7 @@ function stepAnchor(world: World, q: number, sq: Squad, m: SquadMotion, sc: Squa
         straight = false;
       }
     }
-    if (straight && step >= d) {
+    if (there || (straight && step >= d)) {
       a.x = wp.x;
       a.z = wp.z;
       path.shift();
@@ -503,7 +506,6 @@ function stepSoldiers(
   const calm = lastStand(world, sq);
   const catchUp = base * (charging ? CHARGE_CATCH_UP : CATCH_UP);
   const runGait = type.runSpeed * RUN_GAIT_SHARE * mult;
-  const reach = MELEE[type.melee].reach;
   const myR = type.radius;
   const f = sq.facing;
   const c = Math.cos(f);
@@ -576,7 +578,7 @@ function stepSoldiers(
     const other = duel ? foe! : seeking ? pick! : undefined;
     const pcx = Math.floor(px * navInv);
     const pcz = Math.floor(pz * navInv);
-    let terrain = cellSpeed(nav, pcx, pcz) / 255;
+    let terrain = hillPace(sq, cellSpeed(nav, pcx, pcz) / 255);
     if (terrain <= 0) terrain = 1;
     // A ladder is a foot-only passage owned by one player. Slow the actual crossing,
     // without biasing the route planner away from a newly opened wall.
@@ -883,6 +885,3 @@ function stepSoldiers(
   }
   return idx;
 }
-
-/** Name used in docs/TECH.md section 6. Same function as stepMovement. */
-export const stepSquadMovement = stepMovement;

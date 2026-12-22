@@ -1,4 +1,4 @@
-import { lin, type RGB } from '../../world/palette';
+import { lin } from '../../world/palette';
 import type { Mesher } from './Mesher';
 import { amber, bark, cedar, clay, dark, disc, fire, ivory, jade, rope, standard } from './nativeCraft';
 import { gableRoof } from './parts';

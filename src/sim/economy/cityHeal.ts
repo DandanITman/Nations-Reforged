@@ -20,6 +20,7 @@
 import { SIEGE_CAMP } from '../../data/camps';
 import { RESOURCES, type Cost, type Resource } from '../../data/resources';
 import type { UnitTypeDef } from '../../data/units';
+import { isLoose } from '../capture/bellState';
 import { campAt } from '../camps/state';
 import { cityRadiusOf } from '../cities/territory';
 import { combatStateOf, squadCombatOf } from '../combat/state';
@@ -169,7 +170,7 @@ function musterHouse(world: World, sq: Squad, city: City): Building | undefined 
  * A new soldier joins the squad and walks to his slot: in a city out of the door of its Town Hall or
  * nearest barracks (play-test round 10, so the player sees him come), else 3 m behind its block.
  */
-function reinforce(world: World, st: EconState, sq: Squad, city: City | null): void {
+export function reinforce(world: World, st: EconState, sq: Squad, city: City | null): void {
   const sc = squadCombatOf(sq);
   const back = sc.radius + 3;
   let x = sc.cx - Math.sin(sq.facing) * back;
@@ -205,7 +206,7 @@ export function stepCityHeal(world: World, st: EconState, dt: number): void {
   const interval = SUPPLY_TICKS * dt;
   for (let q = 0; q < squads.length; q++) {
     const sq = squads[q]!;
-    if (sq.id % SUPPLY_TICKS !== slot || sq.type.role !== 'military') continue;
+    if (sq.id % SUPPLY_TICKS !== slot || sq.type.role !== 'military' || isLoose(sq)) continue;
     let rec = st.cityHeal.get(sq);
     const quiet = outOfCombat(world, sq);
     const city = quiet ? restCity(world, sq) : null;

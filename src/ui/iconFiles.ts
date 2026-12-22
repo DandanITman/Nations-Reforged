@@ -6,7 +6,7 @@
 // server the glob below becomes a plain object of URLs (devIconFiles in vite.config.ts): one module per icon
 // made the first page load slow.
 
-import { UNIT_TYPES } from '../data/units';
+import { CAMP_UNITS, UNIT_TYPES } from '../data/units';
 import { WONDERS } from '../data/wonders';
 
 const FILES = import.meta.glob('../assets/icons/**/*.{webp,png}', { eager: true, query: '?url', import: 'default' }) as Record<
@@ -59,7 +59,7 @@ function shareArt(category: string, id: string, source: string): void {
   const url = byKey.get(`${category}/${source}`);
   if (url && !byKey.has(key)) byKey.set(key, url);
 }
-for (const u of UNIT_TYPES) if (u.artId) {
+for (const u of [...UNIT_TYPES, ...CAMP_UNITS]) if (u.artId) {
   shareArt('units', u.id, u.artId);
   if (u.special === 'hero') {
     const portrait = byKey.get('units/' + u.id);

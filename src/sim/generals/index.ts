@@ -5,7 +5,9 @@
 
 import { GENERAL_AURA, GENERAL_SKILLS, type GeneralSkill } from '../../data/armies';
 import { leadsArmies } from '../../data/units';
-import type { Army, Command, Soldier, Squad } from '../types';
+import { refuse } from '../economy/players';
+import type { Army, Command, Squad } from '../types';
+import { leadOf } from '../units/formation';
 import type { World } from '../World';
 import { atPeace, PEACE_REASON } from '../peace';
 import { campOf, campProblem, pitchCamp, stepCamps, strikeCamp } from '../camps';
@@ -71,13 +73,6 @@ export function generalTimers(world: World): Map<number, Float64Array> {
 
 /** A general: one mounted officer with a standard (`special: 'general'`), or a hero, who leads like one (play-test round 10). */
 export const isGeneral = (sq: Squad): boolean => leadsArmies(sq.type);
-
-/** First living soldier, or undefined. */
-function leadOf(sq: Squad): Soldier | undefined {
-  const s = sq.soldiers;
-  for (let i = 0; i < s.length; i++) if (s[i]!.alive) return s[i];
-  return undefined;
-}
 
 /** The army `id` is the general of, or undefined. */
 function armyLedBy(world: World, id: number): Army | undefined {
@@ -385,11 +380,6 @@ function forcedMarch(world: World, st: GeneralsState, army: Army, duration: numb
     }
   }
   st.marches.push({ squads: ids, until: world.time + duration });
-}
-
-/** Push a short refusal for the UI. */
-function refuse(world: World, owner: number, reason: string): void {
-  world.events.push({ kind: 'refused', owner, reason }, world.tick);
 }
 
 /** Apply a general command: generalSkill (the player must own the general; the skill must be ready). */

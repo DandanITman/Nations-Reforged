@@ -12,11 +12,11 @@ import { angleDiff } from '../../core/math';
 import { DIG_IN, FIELDWORK_LIMIT, FIELDWORKS, FIELDWORKS_PER_SQUAD, type FieldworkKind } from '../../data/fieldworks';
 import { releaseCombat } from '../combat';
 import { rectsOverlap } from '../cities/geometry';
+import { missing, notEnough, pay, refuse } from '../economy/players';
 import type { Fieldwork, Soldier, Squad } from '../types';
 import { motionOf } from '../units/motion';
 import { orderMove, orderStop } from '../units/orders';
 import type { World } from '../World';
-import { lacking, notEnough, pay, refuse } from './common';
 import { dropFieldwork } from './damage';
 import { bandHalfDepth, blockWork, workCells } from './footprint';
 import { fieldStateOf, swapRemove, type DigJob, type FieldState } from './state';
@@ -180,7 +180,7 @@ export function orderDigIn(world: World, squads: readonly Squad[], facing: numbe
         note(sq.owner, why, false);
         continue;
       }
-      const miss = lacking(ps, def.cost);
+      const miss = missing(ps, def.cost);
       if (miss !== null) {
         note(sq.owner, notEnough(miss), true);
         break;
@@ -430,7 +430,7 @@ function build(world: World, st: FieldState, sq: Squad, works: number[], rate: n
 }
 
 /** Squared distance from (px, pz) to a work's footprint. */
-function rectDist2(px: number, pz: number, f: Fieldwork): number {
+export function rectDist2(px: number, pz: number, f: Fieldwork): number {
   const c = Math.cos(f.rot);
   const s = Math.sin(f.rot);
   const dx = px - f.x;

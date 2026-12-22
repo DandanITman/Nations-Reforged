@@ -9,12 +9,13 @@ import { isSimpleRoster } from '../../../data/roster';
 import { UNIT_TYPES, getUnitType, type UnitLine, type UnitTypeDef } from '../../../data/units';
 import { RANGED } from '../../../data/weapons';
 import { squadStrength } from '../../armies';
+import { objOf } from '../../objectives/state';
 import type { Army, City, Squad } from '../../types';
 import type { Mil } from './ctx';
 import { BREACH_STRUCTURE } from './tuning';
 
 /** Unit type ids of a nation's extra units the military asks for (wantUnits). */
-export interface ExtraIds {
+interface ExtraIds {
   general: string;
   ram: string;
   engineer: string;
@@ -104,6 +105,7 @@ export class Forces {
   elitesAll = 0;
 
   readonly ids: ExtraIds;
+  private readonly lent = new Set<number>();
 
   constructor(private readonly m: Mil) {
     this.ids = extrasOf(m.nation);
@@ -133,10 +135,14 @@ export class Forces {
     this.siegeAll = 0;
     this.heroesAll = 0;
     this.elitesAll = 0;
+    // A city-state's guards on loan for its quest stay at their post: they are not the General's to send.
+    const lent = this.lent;
+    lent.clear();
+    for (const rec of objOf(world).recs.values()) if (rec.o.questBy === me) for (const id of rec.lentSquads) lent.add(id);
     const squads = world.squads;
     for (let i = 0; i < squads.length; i++) {
       const sq = squads[i]!;
-      if (sq.owner !== me || sq.destroyed) continue;
+      if (sq.owner !== me || sq.destroyed || lent.has(sq.id)) continue;
       const t = sq.type;
       if (t.role === 'scout') {
         this.scouts.push(sq);

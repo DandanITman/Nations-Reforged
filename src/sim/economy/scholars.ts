@@ -18,6 +18,7 @@ import { releaseCombat } from '../combat';
 import { foe } from '../combat/sides';
 import { combatStateOf } from '../combat/state';
 import type { Building, City, Squad } from '../types';
+import { leadOf } from '../units/formation';
 import { motionOf } from '../units/motion';
 import { orderStop } from '../units/orders';
 import type { World } from '../World';
@@ -34,7 +35,7 @@ import {
   type ScholarMind,
 } from './scholarState';
 import { PHASE_IDLE, PHASE_WALK, PHASE_WORK, type CivState, type EconState } from './state';
-import { doorOf, doWork, leadOf, nearestFor, spotPosition, walkTo } from './work';
+import { doorOf, doWork, nearestFor, spotPosition, walkTo } from './work';
 
 import { hpPerMan } from '../../data/counters';
 const tmp = { x: 0, z: 0 };

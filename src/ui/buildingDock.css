@@ -1,23 +1,21 @@
 /* Building commands share a single anchored HUD surface. No paging, including on a crowded Town Hall. */
 .rw-bottom .rw-bldpanel {
   --bp-tile: 64px;
-  --bp-q: 27px;
-  width: 100%;
-  min-height: 172px;
-  padding: 12px 17px;
-  gap: 28px;
+  position: relative;
+  align-items: flex-end;
+  padding: 8px var(--dock-pad);
+  gap: var(--dock-gap);
   box-sizing: border-box;
-  border: 0;
-  border-block: 2px solid var(--rw-rim);
+  border: 2px solid var(--rw-rim);
   border-left: 4px solid var(--rw-player);
   background: var(--rw-dock);
   box-shadow: inset 0 2px #160f0b, 0 -3px 10px #170e0966;
   font: 500 15px/1.16 var(--rw-body);
 }
-.rw-bldpanel .rw-binfo { width: 235px; gap: 3px; }
+.rw-bldpanel .rw-binfo { width: var(--dock-first); gap: 3px; }
 .rw-bldpanel .rw-binfo:has(> .rw-fort-stats) {
-  display: grid; grid-template-columns: 235px 176px; width: auto;
-  column-gap: 22px; align-items: start;
+  display: grid; grid-template-columns: var(--dock-first) 176px; width: auto;
+  column-gap: var(--dock-gap); align-items: end;
 }
 .rw-bldpanel .rw-fort-stats { grid-area: 1 / 2 / span 3; display: grid; gap: 4px; }
 .rw-bldpanel .rw-binfo:has(> .rw-fort-stats) > :not(.rw-fort-stats) { grid-column: 1; }
@@ -36,14 +34,14 @@
   text-transform: none;
   white-space: normal;
 }
-.rw-bldpanel .rw-binfo-name { margin-bottom: 10px; }
+.rw-bldpanel .rw-binfo-name { margin-bottom: 4px; }
 .rw-bldpanel .rw-binfo-head:has(.rw-delete-btn) .rw-binfo-name { margin-right: 34px; }
 .rw-bldpanel .rw-binfo-head .rw-delete-btn {
   position: absolute; top: 0; right: 0; width: 27px; height: 27px;
   border: 1px solid var(--rw-border); border-radius: 2px;
 }
 .rw-bldpanel .rw-bico-lg {
-  position: absolute; bottom: -54px; left: 0; width: 74px; height: 74px;
+  position: absolute; bottom: -40px; left: 0; width: 58px; height: 58px;
   background: var(--rw-button); border: 1px solid var(--rw-rim); border-radius: 3px;
   box-sizing: border-box; padding: 3px; box-shadow: inset 0 0 0 2px #1a110d, 0 2px 4px #0008;
 }
@@ -55,37 +53,36 @@
 }
 .rw-hall .rw-capital { display: none; }
 .rw-bldpanel .rw-binfo-sub, .rw-bldpanel .rw-binfo-integrity,
-.rw-bldpanel .rw-binfo-integrity + .rw-binfo-row:not(.rw-workers) { margin-left: 85px; }
-.rw-bldpanel .rw-binfo-head:not(:has(+ .rw-binfo-integrity)) { margin-bottom: 54px; }
+.rw-bldpanel .rw-binfo-integrity + .rw-binfo-row:not(.rw-workers) { margin-left: 68px; }
+.rw-bldpanel .rw-binfo-head:not(:has(+ .rw-binfo-integrity)) { margin-bottom: 40px; }
 .rw-bldpanel .rw-binfo-integrity:not([hidden]) { display: flex; flex-direction: column-reverse; gap: 4px; }
 .rw-bldpanel .rw-binfo-integrity .rw-binfo-key { display: none; }
 .rw-bldpanel .rw-binfo-integrity .rw-pbar {
   height: 8px; border: 1px solid #886a47; outline: 1px solid #180e07; border-radius: 0;
 }
 .rw-bldpanel .rw-binfo-integrity .rw-binfo-val { margin: 0; }
-.rw-bldpanel .rw-binfo-integrity:not(:has(+ .rw-binfo-row:not(.rw-workers))) { margin-bottom: 22px; }
+.rw-bldpanel .rw-binfo-integrity:not(:has(+ .rw-binfo-row:not(.rw-workers))) { margin-bottom: 8px; }
 .rw-bldpanel .rw-binfo-row, .rw-bldpanel .rw-binfo-hint { font-size: 14px; line-height: 17px; }
 .rw-bldpanel .rw-sbtn-sm { width: 21px; height: 21px; }
 .rw-bldpanel .rw-capture { margin-top: 0; padding-top: 0; border: 0; }
 .rw-bldpanel .rw-bbody {
-  flex: 1; min-width: 0; flex-wrap: wrap; gap: 18px; padding: 0; border: 0;
+  min-width: 0; flex-wrap: wrap; align-items: flex-end; gap: 12px var(--dock-gap); padding: 0; border: 0;
 }
-.rw-bldpanel .rw-bbody:has(> :nth-child(3)) { justify-content: space-between; }
-.rw-bldpanel .rw-bsection { gap: 10px; }
+.rw-bldpanel .rw-bsection { gap: 5px; }
 .rw-bldpanel .rw-bside {
-  flex: none; flex-direction: row; padding: 6px 6px 0 8px; border: 0; gap: 18px; max-width: none;
+  flex: none; flex-direction: row; padding: 0; border: 0; gap: 18px; max-width: none;
 }
-.rw-bldpanel .rw-bside .rw-defense-opener { align-items: center; --bp-tile: 76px; }
+.rw-bldpanel .rw-bside .rw-defense-opener { align-items: center; }
 .rw-bldpanel .rw-prow, .rw-bldpanel .bp-grid { max-width: 100%; gap: 6px; }
 .rw-bldpanel .bp-prod { min-width: 0; }
-.rw-bldpanel .bp-prod:has(.bp-grid > :nth-child(8)) { flex: 1 0 195px; --bp-tile: 53px; }
+.rw-bldpanel .bp-prod:has(.bp-grid > :nth-child(8)) { --bp-tile: 53px; }
+/* Beside other groups a long research list takes two rows, so the groups stay on one line. */
+.rw-bldpanel .rw-bbody:has(> .rw-bsection:nth-child(2)) .bp-grid:has(> :nth-child(13)) { max-width: calc(8 * var(--bp-tile) + 42px); }
+.rw-bldpanel .rw-bbody:has(> .rw-bsection:nth-child(4)) .bp-prod:has(.bp-grid > :nth-child(13)) { --bp-tile: 46px; }
 .rw-bldpanel .bp-crest-row { flex: none; width: 28px; height: var(--bp-tile); margin: 0 4px; }
 .rw-bldpanel .bp-crest-row .bp-crest { width: 28px; height: 28px; }
 .rw-bldpanel .bp-crest-name { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
 .rw-bldpanel .bp-grid { flex-wrap: wrap; max-width: 975px; }
-.rw-bldpanel .bp-queues { flex-direction: column; margin-top: 6px; color: var(--rw-muted); font-size: 14px; }
-.rw-bldpanel .bp-queues:not(:has(.bp-qitem))::before { content: 'Queue empty'; }
-.rw-bldpanel .bp-queue:empty { display: none; }
 .rw-bldpanel .rw-ptile .rw-ibtn-badge {
   inset: auto auto 0 0; font: 700 13px/16px var(--rw-body); background: #1b120e;
 }
@@ -210,6 +207,7 @@
 .rw-bldpanel .rw-district-row > .rw-district-tile:not(:only-child) { width: var(--bp-tile); }
 .rw-bldpanel .rw-district-row > .rw-district-tile:not(:only-child) .rw-district-name { display: none; }
 .rw-bldpanel .rw-district-row > .rw-district-tile:not(:only-child) .rw-cost:has(:nth-child(2)),
+.rw-bldpanel .rw-district-row > .rw-district-tile:not(:only-child) .rw-project-status,
 .rw-hall .rw-traditions .rw-district-tile .rw-district-details,
 .rw-bldpanel :is(.rw-ministries,.rw-prefects) .rw-district-details { display: none; }
 .rw-bldpanel .rw-project-state, .rw-bldpanel .rw-district-remaining { font-size: 14px; max-width: 224px; color: var(--rw-muted); }
@@ -258,14 +256,19 @@
   .rw-bldpanel .rw-trade ~ .rw-workshop .rw-command-caption { width: 85px; gap: 1px; }
   .rw-bldpanel .rw-trade ~ .rw-workshop .rw-workshop-state .rw-pbar { min-width: 34px; }
 }
-.rw-bldpanel .rw-sigsec { max-width: 215px; }
+/* The power's button, with its name, state and passive text beside it. */
+.rw-bldpanel .rw-sigsec { display: grid; grid-template-columns: 64px 215px; gap: 2px 9px; }
+.rw-sigsec > .rw-bsection-head { grid-column: 1 / -1; }
+.rw-sigsec > .rw-sigrow { display: contents; }
+.rw-sigsec .rw-sigpower { grid-area: 2 / 1 / span 3; align-self: end; }
+.rw-sigsec > :is(.rw-sigpassive, .rw-wardens) { grid-column: 2; margin: 0; }
 .rw-bldpanel .rw-sigstate, .rw-bldpanel .rw-sigpassive { font-size: 14px; color: var(--rw-muted); }
 .rw-bldpanel .rw-signame { font-size: 15px; }
 
 /* The open tray stays anchored to its launcher at the right edge of the command band. */
 .rw-bottom > .rw-defmenu {
   --bp-tile: 58px;
-  align-self: flex-end; padding: 10px 14px 14px; box-sizing: border-box; width: 548px;
+  position: absolute; right: 0; bottom: 100%; padding: 10px 14px 14px; box-sizing: border-box; width: 548px;
   background: var(--rw-dock); box-shadow: 0 -3px 12px #10080699, inset 0 0 0 2px #190e0a;
   border: 1px solid var(--rw-rim); border-bottom: 0;
   font: 500 15px/19px var(--rw-body);

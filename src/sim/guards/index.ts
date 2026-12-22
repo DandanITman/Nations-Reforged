@@ -15,8 +15,10 @@ import { hostile } from '../cities/sides';
 import { orderAttack, releaseCombat } from '../combat';
 import { killSoldier } from '../combat/damage';
 import { combatStateOf, squadCombatOf } from '../combat/state';
-import { lacking, notEnough, payCost, refuse, validPlayer } from '../forts/common';
+import { missing, notEnough, pay, refuse } from '../economy/players';
+import { validPlayer } from '../forts/common';
 import { hiddenFrom } from '../heroes/buffs';
+import { aliveCount } from '../units/formation';
 import { orderMove, orderStop } from '../units/orders';
 import type { City, Command, Squad } from '../types';
 import type { World } from '../World';
@@ -136,7 +138,7 @@ function problemOf(world: World, city: City): string | null {
   const ps = world.player(city.owner);
   if (ps.age < GUARDS.minAge) return `Needs the ${ageDef(GUARDS.minAge).name}`;
   if (!wallsFinished(world, city.id)) return 'Needs finished walls';
-  const r = lacking(ps, kennelDef(world, city.owner).cost);
+  const r = missing(ps, kennelDef(world, city.owner).cost);
   return r === null ? null : notEnough(r);
 }
 
@@ -158,7 +160,7 @@ export function applyGuardCommand(world: World, cmd: Extract<Command, { kind: 'b
     refuse(world, p, why);
     return;
   }
-  payCost(world.player(p), kennelDef(world, p).cost);
+  pay(world.player(p), kennelDef(world, p).cost);
   const hall = world.getBuilding(city.townHall)!;
   const k: Kennel = {
     city: city.id,
@@ -262,13 +264,6 @@ function spawnPack(world: World, k: Kennel, n: number): void {
   combatStateOf(world);
 }
 
-/** Living animals of a squad. */
-function aliveOf(sq: Squad): number {
-  let n = 0;
-  for (let i = 0; i < sq.soldiers.length; i++) if (sq.soldiers[i]!.alive) n++;
-  return n;
-}
-
 /** The pack dies with its city (captured, destroyed or ruined). */
 function killPack(world: World, k: Kennel): void {
   const sq = k.squad >= 0 ? world.getSquad(k.squad) : undefined;
@@ -319,7 +314,7 @@ export function stepGuards(world: World, dt: number): void {
 function refill(world: World, k: Kennel, sq: Squad | undefined): void {
   const { unit, respawn } = kennelDef(world, k.owner);
   const size = getUnitType(unit).squadSize;
-  const alive = sq !== undefined ? aliveOf(sq) : 0;
+  const alive = sq !== undefined ? aliveCount(sq) : 0;
   if (alive >= size) {
     k.nextAt = -1;
     return;

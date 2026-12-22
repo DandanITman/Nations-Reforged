@@ -1,10 +1,10 @@
 // Army composition (docs/TECH.md section 25.5): a recipe per age (spears against cavalry, shock,
 // ranged, cavalry, siege from the Classical age, guns from the Gunpowder age), shaped by the nation's
-// personality (Japan rides, Egypt drives chariots and shoots, England draws longbows and builds siege
-// trains, Rome marches heavy foot in shield blocks with engines and few riders) and by the enemy units the AI has seen (more spears against cavalry, more ranged against
-// slow infantry, more riders against ranged). wantLines lists the lines furthest below their share
+// style and the lines it loves (data/ai.ts) and by the enemy units the AI has seen (more spears against
+// cavalry, more ranged against slow infantry, more riders against ranged). wantLines lists the lines furthest below their share
 // first; lines the player cannot train yet are left out.
 
+import { PLAN_LINE } from '../../../data/ai';
 import { getUnitType, type UnitLine } from '../../../data/units';
 import { isSimpleRoster, trainingLines } from '../../../data/roster';
 import type { Mil } from './ctx';
@@ -72,7 +72,7 @@ function desired(m: Mil, targetWalled: boolean, targetCapital: boolean): boolean
       // A line the recipe has no row for yet (Briton chariots in the Ancient age) still gets a little.
       w = line === 'lightCav' || line === 'archers' ? 0.08 : 0;
     }
-    w *= style[line] ?? 1;
+    w *= (style[line] ?? 1) * (m.personality.lines[line] ?? 1);
     switch (line) {
       case 'spear':
         w *= 1 + 2 * cav;
@@ -106,7 +106,8 @@ function desired(m: Mil, targetWalled: boolean, targetCapital: boolean): boolean
         break;
     }
     // Riders and guns cost wealth: fewer of them while the next age waits for it.
-    if (tight && (getUnitType(id).cost.wealth ?? 0) > 0) w *= WEALTH_SAVE;
+    // Not the lines the nation's plan is made of (Mongol riders).
+    if (tight && (getUnitType(id).cost.wealth ?? 0) > 0 && (m.personality.lines[line] ?? 1) < PLAN_LINE) w *= WEALTH_SAVE;
     weight[i] = w;
     sum += w;
   }

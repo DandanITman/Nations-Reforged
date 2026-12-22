@@ -34,6 +34,8 @@ export const OBJECTIVE_PATHS: Record<ObjectiveGlyph, string> = {
     'C13.8 13.8 12.7 13.8 11.5 13S9.2 12.2 8 13 5.7 13.8 4.5 13 2.2 12.2 1 13Z',
   // A tent with a pennant.
   mercenaryCamp: 'M8 4.2 14.8 14.5H1.2Z M8 8.6 10.4 14.5H5.6Z M7.4 0.8H8.6V4.2H7.4Z M8.6 0.8H12.4L11.3 1.9 12.4 3H8.6Z',
+  // Two tents and a dagger.
+  thievesCamp: 'M4.2 7.4 8 14.5H0.8Z M11.8 7.4 15.2 14.5H8.6Z M7.4 0.6H8.6V3.4H10V4.6H8.7L8 8.4 7.3 4.6H6V3.4H7.4Z',
   // Stacked crates, the top one marked with a cross.
   supplyDepot:
     'M1.5 14.5V8.6H7.6V14.5Z M8.4 14.5V8.6H14.5V14.5Z M4.9 7.8V2.2H11.1V7.8Z ' +
@@ -57,7 +59,9 @@ export function objectiveIconSvg(glyph: ObjectiveGlyph): string {
 /** The objective icon for the DOM: the painted file (the countdown mark for the wonder), else the SVG. */
 export function objectiveIcon(glyph: ObjectiveGlyph): string {
   const svg = objectiveIconSvg(glyph);
-  return glyph === 'wonder' ? iconOr('victory', 'countdown', svg) : iconOr('objectives', glyph, svg);
+  if (glyph === 'wonder') return iconOr('victory', 'countdown', svg);
+  // Thieves share the raiders' picture.
+  return glyph === 'thievesCamp' ? iconOr('notes', 'raiders', svg) : iconOr('objectives', glyph, svg);
 }
 
 /** Landmark stages with a painted file (landmarks/landmark_1 .. 5). */

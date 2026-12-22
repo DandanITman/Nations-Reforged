@@ -33,6 +33,12 @@ const COUNTDOWN_ON = cue('announce', 'ui', 0.8);
  */
 export function objectiveCue(e: SimEvent, human: number): SoundCue | null {
   switch (e.kind) {
+    case 'thievesFound':
+      return e.owner === human ? RUINS_OWN : null;
+    case 'thievesBeaten':
+      return e.owner === human ? QUEST_WON : null;
+    case 'thievesPrize':
+      return e.owner === human ? COINS_OWN : COINS_SEEN;
     case 'ruinExplored':
       return e.owner === human ? RUINS_OWN : RUINS_SEEN;
     case 'relicTaken':

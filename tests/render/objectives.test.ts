@@ -12,6 +12,7 @@ import { RELICS } from '../../src/data/relics';
 import { CRUMBLE_DELAY, CRUMBLE_END, CRUMBLE_TIME } from '../../src/render/objectives/crumble';
 import { buildObjectiveModel, OBJECTIVE_MODELS, OM, PEDESTAL_TOP } from '../../src/render/objectives/kit';
 import { ObjectiveRenderer } from '../../src/render/objectives/ObjectiveRenderer';
+import { groveTrees } from '../../src/render/world/groves';
 import { structureDefaults } from '../../src/sim/structures';
 import type { Building, Objective, Relic } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
@@ -137,7 +138,16 @@ describe('objective models', () => {
     expect(buildObjectiveModel(OM.Pedestal).height).toBeCloseTo(PEDESTAL_TOP, 1);
     const grove = buildObjectiveModel(OM.Grove);
     expect(grove.radius).toBeGreaterThan(9);
-    expect(grove.height).toBeGreaterThan(6);
+    expect(grove.height).toBeGreaterThan(2);
+    // Its old trees are the forest's own (world/groves.ts): a ring of living ones among the stones.
+    const world = makeWorld();
+    world.objectives.push({ id: 5, kind: 'sacredGrove', x: 300, z: 300 } as Objective);
+    const trees = groveTrees(world);
+    expect(trees.length).toBe(7);
+    for (const t of trees) {
+      expect(Math.hypot(t.x - 300, t.z - 300)).toBeLessThan(grove.radius);
+      expect(t.planter).toBe(-1);
+    }
     for (const id of [OM.RuinJapan, OM.RuinEgypt, OM.RuinEngland, OM.RuinRome]) expect(buildObjectiveModel(id).height).toBeGreaterThan(2);
   });
 

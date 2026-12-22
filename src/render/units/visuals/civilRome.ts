@@ -12,7 +12,7 @@ import { armband, waistSash } from './m2Gear';
 import { STEEL } from './m4Gear';
 import { cape, focale, gladius } from './romeGear';
 import { RO_BONE, RO_BRONZE, RO_HAIR, RO_SKIN } from './romeRiders';
-import { ball, box, chain, cyl, dome, ring, rod, strip, type V3 } from './shapes';
+import { ball, box, chain, cyl, dome, ring, sash, strip, type V3 } from './shapes';
 import type { Parts, Slot, VisualDef } from './types';
 
 const T = Bone.Torso;
@@ -35,8 +35,8 @@ function tunicSkirt(p: Parts, slot: Slot, bottom: number, color?: number): void 
  * fold down the left side.
  */
 function toga(p: Parts, slot: Slot, color: number, edge: readonly [Slot, number]): void {
-  p.add(T, slot, box(0.2, 0.68, 0.275, [0.01, 1.22, 0], [0, 0, -34]), { color });
-  p.add(T, edge[0], box(0.055, 0.66, 0.282, [0.082, 1.165, 0], [0, 0, -34]), { color: edge[1] });
+  p.add(T, slot, sash(0.24), { color });
+  p.add(T, edge[0], sash(0.055, 0.012), { color: edge[1] });
   gown(p, slot, 0.09, 0.12, { color });
   p.add(P, slot, box(0.12, 0.8, 0.05, [0.17, 0.56, 0.1], [-4, 0, 6]), { color });
   p.add(P, edge[0], box(0.045, 0.8, 0.055, [0.118, 0.56, 0.104], [-4, 0, 6]), { color: edge[1] });
@@ -144,7 +144,7 @@ export const RO_MERCHANT: VisualDef = {
       for (const z of [1, -1]) p.add(T, 'player', box(0.035, 0.4, 0.012, [0.07 * s, 1.23, 0.112 * z]));
       p.add(P, 'player', box(0.035, 0.6, 0.012, [0.08 * s, 0.74, 0.143], [-6, 0, 0]));
     }
-    p.add(T, 'cloth2', box(0.17, 0.66, 0.27, [0.0, 1.23, 0], [0, 0, -34]));
+    p.add(T, 'cloth2', sash(0.2));
     p.add(P, 'cloth2', hull({ w0: 0.41, d0: 0.3, w1: 0.37, d1: 0.27, y0: 0.82, y1: 0.98 }));
     p.add(T, 'cloth2', box(0.12, 0.5, 0.05, [0.18, 1.18, -0.08], [0, 0, 4]));
     p.add(P, 'leather', band(PELVIS, 1.0, 0.035, 0.05));

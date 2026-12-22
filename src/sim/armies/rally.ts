@@ -1,4 +1,4 @@
-// The general's pre-battle rally (docs/TECH.md section 33.x, play-test round 2). Before an order's
+// The general's pre-battle rally (docs/TECH.md section 33.x). Before an order's
 // first attack (Conquer City's breach, Siege's ring, Front Line's first push, Attack Area's first
 // fight, Capture Objective's last approach) an army with a living general that has formed up, with no
 // enemy near, holds while the general rides at a canter along a lane a few meters in front of its
@@ -11,7 +11,7 @@
 // It runs at most once per order (Brain.serial); armies without a general skip it. Morale is gone
 // from the game (GDD 9.10), so the rally is a show plus the Inspire cast. A handler may ask with only
 // part of the army in c.squads (Conquer City's storm group, while its archers and engines work at the
-// walls, play-test round 8): only those squads are passed, and only they (and the general) count as
+// walls): only those squads are passed, and only they (and the general) count as
 // threatened or attacked.
 
 import { RALLY } from '../../data/armies';
@@ -313,7 +313,7 @@ function rideStep(world: World, a: Army, b: Brain, g: Squad): void {
     if (leg === PATH_MODE) {
       // One path: past the time, the rest of the lane is dropped and he goes straight to the point spot.
       if (t - b.rallyStart > RALLY.rideMax && g.path.length > 1) g.path.splice(0, g.path.length - 1);
-      if (g.order.kind !== 'move' || t - b.rallyStart > RALLY.rideMax + RALLY.toPointMax) startPoint(world, a, b, g, t);
+      if (g.order.kind !== 'move' || t - b.rallyStart > RALLY.rideMax + RALLY.toPointMax) startPoint(a, b, g, t);
       return;
     }
     if (leg < RIDE_LEGS) {
@@ -329,7 +329,7 @@ function rideStep(world: World, a: Army, b: Brain, g: Squad): void {
       return;
     }
     if ((t > b.rallyAt + 0.5 && standing(g) && dist(rx, rz, p[8]!, p[9]!) < AT_POINT * 2) || t - b.rallyAt > RALLY.toPointMax) {
-      startPoint(world, a, b, g, t);
+      startPoint(a, b, g, t);
     }
     return;
   }
@@ -353,7 +353,7 @@ function toPoint(world: World, b: Brain, g: Squad, t: number): void {
 }
 
 /** The general points his sword at the target; every squad cheers RALLY.pointCheer later. */
-function startPoint(world: World, a: Army, b: Brain, g: Squad, t: number): void {
+function startPoint(a: Army, b: Brain, g: Squad, t: number): void {
   b.rally = 'point';
   b.rallyAt = t;
   b.rallyLeg = RIDE_LEGS + 2;

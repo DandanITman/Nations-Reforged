@@ -19,8 +19,8 @@ import { aliveOf } from './strength';
 export const THINK_TICKS = 20;
 
 /**
- * True for a squad that may be in an army: military squads, supply wagons and priests (play-test round 10:
- * priests march with the army behind the line and heal it; they never set its pace, march.ts).
+ * True for a squad that may be in an army: military squads, supply wagons and priests
+ * (they march with the army behind the line and heal it, and never set its pace, march.ts).
  */
 export function joinsArmies(sq: Squad): boolean {
   const role = sq.type.role;

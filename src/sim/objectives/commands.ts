@@ -16,6 +16,7 @@ import { freeCityOrder } from './freeCities';
 import { carriedBy, dropRelic, templeProblem } from './relics';
 import type { ObjState } from './state';
 import { setTask } from './tasks';
+import { thievesOrder } from './thieves';
 import { ageOf, refuse, spawnNear } from './util';
 
 /** Existing, living squads among `ids` (no duplicates), all of the first one's owner. */
@@ -155,11 +156,14 @@ function house(world: World, st: ObjState, squads: Squad[], building: number): v
   for (const sq of carriers) setTask(world, st, sq, 'house', building);
 }
 
-/** Apply an objective command: bribe, exploreRuin, pickRelic, houseRelic, hireMercenaries. */
+/** Apply an objective command: bribe, exploreRuin, pickRelic, houseRelic, hireMercenaries, thieves. */
 export function applyCommand(world: World, st: ObjState, cmd: Command): void {
   switch (cmd.kind) {
     case 'freeCity':
       if (validPlayer(world, st, cmd.player)) freeCityOrder(world, st, cmd);
+      return;
+    case 'thieves':
+      if (validPlayer(world, st, cmd.player)) thievesOrder(world, st, cmd);
       return;
     case 'bribe': {
       if (!validPlayer(world, st, cmd.player)) return;

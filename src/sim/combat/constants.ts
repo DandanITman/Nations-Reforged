@@ -15,6 +15,8 @@ export const DEFENSIVE_ACQUIRE = 15;
 export const ACQUIRE_KEEP = 1.25;
 /** Seconds a squad remembers who attacked it. */
 export const ATTACKED_MEMORY = 5;
+/** An idle squad on Aggressive or Defensive helps a friend who fights or is shot at this near (m, block to block). */
+export const HELP_REACH = 35;
 /** Melee squads answer an attacker this far away at most (aggressive and defensive). */
 export const ATTACKER_REACH = 80;
 /**
@@ -298,12 +300,11 @@ export const SCATTER_K = 0.05;
 export const ROOF_BLOCK = 0.85;
 /** Ranged squads under an attackBuilding order shoot enemy squads this close to the structure (m). */
 export const SIEGE_GUARD = 30;
-/** Melee soldiers hack at a structure within reach plus this (m): nav cells round footprints off. */
-export const HACK_SLACK = 0.9;
-/** Melee squads stop with their front rank this far outside the footprint (m, plus body radius). */
-export const HACK_STANDOFF = 0.9;
 /** Rams: the head stops this far from the structure, and batters within RAM_CONTACT (m). */
 export const RAM_GAP = 0.4;
+/** Two rams at one gate stand this far either side of its middle; more wait this far behind them (m). */
+export const RAM_LANE = 1.45;
+export const RAM_QUEUE = 7;
 export const RAM_CONTACT = 1.5;
 /** Ladders: the foot stops this far from the wall, and stands within LADDER_CONTACT (m). */
 export const LADDER_GAP = 0.6;

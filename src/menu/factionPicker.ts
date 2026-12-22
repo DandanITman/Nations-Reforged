@@ -1,6 +1,7 @@
 import './factions.css';
 import { introductions } from '../data/legacy';
 import { HORIZON, isExpansion, NATIONS, type NationId } from '../data/nations';
+import { STARTS } from '../data/starts';
 import { el, labelIcon } from '../ui/dom';
 import { NATION_ORDER } from './lobby';
 
@@ -20,7 +21,7 @@ export function factionPicker(current: NationId, player: number, onPick: (id: Na
   trigger.setAttribute('aria-haspopup', 'dialog');
   trigger.setAttribute('aria-expanded', 'false');
   trigger.setAttribute('aria-label', 'Player ' + player + ' nation, ' + NATIONS[current].name);
-  trigger.title = NATIONS[current].name + ' · ' + focus[current];
+  trigger.title = NATIONS[current].name + ' · ' + focus[current] + '\nStart: ' + STARTS[current].short;
   const crest = labelIcon('nations', current, 'rw-setup-crest');
   if (crest) trigger.append(crest);
   trigger.append(el('span', 'rw-setup-nation-name', NATIONS[current].name), el('i', '', '▾'));
@@ -43,7 +44,7 @@ export function factionPicker(current: NationId, player: number, onPick: (id: Na
     const icon = labelIcon('nations', id, 'rw-faction-image');
     if (icon) button.append(icon);
     button.append(detail);
-    if (isExpansion(id)) button.title = introductions[id] + '\n' + HORIZON[id].help + '\n' + HORIZON[id].hero + ' · ' + HORIZON[id].elite;
+    button.title = (isExpansion(id) ? introductions[id] + '\n' + HORIZON[id].help + '\n' + HORIZON[id].hero + ' · ' + HORIZON[id].elite + '\n' : '') + 'Start: ' + STARTS[id].short;
     button.onclick = () => {
       panel.close();
       if (id !== current) onPick(id);

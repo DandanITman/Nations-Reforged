@@ -7,7 +7,7 @@
 // the north kept Akita-type hounds, the dogs nearest to a war dog that Japan bred.
 
 import { horizonId } from './horizonUnits';
-import { fromKits, type NationId } from './nations';
+import { fromKits } from './nations';
 import type { Cost } from './resources';
 
 export interface KennelDef {

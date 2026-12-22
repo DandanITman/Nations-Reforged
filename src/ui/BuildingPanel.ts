@@ -23,7 +23,8 @@ import { functionMark } from './functionMark';
 // Milestone 7: a wonder shows what it gives. Last round (TECH 30): a city-state's Town Hall leaves its capture
 // bar to the objective card beside it, so the capture state shows once.
 // Square tiles keep a name for screen readers, with a key, a count and a tooltip (HudTip).
-// The production queues stay under the portrait so a busy queue never displaces a command.
+// The production queues hang on the map at the building (QueueCard), or stand as a tab over the dock while it is out of
+// view, so a busy queue never displaces a command.
 // Play-test icons (2026-10-29): painted building, wonder, age and command icons (iconFiles.ts), the flat
 // SVGs as fallback.
 // The DOM is rebuilt when the building or its offer changes; numbers are patched in place at about 10 Hz.
@@ -303,7 +304,7 @@ export function ageUpIcon(next: number): string {
 }
 
 /** The icon of a research queue item: the age-up to `nextAge`, a track level, a one-off or a gather step. */
-function researchIcon(id: string, nextAge: number): string {
+export function researchIcon(id: string, nextAge: number): string {
   if (id === 'age') return ageUpIcon(nextAge);
   const tech = getTech(id);
   if (!tech) return AGE_UP;
@@ -437,7 +438,7 @@ export function researchSecondsLeft(world: World, owner: number, item: { time: n
 }
 
 /** Unit type by id, or null for null or an unknown id. */
-function unitTypeOrNull(id: string | null): UnitTypeDef | null {
+export function unitTypeOrNull(id: string | null): UnitTypeDef | null {
   return id === null ? null : (unitById.get(id) ?? null);
 }
 
@@ -479,6 +480,8 @@ export class BuildingPanel {
   private researchRow: { fill: HTMLDivElement; text: HTMLSpanElement; item: HTMLButtonElement | null; label: string } | null = null;
   /** The train and research grid with its queue strips (made on first use). */
   private prod: ProdArea | null = null;
+  /** Where the queue strips show: this panel, or the card at the building (QueueCard). */
+  private queueHost: HTMLElement;
   private cancel: { action: Action; name: string } | null = null;
   private queueList: HTMLDivElement | null = null;
   /** Under the train buttons: why new units wait (the population cap). */
@@ -512,12 +515,19 @@ export class BuildingPanel {
     this.actions = new ActionSet(deps.toast);
     this.root = el('div', 'rw-panel rw-bpanel rw-bldpanel');
     this.root.hidden = true;
+    this.queueHost = this.root;
     this.info = el('div', 'rw-binfo');
     this.body = el('div', 'rw-bbody');
     this.side = el('div', 'rw-bside');
     this.root.append(this.info, this.body, this.side);
     isolatePointer(this.root);
     parent.append(this.root);
+  }
+
+  /** Show the queue strips in `host` (the card at the building), or null: as a tab on this panel. */
+  hostQueues(host: HTMLElement | null): void {
+    this.queueHost = host ?? this.root;
+    if (this.prod) this.queueHost.append(this.prod.queues);
   }
 
   private get queues() {
@@ -716,6 +726,7 @@ export class BuildingPanel {
     this.rally = null;
     this.routeText = null;
     this.researchRow = null;
+    this.prod?.queues.remove();
     this.prod = null;
     this.cancel = null;
     this.queueList = null;
@@ -1047,8 +1058,8 @@ export class BuildingPanel {
   }
 
   /**
-   * The train and research area (play-test round 8): one grid of square tiles with the queue strips to its
-   * right. Made on first use, so a building that only researches gets the same grid, and the line upgrades
+   * The train and research area (play-test round 8): one grid of square tiles. The queue strips go to the queue host.
+   * Made on first use, so a building that only researches gets the same grid, and the line upgrades
    * and research of a training building join its units' grid.
    */
   private prodArea(title = 'Research'): ProdArea {
@@ -1059,7 +1070,7 @@ export class BuildingPanel {
     const queues = el('div', 'bp-queues');
     row.append(grid);
     box.append(sectionHead(title), row);
-    this.info.append(queues);
+    this.queueHost.append(queues);
     this.body.append(box);
     this.prod = { box, grid, queues };
     return this.prod;
@@ -1205,8 +1216,7 @@ export class BuildingPanel {
   /**
    * The research queue: a strip of small icons beside the grid, the item in progress first with its bar.
    * Click an icon to cancel it (full refund); its tooltip names it (and the first says the time left).
-   * The strip is there while empty too: alone beside the grid it keeps the first card's room (styles.css), so the
-   * panel does not jump on the first click; beside a unit strip it takes no room while empty.
+   * The strip is there while empty too, but hidden (queueCard.css).
    */
   private buildResearchQueue(b: Building, ps: PlayerState): void {
     const items = researchItems(b);

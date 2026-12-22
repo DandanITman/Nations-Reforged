@@ -48,7 +48,7 @@ function rockShape(v: number, seed: number, mossTone: RGB): RockShape {
   const sh = SHAPES[v]!;
   const g = flatPart(sh.solid === 'dodeca' ? new THREE.DodecahedronGeometry(1, 0) : new THREE.IcosahedronGeometry(1, 0));
   deformPart(g, (p) => {
-    const j = 0.74 + 0.46 * pointHash(p[0], p[1], p[2], seed);
+    const j = 0.86 + 0.26 * pointHash(p[0], p[1], p[2], seed);
     p[0] *= j * sh.sx;
     p[1] = Math.max(p[1] * j * sh.sy, BASE_Y);
     p[2] *= j * sh.sz;

@@ -54,6 +54,7 @@ import { createBuildingMaterials, createUniforms, type BuildingMaterials, type B
 import { CampView } from '../camps/CampView';
 import { fireClipOf } from '../effects/burning';
 import { collapseDustBetween, collapsePose, type CollapseDust, type CollapsePose } from '../effects/collapse';
+import { groundUniformsFor } from '../fog/groundShader';
 import { DitchView } from '../forts/ditches';
 import { FortRenderer, isPieceType } from '../forts/FortRenderer';
 import { FootprintOutline } from './Outline';
@@ -65,6 +66,7 @@ import { residents } from './courtyard';
 import { Townspeople } from './townspeople';
 import { TemplePaths } from './TemplePaths';
 import { Pasture } from './Pasture';
+import { Yards } from './yards';
 
 /** Pop when a building finishes or changes era (s) and how much it swells. */
 const POP_TIME = 0.5;
@@ -176,6 +178,7 @@ export class BuildingRenderer {
   private readonly visitors = new Townspeople(this.group);
   private paths?: TemplePaths;
   private pasture?: Pasture;
+  private readonly yards: Yards;
   private readonly courtyards: BState[] = [];
   private readonly eye = new THREE.Vector3();
   private readonly cache = new ModelCache();
@@ -254,6 +257,7 @@ export class BuildingRenderer {
     this.materials = createBuildingMaterials(this.uniforms);
     this.blocks = new StrategicBlocks(this.group);
     this.dust = new Dust(this.group);
+    this.yards = new Yards(this.group, world.map, this.uniforms.uStrategic, groundUniformsFor(scene));
     this.waves = new AgeWaves(this.group, world.map);
     this.ghost = new Ghost(this.group, this.cache, world.map);
     this.outline = new FootprintOutline(this.group, world.map, 0.9, 6, 'building-outline');
@@ -268,7 +272,7 @@ export class BuildingRenderer {
       materials: this.materials,
       blocks: this.blocks,
       dust: this.dust,
-      nationOf: (owner, b) => (b !== undefined && this.looks.neutral(owner) ? this.flavourOf(b) : this.nationOf(owner)),
+      nationOf: (owner, b) => (b === undefined ? this.nationOf(owner) : this.looks.neutral(owner) ? this.flavourOf(b) : (world.players[owner]?.nation ?? this.nationOf(owner))),
       colorOf: (owner) => this.colorOf(owner),
     });
     this.ditches = new DitchView(this.group, scene, world);
@@ -283,6 +287,7 @@ export class BuildingRenderer {
 
   refreshGround(): void {
     for (const s of this.list) this.place(s);
+    this.yards.refresh();
     this.forts.refreshGround();
   }
 
@@ -316,6 +321,7 @@ export class BuildingRenderer {
     const batches = this.batches;
     for (let i = 0; i < batches.length; i++) batches[i]!.count = 0;
     this.blocks.begin();
+    this.yards.begin();
 
     const pass = ++this.pass;
     const buildings = this.world.buildings;
@@ -359,6 +365,7 @@ export class BuildingRenderer {
     this.visitors.end(u.uPropFade.value);
     this.forts.sync(dt, this.frustum, this.showModels, this.showBlocks, u.uPropFade.value > 0, u.uCoreFade.value, this.now);
     if (this.forts.takeRemoved()) this.selDirty = true;
+    this.yards.end(this.showModels);
     this.ditches.sync();
     this.camps.sync(st);
     this.blocks.end(blockFade);
@@ -433,6 +440,7 @@ export class BuildingRenderer {
     if (this.blocks.mesh.visible) n++;
     if (this.outline.mesh.visible) n++;
     if (this.dust.mesh.visible) n++;
+    if (this.yards.mesh.visible) n++;
     return n;
   }
 
@@ -502,6 +510,7 @@ export class BuildingRenderer {
     this.batches.length = 0;
     this.blocks.dispose();
     this.dust.dispose();
+    this.yards.dispose();
     this.waves.dispose();
     this.ghost.dispose();
     this.outline.dispose();
@@ -799,6 +808,7 @@ export class BuildingRenderer {
   // ---- Drawing ----
 
   private draw(s: BState): void {
+    if (s.type !== 'dam' && s.type !== 'drawbridge') this.yards.add(s);
     this.sphere.center.set(s.x, s.y + s.model.centerY, s.z);
     this.sphere.radius = s.model.radius * Math.max(1, s.kx, s.kz) + s.model.height * 1.1;
     if (!this.frustum.intersectsSphere(this.sphere)) return;
@@ -1083,6 +1093,7 @@ export class BuildingRenderer {
     if (e.kind === 'damBroken') {
       // The flood lowered the ground: everything stands again.
       for (const s of this.list) this.place(s);
+      this.yards.refresh();
       return;
     }
     if (e.kind !== 'ageUp') return;

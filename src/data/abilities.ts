@@ -10,7 +10,8 @@ import type { UnitLine, UnitTypeDef } from './units';
 import { RANGED, TORCH, type RangedWeaponDef, type RangedWeaponId } from './weapons';
 
 /** Every squad ability. Nation abilities of the next wave add their ids here. */
-export type AbilityId = 'setSpears' | 'charge' | 'plantStakes' | 'holdVolley' | 'scatter' | 'wheelAway' | 'incendiary' | 'palings' | 'hollowSquare' | 'pila' | 'metsubushi' | 'umadome' | 'arrowStorm' | 'kirikomi';
+export type AbilityId = 'setSpears' | 'charge' | 'plantStakes' | 'holdVolley' | 'scatter' | 'wheelAway' | 'incendiary' | 'palings' | 'hollowSquare' | 'pila' | 'metsubushi' | 'umadome' | 'arrowStorm' | 'kirikomi' |
+  'feignedRetreat' | 'deathWhistle' | 'stampede' | 'greekFire' | 'rocketSwarm' | 'walkingWalls' | 'rollingStones';
 
 /** 'toggle': on until switched off. 'active': cast, runs its course, then cools down. */
 export type AbilityKind = 'toggle' | 'active';
@@ -209,6 +210,85 @@ export const ABILITIES: readonly AbilityDef[] = [
     lines: ['shock'],
     nations: ['japan'],
     units: ['jp_bronze_sword', 'jp_tachi_warrior', 'jp_sohei', 'jp_samurai', 'jp_hatamoto_guard', 'jp_shinsengumi'],
+    unlock: 'always',
+  },
+  // The signature war moves of the expansion nations (play-test round 17; tuning in data/horizonWar.ts).
+  {
+    id: 'feignedRetreat',
+    name: 'Feigned Retreat',
+    help: 'The riders turn and run 40 m. Horse archers shoot backwards as they go. Enemy squads that chase fall out of order for 8 s: their spears do not stop a charge. Then the riders turn and charge them, and kill far more. Weak against an enemy who stays put.',
+    kind: 'active',
+    cooldown: 45,
+    duration: 0,
+    lines: ['lightCav', 'heavyCav'],
+    nations: ['mongols'],
+    unlock: 'always',
+  },
+  {
+    id: 'deathWhistle',
+    name: 'Death Whistle',
+    help: 'A shriek shakes every enemy squad within 25 m for 8 s: they shoot and fight worse. The squad charges 2 m/s faster meanwhile. A shaken squad does not mind the next whistle for 25 s. Weak against squads far apart, and against bows from far off.',
+    kind: 'active',
+    cooldown: 60,
+    duration: 8,
+    lines: ['shock'],
+    nations: ['mexica'],
+    unlock: 'always',
+  },
+  {
+    id: 'stampede',
+    name: 'Stampede',
+    help: 'Charge an enemy within 40 m and run straight through him: every man trodden on goes down. Enemy horses within 20 m shy. Then the squad is very tired. Set spears and stakes stop it dead.',
+    kind: 'active',
+    cooldown: 60,
+    duration: 0,
+    lines: ['heavyCav'],
+    nations: ['khmer'],
+    meleeOnly: true,
+    unlock: 'always',
+  },
+  {
+    id: 'greekFire',
+    name: 'Greek Fire',
+    help: 'A jet of fire, 12 m long, for 2.5 s. It sets men, siege engines, gates and wooden works alight. Water puts men out. Use it when the enemy is close: it takes 75 s to be ready again.',
+    kind: 'active',
+    cooldown: 75,
+    duration: 2.5,
+    lines: ['spear'],
+    nations: ['byzantines'],
+    unlock: 'always',
+  },
+  {
+    id: 'rocketSwarm',
+    name: 'Rocket Swarm',
+    help: 'Every man sends off two rocket arrows at an enemy within 42 m. They come down all over the place, hold the squads under them down and set wood alight. A packed block takes most of them, loose order few. Then the men load for 2.5 s.',
+    kind: 'active',
+    cooldown: 70,
+    duration: 1.5,
+    lines: ['archers'],
+    nations: ['chinese'],
+    unlock: 'always',
+  },
+  {
+    id: 'walkingWalls',
+    name: 'Walking Walls',
+    help: 'The men carry big wooden shields in front: more than half of the arrows and bullets from the front stop there. The squad walks at about half pace and loads much slower. No help from the side, in a melee, or against cannon and fire.',
+    kind: 'toggle',
+    cooldown: 0,
+    duration: 0,
+    lines: ['archers', 'gunpowder'],
+    nations: ['kievan_rus'],
+    unlock: 'always',
+  },
+  {
+    id: 'rollingStones',
+    name: 'Rolling Stones',
+    help: 'From higher ground, send nine boulders down on an enemy within 45 m. Each knocks men over on its way. It needs an enemy at least 2 m lower. No use on flat ground.',
+    kind: 'active',
+    cooldown: 90,
+    duration: 1,
+    lines: ['spear', 'archers'],
+    nations: ['inca'],
     unlock: 'always',
   },
 ];

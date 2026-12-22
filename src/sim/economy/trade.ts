@@ -9,10 +9,11 @@
 // caravan whose allied route is dropped (city lost, ally out) takes another route or walks home.
 
 import type { Vec2 } from '../../core/math';
+import { leadOf } from '../units/formation';
 import { motionOf } from '../units/motion';
 import type { Building, City, Squad, TradeRoute } from '../types';
 import type { World } from '../World';
-import { allied } from '../cities/sides';
+import { allied, inDanger } from '../cities/sides';
 import { creditIndex } from './gather';
 import { isNeutral } from './players';
 import { easternDelivery, easternTradeMul } from '../nations/eastern';
@@ -32,7 +33,7 @@ import {
   ROUTES_PER_MARKET,
   TRADE_RATE,
 } from './tuning';
-import { clearWork, doorOf, endJob, leadOf, walkHome, walkTo } from './work';
+import { clearWork, doorOf, endJob, walkHome, walkTo } from './work';
 
 const WEALTH = RES_INDEX.wealth;
 /** Ticks between checks for markets and cities changed by other systems (1 s at 20 Hz). */
@@ -392,6 +393,8 @@ export function stepCaravan(world: World, st: EconState, sq: Squad, c: CivState,
   // Arrived, or as close as it can get after a few tries (a crowd or a new building at the door).
   const arrived = d2 <= CARAVAN_ARRIVE * CARAVAN_ARRIVE || (c.tries >= PATH_TRIES && !sq.moving);
   if (!travelling && arrived) {
+    // Waits at the door while an enemy army stands by the road.
+    if (rs.path.some((p, i) => i > 0 && inDanger(world, sq.owner, rs.path[i - 1]!.x, rs.path[i - 1]!.z, p.x, p.z))) return;
     // A caravan that gave up far from the end has not made the trip: no pay, and the next leg
     // does not start at this end either.
     const close = d2 <= CARAVAN_START * CARAVAN_START;

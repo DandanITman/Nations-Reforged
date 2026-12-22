@@ -24,7 +24,8 @@ import { applyStrategicTint, type StrategicUniform } from '../world/strategicTin
 import { applyBorderFog, borderLines, buildFill, buildRibbons, createFillMaterial, createRibbonMaterial, type BorderUniforms } from './borders';
 import { buildingSeenBy } from '../../sim/cities/deposits';
 import { DepositMarks } from './depositMarks';
-import { buildDeposits, type DepositMeshes, type GlintUniforms } from './deposits';
+import { buildDeposits, makeBedMaterial, type DepositMeshes, type GlintUniforms } from './deposits';
+import { groundPatches } from './patches';
 import { RoadView } from './roads';
 
 /** Oil derricks show from this age of the watching player (Industrial). */
@@ -126,13 +127,11 @@ export class TerritoryView {
     this.rockMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyStrategicTint(this.rockMat, this.tint);
     applyGroundFog(this.rockMat, ground);
-    this.bedMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-    applyStrategicTint(this.bedMat, this.tint);
-    applyGroundFog(this.bedMat, ground);
+    this.bedMat = makeBedMaterial(this.tint, ground);
     this.oilMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.2 });
     applyGroundFog(this.oilMat, ground);
     this.glintU = { uTime: { value: 0 }, uFogTex: ground.uFogTex, uFogMap: ground.uFogMap, uFogBlend: ground.uFogBlend, uFogOn: ground.uFogOn };
-    this.deposits = buildDeposits(world.map, this.rockMat, this.bedMat, this.oilMat, this.glintU);
+    this.deposits = buildDeposits(world.map, this.rockMat, this.bedMat, this.oilMat, this.glintU, groundPatches(world));
     for (const m of [this.deposits.beds, this.deposits.rocks, this.deposits.glints, this.deposits.oil, this.deposits.derricks]) if (m) this.group.add(m);
     this.marks = new DepositMarks(this.group, scene, world, this.humanPlayer);
     this.roads = new RoadView(this.group, scene, world);

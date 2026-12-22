@@ -26,7 +26,7 @@ import type { UnitTypeDef } from '../../data/units';
 import { RANK_KILLS } from '../combat/constants';
 import { econOf } from '../economy/state';
 import { boostAll, effectiveType, missing, pay, refreshCaps } from '../economy/players';
-import { tradeRoads } from '../economy/roads';
+import { onOwnRoad } from '../nations/viae';
 import { spawnTrained } from '../economy/training';
 import type { Building, Command } from '../types';
 import type { World } from '../World';
@@ -126,41 +126,11 @@ function stepRelaySpeed(world: World, st: SigState): void {
     else if (role === 'military' && sq.garrison < 0) {
       const x = sq.anchor.x;
       const z = sq.anchor.z;
-      fast = world.territory.ownerAt(x, z) === sq.owner || onOwnRoad(world, sq.owner, x, z);
+      fast = world.territory.ownerAt(x, z) === sq.owner || onOwnRoad(world, sq.owner, x, z, SIGNATURE.relay.roadReach);
     }
     const want = fast ? fastOf(base) : base;
     if (want !== cur) sq.type = want;
   }
-}
-
-/** True when (x, z) lies within SIGNATURE.relay.roadReach of a trade road of `owner`. */
-function onOwnRoad(world: World, owner: number, x: number, z: number): boolean {
-  const reach = SIGNATURE.relay.roadReach;
-  const r2 = reach * reach;
-  const roads = tradeRoads(world);
-  for (let i = 0; i < roads.length; i++) {
-    const road = roads[i]!;
-    if (road.owner !== owner || !road.started || road.removed) continue;
-    const pts = road.points;
-    for (let k = 1; k < pts.length; k++) {
-      const a = pts[k - 1]!;
-      const b = pts[k]!;
-      if (segDist2(x, z, a.x, a.z, b.x, b.z) <= r2) return true;
-    }
-  }
-  return false;
-}
-
-/** Squared distance from (px, pz) to the segment (ax, az)-(bx, bz). */
-function segDist2(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
-  const vx = bx - ax;
-  const vz = bz - az;
-  const l2 = vx * vx + vz * vz;
-  let t = l2 > 1e-9 ? ((px - ax) * vx + (pz - az) * vz) / l2 : 0;
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  const dx = ax + vx * t - px;
-  const dz = az + vz * t - pz;
-  return dx * dx + dz * dz;
 }
 
 // ---- Powers ----

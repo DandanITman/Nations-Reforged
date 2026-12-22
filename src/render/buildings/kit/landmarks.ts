@@ -41,7 +41,8 @@ export function landmark(m: Mesher, nation: NationId, age: number, w: number, d:
 // ---------------------------------------------------------------------------------------------
 
 function stoneCircle(m: Mesher, s: Style, w: number, d: number): void {
-  pad(m, w, d, mix(s.ground, COMMON.lawn, 0.6));
+  // A round lawn out to the bank: a square pad would show its corners on the grass.
+  m.set(mix(s.ground, COMMON.lawn, 0.6)).cyl(0, 0, FOUNDATION, PAD_Y, Math.min(w, d) / 2 - 0.1, Math.min(w, d) / 2 - 0.15, 28);
   ringBank(m, tone(COMMON.lawn, 0.9), 0, 0, 5.7, 6.7, PAD_Y, 0.42, 28, 0, 0.35);
   ringBand(m, mix(COMMON.lawn, COMMON.soil, 0.35), 0, 0, 5.3, 5.7, PAD_Y + 0.012, 28);
   const n = 9;

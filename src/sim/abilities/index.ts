@@ -6,16 +6,17 @@
 // not in the save. Deterministic: no clocks, no Math.random; the auto rules look at the world only.
 
 import { abilityDef, isAbilityId, type AbilityDef } from '../../data/abilities';
+import { isExpansion } from '../../data/nations';
 import { getTech } from '../../data/techs';
 import type { Command, Squad } from '../types';
 import type { World } from '../World';
 import { atPeace, PEACE_REASON } from '../peace';
+import { truced } from '../heroes/buffs';
 import type { AbilityEffect } from './effect';
 import { EFFECTS } from './effects';
 import { abilitiesOfSquad, type AbilitySlot } from './state';
 
 export { abilitiesOfSquad, slotOf, type AbilitySlot } from './state';
-export { EFFECTS } from './effects';
 
 /** Ticks between two looks of a squad's auto-cast rules (squads are staggered by id): twice a second. */
 const AUTO_EVERY = 10;
@@ -33,13 +34,16 @@ export function abilityProblem(world: World, sq: Squad, slot: AbilitySlot): stri
   if (sq.garrison >= 0) return 'Sheltered in the Town Hall';
   const def = slot.def;
   if (atPeace(world) && (def.id === 'charge' || def.id === 'kirikomi' || def.id === 'pila' ||
-      def.id === 'arrowStorm' || def.id === 'incendiary' || def.id === 'wheelAway')) return PEACE_REASON;
+      def.id === 'arrowStorm' || def.id === 'incendiary' || def.id === 'wheelAway' ||
+      // The war moves of the expansion nations, the shields apart (round 17).
+      (isExpansion(sq.type.nation) && def.nations !== undefined && def.id !== 'walkingWalls'))) return PEACE_REASON;
   if (!unlocked(world, sq.owner, def)) {
     const u = def.unlock as { tech: string };
     return `Needs ${getTech(u.tech)?.name ?? u.tech}`;
   }
   if (def.kind === 'active') {
     if (slot.on) return `${def.name} is under way`;
+    if (truced(sq, world.time) && def.id !== 'feignedRetreat') return 'Nobody strikes during the truce';
     const left = slot.readyAt - world.time;
     if (left > 1e-9) return `Ready in ${Math.ceil(left)} s`;
   }
@@ -166,6 +170,8 @@ export function stepAbilities(world: World, dt: number): void {
         }
         continue;
       }
+      // Jigonhsasee's truce (heroes/cries.ts) ends every war move under way but a ride out.
+      if (slot.on && slot.def.kind === 'active' && slot.def.id !== 'feignedRetreat' && truced(sq, time)) end(world, sq, slot, fx);
       if (slot.on || slot.works.length > 0) fx.step?.(world, sq, slot, dt);
       if (slot.on && slot.def.kind === 'active' && time >= slot.until) end(world, sq, slot, fx);
       if (!look || !slot.auto || fx.auto === undefined || sq.retreating || sq.garrison >= 0) continue;

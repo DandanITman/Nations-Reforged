@@ -4,7 +4,7 @@ import type { Vec2 } from '../../core/math';
 import { TESTUDO, testudoFiles } from '../../data/rome';
 import type { UnitTypeDef } from '../../data/units';
 import type { NavGrid } from '../nav/NavGrid';
-import type { FormationKind, Squad } from '../types';
+import type { FormationKind, Soldier, Squad } from '../types';
 import { squareInto } from './square';
 
 /** Distance between files (side by side) and ranks (front to back) in meters. */
@@ -147,6 +147,13 @@ export function frontageOf(files: number, formation: FormationKind, spacing = 1)
 /** Number of ranks for `count` soldiers in `files` columns. */
 export function rankCount(count: number, files: number): number {
   return Math.max(1, Math.ceil(count / Math.max(1, files)));
+}
+
+/** First living soldier of a squad, or undefined. */
+export function leadOf(sq: Squad): Soldier | undefined {
+  const s = sq.soldiers;
+  for (let i = 0; i < s.length; i++) if (s[i]!.alive) return s[i];
+  return undefined;
 }
 
 /** Living soldiers in a squad. */

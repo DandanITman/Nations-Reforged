@@ -29,6 +29,9 @@ export interface ScoutRec {
   now: boolean;
   /** Nothing to do: no new pick before this sim time. */
   idleUntil: number;
+  /** Runs since it last saw new ground, and until when it rides past soldiers and Free Cities in its way. */
+  scares: number;
+  braveTo: number;
 }
 
 /** Per player: the candidate grid and what its scouts know of danger. */
@@ -45,7 +48,7 @@ export interface PlayerScouts {
   /** Visible hostile soldiers: x, z pairs. */
   threats: number[];
   threatTick: number;
-  /** Seen hostile shooters: x, z, kept distance triples. */
+  /** Seen hostile shooters: x, z, kept distance, 1 for a neutral one (a Free City). */
   danger: number[];
   dangerVersion: number;
   dangerTick: number;
@@ -78,7 +81,7 @@ export function recOf(st: ScoutsState, sq: Squad): ScoutRec {
   if (r === undefined) {
     r = {
       owner: sq.owner, mode: 'none', gx: 0, gz: 0, ex: 0, ez: 0, cell: -1, at: -Infinity,
-      remaining: Infinity, progressAt: -Infinity, ruin: -1, now: true, idleUntil: -Infinity,
+      remaining: Infinity, progressAt: -Infinity, ruin: -1, now: true, idleUntil: -Infinity, scares: 0, braveTo: -Infinity,
     };
     st.recs.set(sq.id, r);
   }

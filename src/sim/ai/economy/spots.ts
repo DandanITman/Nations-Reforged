@@ -36,6 +36,10 @@ const TREE_PAD = 1.5;
  * the half metre gap between buildings packed the camps onto the same trees).
  */
 const CAMP_SPREAD = 10;
+/** A Khmer temple's courtyards: how far from it they stand and half their size (m), and until when (s) the search insists on three open sides. */
+const COURT_AT = 12;
+const COURT_HALF = 5;
+const COURTS_UNTIL = 240;
 /** Farm fields are this big (half size, m). */
 const FIELD_HALF = BUILDINGS.farm.w * 0.5;
 /**
@@ -137,6 +141,7 @@ export class Builder {
     const r1 = cv.city.radius - big - 2;
     const base = hall.rot + Math.PI;
     const council = type === 'castra' && ctx.view.nation === 'haudenosaunee';
+    const temple = type === 'temple' && ctx.view.nation === 'khmer';
     while (this.scans > 0 && this.checks > 0) {
       const r = r0 + s.ring * RING_STEP;
       if (r > r1) {
@@ -159,6 +164,7 @@ export class Builder {
       if (council && standingNear(ctx.world, x, z, WOOD_RADIUS) < WOOD_TREES) continue;
       // Play-test round 16 (tight cities): trees in the way are cut, and a spot facing the hall that is
       // refused is tried turned a quarter (as the build cursor's snap does).
+      if (temple && this.courts(ctx, cv, x, z, face) < (ctx.time < COURTS_UNTIL ? 3 : 1)) continue;
       const rot = this.fitTurned(ctx, type, x, z, face, variant);
       if (rot === null) continue;
       s.spot.x = x;
@@ -168,6 +174,16 @@ export class Builder {
       return s.spot;
     }
     return null;
+  }
+
+  /** Sides of a Khmer temple at (x, z) with open ground for a courtyard (nations/annex.ts templeSite). */
+  private courts(ctx: EconCtx, cv: CityView, x: number, z: number, face: number): number {
+    let open = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = face + (i * Math.PI) / 2;
+      if (this.roughOk(ctx, cv, x + Math.sin(a) * COURT_AT, z + Math.cos(a) * COURT_AT, COURT_HALF)) open++;
+    }
+    return open;
   }
 
   /**
@@ -432,6 +448,11 @@ export class Builder {
       const dx = rares[i]!.x - x;
       const dz = rares[i]!.z - z;
       if (dx * dx + dz * dz < rr * rr) return false;
+    }
+    // The ground round a Khmer temple is for its courtyards.
+    if (ctx.view.nation === 'khmer') {
+      const keep = COURT_AT + COURT_HALF + small;
+      for (const t of ctx.view.temples) if ((t.x - x) ** 2 + (t.z - z) ** 2 < keep * keep) return false;
     }
     return !blocked(world.buildings, x, z, small);
   }

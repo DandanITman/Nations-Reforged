@@ -9,11 +9,12 @@ import { reopenSite } from '../economy/ownership';
 import { rebuildPrice } from '../capture/rebuild';
 import { rectsOverlap } from '../cities/geometry';
 import { finishBuilding, siteDamage, siteIntegrity } from '../economy/construction';
+import { missing, notEnough, pay, refuse } from '../economy/players';
 import { econOf } from '../economy/state';
 import { heightAt } from '../map/heightfield';
 import type { Building, Command } from '../types';
 import type { World } from '../World';
-import { addCost, lacking, nationOf, notEnough, payCost, refuse, roundCost } from './common';
+import { addCost, nationOf, roundCost } from './common';
 import type { FortPlan, PlannedPiece } from './index';
 import { densify, samplePolyline, sealCells, type Span } from './line';
 import { gatherObstacles, rectBlocked, type Obstacles } from './obstacles';
@@ -232,7 +233,7 @@ function survey(world: World, owner: number, points: Vec2[], automatic: boolean,
     s.cost = roundCost(s.cost);
     plan.cost = addCost(plan.cost, s.cost);
   }
-  const short = anchor ? null : lacking(world.player(owner), GREAT_WALL.cost);
+  const short = anchor ? null : missing(world.player(owner), GREAT_WALL.cost);
   return { plan, sections, problem: short ? notEnough(short) : '', short: !!short };
 }
 
@@ -307,7 +308,7 @@ function steer(world: World, owner: number, project: WallProject, turn: number):
 function fund(world: World, owner: number, project: WallProject): void {
   const section = project.sections[project.next]!;
   const ps = world.player(owner);
-  const short = lacking(ps, section.cost);
+  const short = missing(ps, section.cost);
   project.retry = world.time + 1;
   if (short) { project.wait = notEnough(short); return; }
   if (project.next > 0) {
@@ -325,7 +326,7 @@ function fund(world: World, owner: number, project: WallProject): void {
       return;
     }
   }
-  payCost(ps, section.cost);
+  pay(ps, section.cost);
   project.wait = '';
   project.next++;
   blockBatch(world, () => {
@@ -357,9 +358,9 @@ export function greatWallCommand(world: World, cmd: Extract<Command, { kind: 'gr
     else if (cmd.policy === 'rebuild') {
       const { broken, cost } = repairGreatWallOffer(world, active);
       if (!broken.length || broken.some(b => b.owner !== p)) return refuse(world, p, 'No breaches to rebuild');
-      const short = lacking(world.player(p), cost);
+      const short = missing(world.player(p), cost);
       if (short) return refuse(world, p, notEnough(short));
-      payCost(world.player(p), cost);
+      pay(world.player(p), cost);
       for (const b of broken) {
         reopenSite(world, b, rebuildPrice(b));
         if (!active.current.includes(b)) active.current.push(b);

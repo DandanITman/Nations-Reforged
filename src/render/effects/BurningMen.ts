@@ -103,8 +103,8 @@ export class BurningMen {
       const vx = fromSlit ? x - previousPose.x : p.x - p.px;
       const vy = fromSlit ? y - previousPose.y : p.y - p.py;
       const vz = fromSlit ? z - previousPose.z : p.z - p.pz;
-      // Incendiary Shot (play-test round 10b): a burning stone trails bigger flames.
-      const big = p.kind === 'stone' ? 2.4 : 1;
+      // Incendiary Shot (play-test round 10b): a burning stone trails bigger flames. So does a rocket arrow (round 17).
+      const big = p.kind === 'stone' || p.rocket === true ? 2.4 : 1;
       let acc = this.accTip[i]! + dt * 40;
       while (acc >= 1) {
         acc -= 1;

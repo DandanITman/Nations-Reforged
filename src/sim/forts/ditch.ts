@@ -22,13 +22,14 @@ import { DITCH } from '../../data/forts';
 import { RESOURCES, type Cost } from '../../data/resources';
 import { blockBatch } from '../cities/footprint';
 import { footMask } from '../cities/geometry';
+import { missing, notEnough, pay, refuse } from '../economy/players';
 import { econOf } from '../economy/state';
 import { heightAt } from '../map/heightfield';
 import { NAV_BORDER } from '../nav/buildNav';
 import { structureDefaults } from '../structures';
 import type { Building, BuildingState, City, Command } from '../types';
 import type { World } from '../World';
-import { lacking, notEnough, payCost, refuse, roundCost, styleOf } from './common';
+import { roundCost, styleOf } from './common';
 import { placeDrawbridges } from './drawbridge';
 import { cityInside, insideAt } from './inside';
 import { blockCells } from './pieces';
@@ -353,7 +354,7 @@ function draftOf(
 export function planDitch(world: World, city: City): DitchPlan {
   const plan = bandOf(world, city);
   if (plan.problem !== null) return plan;
-  const r = lacking(world.player(city.owner), plan.cost);
+  const r = missing(world.player(city.owner), plan.cost);
   if (r !== null) plan.problem = notEnough(r);
   return plan;
 }
@@ -403,7 +404,7 @@ export function ditchOffer(world: World, cityId: number): { cost: Cost; length: 
   if (band.problem === 'Needs walls first' || band.problem === 'The city has a ditch') return null;
   let problem = band.problem;
   if (problem === null) {
-    const r = lacking(world.player(city.owner), band.cost);
+    const r = missing(world.player(city.owner), band.cost);
     if (r !== null) problem = notEnough(r);
   }
   return { cost: band.cost, length: band.length, pieces: band.pieces.length, problem };
@@ -475,7 +476,7 @@ export function digDitch(world: World, cmd: Extract<Command, { kind: 'digDitch' 
     refuse(world, p, plan.problem);
     return;
   }
-  payCost(world.player(p), plan.cost);
+  pay(world.player(p), plan.cost);
   const ring = nextRing(world);
   const { era } = styleOf(world, p);
   for (const d of plan.pieces) placeDitch(world, p, city, d, ring, era);
@@ -596,7 +597,7 @@ function moatProblem(world: World, city: City): string | null {
     if (b.type === 'ditch' && b.city === city.id && b.state === 'site') return 'Finish digging the ditch first';
   }
   if (!ditchNearWater(world, city.id, true)) return 'No water near the ditch';
-  const r = lacking(world.player(city.owner), DITCH.floodCost);
+  const r = missing(world.player(city.owner), DITCH.floodCost);
   return r === null ? null : notEnough(r);
 }
 
@@ -617,7 +618,7 @@ export function floodMoat(world: World, cmd: Extract<Command, { kind: 'floodMoat
     refuse(world, p, problem);
     return;
   }
-  payCost(world.player(p), DITCH.floodCost);
+  pay(world.player(p), DITCH.floodCost);
   stateOf(world).floods.push({ city: city.id, start: world.time, done: false });
   world.events.push({ kind: 'moatFlooded', city: city.id, owner: p, done: false, x: city.x, z: city.z }, world.tick);
 }
