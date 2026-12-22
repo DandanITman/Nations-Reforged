@@ -119,8 +119,8 @@ export function collectObjectiveMarks(world: World, viewer: number, out: Objecti
   for (let i = 0; i < objectives.length; i++) {
     const o = objectives[i]!;
     if (o.kind === 'relicSite' || !explored(world, viewer, o.x, o.z)) continue;
-    // Explored ruins crumble to dust and leave the map (play-test round 11).
-    if (o.kind === 'ruins' && o.used) continue;
+    // Explored ruins crumble to dust and leave the map (play-test round 11), and so do finished thieves' camps.
+    if ((o.kind === 'ruins' || o.kind === 'thievesCamp') && o.used) continue;
     const m = take(out, n++);
     m.kind = o.kind;
     m.id = o.id;
@@ -131,6 +131,7 @@ export function collectObjectiveMarks(world: World, viewer: number, out: Objecti
     m.capturer = by >= 0 && contestSeen(world, o, by, viewer) ? by : -1;
     m.faded = o.kind === 'dam' ? damBroken(world, o) : false;
     m.highlight =
+      (o.kind === 'thievesCamp' && o.owner === viewer) ||
       (o.kind === 'goldMine' && rush && o.owner >= 0) ||
       (o.kind === 'cityState' && (o.questBy >= 0 || questRaid(world, o) !== null));
   }

@@ -24,7 +24,7 @@
 
 import * as THREE from 'three';
 import { heightAt, normalAt } from '../../sim/map/heightfield';
-import type { MapData } from '../../sim/map/types';
+import type { MapData, TreeInstance } from '../../sim/map/types';
 import { ATLAS_SIZE, BARK_U, BARK_V, cellUV, CELLS, FOLIAGE_GAIN, foliageAtlas, type Cell } from './foliage';
 import type { V3 } from './geo';
 import { pointHash, rnd, valueNoise } from './noise';
@@ -755,9 +755,13 @@ function leafColour(biome: Biome, odds: number[], u: number): RGB {
   return [l + (c[0] - l) * LEAF_SAT, l + (c[1] - l) * LEAF_SAT, l + (c[2] - l) * LEAF_SAT];
 }
 
-/** Builds all tree meshes for the map (`shadow`: the contact shadow material, see makeTreeShadowMaterial). */
-export function buildTrees(map: MapData, material: THREE.Material, shadow: THREE.Material = blobMaterial()): TreeMeshes {
-  const trees = map.trees;
+/**
+ * Builds all tree meshes for the map (`shadow`: the contact shadow material, see makeTreeShadowMaterial).
+ * `extra` trees are drawn after the map's own (groves.ts).
+ */
+export function buildTrees(map: MapData, material: THREE.Material, shadow: THREE.Material = blobMaterial(), extra: readonly TreeInstance[] = []): TreeMeshes {
+  const own = map.trees.length;
+  const trees = [...map.trees, ...extra];
   if (trees.length === 0) {
     return {
       meshes: [],
@@ -772,15 +776,17 @@ export function buildTrees(map: MapData, material: THREE.Material, shadow: THREE
   }
   const seed = Math.imul(map.seed, 0x3c6ef372) ^ 0x1f2e;
   const biome = biomeOf(map.kind);
+  // Tree i's k-th random number. An extra tree keeps its look when players plant more trees.
+  const roll = (i: number, k: number): number => rnd(i < own ? i : 1e6 + i - own, k, seed);
 
   // Pick a drawn type and crown variant per tree, then count. The sim's kind only steers the pick.
   const type = new Uint8Array(trees.length);
   const variant = new Uint8Array(trees.length);
   const counts = [new Array<number>(PINES.length).fill(0), new Array<number>(BROADS.length).fill(0), new Array<number>(DEADS.length).fill(0)];
   for (let i = 0; i < trees.length; i++) {
-    let ty = trees[i]!.kind === 0 && rnd(i, 8, seed) < biome.keepPines ? CONIFER : BROAD;
-    if (ty === BROAD && trees[i]!.planter === undefined && rnd(i, 9, seed) < biome.dead) ty = DEAD;
-    const v = ty === CONIFER ? pickOdds(PINE_ODDS, rnd(i, 0, seed)) : ty === BROAD ? pickOdds(BROAD_ODDS, rnd(i, 0, seed)) : Math.floor(rnd(i, 0, seed) * DEADS.length);
+    let ty = trees[i]!.kind === 0 && roll(i, 8) < biome.keepPines ? CONIFER : BROAD;
+    if (ty === BROAD && trees[i]!.planter === undefined && roll(i, 9) < biome.dead) ty = DEAD;
+    const v = ty === CONIFER ? pickOdds(PINE_ODDS, roll(i, 0)) : ty === BROAD ? pickOdds(BROAD_ODDS, roll(i, 0)) : Math.floor(roll(i, 0) * DEADS.length);
     type[i] = ty;
     variant[i] = v;
     counts[ty]![v]!++;
@@ -821,11 +827,11 @@ export function buildTrees(map: MapData, material: THREE.Material, shadow: THREE
   for (let i = 0; i < trees.length; i++) {
     const t = trees[i]!;
     const ty = type[i]!;
-    const sc = t.scale * (SIZE_MIN + SIZE_SPAN * rnd(i, 7, seed));
+    const sc = t.scale * (SIZE_MIN + SIZE_SPAN * roll(i, 7));
     const v = variant[i]!;
     const birch = ty === BROAD && v === BIRCH;
-    const widen = 0.9 + 0.22 * rnd(i, 1, seed);
-    e.set((rnd(i, 2, seed) - 0.5) * 2 * LEAN, t.rot, (rnd(i, 3, seed) - 0.5) * 2 * LEAN);
+    const widen = 0.9 + 0.22 * roll(i, 1);
+    e.set((roll(i, 2) - 0.5) * 2 * LEAN, t.rot, (roll(i, 3) - 0.5) * 2 * LEAN);
     q.setFromEuler(e);
     const ground = heightAt(map, t.x, t.z);
     p.set(t.x, ground - SINK, t.z);
@@ -835,7 +841,7 @@ export function buildTrees(map: MapData, material: THREE.Material, shadow: THREE
     trunks.setMatrixAt(i, m.compose(p, q, s));
     m.toArray(trunkBase, i * 16);
     const bark = birch ? BARK.birch : ty === CONIFER ? BARK.pine : ty === DEAD ? BARK.dead : BARK.broad;
-    trunks.setColorAt(i, tint(bark, 0.85 + 0.3 * rnd(i, 4, seed)));
+    trunks.setColorAt(i, tint(bark, 0.85 + 0.3 * roll(i, 4)));
 
     // Contact shadow: lies on the ground, as wide as the crown.
     const reach = ty === CONIFER ? 2.2 : ty === DEAD ? 1.4 : BROADS[v]!.radius;
@@ -850,8 +856,8 @@ export function buildTrees(map: MapData, material: THREE.Material, shadow: THREE
     m.compose(p, q, s);
     m.toArray(crownBase, i * 16);
     const patch = valueNoise(t.x / TONE_PATCH, t.z / TONE_PATCH, seed ^ 0x3b1d);
-    const u = TONE_FOLLOW * patch + (1 - TONE_FOLLOW) * rnd(i, 5, seed);
-    const bright = 0.9 + 0.2 * rnd(i, 6, seed);
+    const u = TONE_FOLLOW * patch + (1 - TONE_FOLLOW) * roll(i, 5);
+    const bright = 0.9 + 0.2 * roll(i, 6);
     // Birches lean to the golden end of the leaf list.
     const leaf = ty === CONIFER ? conifers[Math.min(conifers.length - 1, Math.floor(u * conifers.length))]! : leafColour(biome, odds, birch ? 0.35 + 0.4 * u : u);
     const mesh = crowns[ty]![v]!;

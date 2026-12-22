@@ -34,6 +34,7 @@ import { abilitiesOf } from '../data/abilities';
 import { DELETE_ICON, DELETE_KEY, DeleteArm } from './deleteButton';
 import { retreatReason, selectedArmy } from './armyText';
 import { unitTypeIconUrl } from './badge';
+import { iconFile } from './iconFiles';
 import {
   BUILD_ICON,
   CHARGE_ICON,
@@ -72,14 +73,15 @@ import {
   type TileState,
 } from './squadStatus';
 
-/** Tiles shown before the rest fold into a "+N" tile (the grid scrolls past two rows). */
+/** Tiles shown before the rest fold into a "+N" tile. */
 export const MAX_TILES = 48;
-/** Tile grid geometry in CSS px (styles.css: --rw-tile and the grid gap). */
-const TILE_SIZE = 56;
-const TILE_GAP = 3;
-const MAX_COLS = 10;
-/** Width kept for the grid's scrollbar when it scrolls. */
-const TILE_SCROLLBAR = 12;
+
+/** Columns and tile size (px) for `n` squads. Up to 18 fit the dock's fixed first column (--dock-first). */
+export function tileGrid(n: number): { cols: number; size: number } {
+  if (n <= 8) return { cols: 4, size: 49 };
+  if (n <= 10) return { cols: 5, size: 38 };
+  return { cols: n <= 18 ? 6 : 10, size: 31 };
+}
 
 export interface SelectionPanelDeps {
   world: World;
@@ -245,8 +247,6 @@ export class SelectionPanel {
   /** Selection size at the last rebuild, to catch edits that skipped onChange. */
   private builtSize = -1;
   private dirty = true;
-  /** Strip width the tile columns were fitted to. */
-  private stripWidth = -1;
 
   constructor(parent: HTMLElement, deps: SelectionPanelDeps) {
     this.deps = deps;
@@ -375,8 +375,6 @@ export class SelectionPanel {
       this.rebuild();
       return;
     }
-    // The window was resized: refit the tile columns.
-    if (!this.panel.hidden && this.root.clientWidth !== this.stripWidth) this.fitTiles();
     for (const tile of this.tiles) {
       const sq = world.getSquad(tile.id);
       // A destroyed squad leaves the world: rebuild without its tile.
@@ -444,7 +442,6 @@ export class SelectionPanel {
       nodes.push(this.more);
     }
     this.grid.replaceChildren(...nodes);
-    this.grid.classList.toggle('rw-tiles-one', squads.length === 1);
     const ladder = squads.length === 1 && this.own[0]?.type.gun === 'ladder';
     this.ranks.hidden = squads.length !== 1 || (!ladder && !this.tiles[0]?.volley);
     if (ladder) this.ranks.replaceChildren(this.ladderRow, this.ladderHint);
@@ -478,24 +475,11 @@ export class SelectionPanel {
     this.fitTiles();
   }
 
-  /**
-   * Size the tile grid to whole columns that fit beside the commands (at most 10), so no gap opens
-   * between the tiles and the commands. Past two rows the grid scrolls and keeps room for its scrollbar.
-   */
-  fitTiles(): void {
-    const n = this.grid.childElementCount;
-    const strip = this.root.clientWidth;
-    this.stripWidth = strip;
-    if (n === 0 || !Number.isFinite(strip) || strip <= 0) return;
-    const cmds = this.orders.hidden ? 0 : this.orders.offsetWidth + 8;
-    // Panel padding and border, and room for a scrollbar.
-    const avail = strip - cmds - 16 - TILE_SCROLLBAR;
-    let cols = Math.max(1, Math.min(n, MAX_COLS, Math.floor((avail + TILE_GAP) / (TILE_SIZE + TILE_GAP))));
-    const rows = Math.ceil(n / cols);
-    // Two rows: share the tiles evenly between them (11 squads: 6 and 5, not 10 and 1).
-    if (rows === 2) cols = Math.ceil(n / 2);
+  /** Fit the tiles to the first column of the dock: smaller tiles for more squads, and wider past 18, so none scroll. */
+  private fitTiles(): void {
+    const { cols, size } = tileGrid(this.grid.childElementCount);
     this.grid.style.setProperty('--rw-cols', String(cols));
-    this.grid.classList.toggle('rw-tiles-scroll', rows > 2);
+    this.grid.style.setProperty('--rw-tile', `${size}px`);
   }
 
   /** One squad: its name. Several: how many squads and soldiers. */
@@ -863,7 +847,7 @@ ${reason}` : '');
 
     // Give a general's head the spare space above the single-soldier count.
     const badge = el('img', type.special === 'general' ? 'rw-tile-badge rw-general-head' : 'rw-tile-badge');
-    badge.src = unitTypeIconUrl(color, type);
+    badge.src = (sq.hauls ? iconFile('legacy', 'kh_elephant') : null) ?? unitTypeIconUrl(color, type);
     badge.alt = '';
     badge.draggable = false;
     const rank = el('span', 'rw-tile-rank');

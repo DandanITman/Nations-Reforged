@@ -102,6 +102,11 @@ export function pay(ps: PlayerState, cost: Cost): void {
   }
 }
 
+/** A short refusal for the UI. */
+export function refuse(world: World, owner: number, reason: string): void {
+  world.events.push({ kind: 'refused', owner, reason }, world.tick);
+}
+
 /** Give back `share` of a paid cost (refunds and age bonuses never count toward gather caps). */
 export function refund(ps: PlayerState, cost: Cost, share = 1): void {
   for (let i = 0; i < RESOURCES.length; i++) {

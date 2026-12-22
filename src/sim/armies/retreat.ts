@@ -1,7 +1,7 @@
 // Retreat (GDD 10.3, docs/TECH.md section 32): the player's Retreat button for an army or for selected
 // squads. Each squad runs to the nearest own city at its own run speed. While it runs, Squad.retreating
 // is true: it takes no orders, does not fight back and takes RETREAT.damage of the damage (combat's
-// takenShare(), round 13). Several squads gather in a block of slots around the city square, all inside the
+// takenShare()). Several squads gather in a block of slots around the city square, all inside the
 // city core (economy/cityHeal.ts cityCoreAt), so they can rest and heal there. A squad is there once
 // it is inside the core and near the end of its run or stopped.
 // A city lost on the way sends it to the next nearest own city; with none left, or a city it cannot
@@ -10,6 +10,7 @@
 import { RETREAT } from '../../data/armies';
 import { releaseCombat } from '../combat';
 import { cityCoreAt } from '../economy/cityHeal';
+import { mustStand } from '../heroes/buffs';
 import { CITY_HEAL_RADIUS } from '../economy/tuning';
 import type { Vec2 } from '../../core/math';
 import type { Army, City, Squad } from '../types';
@@ -41,11 +42,12 @@ interface Run {
 const runs = new WeakMap<Squad, Run>();
 
 /**
- * True when the squad may start a retreat: a living military, supply or priest squad (play-test round 10:
- * priests march in armies now and run with them), not sheltered, not already retreating.
+ * True when the squad may start a retreat: a living military, supply or priest squad
+ * (priests march in armies and run with them), not sheltered, not already retreating, and not standing
+ * with Theodora (heroes/cries.ts).
  */
 export function canRetreat(sq: Squad): boolean {
-  if (sq.destroyed || sq.retreating || sq.garrison >= 0) return false;
+  if (sq.destroyed || sq.retreating || sq.garrison >= 0 || mustStand(sq)) return false;
   if (!joinsArmies(sq)) return false;
   for (let i = 0; i < sq.soldiers.length; i++) if (sq.soldiers[i]!.alive) return true;
   return false;

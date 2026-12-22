@@ -1,6 +1,7 @@
 // Building parts: the yard pad, halls (plinth, walls, framing, windows, door, roof), the roof forms of
 // each nation and era, chimneys and banners. All in model space: y up, the front door looks along +z.
 
+import { isExpansion } from '../../../data/nations';
 import type { RGB } from '../../world/palette';
 import type { Mesher, P3 } from './Mesher';
 import { COMMON, mix, tone, type RoofKind, type Style } from './style';
@@ -322,6 +323,8 @@ export function door(m: Mesher, s: Style, u: number, y0: number, h: number, w: n
 
 /** Dispatch a roof form over a w by d wall box whose top is at y. Returns the roof's top height. */
 export function roof(m: Mesher, s: Style, kind: RoofKind, cx: number, cz: number, w: number, d: number, y: number, rise: number, ov: number, ridgeX: boolean, o: HallOpts = {}): number {
+  // Expansion nations build the shared kit's pitched roofs in their own form.
+  if (isExpansion(s.nation) && (kind === 'thatch' || kind === 'slate')) kind = s.roofKind;
   switch (kind) {
     case 'thatch': {
       // A farmhouse can retain its straw roof long after the town adopts slate tiles.

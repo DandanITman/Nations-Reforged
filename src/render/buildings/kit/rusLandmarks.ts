@@ -197,8 +197,8 @@ export function academy(m: Mesher, s: Style, large: boolean): void {
   gable(m, large ? 7.94 : 6.58, 4.2, h, 1.86, large ? blue : copper, true);
   if (large) {
     // Gilt armillary sphere on the astronomy roof, with two inclined hoops.
-    m.set(COMMON.gravel).cyl(0, 0, h + .65, h + 2.16, .88, .69, 10);
-    m.set(gild).cyl(0, 0, h + 2.16, h + 2.36, .86, .86, 10);
+    m.set(COMMON.gravel).cyl(0, 0, h + .4, h + 2.16, 1.2, 1.12, 10);
+    m.set(gild).cyl(0, 0, h + 2.16, h + 2.36, 1.24, 1.24, 10);
     m.set(copper).dome(0, 0, h + 2.36, 1.18, 1.05, 12, 4);
     const y = h + 4.05;
     m.set(gild).block(0, y - 1.1, 0, .14, 2.24, .14);

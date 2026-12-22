@@ -6,6 +6,7 @@
 import { ARROW_STORM } from '../../../data/egypt';
 import { squadCombatOf } from '../../combat/state';
 import type { AbilityEffect } from '../effect';
+import { meanFatigue, tire } from '../sense';
 
 export const arrowStorm: AbilityEffect = {
   problem(world, sq) {
@@ -19,11 +20,7 @@ export const arrowStorm: AbilityEffect = {
   },
   stop(world, sq) {
     void world;
-    const men = sq.soldiers;
-    for (let i = 0; i < men.length; i++) {
-      const so = men[i]!;
-      if (so.alive) so.fatigue = Math.min(1, so.fatigue + ARROW_STORM.fatigue);
-    }
+    tire(sq, ARROW_STORM.fatigue);
   },
   auto(world, sq) {
     // Shooting at a target in range while still fresh.
@@ -32,15 +29,6 @@ export const arrowStorm: AbilityEffect = {
     if (t === undefined || t.destroyed) return false;
     const sc = squadCombatOf(sq);
     if (world.time - sc.struckAt > 2) return false;
-    let sum = 0;
-    let n = 0;
-    const men = sq.soldiers;
-    for (let i = 0; i < men.length; i++) {
-      const so = men[i]!;
-      if (!so.alive) continue;
-      sum += so.fatigue;
-      n++;
-    }
-    return n > 0 && sum / n < ARROW_STORM.autoFatigue;
+    return meanFatigue(sq) < ARROW_STORM.autoFatigue;
   },
 };

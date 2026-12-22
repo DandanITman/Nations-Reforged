@@ -4,7 +4,9 @@
 // come from their own events (richer text), so their 'alert' events add no second card. Plain data.
 
 import { GENERAL_SKILLS } from '../data/armies';
-import { heroAbilityOf } from '../data/heroes';
+import { HERO_OF, heroAbilityOf } from '../data/heroes';
+import { WAR_MOVES } from '../data/horizonWar';
+import { LAST_BELL } from '../data/lastBell';
 import { getUnitType } from '../data/units';
 import { hostile } from '../sim/cities';
 import { SHORT_TEXT } from '../sim/combat/towerShy';
@@ -33,6 +35,29 @@ function armyCentre(world: World, id: number): { x: number; z: number } {
     }
   }
   return n > 0 ? { x: x / n, z: z / n } : { x: Number.NaN, z: Number.NaN };
+}
+
+/** War moves and heroes' cries (`own` or `foe`, nation) each match has shown a card for. */
+const movesSeen = new WeakMap<World, Set<string>>();
+
+/** True the first time `key` is asked for in a match. */
+function firstSeen(world: World, key: string): boolean {
+  let seen = movesSeen.get(world);
+  if (seen === undefined) movesSeen.set(world, (seen = new Set()));
+  if (seen.has(key)) return false;
+  seen.add(key);
+  return true;
+}
+
+/** Round 17: the first time a nation's war move is used in a match, by the player or against them, a card says what it does or what stops it. */
+function warMoveNote(world: World, e: Extract<SimEvent, { kind: 'warMove' }>, player: number): NoteSpec | null {
+  const own = e.owner === player;
+  if (!own && !hostile(world, player, e.owner)) return null;
+  const key = `warMove:${own ? 'own' : 'foe'}:${e.nation}`;
+  if (!firstSeen(world, key)) return null;
+  const m = WAR_MOVES[e.nation];
+  const text = own ? `${m.name}! ${m.own}` : `Enemy ${m.name}! ${m.counter}`;
+  return withIcon(spec('skill', key, own ? 'good' : 'warn', text, e.squad, e.x, e.z, ALERT_LIFE), m.icon);
 }
 
 /** The card for a milestone 5 event, or null. */
@@ -88,12 +113,29 @@ export function warNoteFor(world: World, e: SimEvent, player: number): NoteSpec 
       return withIcon(spec('general', `hero:${e.squad}`, 'good', `Enemy hero slain: ${getUnitType(e.typeId).name}`, e.squad, e.x, e.z, NOTE_LIFE), fell);
     }
     case 'heroAbility': {
-      if (e.owner !== player) return null;
       const sq = world.getSquad(e.squad);
-      const name = (sq && heroAbilityOf(sq.type.id)?.name) ?? 'War cry';
+      const def = e.nation !== undefined ? heroAbilityOf(HERO_OF[e.nation]) : sq && heroAbilityOf(sq.type.id);
+      const name = def?.name ?? 'War cry';
+      const own = e.owner === player;
+      // Round 17: the first cry of an expansion hero in a match says what it does, or what stops it.
+      if (def?.counter !== undefined && (own || hostile(world, player, e.owner)) && firstSeen(world, `cry:${own ? 'own' : 'foe'}:${def.nation}`)) {
+        const text = own ? `${name}! ${def.help}` : `Enemy ${name}! ${def.counter}`;
+        return withIcon(spec('skill', `cry:${def.nation}`, own ? 'good' : 'warn', text, e.squad, e.x, e.z, ALERT_LIFE), `cries/${def.hero}`);
+      }
+      if (!own) return null;
       // The hero's own war cry icon (cries/<hero id>).
       return withIcon(spec('skill', 'skill:hero', 'quiet', `${name}!`, e.squad, e.x, e.z, QUIET_LIFE), sq ? `cries/${sq.type.id}` : '');
     }
+    case 'cryPaid':
+      return e.owner === player ? spec('skill', 'cryPaid', 'good', 'An enemy squad fell near Itzcoatl: +1 prestige', e.squad, e.x, e.z, NOTE_LIFE) : null;
+    case 'lastBell': {
+      const own = e.owner === player;
+      if (!own && e.by !== player && !world.vision.visible(player, e.x, e.z)) return null;
+      const b = LAST_BELL[e.nation];
+      return withIcon(spec('bell', `lastBell:${e.owner}`, own ? 'good' : 'warn', own ? `${b.name}! ${b.help}` : `${b.foe}!`, e.city, e.x, e.z, ALERT_LIFE), b.icon);
+    }
+    case 'warMove':
+      return warMoveNote(world, e, player);
     case 'fieldworkDone': {
       if (e.owner !== player) return null;
       const f = world.getFieldwork(e.fieldwork);

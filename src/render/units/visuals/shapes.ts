@@ -96,6 +96,22 @@ export function slab(outline: readonly (readonly [number, number])[], depth: num
 export const sheet = (rTop: number, rBottom: number, h: number, seg: number, start: number, span: number, at: V3, rot?: V3, scale?: V3): THREE.BufferGeometry =>
   place(new THREE.CylinderGeometry(rTop, rBottom, h, seg, 1, true, start * DEG, span * DEG), at, rot, scale);
 
+/**
+ * Cloth worn across the body: a tilted band round the torso, from the left shoulder to the right hip,
+ * `width` broad with a soft fold along its middle. `pad` lifts it clear of thicker clothes.
+ */
+export function sash(width: number, pad = 0): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 12, 2, true);
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  // Squarer than an ellipse, as the torso is.
+  const soft = (v: number): number => Math.sign(v) * Math.sqrt(Math.abs(v));
+  for (let i = 0; i < pos.count; i++) {
+    const k = Math.abs(pos.getY(i)) < 0.01 ? 1.09 : 1;
+    pos.setXYZ(i, soft(pos.getX(i)) * (0.275 + pad) * k, pos.getY(i) * width, soft(pos.getZ(i)) * (0.132 + pad) * k);
+  }
+  return place(g, [-0.01, 1.235, 0], [0, 0, 53]);
+}
+
 /** Chain of rods through a polyline (bow staves, curved blades). Radius can taper from r0 to r1. */
 export function chain(points: readonly V3[], r0: number, r1 = r0, seg = 4): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];

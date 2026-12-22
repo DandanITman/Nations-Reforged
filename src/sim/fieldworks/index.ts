@@ -14,14 +14,12 @@ import { orderDisarm, stepDisarm } from './disarm';
 import { sweepFootprints } from './footprint';
 import { fieldStateOf } from './state';
 
-export { coverAt, shieldedBy, squadCover } from './cover';
-export { damageFieldwork, dropFieldwork, fieldworkTop, razeFieldwork } from './damage';
-export { bellProblem, ringBell } from './bell';
-export { canDig, clearWorksUnder, digKind, digSet, isDigging, isEngineer, layGuardWorks, orderDigIn, ownWorksNear, pieceProblem, worksOf } from './dig';
-export { canDisarm, disarmProblem, disarmProgress, orderDisarm, trapSeen } from './disarm';
+export { coverAt } from './cover';
+export { damageFieldwork, dropFieldwork, fieldworkTop } from './damage';
+export { ringBell } from './bell';
+export { canDig, isDigging, orderDigIn, pieceProblem, rectDist2, worksOf } from './dig';
 export { holdsCells } from './footprint';
 export { shelterCapacity, shelteredIn } from './shelter';
-export { FIELDWORK_HEIGHT, FIELDWORK_MATERIAL } from './tuning';
 
 /** One sim tick of field works (building, anti-cavalry), engineers (disarming) and town bells. */
 export function stepFieldworks(world: World, dt: number): void {

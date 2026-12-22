@@ -34,11 +34,11 @@ import { applyObjectiveCommand, stepObjectives } from './objectives';
 import { applyScoutCommand, clearAutoScout, clearsAutoScout, stepScouts } from './scouts';
 import { applySignatureCommand, stepSignatures } from './signature';
 import { stepNations } from './nations';
-import { orderMigration } from './nations/migration';
+import { orderMigration, steerCamp } from './nations/migration';
 import { Vision } from './vision';
 import { heightAt, surfaceAt } from './map/heightfield';
 import type { MapData } from './map/types';
-import { squadLayout } from './units/formation';
+import { aliveCount, squadLayout } from './units/formation';
 import { stepMovement } from './units/movement';
 import { orderFormation, orderMove, orderStop } from './units/orders';
 import { queueAttack, queueAttackBuilding, queueMove, stepOrderQueues } from './units/queue';
@@ -482,12 +482,10 @@ export class World {
 
   /** Add one fresh soldier to a living squad at (x, z), facing `facing` (city refills). He walks to a slot. */
   addSoldier(sq: Squad, x: number, z: number, facing: number): Soldier {
-    let alive = 0;
-    for (const s of sq.soldiers) if (s.alive) alive++;
     const p = { x, z };
     const so: Soldier = {
       id: this.nextSoldierId++,
-      slot: alive,
+      slot: aliveCount(sq),
       alive: true,
       pos: p,
       prevPos: copy(p),
@@ -649,6 +647,7 @@ export class World {
         applyFortCommand(this, cmd);
         return;
       case 'rebuild':
+      case 'lastBell':
         applyCaptureCommand(this, cmd);
         return;
       case 'createArmy':
@@ -706,6 +705,7 @@ export class World {
       case 'pickRelic':
       case 'houseRelic':
       case 'hireMercenaries':
+      case 'thieves':
         applyObjectiveCommand(this, cmd);
         return;
     }
@@ -713,6 +713,9 @@ export class World {
       applyEconomyCommand(this, cmd);
       return;
     }
+    // The Great Tent's wagon of the match start goes where it is told (nations/migration.ts).
+    if (cmd.kind === 'move') steerCamp(this, cmd.squadIds, cmd.target);
+    else if (cmd.kind === 'stop') steerCamp(this, cmd.squadIds);
     // A retreating squad ignores every squad order, stance included (GDD 10.3).
     const squads = this.resolve(cmd.squadIds);
     // Guard animals (sim/guards) stay on their city's leash: their orders are clamped there or dropped.

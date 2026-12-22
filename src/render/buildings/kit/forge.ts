@@ -299,7 +299,7 @@ function smithy(m: Mesher, s: Style, sp: ForgeSpots): void {
   const h = 2.4;
   const thatch = s.era <= 2;
   const top = hall(m, s, cx, cz, bw, bd, h, { roof: thatch ? 'thatch' : 'slate', wall: s.stone, ov: 0.35, rise: thatch ? 1.6 : 1.2, ridgeX: true, doorX: 0.9, doorW: 1.2 });
-  const [hx, hy, hz] = sp.hearth;
+  const [hx, , hz] = sp.hearth;
   // The raised stone hearth, its hood and the big stone chimney up the smithy's front.
   m.set(tone(s.stone, 0.9)).box(hx - 0.6, PAD_Y - 0.05, cz + bd / 2 - 0.05, hx + 0.6, wallTopOf(s, h) + 0.6, hz - 0.35);
   m.set(s.stone).frustum(hx, hz - 0.25, PAD_Y + 1.7, PAD_Y + 2.5, 1.4, 1.1, 1.0, 0.55);

@@ -2,12 +2,13 @@
 // in data/units.ts): only one alive or queued per player, retrained after a wait once he falls. His
 // aura steadies the own squads around him (they shrug off a share of the hits, like a retreat does),
 // he himself shrugs off more, and his war cry (one button, on a cooldown) speeds and toughens the
-// squads around him for a while. Heroes give no melee skill or aim, so they never stack with a
+// squads around him for a while. The nine expansion heroes have a cry of their own each instead (round 17,
+// sim/heroes/cries.ts), so that the hero is a reason to pick the nation. Heroes give no melee skill or aim, so they never stack with a
 // general's aura: a squad's shrug-off chance is the best one that applies, never a sum.
 // Times are real seconds, distances map meters.
 
 import { horizonId } from './horizonUnits';
-import { EXPANSION_IDS, HORIZON, fromKits, type NationId } from './nations';
+import { EXPANSION_IDS, HORIZON, fromKits, type ExpansionId, type NationId } from './nations';
 
 export const HERO = {
   /** Own squads (anchor) within this distance of the hero stand in his aura. */
@@ -26,17 +27,19 @@ export const HERO = {
 export const HERO_OF = fromKits<string>({ japan: 'jp_yoshitsune', egypt: 'eg_saladin', england: 'en_lionheart', rome: 'ro_caesar' }, (id, n) => horizonId(n, id));
 export const ELITE_OF = fromKits<string>({ japan: 'jp_iga_shinobi', egypt: 'eg_kushite_archer', england: 'en_templar', rome: 'ro_praetorian' }, (_, n) => HORIZON[n].code + '_elite');
 
-/** A hero's war cry: one per nation, the same mechanics with its own numbers. */
+/** A hero's war cry: one per nation. The first four share one mechanic; the rest have their own (sim/heroes/cries.ts). */
 export interface HeroAbilityDef {
   /** The hero unit type id. */
   hero: string;
   nation: NationId;
   name: string;
   help: string;
+  /** What stops it (tooltip, and the card of the player it is used on). Only on the expansion nations' own cries. */
+  counter?: string;
   cooldown: number;
-  /** Seconds it lasts. */
+  /** Seconds it lasts (0: at once). */
   duration: number;
-  /** Own squads (anchor) within this distance of the hero take it. */
+  /** Squads (anchor) within this distance of the hero take it (0: any distance). */
   radius: number;
   /** Walk and run speed multiplier while it lasts (only on squads at normal speed: never on top of Forced March). */
   speed: number;
@@ -97,13 +100,79 @@ const coreAbilities: readonly HeroAbilityDef[] = [
   },
 ];
 
-export const HERO_ABILITIES = [...coreAbilities, ...EXPANSION_IDS.map(n => ({
-  ...coreAbilities.find(a => a.nation === HORIZON[n].kit)!,
-  nation: n, hero: HERO_OF[n], name: HORIZON[n].cry,
-  help: HORIZON[n].kit === 'egypt'
-    ? 'Nearby squads move faster and resist hits. Enemies nearby tire immediately.'
-    : 'Nearby squads move faster and resist hits for 15 seconds.',
-}))];
+/** Tuning of the expansion nations' own cries (sim/heroes/cries.ts). Seconds, meters. */
+export const CRY = {
+  /** Pachacuti: what rolling costs his Rolling Stones on the flat (HIGHLAND.drag without him). */
+  stoneDrag: 2.2,
+  /** Jayavarman: share of the squad's full health it gets back. */
+  heal: 0.25,
+  /** Theodora: how far out of her circle a squad may step before it loses her. */
+  slack: 5,
+  /** Olga: buildings set on fire, how hard (0 to 1), and the birds' flight: time to rise, then speed (m/s). */
+  birds: 3,
+  fire: 0.9,
+  rise: 0.8,
+  birdSpeed: 16,
+  /** Cyrus: most men the enemy squad has left, and the most of its full strength. */
+  men: 4,
+  left: 0.5,
+  /** Wu Zetian: a squad with less than this left to train is left alone. */
+  train: 1,
+} as const;
+
+type OwnCry = Pick<HeroAbilityDef, 'help' | 'cooldown' | 'duration' | 'radius'> & { counter: string; spare?: number };
+const ownCries: Readonly<Record<ExpansionId, OwnCry>> = {
+  inca: {
+    help: 'Flat ground counts as high ground for his foot nearby: they hit harder and take less. Rolling Stones need no slope.',
+    counter: 'Stay out of reach until it ends, or fight from a hill of your own.',
+    cooldown: 90, duration: 15, radius: 18,
+  },
+  mexica: {
+    help: 'Each enemy squad of soldiers that falls near him pays one prestige.',
+    counter: 'Pull weak squads back before they fall.',
+    cooldown: 90, duration: 15, radius: 35,
+  },
+  mongols: {
+    help: 'Fresh horses: every rider nearby is rested and can use Feigned Retreat again now.',
+    counter: 'Do not chase, the second time either. Spears that stand still stop the charge.',
+    cooldown: 90, duration: 0, radius: 40,
+  },
+  haudenosaunee: {
+    help: 'Nobody nearby strikes, friend or enemy. Walk a beaten army out.',
+    counter: 'Shoot from outside the circle, or wait: it is short.',
+    cooldown: 120, duration: 6, radius: 30,
+  },
+  khmer: {
+    help: 'Squads nearby get a quarter of their health back at once, in the middle of a fight.',
+    counter: 'Finish hurt squads before he comes, or draw them away from him.',
+    cooldown: 120, duration: 0, radius: 16,
+  },
+  byzantines: {
+    help: 'Squads nearby take half damage, but they cannot retreat. A squad that walks out of the circle loses it.',
+    counter: 'Step back and wait. They cannot follow and stay safe.',
+    cooldown: 120, duration: 15, radius: 25, spare: 0.5,
+  },
+  kievan_rus: {
+    help: 'Birds with burning threads set the three nearest enemy buildings on fire. Walls do not burn.',
+    counter: 'Builders and farmers put the fire out. Stone burns slowly.',
+    cooldown: 120, duration: 0, radius: 70,
+  },
+  chinese: {
+    help: 'The squad in training at your nearest Barracks is ready now.',
+    counter: 'Burn the Barracks: she needs a squad in training there.',
+    cooldown: 60, duration: 0, radius: 0,
+  },
+  persians: {
+    help: 'An enemy squad nearby with four men or fewer, at half strength or less, joins you. Not heroes, generals or siege.',
+    counter: 'Send small, beaten squads home before he comes near.',
+    cooldown: 60, duration: 0, radius: 30,
+  },
+};
+
+export const HERO_ABILITIES: readonly HeroAbilityDef[] = [
+  ...coreAbilities,
+  ...EXPANSION_IDS.map((n) => ({ speed: 1, spare: 0, foeFatigue: 0, ...ownCries[n], nation: n, hero: HERO_OF[n], name: HORIZON[n].cry })),
+];
 
 const byHero = new Map(HERO_ABILITIES.map((a) => [a.hero, a]));
 

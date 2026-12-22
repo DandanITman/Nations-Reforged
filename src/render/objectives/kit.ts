@@ -3,21 +3,22 @@
 // an abbey's broken gable and arches, three columns of a forum temple over fallen drums and a broken
 // arch), the relic pedestal and the six relics, the mercenary camp
 // (tents, a fire, a weapon rack and banners), the supply depot (an awning, crates, barrels, sacks and a
-// cart), the sacred grove (a ring of old trees and standing stones round a spring) and the raiders'
+// cart), the three thieves' camps (two tents, the stolen cart, and a big fire, a lookout or a horse line),
+// the sacred grove (standing stones round a spring, between the trees of world/groves.ts) and the raiders'
 // banner. Player-colour faces take the instance colour (mercenary, neutral or raider colours). Model
 // space as the kit: y up, the front toward +z, base at y = 0.
 
 import type * as THREE from 'three';
 import type { NationId } from '../../data/nations';
 import { RELICS } from '../../data/relics';
-import { lin, type RGB } from '../world/palette';
+import { lin } from '../world/palette';
 import { column, standingStone } from '../buildings/kit/forms';
 import { bellTent, tent } from '../buildings/kit/fortParts';
 import { Mesher, type P3 } from '../buildings/kit/Mesher';
-import { campfire, CYPRESS, LIMESTONE, oldTree, SAND, sphinx } from '../buildings/kit/monuments';
+import { campfire, CYPRESS, LIMESTONE, SAND, sphinx } from '../buildings/kit/monuments';
 import { banner } from '../buildings/kit/parts';
 import { barrel, cart, crate, lantern, sack, weaponRack } from '../buildings/kit/props';
-import { COMMON, mix, styleOf, tone, type Style } from '../buildings/kit/style';
+import { COMMON, styleOf, tone, type Style } from '../buildings/kit/style';
 
 /** Objective model ids. Relics follow, one per RELICS entry. */
 export const OM = {
@@ -30,7 +31,10 @@ export const OM = {
   Depot: 6,
   Grove: 7,
   RaiderBanner: 8,
-  Relic0: 9,
+  ThiefClub: 9,
+  ThiefBow: 10,
+  ThiefRider: 11,
+  Relic0: 12,
 } as const;
 export const OBJECTIVE_MODELS = OM.Relic0 + RELICS.length;
 
@@ -86,6 +90,11 @@ export function buildObjectiveModel(id: number): ObjectiveModel {
     case OM.Grove:
       grove(m);
       break;
+    case OM.ThiefClub:
+    case OM.ThiefBow:
+    case OM.ThiefRider:
+      thieves(m, styleOf('england', 1), id);
+      break;
     case OM.RaiderBanner:
       raiderBanner(m, styleOf('england', 1));
       break;
@@ -100,11 +109,6 @@ export function buildObjectiveModel(id: number): ObjectiveModel {
   return { id, geometry: out.geometry, height, radius: Math.sqrt(ex * ex + ez * ez + (height * height) / 4), triangles: out.triangles };
 }
 
-/** A flat patch of moss or sand on the ground. */
-function patchAt(m: Mesher, col: RGB, x: number, z: number, w: number, d: number, a: number): void {
-  m.set(col).tbox(x, -0.05, z, w, 0.1, d, a);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Ruins.
 // ---------------------------------------------------------------------------------------------
@@ -114,7 +118,6 @@ function ruinJapan(m: Mesher, s: Style): void {
   m.jitter = 0.1;
   m.set(tone(s.stone, 0.9)).box(-3.6, -0.6, -2.8, 3.0, 0.7, 2.0);
   m.set(tone(s.stone, 0.8)).tbox(3.4, -0.3, 1.2, 1.2, 0.6, 1.0, 0.5);
-  patchAt(m, MOSS, -1.6, -0.8, 2.6, 1.8, 0.3);
   m.set(MOSS).box(-3.2, 0.69, -2.4, -0.8, 0.74, -0.2);
   m.set(CHAR);
   for (let i = 0; i < 4; i++) {
@@ -139,14 +142,13 @@ function ruinJapan(m: Mesher, s: Style): void {
   lantern(m, s, -3.9, 3.0);
   m.set(s.stone).rod([3.0, 0.2, -3.2], [4.2, 0.25, -2.6], 0.12, 6);
   m.set(tone(s.stone, 0.95)).tbox(4.4, 0.0, -2.4, 0.5, 0.42, 0.5, 0.7);
-  patchAt(m, MOSS, 2.4, 3.2, 1.4, 1.1, 1.1);
 }
 
 /** Broken columns half in sand, a fallen obelisk and a half-buried sphinx. */
 function ruinEgypt(m: Mesher, s: Style): void {
   m.jitter = 0.08;
   const stone = tone(LIMESTONE, 0.92);
-  m.set(SAND).frustum(-0.6, -0.4, -0.5, 0.45, 9.0, 7.6, 7.4, 6.0);
+  m.set(SAND).cyl(-0.6, -0.4, -0.5, 0.45, 5.2, 3.9, 14);
   m.set(tone(stone, 0.92)).box(-3.6, 0.2, -2.6, 2.6, 0.6, -1.6);
   // Columns: one whole with a broken lintel, two broken, and drums of a fallen one.
   column(m, s, -3.0, -2.1, 0.6, 4.6, 0.36, stone);
@@ -162,8 +164,7 @@ function ruinEgypt(m: Mesher, s: Style): void {
   m.set(GOLD).cyl(4.45, 0.0, 0.0, 0.5, 0.3, 0, 4, false, false, Math.PI / 4);
   // A sphinx half buried in the sand.
   sphinx(m, -2.6, 3.0, 0.4, 0.9, tone(SAND, 0.95), lin(0x2a5ea8));
-  m.set(SAND).frustum(-2.6, 3.0, -0.3, 0.55, 3.6, 3.4, 2.4, 2.2);
-  patchAt(m, tone(SAND, 1.05), 2.8, 3.2, 2.4, 1.6, 0.6);
+  m.set(SAND).cyl(-2.6, 3.0, -0.3, 0.55, 2.1, 1.2, 9);
 }
 
 /**
@@ -173,7 +174,6 @@ function ruinEgypt(m: Mesher, s: Style): void {
 function ruinRome(m: Mesher, s: Style): void {
   m.jitter = 0.08;
   const st = tone(s.trim, 0.95);
-  patchAt(m, mix(COMMON.lawn, MOSS, 0.3), 0, 0, 9.4, 8.2, 0);
   // The podium, broken at the front, and its steps.
   m.set(tone(s.stone, 0.88)).box(-3.4, -0.5, -3.0, 1.6, 1.4, -0.4);
   m.set(tone(s.stone, 0.84)).box(-3.4, -0.5, -0.4, -0.6, 0.8, 0.8);
@@ -205,7 +205,6 @@ function ruinRome(m: Mesher, s: Style): void {
 function ruinEngland(m: Mesher, s: Style): void {
   m.jitter = 0.08;
   const st = ABBEY;
-  patchAt(m, mix(COMMON.lawn, MOSS, 0.4), 0, 0, 9.2, 8.0, 0);
   // The gable end: two piers framing a tall pointed opening, the arch over it and a broken top.
   const z = -2.6;
   m.set(st).box(-3.2, -0.4, z - 0.45, -1.0, 5.6, z + 0.45);
@@ -347,7 +346,6 @@ function relic(m: Mesher, id: string): void {
 /** Mercenary camp: tents round a fire, a weapon rack, horses' post and banners in the camp colour. */
 function camp(m: Mesher, s: Style): void {
   const cloth = lin(0x9a8a68);
-  patchAt(m, mix(COMMON.dirt, COMMON.lawn, 0.3), 0, 0, 9.0, 8.0, 0.2);
   tent(m, -3.4, -2.2, 3.0, 2.2, 1.9, 0.5, cloth);
   tent(m, 2.8, -2.6, 2.8, 2.0, 1.8, -0.4, tone(cloth, 0.9));
   bellTent(m, -3.6, 2.4, 1.3, 2.6, tone(cloth, 1.06));
@@ -370,9 +368,72 @@ function camp(m: Mesher, s: Style): void {
   banner(m, s, -4.3, 0.1, 0, 3.4, 0.9, 0.6, 'pennant', 1);
 }
 
+/** Where a thieves' camp has its fire: in the open before the tents. */
+export const THIEF_FIRE = { x: -0.4, z: 0.4 };
+
+/** The stolen cart: heaped with somebody's bright cloth, sacks and a chest, some of it spilled. */
+function stolenCart(m: Mesher, s: Style, x: number, z: number, rot: number): void {
+  cart(m, s, x, z, rot, lin(0xb0402e));
+  m.push().move(x, 0, z).turn(rot);
+  m.set(lin(0x2f6f8f)).tbox(-0.3, 1.0, -0.4, 0.55, 0.5, 0.7, 0.12);
+  m.set(lin(0xd9a83a)).tbox(0.32, 1.0, 0.25, 0.45, 0.45, 0.6, 0.12);
+  m.pop();
+  sack(m, x - 1.2, z + 0.9, 0.5);
+  sack(m, x - 1.35, z + 0.3, 1.4, lin(0xb79a66));
+}
+
+/** A thieves' camp by its kind: two patched tents behind, the stolen cart at the side, the men stand before it (+z). */
+function thieves(m: Mesher, s: Style, id: number): void {
+  const rag = lin(id === OM.ThiefBow ? 0x5f6a48 : id === OM.ThiefRider ? 0x7a5648 : 0x7d6d50);
+  tent(m, -2.9, -2.1, 3.0, 2.3, 1.8, 1.25, rag);
+  tent(m, id === OM.ThiefBow ? -0.1 : 0.5, -2.9, 2.8, 2.1, 1.65, 1.75, tone(rag, 0.82));
+  // Patches on the flysheets.
+  m.set(lin(0xa89468)).slab([-2.4, 0.62, -1.35], [-1.9, 0.62, -1.5], [-2.15, 1.05, -1.75], [-2.6, 1.05, -1.6], 0.07, [1, 1, 0.2]);
+  campfire(m, s, THIEF_FIRE.x, THIEF_FIRE.z, id === OM.ThiefClub ? 0.85 : 0.5);
+  m.set(s.wood);
+  m.rod([-2.2, 0.2, 0.0], [-2.0, 0.2, 1.4], 0.18, 6);
+  if (id === OM.ThiefClub) {
+    // A pot on three poles over the big fire, a chopping block, bones and barrels.
+    m.rod([1.0, 0.2, 1.5], [-0.1, 0.2, 1.9], 0.18, 6);
+    const top: P3 = [THIEF_FIRE.x, 2.1, THIEF_FIRE.z];
+    m.set(s.timber);
+    for (let i = 0; i < 3; i++) m.rod([top[0] + Math.sin(i * 2.09) * 1.05, 0, top[2] + Math.cos(i * 2.09) * 1.05], top, 0.05, 5);
+    m.set(IRON).cyl(top[0], top[2], 0.95, 1.35, 0.26, 0.34, 8, true);
+    m.set(s.wood).cyl(-3.4, 1.3, 0, 0.5, 0.35, 0.33, 8, true);
+    barrel(m, s, -4.2, 0.2);
+    barrel(m, s, -4.0, 0.9, 0.28, 0.8);
+    stolenCart(m, s, 3.2, -0.4, 0.5);
+  } else if (id === OM.ThiefBow) {
+    // A lookout on four poles with a ladder, sharpened stakes in front.
+    m.set(s.timber);
+    for (const [x, z] of [[2.9, -2.9], [4.7, -2.9], [2.9, -1.1], [4.7, -1.1]] as const) m.block(x, -0.2, z, 0.16, 3.9, 0.16);
+    m.set(s.wood).box(2.7, 2.6, -3.1, 4.9, 2.75, -0.9);
+    m.box(2.7, 3.3, -0.98, 4.9, 3.42, -0.9);
+    m.box(2.7, 3.3, -3.1, 4.9, 3.42, -3.02);
+    m.set(rag).slab([2.6, 4.0, -3.2], [5.0, 4.0, -3.2], [5.0, 3.65, -0.8], [2.6, 3.65, -0.8], 0.05, [0, 1, 0.2]);
+    m.set(s.timber);
+    m.rod([3.5, 0, -0.1], [3.5, 2.8, -0.9], 0.05, 5);
+    m.rod([4.1, 0, -0.1], [4.1, 2.8, -0.9], 0.05, 5);
+    for (let i = 1; i < 6; i++) m.rod([3.5, i * 0.46, -0.1 - i * 0.13], [4.1, i * 0.46, -0.1 - i * 0.13], 0.035, 4);
+    for (let i = 0; i < 7; i++) m.rod([-3.6 + i * 1.1, 0, 2.3 + (i % 2) * 0.2], [-3.6 + i * 1.1, 1.15, 3.0 + (i % 2) * 0.2], 0.07, 5);
+    stolenCart(m, s, 3.4, 1.2, 1.3);
+  } else {
+    // A hitching rail with hay and saddles, and room for the horses.
+    m.set(s.timber);
+    for (const x of [-4.4, -2.6]) m.block(x, -0.2, 1.7, 0.14, 1.35, 0.14);
+    m.box(-4.6, 0.95, 1.64, -2.4, 1.07, 1.76);
+    m.set(lin(0xc7a94e)).tbox(-3.5, 0, 2.5, 1.7, 0.75, 1.0, 0.25);
+    m.tbox(-4.6, 0, 2.3, 0.9, 0.5, 0.8, 0.2);
+    m.set(lin(0x5a3622));
+    for (const x of [-3.1, -3.9]) m.tbox(x, 1.02, 1.7, 0.45, 0.22, 0.55, 0.1);
+    m.set(s.wood).box(1.0, 0, 1.6, 2.4, 0.4, 2.1);
+    m.set(COMMON.water).box(1.08, 0.36, 1.68, 2.32, 0.42, 2.02);
+    stolenCart(m, s, 3.3, -0.8, 0.2);
+  }
+}
+
 /** Supply depot: an awning over stores, crates, barrels and sacks, a cart and a pennant. */
 function depot(m: Mesher, s: Style): void {
-  patchAt(m, mix(COMMON.dirt, COMMON.gravel, 0.4), 0, 0, 8.4, 6.6, 0);
   // The awning: four posts and a sloping canvas roof.
   m.set(s.timber);
   for (const x of [-2.6, 2.6]) {
@@ -392,14 +453,12 @@ function depot(m: Mesher, s: Style): void {
   banner(m, s, -2.6, -2.2, 2.8, 1.6, 0.9, 0.55, 'pennant', 1);
 }
 
-/** Sacred grove: old trees and standing stones in a ring round a spring and an offering stone. */
+/** Sacred grove: standing stones in a ring round a spring and an offering stone. Its trees are the forest's (world/groves.ts). */
 function grove(m: Mesher): void {
   const n = 7;
   const r = 8.4;
-  patchAt(m, tone(COMMON.lawn, 1.06), 0, 0, 4.6, 4.6, 0.4);
   for (let i = 0; i < n; i++) {
     const a = ((i + 0.5) / n) * Math.PI * 2;
-    oldTree(m, Math.sin(a) * r, Math.cos(a) * r, 7.2 + (i % 3) * 0.9, i, i % 2 === 0 ? COMMON.leafDark : lin(0x4f7a32));
     const b = a + Math.PI / n;
     standingStone(m, Math.sin(b) * (r - 0.6), Math.cos(b) * (r - 0.6), 0.8, 1.8 + (i % 2) * 0.5, 0.5, b, lin(0x8f8a80));
   }

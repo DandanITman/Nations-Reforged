@@ -11,10 +11,11 @@
 import { MERCHANTS_PER_RARE, RARE_KINDS, RARE_RADIUS, RARES, rareMerchantWealth, type RareKind } from '../../data/rares';
 import type { UnitTypeDef } from '../../data/units';
 import { hostile } from '../cities/sides';
+import { leadOf } from '../units/formation';
 import { orderStop } from '../units/orders';
 import type { Squad } from '../types';
 import type { World } from '../World';
-import { boostAll, refreshCaps } from './players';
+import { boostAll, refreshCaps, refuse } from './players';
 import {
   civOf,
   econOf,
@@ -27,7 +28,7 @@ import {
   type RareBonus,
 } from './state';
 import { AVOID_TIME, BONUS_PHASE, BONUS_TICKS, PATH_RETRY, PATH_TRIES, RARE_TAKE_MARGIN, RARE_TAKE_TICKS, WORK_R } from './tuning';
-import { clearWork, endJob, leadOf, nearestFor, walkTo } from './work';
+import { clearWork, endJob, nearestFor, walkTo } from './work';
 
 const WEALTH = RES_INDEX.wealth;
 /** RareBonus.mask bit of each kind. */
@@ -227,10 +228,6 @@ function takeSite(world: World, st: EconState, sq: Squad, c: CivState, site: num
 }
 
 // ---- The command ----
-
-const refuse = (world: World, owner: number, reason: string): void => {
-  world.events.push({ kind: 'refused', owner, reason }, world.tick);
-};
 
 /**
  * The workRare command (TECH 31): the player's merchants among `squads` (already own and alive)

@@ -41,7 +41,7 @@ import { Layer, Mesher } from './kit/Mesher';
 import { shadeArchitecture } from './finish';
 import { FOUNDATION, PAD_Y } from './kit/parts';
 import { dam, damRuin, signalTower, SITE_ERA } from './kit/sites';
-import { COMMON, mix, styleOf, tone, type Style } from './kit/style';
+import { COMMON, mix, localStyleOf, styleOf, tone, type Style } from './kit/style';
 import { wonder, wonderStyle } from './kit/wonders';
 import { house } from './kit/house';
 import { forge } from './kit/forge';
@@ -71,6 +71,15 @@ export const HALL_DEFAULT_LEVEL = 3;
 const WONDER_BASE = MODEL_KEYS;
 const LANDMARK_BASE = WONDER_BASE + WONDERS.length;
 const HALL_BASE = LANDMARK_BASE + LANDMARK_AGES * NATION_IDS.length;
+/** Shared-kit buildings that an expansion nation builds in its own materials (kit/style localStyleOf). */
+const LOCAL_TYPES: ReadonlySet<BuildingTypeId> = new Set<BuildingTypeId>([
+  'mine', 'woodcutter', 'stable', 'siege_works', 'siege_camp', 'watch_fort', 'border_fort', 'supply_fort', 'siege_fort', 'river_fort',
+]);
+/** True when a nation has its own model of a type. */
+const ownKit = (n: NationId, t: BuildingTypeId): boolean => hasSteppe(n, t) || hasNative(n, t) || hasUrban(n, t) || hasRus(n, t);
+/** The materials of a type: the nation's own on the shared kit, else the source kit's. */
+const matsOf = (t: BuildingTypeId, n: NationId, era: number): Style =>
+  LOCAL_TYPES.has(t) && !ownKit(n, t) ? localStyleOf(n, clampEra(era)) : styleOf(n, clampEra(era));
 /** Expansion districts share the regular kit's keys except for their custom meshes. */
 const districtKeys = new Map<NationId, Map<BuildingTypeId, number>>();
 function variations(nation: NationId, type: BuildingTypeId): number {
@@ -86,7 +95,7 @@ let nextKey = PALACE_KEY + 1;
 for (const n of EXPANSION_IDS) {
   const keys = new Map<BuildingTypeId, number>();
   districtKeys.set(n, keys);
-  for (const t of TYPE_IDS) if (hasSteppe(n, t) || hasNative(n, t) || hasUrban(n, t) || hasRus(n, t)) {
+  for (const t of TYPE_IDS) if (ownKit(n, t) || LOCAL_TYPES.has(t)) {
     keys.set(t, nextKey);
     nextKey += ERAS * variations(n, t);
   }
@@ -362,7 +371,7 @@ export function generateRaw(type: BuildingTypeId, nation: NationId, era: number,
   else if (type === 'town_hall' && nation === 'japan' && variant === CASTLE_PALACE_VARIANT) {
     townHall(m,styleOf('japan',3),w,d,5,true,true);
   } else if (type === 'town_hall') townHall(m, styleOf(nation, clampEra(era)), w, d, hallLevel(variant), hallOrnate(variant));
-  else GENERATORS[type](m, styleOf(nation, clampEra(era)), w, d);
+  else GENERATORS[type](m, matsOf(type, nation, era), w, d);
   return m;
 }
 
@@ -442,7 +451,7 @@ export function buildModel(type: BuildingTypeId, nation: NationId, era: number, 
 export function buildSiteModel(type: BuildingTypeId, nation: NationId, era: number, variant = -1): BuildingModel {
   const { m, fit } = generate(type, nation, era, variant);
   const [sn, se] = lookNation(type, nation, era, variant);
-  const s = styleOf(sn, se);
+  const s = matsOf(type, sn, se);
   const size = modelSize(type, nation, era, variant);
   const big = type === 'wonder';
   m.layer = Layer.Site;
@@ -598,7 +607,7 @@ function scaffold(m: Mesher, s: Style, x0: number, z0: number, x1: number, z1: n
 /** Rubble of a razed building: broken wall stubs, chunks and charred beams over a scorched pad. */
 export function buildRubbleModel(type: BuildingTypeId, nation: NationId, era: number, variant = -1): BuildingModel {
   const [sn, se] = lookNation(type, nation, era, variant);
-  const s = styleOf(sn, se);
+  const s = matsOf(type, sn, se);
   const size = modelSize(type, nation, era, variant);
   const key = variantKey(type, nation, era, variant);
   const m = new Mesher(key * 104729 + 7);

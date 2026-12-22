@@ -6,13 +6,17 @@
 // shoot at any pace. Reads are allocation free (per shot and per squad each tick).
 
 import { FURUSIYYA } from '../../data/egypt';
+import { FEINT, STAMPEDE, WALLS } from '../../data/horizonWar';
 import { YABUSAME } from '../../data/japan';
 import { RANGED } from '../../data/weapons';
+import { feigning, wallsUp } from '../abilities/hooks';
+import { mudPace } from '../capture/bellState';
 import { gearWeapon } from '../combat/gear';
 import { squadCombatOf } from '../combat/state';
 import type { Squad } from '../types';
 import type { World } from '../World';
 import { nationFx } from './common';
+import { shy } from './warState';
 
 /**
  * Accuracy multiplier of the squad's shots on the move (in place of the gait's), or 0 when it may not
@@ -22,6 +26,8 @@ export function moveShot(world: World, sq: Squad): number {
   const id = sq.type.id;
   if (id === YABUSAME.unit) return nationFx(world, sq.owner).yabusame ? YABUSAME.aim : 0;
   if (id === FURUSIYYA.unit) return nationFx(world, sq.owner).furusiyya ? FURUSIYYA.aim : 0;
+  // Mongol horse archers shoot backwards in a Feigned Retreat (round 17).
+  if (feigning(sq)) return FEINT.aim;
   return 0;
 }
 
@@ -30,9 +36,14 @@ export const trotOnly = (sq: Squad): boolean => sq.type.id === YABUSAME.unit;
 
 /**
  * Pace multiplier of a Yabusame squad on the move: YABUSAME.trot while it has a living target within its
- * range (plus YABUSAME.reach), so its men count as walking and shoot; 1 for every other squad.
+ * range (plus YABUSAME.reach), so its men count as walking and shoot. Round 17: men behind Walking Walls
+ * and horses shy of a Stampede are slower too. 1 for every other squad.
  */
 export function trotPace(world: World, sq: Squad): number {
+  const mud = mudPace(world, sq);
+  if (mud < 1) return mud;
+  if (wallsUp(sq)) return WALLS.pace;
+  if (sq.type.mount !== 'none' && shy(sq, world.time)) return STAMPEDE.shyPace;
   if (sq.type.id !== YABUSAME.unit || sq.target === -1 || sq.path.length === 0 || sq.retreating || sq.charging) return 1;
   if (!nationFx(world, sq.owner).yabusame || sq.stance === 'holdFire') return 1;
   const t = world.getSquad(sq.target);

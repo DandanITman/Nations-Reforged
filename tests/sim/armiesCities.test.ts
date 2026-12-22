@@ -1,6 +1,6 @@
 // Army city orders (docs/TECH.md section 24.2): Conquer City takes an undefended walled non-capital
-// city (breach, towers, square, garrison, heal), Chain Conquest takes two cities in turn, Siege rings a
-// city and holds its water point, Defend City guards its gates and square.
+// city (breach, towers, square, garrison, heal), Chain Conquest takes two cities in turn, Siege sends a
+// squad to the water point and goes in, Defend City guards its gates and square.
 
 import { describe, expect, it } from 'vitest';
 import { CAPTURE, WATER } from '../../src/data/forts';
@@ -218,7 +218,7 @@ describe('Siege', () => {
     expect(a.label).toBe(`Holding ${city.name}`);
   });
 
-  it('a computer commander without engines rings the city out of tower reach and holds the water point and roads', () => {
+  it('a computer commander without engines sends one squad to the water while the others open the gate, and goes in', () => {
     // A pond 70 m west of the city: its bank is the city's water point.
     const map = shapedMap(480, (x, z) => (Math.hypot(x - 182, z - 240) < 14 ? 0 : 5));
     const w = new World(map, { seed: 4, players: FORT_PLAYERS.map((p) => ({ ...p, isHuman: false })) });
@@ -229,45 +229,26 @@ describe('Siege', () => {
     const fighters = ['jp_yari_ashigaru', 'jp_yari_ashigaru', 'jp_yari_ashigaru', 'jp_samurai', 'jp_samurai', 'jp_bushi_archer', 'jp_bushi_archer'];
     const { a, s } = army(w, ['jp_taisho', ...fighters], 60, 80);
     order(w, a, { kind: 'siege', city: city.id });
-    const log = run(w, 420, [], () => city.waterCut);
-    run(w, 75, log);
-    expect(city.water).not.toBeNull();
-    const water = city.water!;
-    expect(Math.hypot(water.x - 260, water.z - 240)).toBeLessThan(WATER.reach);
-    expect(a.label.startsWith(`Besieging ${city.name}`)).toBe(true);
-    const ring8 = new Set<number>();
-    let atWater = 0;
-    for (const q of s) {
-      if (q.destroyed) continue;
-      const role = q.type.special === 'general' || q.type.gun !== null ? 'camp' : 'ring';
-      const dx = q.anchor.x - 260;
-      const dz = q.anchor.z - 240;
-      if (Math.hypot(q.anchor.x - water.x, q.anchor.z - water.z) < WATER.holdRadius) {
-        atWater++;
-        continue;
+    // Each second: the squads at the water before anyone is inside, and the soldiers inside the walls.
+    let mostAtWater = 0;
+    let inside = 0;
+    let far = 0;
+    run(w, 420, [], () => {
+      const water = city.water;
+      inside = Math.max(inside, s.filter((q) => q.soldiers.some((x) => x.alive && Math.hypot(x.pos.x - city.x, x.pos.z - city.z) < 25)).length);
+      if (water !== null && inside === 0) {
+        mostAtWater = Math.max(mostAtWater, s.filter((q) => !q.destroyed && Math.hypot(q.anchor.x - water.x, q.anchor.z - water.z) < WATER.holdRadius).length);
       }
-      if (role === 'ring') {
-        const d = Math.hypot(dx, dz);
-        // Out of the towers' reach (play-test round 8: tower bows 48 m, so the ring stands a little nearer).
-        expect(d).toBeGreaterThan(90);
-        expect(d).toBeLessThan(150);
-        ring8.add(Math.floor(((Math.atan2(dx, dz) + Math.PI) / (Math.PI * 2)) * 8) % 8);
-      }
-    }
-    expect(ring8.size).toBeGreaterThanOrEqual(4);
-    // Squads face the gates (west and east) among the others.
-    const near = (gx: number, gz: number): boolean => s.some((q) => !q.destroyed && Math.hypot(q.anchor.x - gx, q.anchor.z - gz) < 30);
-    expect(near(260 - 123, 240) || near(260 - 123, 240 + 10)).toBe(true);
-    expect(near(260 + 123, 240) || near(260 + 123, 240 - 10)).toBe(true);
-    expect(city.waterCut).toBe(true);
-    expect(a.label).toBe(`Besieging ${city.name}, water cut`);
-    expect(ofKind(log, 'waterCut').some((e) => e.city === city.id && e.cut)).toBe(true);
-    // A squad holds the water point. Holders under tower fire fight to the death (there is no
-    // morale), and the brain sends the next one: give it a moment to arrive. The water stays cut.
-    const holding = (): boolean => s.some((q) => !q.destroyed && Math.hypot(q.anchor.x - water.x, q.anchor.z - water.z) < WATER.holdRadius);
-    if (atWater === 0) run(w, 40, log, holding);
-    expect(holding()).toBe(true);
-    expect(city.waterCut).toBe(true);
+      if (city.owner === 0) far = Math.max(...s.filter((q) => !q.destroyed).map((q) => Math.hypot(q.anchor.x - city.x, q.anchor.z - city.z)));
+      return city.owner === 0;
+    });
+    const note = `${a.label}, owner ${city.owner}, ${Math.round(w.time)} s, ${mostAtWater} at the water, ${inside} inside`;
+    expect(Math.hypot(city.water!.x - 260, city.water!.z - 240)).toBeLessThan(WATER.reach);
+    expect(mostAtWater, note).toBe(1);
+    expect(city.owner, note).toBe(0);
+    // Nobody was left outside: they all went in.
+    expect(far, note).toBeLessThan(60);
+    expect(w.time, note).toBeLessThan(200);
   });
 });
 

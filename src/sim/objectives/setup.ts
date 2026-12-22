@@ -24,6 +24,7 @@ import { scheduleEvents } from './events';
 import { clearSpot, fitSpot } from './sites';
 import { objOf, recOf, type ObjState } from './state';
 import { FORT_GARRISON } from './tuning';
+import { placeThieves } from './thieves';
 import { flavourOf, neutralOf } from './util';
 
 const REWARDS: readonly RuinReward[] = ['resources', 'squad', 'reveal', 'tech'];
@@ -219,6 +220,7 @@ export function setup(world: World): void {
       makeFreeCity(world, o, cityStates++);
     }
   }
+  placeThieves(world, st, (kind, x, z) => addObjective(world, kind, x, z));
   if (neutral >= 0) refreshPlayer(world, neutral);
   rebuildTerritory(world);
   for (const o of world.objectives) {

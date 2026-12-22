@@ -11,9 +11,10 @@
 
 import type { FortLayout, TowerWeapon } from '../../data/forts';
 import type { Cost } from '../../data/resources';
+import { refuse } from '../economy/players';
 import type { Command } from '../types';
 import type { World } from '../World';
-import { refuse, validPlayer } from './common';
+import { validPlayer } from './common';
 import { digDitch, floodMoat, stepDitches } from './ditch';
 import { setDrawbridge, stepDrawbridges } from './drawbridge';
 import { estimateFor, type FortEstimate } from './estimate';

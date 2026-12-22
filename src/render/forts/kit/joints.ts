@@ -39,7 +39,7 @@ export function joint(m: Mesher, l: FortLook, T: number, H: number): PieceInfo {
       const r0 = T * 0.76;
       const r1 = l.wall === 'curtainEn' ? r0 : T * 0.7;
       const rot = Math.PI / 8;
-      m.set(l.base).cyl(0, 0, SINK, 0.4, r0 + 0.08, r0 + 0.08, 8, false, false, rot);
+      m.set(l.base).cyl(0, 0, SINK, 0.4, r0 + 0.08, r0 + 0.08, 8, true, false, rot);
       m.set(l.face).cyl(0, 0, 0.4, yt, r0, r1, 8, true, false, rot);
       m.set(l.cap).cyl(0, 0, yt - 0.18, yt, r1 + 0.08, r1 + 0.08, 8, false, false, rot);
       ringMerlons(m, l.cap, 0, 0, r1 * 0.9 - 0.2, yt, 8, 0.6, mh, l.wall === 'mudbrick' ? 'round' : l.wall === 'curtainEg' ? 'stepped' : 'square', 0, rnd);

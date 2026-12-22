@@ -21,6 +21,11 @@ void main() {
   vec4 mv = modelViewMatrix * vec4( iPos.xyz, 1.0 );
   mv.xy += position.xy * iPos.w;
   gl_Position = projectionMatrix * mv;
+#ifdef NEARER
+  // Light is tested its own radius nearer the eye, or the ground cuts the card off in a straight line.
+  vec4 near = projectionMatrix * vec4( mv.xy, min( mv.z + iPos.w, -1.0 ), 1.0 );
+  gl_Position.z = near.z / near.w * gl_Position.w;
+#endif
 }
 `;
 
@@ -84,6 +89,7 @@ export class Glows {
     this.allocate(capacity);
     this.material = new THREE.ShaderMaterial({
       uniforms: { uFade: this.fade },
+      defines: dust ? {} : { NEARER: 1 },
       vertexShader: VERT,
       fragmentShader: dust ? FRAG_DUST : FRAG,
       transparent: true,

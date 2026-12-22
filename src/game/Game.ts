@@ -34,6 +34,7 @@ import { collectSubscriptions, onSettingsChange, settings, updateSettings } from
 import { defeat } from '../sim/capture';
 import { hostile } from '../sim/cities/sides';
 import { TUTORIALS, TutorialHud } from '../tutorial';
+import { startNote } from '../ui/startCard';
 import type { Command } from '../sim/types';
 import type { MapGeneration } from '../sim/map/types';
 import { takeRaisedGround } from '../sim/forts/earthwork';
@@ -331,6 +332,13 @@ export class Game {
       },
       onLoad: (slot) => this.requestLoad(slot),
     });
+
+    // The nation's own start (data/starts.ts): its card, and the Great Tent's wagon ready for its order.
+    if (this.world.time < 1 && options.mode !== 'battle' && !tutorial) {
+      this.hud.notifications.add(startNote(this.world, this.humanPlayer));
+      const camp = this.world.cities.find((c) => c.owner === this.humanPlayer && c.migration?.start);
+      if (camp) this.selection.select([camp.migration!.cart]);
+    }
 
     this.selection.onChange(() => {
       this.escChanged = true;

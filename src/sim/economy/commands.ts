@@ -20,9 +20,10 @@ import { applyGovernor } from './governorShares';
 import { cityAt, firstHallFree, hallCost } from './growth';
 import { isTradeGood, tradeLots } from './market';
 import { applyProduction, isProductionOrder } from './production';
-import { isNeutral, missing, notEnough, pay } from './players';
+import { isNeutral, missing, notEnough, pay, refuse } from './players';
 import { orderRare } from './rares';
 import { localService, introductions } from '../../data/legacy';
+import { FULL_STORE, sealed } from '../nations/easternRules';
 import { civOf, econOf, type EconState } from './state';
 import { assignRoute, openRoutesOf } from './trade';
 import { QUEUE_MAX } from '../units/queue';
@@ -50,10 +51,6 @@ type EconCommand = Extract<
       | 'marketTrade';
   }
 >;
-
-export function refuse(world: World, owner: number, reason: string): void {
-  world.events.push({ kind: 'refused', owner, reason }, world.tick);
-}
 
 /** Own, living squads among `ids` (no duplicates). */
 function ownSquads(world: World, player: number, ids: readonly number[]): Squad[] {
@@ -152,6 +149,10 @@ export function applyEconomyCommand(world: World, cmd: Command): void {
       if (b === undefined || b.type !== 'market') return;
       if (b.state !== 'done') {
         refuse(world, p, 'The Market is not finished');
+        return;
+      }
+      if (sealed(b)) {
+        refuse(world, p, FULL_STORE);
         return;
       }
       if (!isTradeGood(c.resource) || typeof c.sell !== 'boolean' || typeof c.lots !== 'number' || !Number.isFinite(c.lots)) return;
@@ -328,7 +329,6 @@ function work(world: World, st: EconState, c: Extract<Command, { kind: 'work' }>
     return;
   }
   const squads = ownSquads(world, p, c.squadIds);
-  const def = BUILDINGS[b.type];
   let full = false;
   let useless = false;
   let locked = false;

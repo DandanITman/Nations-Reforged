@@ -6,6 +6,7 @@
 import { Rng, hash32 } from '../../core/rng';
 import type { MapEvent, Objective } from '../types';
 import type { World } from '../World';
+import type { Camp, Rob } from './thieves';
 
 /** A neutral squad standing guard at a post (city-state and neutral fort garrisons). */
 export interface Guard {
@@ -37,6 +38,8 @@ export interface ObjRec {
   deposit: number;
   /** Relic sites: the relic placed here, or -1. */
   relic: number;
+  /** Thieves' camps: who stands there and where (thieves.ts). */
+  camp: Camp | null;
 }
 
 /** A priest or scout walking to do something (pick or house a relic, explore ruins). */
@@ -122,6 +125,9 @@ export interface ObjState {
   damBrokenAt: number;
   damBy: number;
   flooded: boolean;
+  /** Thieves robbing caravans for a player, and the last event they looked at. */
+  robs: Rob[];
+  robSeq: number;
   /** Holdable objectives this pass (scratch). */
   holdable: ObjRec[];
 }
@@ -150,6 +156,8 @@ export function objOf(world: World): ObjState {
       damBrokenAt: Number.NaN,
       damBy: -1,
       flooded: false,
+      robs: [],
+      robSeq: 0,
       holdable: [],
     };
     states.set(world, st);
@@ -173,6 +181,7 @@ export function recOf(world: World, st: ObjState, o: Objective): ObjRec {
       revealUntil: -Infinity,
       deposit: -1,
       relic: -1,
+      camp: null,
     };
     st.recs.set(o.id, rec);
   }

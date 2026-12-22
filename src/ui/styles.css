@@ -5,7 +5,6 @@ body {
   height: 100%;
   overflow: hidden;
   background: #0d1117;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   user-select: none;
 }
 #app {
@@ -27,28 +26,17 @@ body {
 }
 /* ---- UI module styles below ---- */
 :root {
-  --rw-panel: rgba(14, 18, 24, 0.82);
-  --rw-panel-strong: rgba(12, 15, 20, 0.9);
-  --rw-border: rgba(255, 255, 255, 0.11);
-  --rw-text: #e6e9ed;
-  --rw-muted: #98a2ad;
-  --rw-accent: #f0c75e;
   --rw-enemy: #ef7b70;
-  --rw-good: #5fca6a;
   --rw-warn: #e8c547;
   --rw-bad: #ec5a4f;
   --rw-calm: #7fb8e8;
-  --rw-card-w: 176px;
   --rw-gap: 12px;
-  /* Minimap canvas (220) + padding + border. The bottom panel keeps clear of it. */
-  --rw-minimap-w: 230px;
 }
 
 .rw-panel {
   box-sizing: border-box;
   background: var(--rw-panel);
   border: 1px solid var(--rw-border);
-  border-radius: 6px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   color: var(--rw-text);
   font-size: 13px;
@@ -58,15 +46,8 @@ body {
 /* Top bar */
 .rw-topbar {
   position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 6px 14px;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 .rw-res,
 .rw-clock {
@@ -74,16 +55,12 @@ body {
   align-items: center;
   gap: 5px;
 }
-.rw-res {
-  min-width: 34px;
-}
 .rw-clock {
   min-width: 56px;
 }
 .rw-peace {
   color: #a8e998;
   font-weight: 600;
-  font-size: 11px;
 }
 .rw-peace.ending { color: #ffd279; }
 .rw-ico {
@@ -99,11 +76,6 @@ body {
 }
 .rw-val {
   font-weight: 600;
-}
-.rw-sep {
-  width: 1px;
-  height: 18px;
-  background: var(--rw-border);
 }
 .rw-age {
   color: var(--rw-accent);
@@ -140,12 +112,7 @@ body {
 }
 .rw-bottom {
   position: absolute;
-  left: var(--rw-gap);
-  right: calc(var(--rw-minimap-w) + var(--rw-gap) * 2);
-  bottom: var(--rw-gap);
   display: flex;
-  justify-content: center;
-  align-items: flex-end;
 }
 
 .rw-tag-enemy {
@@ -233,17 +200,10 @@ body {
 /* Minimap */
 .rw-minimap {
   position: absolute;
-  right: var(--rw-gap);
-  bottom: var(--rw-gap);
-  padding: 4px;
-  background: var(--rw-panel-strong);
-  border-color: rgba(255, 255, 255, 0.18);
-  border-radius: 5px;
   line-height: 0;
 }
 .rw-minimap-canvas {
   display: block;
-  border-radius: 2px;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
   cursor: crosshair;
   touch-action: none;
@@ -252,13 +212,8 @@ body {
 /* ---- Economy UI (milestone 3) ---- */
 
 /* Top bar: amount over a small rate; a red mark when capped. */
-.rw-topbar {
-  gap: 12px;
-  padding: 5px 12px;
-}
 .rw-res {
   position: relative;
-  min-width: 52px;
 }
 .rw-res[hidden] {
   display: none;
@@ -267,11 +222,6 @@ body {
   display: flex;
   flex-direction: column;
   line-height: 1.05;
-}
-.rw-rate {
-  color: var(--rw-muted);
-  font-size: 10px;
-  font-weight: 500;
 }
 .rw-res.capped .rw-rate {
   color: var(--rw-bad);
@@ -332,7 +282,6 @@ body {
 /* Economy Governor drop-down under the top bar. */
 .rw-gov {
   position: absolute;
-  top: 56px;
   left: 50%;
   transform: translateX(-50%);
   width: min(406px, calc(100% - 2 * var(--rw-gap)));
@@ -456,14 +405,10 @@ body {
 /* Corner notifications, top right under the top bar. */
 .rw-notes {
   position: absolute;
-  top: 56px;
-  right: var(--rw-gap);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  width: 300px;
-  pointer-events: none;
 }
 #ui > .rw-notes {
   pointer-events: none;
@@ -475,14 +420,12 @@ body {
   gap: 8px;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 6px 10px;
   background: var(--rw-panel-strong);
   border: 1px solid var(--rw-border);
   border-left: 3px solid var(--rw-calm);
   border-radius: 5px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   color: var(--rw-text);
-  font-size: 12.5px;
   line-height: 1.3;
   transition: opacity 0.6s ease;
 }
@@ -622,7 +565,6 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
 }
 .rw-bottom > .rw-build {
   order: -1;
@@ -733,17 +675,7 @@ body {
 }
 .rw-build .rw-bbtn kbd {
   position: absolute;
-  top: 1px;
-  left: 1px;
-  font-size: 9px;
-  line-height: 12px;
-  min-width: 9px;
-  padding: 0 2px;
   text-align: center;
-  background: #101316e8;
-  color: #ffedbb;
-  border: 0;
-  border-radius: 2px;
 }
 .rw-build .rw-bbtn.off {
   background: #0e171caf;
@@ -756,16 +688,9 @@ body {
 .rw-build .rw-bbtn.rw-age-locked .rw-bico { opacity: .48; }
 .rw-build .rw-bbtn.off kbd { color: #a1acb5; }
 .rw-build .rw-bbtn.rw-age-locked::after {
-  content: '';
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 10px;
-  height: 11px;
-  background: #171b20;
   border: 1px solid #171b20;
   border-radius: 2px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='11'%3E%3Cpath d='M2.5 5V3a2.5 2.5 0 0 1 5 0v2' fill='none' stroke='%23c1c8cc' stroke-width='1.2'/%3E%3Crect x='1' y='4' width='8' height='6' rx='1' fill='%23c1c8cc'/%3E%3C/svg%3E");
 }
 
 /* The diamond pins the click while the banner can shift clear of the screen edges. */
@@ -991,8 +916,6 @@ body {
   color: var(--rw-muted);
   font: 600 10px/14px ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
-.rw-bbtn-top,
-.rw-tbtn-top,
 .rw-rbtn-top {
   display: flex;
   align-items: center;
@@ -1186,21 +1109,11 @@ body {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.rw-tgrid {
-  display: grid;
-  grid-template-columns: repeat(2, 160px);
-  gap: 4px;
-}
 .rw-tbtn-icon {
   flex: none;
   width: 22px;
   height: 22px;
   margin: -2px 0 -2px -2px;
-}
-.rw-tbtn-bottom {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 .rw-loop {
   position: absolute;
@@ -1226,20 +1139,6 @@ body {
 }
 .rw-tbtn.repeat {
   border-color: rgba(240, 199, 94, 0.75);
-}
-.rw-rlist {
-  display: grid;
-  grid-template-columns: repeat(2, 200px);
-  gap: 4px;
-}
-.rw-rbtn-track {
-  flex: none;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.09);
-  color: var(--rw-muted);
-  font-size: 10.5px;
-  font-weight: 700;
 }
 .rw-rbtn-effect {
   color: var(--rw-muted);
@@ -1270,40 +1169,6 @@ body {
 .rw-farmbtn {
   width: 200px;
 }
-.rw-queue-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.rw-qitem {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  width: 32px;
-  padding: 2px 0 3px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.05);
-  cursor: pointer;
-}
-.rw-qitem:hover {
-  background: rgba(236, 90, 79, 0.2);
-  border-color: rgba(236, 90, 79, 0.6);
-}
-.rw-qicon {
-  width: 22px;
-  height: 22px;
-}
-.rw-qitem .rw-pbar {
-  width: 26px;
-  height: 3px;
-}
-.rw-queue-empty {
-  color: var(--rw-muted);
-  font-size: 11.5px;
-  font-style: italic;
-}
 .rw-research-now {
   display: flex;
   flex-direction: column;
@@ -1324,17 +1189,6 @@ body {
 }
 
 /* ---- Sieges, forts and capture UI (milestone 4) ---- */
-
-/* Build menu: a label row before the standalone forts. */
-.rw-build-sep {
-  grid-column: 1 / -1;
-  margin-top: 3px;
-  color: var(--rw-muted);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
 
 /* Building panel: razed tag, low integrity, the Town Hall's capture state. */
 .rw-tag-razed {
@@ -1438,18 +1292,6 @@ body {
   grid-template-columns: repeat(4, minmax(150px, 200px));
   gap: 5px;
 }
-.rw-rbtn-sub {
-  color: var(--rw-accent);
-  font-size: 11px;
-  font-weight: 600;
-}
-.rw-rbtn-detail {
-  color: var(--rw-muted);
-  font-size: 10.5px;
-}
-.rw-fortbtn.off .rw-rbtn-sub {
-  color: var(--rw-muted);
-}
 .rw-upwalls {
   border-color: rgba(240, 199, 94, 0.45);
 }
@@ -1501,6 +1343,85 @@ body {
   width: 0;
   height: 100%;
   background: var(--rw-bad);
+}
+
+/* The Last Bell: one big button while the capital falls. It lies over the raid and wonder banners in the same spot. */
+.rw-lastbell {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 420px;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px 8px 8px;
+  border: 2px solid #ffce6a;
+  border-radius: 8px;
+  background: linear-gradient(#a3301f, #5e130d);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transform: translateX(-50%) scale(var(--rw-scale, 1));
+  transform-origin: 50% 0;
+  animation: rw-lastbell 1.1s ease-in-out infinite alternate;
+}
+.rw-lastbell[hidden] {
+  display: none;
+}
+.rw-lastbell:hover {
+  background: linear-gradient(#c23d28, #7a1a11);
+}
+.rw-lastbell:disabled {
+  border-color: rgba(255, 255, 255, 0.3);
+  filter: saturate(0.35);
+  animation: none;
+  cursor: default;
+}
+.rw-lastbell-art {
+  flex: none;
+  width: 60px;
+  height: 60px;
+}
+.rw-lastbell-art > * {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.rw-lastbell-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.rw-lastbell-when {
+  color: #ffd9a0;
+  font-size: 12px;
+  font-weight: 700;
+}
+.rw-lastbell-name {
+  font-size: 20px;
+  line-height: 1.1;
+}
+.rw-lastbell-help {
+  font-size: 13px;
+  line-height: 1.25;
+}
+.rw-lastbell-key {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+@keyframes rw-lastbell {
+  to {
+    box-shadow: 0 0 22px 4px rgba(255, 190, 80, 0.75);
+  }
 }
 
 /* Victory and defeat overlay. */
@@ -1599,7 +1520,6 @@ body {
 /* Notification stack: the alert mutes button on top, then the cards. */
 .rw-notes-list {
   display: flex;
-  flex-direction: column;
   align-items: flex-end;
   gap: 6px;
   width: 100%;
@@ -1746,19 +1666,6 @@ body {
 }
 
 /* Market card (play-test round 1): one row per good with Buy and Sell. Plain; the GUI pass restyles it. */
-.rw-mrow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 3px;
-}
-.rw-mrow-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: 1;
-  min-width: 64px;
-}
 .rw-mbtn {
   appearance: none;
   display: inline-flex;
@@ -1996,13 +1903,8 @@ body {
   box-sizing: border-box;
   max-width: 270px;
   padding: 5px 8px 6px;
-  background: rgba(10, 13, 18, 0.95);
-  border: 1px solid rgba(240, 199, 94, 0.3);
   border-radius: 5px;
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
-  color: var(--rw-text);
-  font-size: 12px;
-  line-height: 1.3;
   will-change: transform;
 }
 .rw-hudtip[hidden] {
@@ -2012,7 +1914,6 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-weight: 700;
 }
 .rw-hudtip-head kbd {
   margin-left: auto;
@@ -2039,24 +1940,7 @@ body {
 }
 
 /* ==== Compact HUD: squad tiles, commands, army panel, skills, armies bar, dock ==== */
-/* Top bar: tighter, and on narrow screens it moves to the left so it never runs under the time controls. */
-.rw-topbar {
-  gap: 9px;
-  padding: 4px 10px;
-}
-.rw-res {
-  min-width: 46px;
-}
-@media (max-width: 1240px) {
-  .rw-gov-label {
-    display: none;
-  }
-}
 @media (max-width: 1100px) {
-  .rw-topbar {
-    left: var(--rw-gap);
-    transform: none;
-  }
   .rw-gov {
     left: var(--rw-gap);
     transform: none;
@@ -2153,23 +2037,13 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Tiles wrap in whole columns (SelectionPanel.fitTiles sets --rw-cols); past two rows the grid scrolls. */
+/* Tiles wrap in whole columns (SelectionPanel.fitTiles sets --rw-cols and --rw-tile by their number). */
 .rw-tiles {
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
-  gap: 3px;
-  width: calc(var(--rw-cols, 8) * (var(--rw-tile) + 3px) - 3px);
-  max-width: 100%;
-  max-height: calc(var(--rw-tile) * 2 + 3px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
-}
-.rw-tiles.rw-tiles-scroll {
-  width: calc(var(--rw-cols, 8) * (var(--rw-tile) + 3px) + 9px);
-  scrollbar-gutter: stable;
+  gap: 5px;
+  width: calc(var(--rw-cols, 4) * (var(--rw-tile) + 5px) - 5px);
 }
 .rw-tile {
   position: relative;
@@ -2437,8 +2311,7 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rw-army-gen,
-.rw-achip-gen {
+.rw-army-gen {
   display: inline-flex;
   flex: none;
   width: 18px;
@@ -2446,17 +2319,13 @@ body {
   color: var(--rw-accent);
 }
 .rw-army-gen svg,
-.rw-achip-gen svg,
-.rw-achip-ico svg,
-.rw-achip-state svg,
 .rw-obtn-ico svg,
 .rw-obtn-gen svg {
   display: block;
   width: 100%;
   height: 100%;
 }
-.rw-army-gen[hidden],
-.rw-achip-gen[hidden] {
+.rw-army-gen[hidden] {
   display: none;
 }
 .rw-army-size {
@@ -2721,10 +2590,9 @@ body {
   height: 100%;
 }
 
-/* Armies bar: Make Army, then one-line army chips. */
+/* Armies bar: Make Army, then the regiments. */
 .rw-armies {
   pointer-events: auto;
-  display: flex;
   align-items: center;
   gap: 3px;
   max-width: 100%;
@@ -2766,13 +2634,6 @@ body {
   border-color: rgba(240, 199, 94, 0.85);
   border-left-color: var(--rw-player, #8a8f96);
 }
-.rw-achip-ico {
-  display: inline-flex;
-  flex: none;
-  width: 12px;
-  height: 12px;
-  color: var(--rw-player, #d7dde4);
-}
 .rw-achip-name {
   max-width: 84px;
   overflow: hidden;
@@ -2784,21 +2645,9 @@ body {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.rw-achip-state {
-  display: inline-flex;
-  flex: none;
-  width: 13px;
-  height: 13px;
-  color: #c9d1d9;
-}
-.rw-achip-state:empty {
-  display: none;
-}
 
 /* Corner notes: narrower, newest on top, and they stop above the minimap and the idle citizen button. */
 .rw-notes {
-  bottom: calc(var(--rw-minimap-w) + var(--rw-gap) * 2 + var(--rw-idle-btn) + 6px);
-  width: 240px;
   overflow: hidden;
 }
 .rw-notes-list {
@@ -2813,24 +2662,11 @@ body {
   font-size: 12px;
 }
 
-
 /* ==== Compact HUD: building panel (scoped under .rw-bldpanel) ==== */
 /* Info column, then the sections of 34 px tiles (rw-ptile), then the queue. Names, costs and effects are in
    the tooltips; the tiles keep their old classes (rw-tbtn, rw-rbtn, rw-farmbtn, ...) for the tutorial. */
-.rw-bldpanel {
-  gap: 8px;
-  padding: 6px 8px;
-}
-.rw-bldpanel .rw-binfo {
-  width: 156px;
-  gap: 3px;
-}
 .rw-bldpanel .rw-binfo-head {
   gap: 6px;
-}
-.rw-bldpanel .rw-bico-lg {
-  width: 22px;
-  height: 22px;
 }
 .rw-bldpanel .rw-binfo-title {
   flex: 1;
@@ -2838,14 +2674,10 @@ body {
 }
 .rw-bldpanel .rw-binfo-name {
   overflow: hidden;
-  font-size: 12.5px;
-  line-height: 15px;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .rw-bldpanel .rw-binfo-sub {
   gap: 1px 5px;
-  font-size: 10.5px;
 }
 .rw-bldpanel .rw-capital,
 .rw-bldpanel .rw-level,
@@ -2855,16 +2687,8 @@ body {
 }
 .rw-bldpanel .rw-binfo-row {
   gap: 5px;
-  font-size: 11px;
-  line-height: 14px;
-}
-.rw-bldpanel .rw-binfo-hint {
-  font-size: 10.5px;
-  line-height: 1.25;
 }
 .rw-bldpanel .rw-sbtn-sm {
-  width: 18px;
-  height: 18px;
   font-size: 12px;
   line-height: 14px;
 }
@@ -2878,37 +2702,13 @@ body {
   gap: 2px;
   padding: 3px 5px 4px;
 }
-.rw-bldpanel .rw-bbody {
-  gap: 8px;
-  padding-left: 8px;
-}
 .rw-bldpanel .rw-bside {
   width: auto;
   min-width: 64px;
-  max-width: 150px;
-  gap: 4px;
-  padding-left: 8px;
 }
-.rw-bldpanel .rw-bsection {
-  gap: 2px;
-}
-.rw-bldpanel .rw-bsection-head {
-  height: 12px;
-  font-size: 9.5px;
-  line-height: 12px;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-.rw-bldpanel .rw-prow,
-.rw-bldpanel .rw-tgrid,
-.rw-bldpanel .rw-rlist {
+.rw-bldpanel .rw-prow {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
-}
-.rw-bldpanel .rw-tgrid,
-.rw-bldpanel .rw-rlist {
-  max-width: calc(8 * (var(--rw-ibtn) + 3px));
 }
 /* The tile: overrides the tall card look of rw-rbtn, rw-tbtn and the fixed widths of the old cards. */
 .rw-bldpanel .rw-ptile {
@@ -2942,16 +2742,6 @@ body {
   color: #ff8f84;
 }
 .rw-bldpanel .rw-ptile > kbd {
-  position: absolute;
-  top: 1px;
-  left: 1px;
-  margin: 0;
-  padding: 0 2px;
-  border: 0;
-  border-radius: 2px;
-  background: rgba(8, 10, 14, 0.72);
-  color: #b9c2cc;
-  font: 700 8.5px/10px ui-monospace, "Cascadia Mono", Consolas, monospace;
   pointer-events: none;
 }
 .rw-bldpanel .rw-ptile > kbd[hidden] {
@@ -2964,8 +2754,6 @@ body {
   height: 26px;
 }
 .rw-bldpanel .rw-ptile .rw-tbtn-icon {
-  width: 100%;
-  height: 100%;
   margin: 0;
 }
 .rw-bldpanel .rw-ptile.off img {
@@ -3015,33 +2803,6 @@ body {
 .rw-bldpanel .rw-cancel-site {
   margin-left: 2px;
 }
-.rw-bldpanel .rw-research-now {
-  gap: 2px;
-  max-width: 150px;
-}
-.rw-bldpanel .rw-rnow-name {
-  font-size: 11px;
-}
-.rw-bldpanel .rw-queue-list {
-  gap: 3px;
-  max-width: 150px;
-}
-.rw-bldpanel .rw-qitem {
-  gap: 1px;
-  width: 26px;
-  padding: 1px 0 2px;
-}
-.rw-bldpanel .rw-qicon {
-  width: 18px;
-  height: 18px;
-}
-.rw-bldpanel .rw-qitem .rw-pbar {
-  width: 20px;
-  height: 2px;
-}
-.rw-bldpanel .rw-queue-empty {
-  font-size: 10.5px;
-}
 .rw-bldpanel .rw-hosttraps {
   width: 200px;
 }
@@ -3078,10 +2839,6 @@ body {
   position: relative;
   justify-content: center;
   box-sizing: border-box;
-  height: 20px;
-  padding: 0 4px;
-  font: 600 11px/18px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-variant-numeric: tabular-nums;
 }
 .rw-bldpanel .rw-mbuy {
   border-color: rgba(95, 202, 106, 0.4);
@@ -3099,11 +2856,8 @@ body {
 }
 .rw-ibtn.rw-idle-btn {
   position: absolute;
-  right: var(--rw-gap);
-  bottom: calc(var(--rw-gap) + var(--rw-minimap-w) + 6px);
   width: var(--rw-idle-btn);
   height: var(--rw-idle-btn);
-  background: var(--rw-panel-strong);
   border-color: rgba(240, 199, 94, 0.6);
   color: #f3e3b0;
 }
@@ -3111,12 +2865,7 @@ body {
   background: rgba(40, 44, 52, 0.95);
   border-color: rgba(240, 199, 94, 0.9);
 }
-.rw-ibtn.rw-idle-btn .rw-ibtn-ico {
-  width: 24px;
-  height: 24px;
-}
 .rw-ibtn.rw-idle-btn .rw-ibtn-badge {
-  font-size: 10px;
   color: var(--rw-accent);
 }
 .rw-ibtn.rw-idle-btn.off {
@@ -3171,9 +2920,7 @@ body {
    units. Age pips top left, queue count (or tech level) top right, repeat or lock bottom left, the key
    bottom right. 44 px at 1080p, down to 34 px at 720p. The queues are strips of two rows beside the grid. */
 .rw-bldpanel {
-  --bp-tile: clamp(34px, 4.1vh, 44px);
   /* Play-test round 15: queue icons at three quarters of a tile (they were half), the first item a card of 3 by 2. */
-  --bp-q: calc(var(--bp-tile) * 0.78);
   /* Tiles per row: 8 keeps a Barracks with its line upgrades on one row (6 would wrap it to two). */
   --bp-cols: 8;
 }
@@ -3184,9 +2931,6 @@ body {
 }
 .rw-bldpanel .bp-grid {
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  max-width: calc(var(--bp-cols) * var(--bp-tile) + (var(--bp-cols) - 1) * 3px + 1px);
 }
 .rw-bldpanel .bp-note {
   max-width: calc(var(--bp-cols) * var(--bp-tile) + (var(--bp-cols) - 1) * 3px + 1px);
@@ -3222,8 +2966,6 @@ body {
   border-color: var(--rw-accent);
 }
 .rw-bldpanel .rw-ptile.bp-tile .rw-ibtn-ico {
-  width: 60%;
-  height: 60%;
   color: #e6f1ee;
 }
 .rw-bldpanel .rw-ptile.bp-tile.rw-tbtn .rw-ibtn-ico,
@@ -3336,31 +3078,20 @@ body {
   width: 100%;
   height: 100%;
 }
-/* Queue strips: two rows of icons, filled column by column; the first is a card with its bar (below). */
-.rw-bldpanel .bp-queues {
-  display: flex;
-  gap: 6px;
-}
-.rw-bldpanel .bp-queues:empty {
-  display: none;
-}
-.rw-bldpanel .bp-queue {
+/* Queue strips (queueCard.css places them): two rows of icons, filled column by column; the first item is a wide card
+   with its picture, its whole name, the time left and its bar. */
+.bp-queues .bp-queue {
   display: grid;
-  grid-template-rows: repeat(2, var(--bp-q));
+  grid-template: repeat(2, var(--bp-q)) / 136px;
   grid-auto-flow: column;
   grid-auto-columns: var(--bp-q);
-  gap: 2px;
+  justify-content: start;
+  gap: 3px;
 }
-/* An empty strip keeps the first card's room (.bp-qnow, 2 columns), so the centred panel does not jump on the first
-   click. An empty research strip beside a unit strip takes no room (nor the flex gap). */
-.rw-bldpanel .bp-tqueue,
-.rw-bldpanel .bp-rqueue:only-child {
-  min-width: calc(var(--bp-q) * 2 + 3px);
-}
-.rw-bldpanel .bp-rqueue:empty:not(:only-child) {
+.bp-queues .bp-queue:empty {
   display: none;
 }
-.rw-bldpanel .bp-qitem {
+.bp-queues .bp-qitem {
   position: relative;
   box-sizing: border-box;
   width: var(--bp-q);
@@ -3371,16 +3102,16 @@ body {
   background: rgba(0, 0, 0, 0.28);
   cursor: pointer;
 }
-.rw-bldpanel .bp-qitem:hover {
+.bp-queues .bp-qitem:hover {
   background: rgba(236, 90, 79, 0.25);
   border-color: rgba(236, 90, 79, 0.7);
 }
-.rw-bldpanel .bp-qicon {
+.bp-queues .bp-qicon {
   display: block;
   width: 100%;
   height: 100%;
 }
-.rw-bldpanel .bp-qbtn {
+.bp-queues .bp-qbtn {
   appearance: none;
   display: flex;
   width: 100%;
@@ -3392,12 +3123,12 @@ body {
   color: #bfe3dc;
   cursor: pointer;
 }
-.rw-bldpanel .bp-qbtn svg {
+.bp-queues .bp-qbtn svg {
   display: block;
   width: 100%;
   height: 100%;
 }
-.rw-bldpanel .bp-qitem .bp-qbar {
+.bp-queues .bp-qitem .bp-qbar {
   position: absolute;
   left: 1px;
   right: 1px;
@@ -3406,7 +3137,7 @@ body {
   margin: 0;
 }
 /* Play-test round 15: every queue item shows a red cancel mark on hover (the whole item is the target). */
-.rw-bldpanel .bp-qitem:hover::after {
+.bp-queues .bp-qitem:hover::after {
   content: "\00d7";
   position: absolute;
   top: 1px;
@@ -3424,78 +3155,58 @@ body {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
-/* The item in progress occupies two rows and two columns. */
-.rw-bldpanel .bp-queue {
-  gap: 3px;
-}
-.rw-bldpanel .bp-qitem.bp-qnow {
+.bp-queues .bp-qitem.bp-qnow {
   grid-row: 1 / span 2;
-  grid-column: 1 / span 2;
-  width: calc(var(--bp-q) * 2 + 3px);
+  width: 136px;
   height: calc(var(--bp-q) * 2 + 3px);
   max-width: none;
 }
-.rw-bldpanel .bp-tqueue .bp-qnow {
+.bp-queues .bp-tqueue .bp-qnow {
   background: linear-gradient(180deg, #6b4b2c, #3d2a18);
   border-color: rgba(230, 182, 116, 0.9);
 }
-.rw-bldpanel .bp-rqueue .bp-qnow {
+.bp-queues .bp-rqueue .bp-qnow {
   background: linear-gradient(180deg, #23605a, #133b38);
   border-color: rgba(130, 220, 204, 0.9);
 }
-.rw-bldpanel .bp-queue .bp-qnow:hover {
+.bp-queues .bp-qnow:hover {
   border-color: rgba(236, 90, 79, 0.9);
   box-shadow: inset 0 0 0 1px rgba(236, 90, 79, 0.6);
 }
-.rw-bldpanel .bp-qnow .bp-qicon {
+.bp-queues .bp-qnow .bp-qicon {
   position: absolute;
   top: 3px;
   left: 3px;
-  width: calc(100% - 6px);
-  height: calc(100% - 27px);
+  width: 42px;
+  height: 42px;
   object-fit: contain;
 }
-.rw-bldpanel .bp-qnow .bp-qbtn {
+.bp-queues .bp-qnow .bp-qbtn {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  padding: 3px 3px 24px;
-  justify-content: center;
+  padding: 3px 89px 10px 3px;
 }
-.rw-bldpanel .bp-qnow .bp-qbtn > * {
-  width: auto;
-  max-width: 100%;
-  height: 100%;
-  aspect-ratio: 1;
-}
-.rw-bldpanel .bp-qnow .bp-qname,
-.rw-bldpanel .bp-qnow .bp-qtime {
+.bp-queues .bp-qnow .bp-qname,
+.bp-queues .bp-qnow .bp-qtime {
   position: absolute;
-  bottom: 10px;
-  z-index: 2;
+  left: 48px;
+  right: 3px;
   color: #fff;
-  font: 600 10.5px/12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 600 12px/13px var(--rw-body);
   text-shadow: 0 1px 2px #000;
-  white-space: nowrap;
+  white-space: normal;
   pointer-events: none;
 }
-.rw-bldpanel .bp-qnow .bp-qname {
-  left: 2px;
-  right: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
+.bp-queues .bp-qnow .bp-qname {
+  top: 3px;
 }
-.rw-bldpanel .bp-qnow .bp-qtime {
-  top: 0;
-  left: 0;
-  bottom: auto;
-  padding: 1px 3px;
-  background: #18130fe0;
-  border-bottom-right-radius: 3px;
+.bp-queues .bp-qnow .bp-qtime {
+  bottom: 10px;
+  color: var(--rw-accent);
   font-variant-numeric: tabular-nums;
 }
-.rw-bldpanel .bp-qnow .bp-qbar {
+.bp-queues .bp-qnow .bp-qbar {
   left: 3px;
   right: 3px;
   bottom: 3px;
@@ -3590,11 +3301,9 @@ img.rw-picon {
 
 /* Play-test round 10b: the Forge panel's second row, the nation's own techs under its crest. */
 .rw-bldpanel .bp-crest-row {
-  flex-basis: 100%;
   display: flex;
   align-items: center;
   gap: 5px;
-  margin-top: 3px;
   color: var(--rw-muted);
   font-size: 10.5px;
   font-weight: 600;
@@ -3721,15 +3430,6 @@ img.rw-picon {
   flex: none;
   gap: 5px;
 }
-.rw-bldpanel .rw-district-select {
-  font: 600 12px/1.15 system-ui, sans-serif;
-  padding: 2px 4px;
-  background: #282131;
-  color: #fbe0ab;
-  border: 1px solid #c4a46388;
-  border-radius: 4px;
-  cursor: pointer;
-}
 .rw-district-row,
 .rw-district-tile {
   display: flex;
@@ -3742,15 +3442,6 @@ img.rw-picon {
   flex-wrap: wrap;
 }
 .rw-bldpanel:has(.rw-projects) .rw-binfo-name { white-space: normal; }
-.rw-bldpanel .rw-sigsec:has(.rw-wardens) {
-  max-width: 245px;
-  gap: 4px;
-}
-@media (max-width: 1370px) {
-  .rw-bldpanel .rw-bbody:has(.rw-trade) .bp-prod-row { flex-direction: column; }
-  .rw-bldpanel .rw-bbody:has(.rw-trade) .bp-grid { flex-wrap: nowrap; }
-  .rw-bldpanel .rw-bbody:has(.rw-trade) .bp-tqueue:empty { display: none; }
-}
 .rw-district-details {
   display: flex;
   flex-direction: column;
@@ -3848,11 +3539,6 @@ img.rw-picon {
   font-size: 11px;
   max-width: 270px;
 }
-
-.rw-tradition-header { display: flex; align-items: center; gap: 6px; color: #fad683; font-size: 12px; }
-.rw-tradition-page { width: 30px; padding: 0; line-height: 20px; font-size: 18px; border-radius: 4px;
-  color: #ffdf8d; background: #443a2d; border: 1px solid #a48b51; cursor: pointer; }
-.rw-tradition-page:hover { background: #695331; }
 .rw-traditions .rw-project-state { max-width: 350px; }
 .rw-traditions .rw-district-name { overflow-wrap: anywhere; white-space: normal; }
 .rw-tradition-hint { color: #ebd8a9; max-width: 380px; white-space: normal; line-height: 1.25; }

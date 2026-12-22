@@ -3,13 +3,13 @@
 // farm slots), and which own city or farm slot a spot belongs to. Territory, slot plans, levels,
 // regions and names come from sim/cities.
 
-import { BUILDINGS, FARMS_PER_LEVEL, FIRST_HALL_FREE } from '../../data/buildings';
+import { BUILDINGS, FIRST_HALL_FREE } from '../../data/buildings';
 import { isImperial, isRus } from '../cities/urban';
 import type { Cost } from '../../data/resources';
 import type { NationId } from '../../data/nations';
 import { cityLevelFor, nextCityName, planFarmSlots, regionAt } from '../cities';
 import { cityDefaults } from '../structures';
-import type { Building, City, FarmSlot } from '../types';
+import type { Building, City } from '../types';
 import type { World } from '../World';
 import { isNeutral, rebuildTerritory, refreshPlayer } from './players';
 import { removeEconomyBuilding } from './construction';
@@ -105,26 +105,6 @@ export function updateCityLevel(world: World, city: City, quiet = false): void {
 export function cityAt(world: World, owner: number, x: number, z: number): City | undefined {
   const c = world.getCity(world.territory.cityAt(x, z));
   return c !== undefined && c.owner === owner ? c : undefined;
-}
-
-/** The free, unlocked farm slot of one of `owner`'s cities nearest (x, z) within `reach` meters. */
-export function freeSlotNear(world: World, owner: number, x: number, z: number, reach: number): { city: City; slot: FarmSlot } | undefined {
-  let best: { city: City; slot: FarmSlot } | undefined;
-  let bestD = reach * reach;
-  for (const city of world.cities) {
-    if (city.owner !== owner || city.ruined) continue;
-    const open = Math.min(city.farmSlots.length, FARMS_PER_LEVEL[city.level] ?? 0);
-    for (let i = 0; i < open; i++) {
-      const s = city.farmSlots[i]!;
-      if (s.building !== -1 && world.getBuilding(s.building) !== undefined) continue;
-      const d = (s.x - x) ** 2 + (s.z - z) ** 2;
-      if (d <= bestD) {
-        bestD = d;
-        best = { city, slot: s };
-      }
-    }
-  }
-  return best;
 }
 
 /** Recheck every city level of a player (catches buildings lost to other systems). */

@@ -282,6 +282,38 @@ Design detail and numbers: `docs/IDEAS_round10.md` and `docs/feedback10-notes.md
   - **Round 16:** Kirikomi joins the list (Japan, 5.8a). Hold Volley is best against cavalry: guns now fire a closing volley at charging foot on their own (9.7).
 - **Balance (round 10b):** gun squads cost 120 and reach 39 m; stone throwers do 250 to buildings, trebuchets 400 (walls unchanged); research tracks sit on ages 1, 2, 4 and 5; testudo blocks 0.97 of arrows from the front and 0.75 from the flank; spears on foot lose 0.2 hit chance against foot soldiers; Naffatun are an extra Egypt unit and the archer line stays on bows; horse archers stay trainable after their line upgrade.
 
+### 5.8c War moves of the nine expansion nations (round 17)
+
+Each expansion nation has one move nobody else has. The first time you use one, a card says what it does. The first time one is used on you, a card says what stops it. The computer uses them too. Numbers: `src/data/horizonWar.ts`.
+
+| Nation | Move | Who | What it does | What stops it |
+|---|---|---|---|---|
+| Mongols | Feigned Retreat | Riders | They run 40 m, then turn. Whoever chased is out of order for 8 s and the charge kills more | Do not chase; spears that stand still |
+| Mexica | Death Whistle | Shock foot | Enemies within 25 m shoot and fight worse for 8 s, and the squad charges faster | Spread out; shoot them first |
+| Khmer | Stampede | Elephants and lancers | They run straight through a line and tread men down; enemy horses near them shy | Set spears, stakes; hit them while tired |
+| Byzantines | Greek Fire | Spears | A 12 m jet that burns men, engines, gates and wooden works | Stay farther off; fight in water |
+| Haudenosaunee | Ambush (always on) | Foot | Foot who stand still among trees are hidden, and the first strike hits much harder | Scout the woods, go round, cut the trees |
+| Chinese | Rocket Swarm | Archers, crossbows | Rocket arrows over a wide patch: poor aim, heavy suppression, sets wood alight | Loose order; riders |
+| Persians | Undying (always on) | Shock foot | Out of a fight, new men fill the ranks for a little food; the Immortals fastest | Finish the squad in one fight |
+| Kievan Rus | Walking Walls | Archers, gunners | Big wooden shields stop more than half the arrows and bullets from the front; slow | Flank, charge, cannon |
+| Inca | Rolling Stones, and hill feet (always on) | Spears, archers; foot | Boulders roll down on men below. Foot do not slow on slopes and fight better from above | Fight them on flat ground |
+
+### 5.8d War cries of the nine expansion heroes (round 17)
+
+Each of the nine newer heroes has a war cry of their own. The first four (Yoshitsune, Saladin, Lionheart, Caesar) keep theirs. A cry that would reach nobody is refused and stays ready. Numbers: `src/data/heroes.ts`.
+
+| Hero | What the cry does | What stops it |
+|---|---|---|
+| Pachacuti (Inca) | For 15 s flat ground counts as high ground for his foot within 18 m, and Rolling Stones need no slope | Stay out of reach until it ends |
+| Itzcoatl (Mexica) | For 15 s each enemy squad that falls within 35 m pays one prestige | Pull weak squads back |
+| Börte (Mongols) | Riders within 40 m are rested and can use Feigned Retreat again now | Do not chase the second time either |
+| Jigonhsasee (Haudenosaunee) | For 6 s nobody within 30 m strikes, friend or enemy | Shoot from outside the circle, or wait |
+| Jayavarman (Khmer) | Squads within 16 m get a quarter of their health back at once | Finish hurt squads before he comes |
+| Theodora (Byzantines) | For 15 s squads within 25 m take half damage and cannot retreat | Step back and wait |
+| Olga (Kievan Rus) | Burning birds set the three nearest enemy buildings within 70 m on fire | Builders and farmers put the fire out |
+| Wu Zetian (Chinese) | The squad in training at her nearest Barracks is ready now | Burn the Barracks |
+| Cyrus (Persians) | One enemy squad within 30 m with four men or fewer, at half strength or less, joins him | Pull beaten squads out |
+
 ### 5.9 Wonders (Proposed)
 
 Each nation has one wonder per art era, plus one **Great Wonder** that counts for Wonder victory (section 13.2). The Great Wonder can be built from the Medieval age. Bonus numbers come in the balance pass.
@@ -391,6 +423,24 @@ You capture the city as a whole, not each building. Defense structures (walls, t
 2. The owner can't repair a broken Town Hall for **3 minutes**.
 3. A **30 second countdown** starts for the attacker. It runs while the attacker has any soldier within 60 m of the Town Hall. It pauses while defenders stand in the square and no attacker does. If the attacker has nobody near for 10 seconds, it is cancelled.
 4. At 0 the city is yours. A capital is captured the same way (section 13, round 12; it was destroyed before).
+
+**The Last Bell (round 17).** While the countdown runs at your **capital**, one big button lights up (F2). It works **once a match**. Each nation has its own last stand, the computer uses it too, and the attacker gets a card. Aim: it saves the capital about one time in four. Numbers: `src/data/lastBell.ts`.
+
+| Nation | The bell |
+|---|---|
+| Japan | Seven master swordsmen step out of the hall |
+| Egypt | Mud round the hall for 30 s: enemies wade at half speed and the countdown slows |
+| England | Every citizen in town takes a longbow for one minute |
+| Rome | The countdown goes back up to 60 s |
+| Inca | Stones roll down from the hall on all sides, three times |
+| Mexica | Farmers come as Eagle Warriors, in any age, even after a Final Levy |
+| Mongols | The town is lost, and the Great Tent is on its wagon. Get it 150 m away within 120 s and you fight on |
+| Haudenosaunee | All foot near the hall vanish, then strike from hiding |
+| Khmer | Four riderless elephants run out through everybody, friends too |
+| Byzantines | Greek Fire burns round the hall for 20 s |
+| Kievan Rus | Each other town sends a militia squad at a run |
+| Chinese | The gates open, a man plays music, and the countdown stops for 25 s |
+| Persians | Every shock squad is back to full strength, and at least two stand at the hall |
 
 The **capital** is different: see section 13.
 
@@ -717,9 +767,10 @@ There is no morale. Squads do not rout. Bonuses that used to give morale give ot
    **Round 8, in steps:** (1) march fast to a staging point out of wall range (engines march on their own and catch up there); (2) form up: melee in front, archers behind, cavalry on the wings, engines beside the line; (3) breach: every engine hits one wall piece or the gate facing the army; rams go for the gate, ladders for a wall; meanwhile the archers move up, set up free pavises and shoot the men on the walls, and the melee wait out of range; (4) storm: when the way in opens the general rallies the charging troops, the melee charge through, archers keep shooting and follow after 25 s or once the melee are inside, cavalry hold both sides of the breach against sorties; (5) take the city as before. If defenders sally onto the field, the army fights them in the open first and the engines pull back.
    **Round 13, sieges that work:** (1) bombard: every engine and gun hits one wall piece next to the gate and rams take the gate; one cannon breaks a stone piece in about a minute, a ram a gate in about 20 s; engines roll a hit chance (about 85 percent) and stay on their piece; builders can't repair a piece hit by siege in the last 90 s; (2) cover: archers and gunmen stand at about 65 percent of their range from the wall men, plant pavises and shoot them; wall men get +10 percent range and 30 percent cover (was about +20 and 50); (3) brace: spears and shield foot form a braced line in front of the archers and engines, so a sally runs into spears; engines only pull back if enemy melee gets within about 15 m of them; (4) charge: at the first breach the melee storm through the gap in a column, spears first, with no tower wait, and men on walls don't count against the strength check; (5) ladders stay up until the storm ends; engineers fill a dry ditch at the breach first.
    **Round 16, a siege that runs itself:** (1) the foot work for the engines: up to 4 squads stand by each engine that shoots walls; with 4 men free beside it the engine sets up in half its time and loads in three quarters (battery work). The foot work at a wall piece only where the walls' fire, through the mantlets, costs at most 10 percent of their HP a minute; foot with nothing to do walk a picket's beat out of reach. (2) The engines break, in order: towers over the approach, then the wall under wall archers who reach the square, then the other towers. (3) With a way in open and the towers just too strong, 2 or more shooter squads volley the towers ("Suppressing the towers"); a suppressed tower shoots slower and worse, and the level follows the weight of fire. (4) No engine that breaks towers: the storm goes only when 60 s of the towers' and wall men's fire would cost at most 45 percent of its HP (80 percent with engines). Else it saps the towers from outside, raises a ladder (stone, brick and concrete walls: 45 s to make, one squad raises it at the wide wall piece with the fewest towers) or holds at 40 percent lost ("Too weak to storm: needs siege engines"). (5) Attacks on the besieging army: it never goes at an enemy under the cover of towers or wall archers (cover counts when 30 s of that fire would cost more than 12 percent of its foot's HP). A small force out of cover (under 15 percent of the army and under 3 squads) is met by a detachment of twice its strength; a real force is met by a battle line formed 22 m before the engines, out of the walls' reach, which goes in at 45 m or 8 s after it formed. Engines keep shooting; one with enemy melee within 20 m rolls 30 m behind the line. No wall work within 40 m of an enemy squad outside the walls and no engine stand within 55 m of one. Riders watch the rear 30 m behind the engines. (6) **An open town** (its hall seen, no wall seen) with a field force by it (2 squads or more, or 20 percent of the army, more than 30 m from the centre) is a field battle first: the army halts 100 m from them, forms the line and gathers (45 s at most), then weighs the fight, a gun squad that stands counted at its real worth. **Round 16c:** it advances in line and goes in together at 45 m unless the enemy is too strong to close with (the hold-back rule below); a fair fight is taken, with no standing to, and after a fight it goes on at the defenders who are left, with no new line. Against a gun line the riders charge the shooters and the foot go in with 1.5 men to each of theirs (1 to 1 after 30 s). It breaks off only by the general break-off rules below (a catastrophe rule: its hand-to-hand squads lose 60 percent while the enemy loses under a fifth).
+   **Round 17, conquest commits:** an army sent to take a city (Conquer City, Chain Conquest, Siege) goes through with it, a computer's army too. It marches, breaks in, storms and takes the square. It does not stop on the way to weigh the odds again, does not fall back to dress a new line, and does not run after enemies it can't catch: after 50 m or 40 s without a blow it lets them go and marches on. At an open town it forms one line where it stands, goes in together, and then on into the square. The odds are weighed once, before it leaves, by whoever sends it: you, or the computer's general. A computer's army that is beaten goes home once: 85 percent lost, or past its general's loss share with the enemy near it a match for what is left, or a quarter lost and being routed.
 2. **Chain Conquest:** the same, then on to the next city on your list.
 3. **Capture Objective.**
-4. **Siege:** surround, block supply and water, wait. Round 13: once it has engines it bombards and storms like Conquer City, capitals too.
+4. **Siege:** one squad cuts the water while the rest break in and storm like Conquer City, with engines or without, capitals too (round 17; before, an army with no engines stood in a ring and waited).
 5. **Hold Area:** stay inside a circle and come back after a chase.
 6. **Defend City:** ranged squads man the walls (8.1). The other foot spread out on posts around the city, facing out: one inside each gate, the rest in the widest gaps (inside the walls, or just past the last building of an open city). Archers left over stand behind the posts. Horse, siege and the general wait in the square. Guards left in peace for 10 to 45 seconds dig in on their own, free and finished at once: line infantry an entrenchment, spears an entrenchment with stakes ahead, archers and gunners pavises with stakes ahead. They dig again a few minutes later if the works are gone. A building placed over own works clears them away. Guards leave 30 of the 120 field work limit for Dig In.
    **Round 8, patrol and sally:** in peace the foot spread over posts round the walls or the built edge, an inner ring and the square; each squad walks a short beat of 2 or 3 points at a walk, pausing and facing out; riders ride a loop; wall archers shift to a nearby wall piece every 40 to 90 s. When enemies come near the patrol stops and squads take their fight posts, gates first. Against an army camped or staged outside, the defenders weigh their melee and riders plus wall archer and tower support against each enemy group near the walls (siege engines and lone groups first). If strong enough they form outside the gate and charge, one squad stays at the gate and the archers stay on the walls; they fall back when losing, past archer cover or after 90 s, then rest 30 s. Too weak: they hold the walls. The AI sends its home army to Defend City when an army camps outside one of its cities.
@@ -730,12 +781,12 @@ There is no morale. Squads do not rout. Bonuses that used to give morale give ot
 11. **Escort.**
 12. **Retreat (Locked, 2026-10-24):** a button, not a rule. The squads run to your nearest city and take 25 percent less damage on the way. You can't give them orders until they arrive, and they don't fight back. An army that arrives gets Defend City; a lone squad holds. With no city left, Retreat is refused. The old loss-threshold retreat rule is gone. The AI still falls back by its own loss rule. **Round 16:** an army now breaks off a lost fight on its own (see "Armies with sense" below); Retreat stays the player's button. **Caught (round 10):** a melee squad that reaches a retreating squad may pin it: 30 percent for riders, 15 percent on foot, one roll per 8 s. A pinned squad stops and fights for 3.5 s, then runs on, and can't be caught again for 20 s.
 13. **Reinforce:** new units join this army.
-14. **Auto Scout:** explores, finds ruins, avoids fights. A single scout also has an Auto Scout button (2026-10-24). It is off until you press it. It explores the nearest unexplored ground, runs from enemies, explores safe ruins nearby, and when the map is known it rechecks the ground seen longest ago. Any other order turns it off.
+14. **Auto Scout:** explores, finds ruins, avoids fights. A single scout also has an Auto Scout button (2026-10-24). It is off until you press it. It explores the nearest unexplored ground, runs from enemies, explores safe ruins nearby, and when the map is known it rechecks the ground seen longest ago. Any other order turns it off. When a Free City or its guards block the only way, it rides past them, but never inside the range of a tower (round 17).
 
-**Armies with sense (Locked, round 16):** on Attack Area, Conquer City, Chain Conquest, Siege and Capture Objective an army does not walk to its death.
+**Armies with sense (Locked, round 16; narrowed in round 17):** on Capture Objective, and on a computer's Attack Area, an army does not walk to its death. Orders to take a city, your own Attack Area and a pushing Front Line commit instead (10.3, round 17).
 - **It weighs the fight** every second: each squad's weight times what its class does to the enemy's mix, shooters worth more with foot before them, towers by their volleys, a general a quarter, a field gun 40 percent.
 - **It breaks off** a lost fight: under 0.5 of the enemy with 35 percent lost, under 0.35 with 20 percent lost, a fight it should never have taken (under 0.55 with under 15 percent lost), or the general in danger with the odds under 0.5. Shooters, engines and the general go first, the foot covers them, riders last; all sprint to the last safe place on the way. "Fell back: enemy too strong" and a card. It goes in again at 1.1 times the enemy it remembers, or on a new order. An even fight is fought out. Bold and raider generals take worse odds.
-- **It holds back** (Attack Area, Conquer City) before it closes with an enemy more than 1.67 times its value (round 16c; was 1.33): it shoots from range when not outshot, else waits 90 m off.
+- **It holds back** before it closes with an enemy more than 1.67 times its value (round 16c; was 1.33): it shoots from range when not outshot, else waits 90 m off.
 - **Aggressive (round 16c):** an army whose squads are half or more on the player's Aggressive stance never holds back, goes under towers at even odds, and breaks off only when routed (under 0.35 of the enemy with 35 percent lost).
 - **Riders** start their ride round the wing when the foot are 35 m from the enemy (was 25 m).
 - **It respects towers:** it goes under seen towers only at 2.5 times their side's value. Engines that shoot break the towers from out of reach; without them it holds a line outside their reach ("Area is covered by towers: use Conquer City or bring siege engines").
@@ -811,6 +862,7 @@ Every map has **named regions**. They drive orders (attack or defend a region), 
 - **The dam:** destroy it and a valley floods. Paths change.
 - **Rail stations:** your stations form a fast travel network.
 - **Mercenary camps:** pay wealth for strong units now.
+- **Thieves' camps (round 17):** in three of four matches each player finds one small camp 104 to 122 m from the hall, the same kind for all: clubs, bows or riders. One spear squad and one archer squad win. The winner picks one prize within 2 minutes: the cart (150 resources, more for Mongols, Mexica and Japan), the thieves as a squad, or a look at the nearest enemy town and 75 wealth out of its caravans. Trading nations can pay them off with 80 food. They never raid, and they leave at minute 10. Peace, or raids or events turned off, turns them off too.
 - **Oil fields:** appear in the Industrial age.
 - **Supply depots:** neutral caches that heal and resupply.
 - **Sacred grove:** rest aura (troops nearby recover from fatigue).
@@ -881,7 +933,24 @@ How we get there:
 **Locked**
 
 - **Difficulty:** Easy, Normal, Hard, Expert. Lower levels play slower and make mistakes. Only Expert gets small bonuses. Round 11: Easy and Normal gather slower, pay more to age up, keep a smaller home army and attack in small early waves (Easy hits about 10 to 11 min with about 12 soldiers, Normal about 10 min with about 28). The lobby says so.
-- **Personalities by nation:** Japan raids, Egypt builds wonders and grabs relics, England trades and walls up.
+- **Personalities by nation:** Japan raids, Egypt builds wonders and grabs relics, England trades and walls up, Rome marches heavy foot and engines. Round 17 gives each expansion nation its own plan (before, each copied one of those four) and its own words in the messages:
+
+| Nation | Plan | How it plays against you |
+|---|---|---|
+| Mongols | Horde | Everyone rides: raids all the time, quick waves, no walls |
+| Mexica | Captive Taker | Small, frequent wars by shock troops |
+| Haudenosaunee | Ambusher | Bow bands that strike often, open villages |
+| Inca | Mountain Lord | Walls and many cities, then one big spear and sling host |
+| Khmer | Elephant King | Rice and temples, then elephants |
+| Byzantines | Fortress | Walls first, then armoured riders and fire |
+| Kievan Rus | Frontier Prince | Many towns, axes and shields |
+| Chinese | Dynasty | Slow and huge: walls, wonders, crossbows, guns and engines in mass |
+| Persians | King of Kings | A great mixed host out of many rich cities |
+
+- **How it attacks (round 17):** it waits for a general (only a led army takes a city), for engines in training and for odds of 1.1 to 1 against the defenders it knows, each for a short time only. Then it commits. A wave with no general, and Easy's first wave, goes out to sack: it burns up to 3 places outside the walls and comes home. A wave called home to defend goes back to its attack when the land is quiet, if it kept 70 percent of its men.
+  Once out, it pushes: it goes home when it is clearly beaten, not at the first losses, and it finishes a Town Hall that is half down. It is called back at most once, when its own capital is in real danger. A small raid on its land does not stop an attack.
+- **How it defends (round 17):** an enemy army that camps by its town is attacked once the defenders are clearly the stronger (1.3 to 1). A town that falls is taken back at once if its army can. Robbers on a trade road near its towns are chased off. It starts no attack while an enemy army stands at home, and it finishes one defence before it runs to the next town.
+- **How it finds you and what it goes for (round 17):** its scout runs from soldiers, but after three runs it rides past them, so a Free City on the only road no longer hides your town. It drops other plans for an enemy wonder or relic countdown. As Persia it signs treaties with Free Cities. As the Mongols it moves its camp for grass or away from a stronger army, and builds no early walls.
 - The AI uses the same systems and orders you do.
 - **AI messages:** short taunts and warnings.
 - **AI allies:** you can team with an AI and give it simple orders ("Attack there", "Defend here").
@@ -896,6 +965,24 @@ Skirmish and multiplayer hosts can also set two independent rules.
 
 - **Peace time** starts off. Choose 5, 10, 15, 20, 30, 45 or 60 game minutes to let everyone scout, build and train before combat and military capture begin. The clock shows the time left and gives a one-minute warning.
 - **Neutral raiders** start enabled. Switch them off to remove neutral raiding parties and city-state raid quests. Neutral garrisons, gold rushes and rival armies remain. When peace is enabled, the usual raid schedule starts after the treaty expires.
+
+**Thirteen Starts (round 17).** Every nation begins a skirmish with something of its own, worth about 150 resources over the first ten minutes. A card says what you have and what to do with it, and the nation picker shows it. A gift that finds no room is swapped for goods. Numbers: `src/data/starts.ts`.
+
+| Nation | Starts with |
+|---|---|
+| Japan | Two scouts |
+| Egypt | Two finished farms |
+| England | A finished palisade with a gate |
+| Rome | One squad of Hastati |
+| Inca | A Qullqa with 300 food in it, 150 less food in hand |
+| Mexica | One prestige: the first warrior society is free |
+| Mongols | The Great Tent on its wagon: 60 s to choose where it stops, 90 m at most |
+| Haudenosaunee | A thick wood next to the hall |
+| Khmer | A work elephant that doubles the timber of two citizens, 50 less timber |
+| Byzantines | An insula whose first shop is free |
+| Kievan Rus | A Trapper's Lodge that earns wealth from the first minute |
+| Chinese | Nine citizens, 100 less food |
+| Persians | An embassy in the nearest Free City and 50 wealth |
 
 ---
 
@@ -1096,3 +1183,4 @@ A mobile nation (Hussites, Boers) could have walls that move with the army.
 | 2026-10-30 | Play-test round 14: men attacking a building surround it in rings on all sides (7.2); scholars take no population and a University keeps at most 7 (6.2); the Desert map: dunes, mesas, wadis and oases, scarce wood (16); leafy bushes; recorded battle sounds and a battle bed under big melees. |
 | 2026-11-12 | Play-test round 16 (16b): Kirikomi for Japan's sword squads (5.8a); Fortify prices at once and rings that fit tight ground (8.2); cities and forts in tight places (7.6); better maps (16); guns deadlier up close with a closing volley (9.4, 9.7); field battles in a battle line with cavalry wings and reserves, no crowd (9.6); stances stick (10.1); a siege that runs itself: battery work, suppression, ladders, no storm without engines on bad odds, attacks on the besieging army met in line, open towns fought as a field battle first (10.3); armies with sense: weigh, break off, hold back, respect towers, react on the march, gather, no lone heroes (10.3); the villager mallet lands flat. |
 | 2026-11-12 | Round 16c (the user: armies kept forming a line and falling back): Conquer City takes a fair fight, no standing to, no new line after a fight; armies hold back only from an enemy 1.67 times stronger; Aggressive armies always commit; riders ride out earlier (10.3). |
+| 2026-12-21 | Play-test round 17: attacks commit and push and no longer freeze in front of the enemy, archers and riders answer enemies who shoot from afar, squads in a siege turn back about half as often, lost squads fixed (10.3, 14); the computer finds the enemy capital past Free Cities, goes for a wonder or relic countdown, signs treaties, moves the Mongol camp, builds Barracks before walls (14); Auto Scout gets through where a Free City blocks the way; a war move for each of the nine expansion nations (5.8c); a war cry for each of the nine expansion heroes (5.8d); the Last Bell (7.3); thieves' camps (12.2); Thirteen Starts (15); one-piece nation panel, a bottom dock that fits its content, the training queue at the building; three passes on odd models. Ideas for later: `docs/GAMEPLAY_IDEAS.md`, `docs/PLAYSTYLES.md`, `docs/HUD_REVIEW.md`. |

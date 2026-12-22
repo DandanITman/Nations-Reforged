@@ -729,12 +729,7 @@ function* castleTown(world: World, ctx: Ctx, geo: CityGeo, banned: P2[], scale: 
   return null;
 }
 
-/** Build a layout's lines, or null when it does not fit (or a special's terrain test fails). */
-export function buildLayout(world: World, ctx: Ctx, geo: CityGeo, layout: FortLayout, banned: P2[], scale = 1): Layout | null {
-  return runAll(buildLayoutWork(world, ctx, geo, layout, banned, scale));
-}
-
-/** buildLayout as work in chunks (TECH 31). `scale` pulls Tight, Roomy and Castle-and-Town in (PULL_IN). */
+/** Build a layout's lines as work in chunks (TECH 31), or null when it does not fit (or a special's terrain test fails). `scale` pulls Tight, Roomy and Castle-and-Town in (PULL_IN). */
 export function buildLayoutWork(world: World, ctx: Ctx, geo: CityGeo, layout: FortLayout, banned: P2[], scale = 1): Work<Layout | null> {
   switch (layout) {
     case 'tight':

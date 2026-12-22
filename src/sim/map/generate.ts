@@ -10,19 +10,8 @@ import type { MapGenInfo } from './info';
 import { generateKind } from './kinds/pipeline';
 import type { MapData, MapGeneration } from './types';
 
-export { BRIDGE_WIDTH, SHALLOW_MAX, WATER_LEVEL } from './constants';
-export type {
-  BasinInfo,
-  CrossingInfo,
-  HubInfo,
-  IslandInfo,
-  MapGenInfo,
-  PassInfo,
-  RareSetInfo,
-  RiverInfo,
-  StartKitInfo,
-  StartProfile,
-} from './info';
+export { SHALLOW_MAX } from './constants';
+export type { MapGenInfo, RareSetInfo } from './info';
 
 export interface MapOptions {
   width?: number;

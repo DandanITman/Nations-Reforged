@@ -1,4 +1,4 @@
-// Attack Area for squads outside armies (play-test round 11, docs/TECH.md section 24.2): the 'attackArea'
+// Attack Area for squads outside armies (docs/TECH.md section 24.2): the 'attackArea'
 // command puts the named own military squads (not in an army) into an Attack Area group. A group is an
 // Army object kept here, not in World.armies: the army brain thinks for it on the same schedule and runs
 // the same order handler (orders/field.ts orderAttackRegion), but the squads stay outside armies

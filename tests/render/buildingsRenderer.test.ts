@@ -230,7 +230,8 @@ describe('BuildingRenderer', () => {
       // The scaffold must be above the ground and exempt from the construction clip at zero progress.
       let raised = 0;
       for (let i = 0; i < frame.count; ++i) if (frame.getY(i) === Layer.Site && pos.getY(i) > 1.8) raised++;
-      expect(raised, b.type).toBeGreaterThan(0);
+      // A camp is pitched, not built: it shows rolled canvas and poles (kit/camp campSite) and no scaffold.
+      if (b.type !== 'siege_camp') expect(raised, b.type).toBeGreaterThan(0);
       expect(scene.getObjectByProperty('geometry', site)?.visible, b.type).toBe(true);
       b.state = 'done';
       b.progress = BUILDINGS[b.type].buildTime;

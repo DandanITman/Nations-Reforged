@@ -10,9 +10,9 @@ import { manWallOrder } from '../../src/input/combatOrders';
 import { RANGED } from '../../src/data/weapons';
 import { planFarmSlots } from '../../src/sim/cities';
 import { pointInRect } from '../../src/sim/cities/geometry';
-import { takeHp } from '../../src/sim/combat/damage';
+import { killSoldier, takeHp } from '../../src/sim/combat/damage';
 import { healSquad, isHurt, squadHealth } from '../../src/sim/combat/health';
-import { squadCombatOf } from '../../src/sim/combat/state';
+import { combatStateOf, squadCombatOf } from '../../src/sim/combat/state';
 import { onWall, wallLift, wallPhase, wallRangeMult, wallRefusal, wallWalk } from '../../src/sim/combat/wallMen';
 import { coverAt, squadCover } from '../../src/sim/fieldworks/cover';
 import { applyFortCommand } from '../../src/sim/forts';
@@ -305,6 +305,35 @@ describe('fighting from the wall', () => {
     expect(Math.min(...shots.map((e) => e.y - world.surfaceY(e.x, e.z)))).toBeGreaterThan(wallWalk(world, b).y);
     const hits = ofKind(log, 'impact').filter((e) => e.target >= 0 && target.soldiers.some((so) => so.id === e.target));
     expect(hits.length).toBeGreaterThan(0);
+  });
+
+  it('keeps its men in place when some die, and walks them along when new men join: nobody jumps', () => {
+    const s = walled(8);
+    const { world } = s;
+    const sq = postArchers(s, s.walls[0]!);
+    run(world, 3);
+    const steps = (seconds: number): number => {
+      let most = 0;
+      const was = new Map(sq.soldiers.map((so) => [so.id, { ...so.pos }]));
+      until(world, seconds, () => {
+        for (const so of sq.soldiers) {
+          const p = was.get(so.id);
+          if (p && so.alive && onAnyWall(s.walls, p.x, p.z)) most = Math.max(most, Math.hypot(so.pos.x - p.x, so.pos.z - p.z));
+          was.set(so.id, { ...so.pos });
+        }
+        return false;
+      });
+      return most;
+    };
+    const n = sq.soldiers.length;
+    for (const i of [0, 3]) killSoldier(world, combatStateOf(world), sq.soldiers[i]!, sq, null, 'arrow', 0, 0, 0);
+    expect(steps(8)).toBeLessThan(0.05);
+    // The city fills its ranks again: a new man comes up at his place, the others walk along.
+    let most = 0;
+    for (let i = 0; i < 40 && alive(sq).length < n; i++) most = Math.max(most, steps(1));
+    expect(alive(sq)).toHaveLength(n);
+    expect(Math.max(most, steps(8))).toBeLessThan(0.5);
+    expect(onWall(sq)).toBe(true);
   });
 
   it('gives 10% extra HP while posted, exposes both sides and preserves the injury when leaving', () => {

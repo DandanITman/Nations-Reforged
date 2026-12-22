@@ -1,6 +1,6 @@
 // Raid (docs/TECH.md section 24.2, GDD 10.3): go for enemy workers, farms and caravans in a region,
 // keep away from enemy groups stronger than ARMY.raidAvoid x the raiders, and run between targets.
-// A farm with nobody to hit is burnt down with torches (play-test round 2).
+// A farm with nobody to hit is burnt down with torches.
 
 import { ARMY } from '../../../data/armies';
 import { regionAt } from '../../cities';
@@ -10,14 +10,14 @@ import { buildingSeenSafe } from '../cityinfo';
 import { dist, regionName, type Ctx } from '../ctx';
 import { throwsTorches } from '../../combat/torches';
 import { arrived, attackStructure, moveTo } from '../drive';
-import { addTarget, beginFight, fight, targetCount } from '../engage';
+import { addTarget, beginFight, fight } from '../engage';
 import { boxSlots, slotX, slotZ } from '../layout';
 import { haltMarch, marchTo, type MarchOpts } from '../march';
 import { strengthNear } from '../sense';
-import { deployBusy } from '../deploy';
-import { regionById, setPhase, type Contact } from '../state';
+import { deployBusy, lineBattle } from '../deploy';
+import { regionById, setPhase, type Brain, type Contact } from '../state';
 import { addClose, addThreats, fightBack, stances } from './common';
-import { meetInLine, meetThreat } from './field';
+import { meetThreat } from './field';
 
 /** Enemy groups within this distance of the raiders are weighed against them (m). */
 const AVOID_R = 70;
@@ -33,10 +33,25 @@ const NEAR_ARMY = 60;
 /** Other workers within this distance of the chosen one are hit too (m). */
 const CLUSTER = 30;
 
-const opts: MarchOpts = { gather: false, facing: Number.NaN, force: false };
+const opts: MarchOpts = { gather: false, facing: Number.NaN };
 
-/** Too dangerous to raid: the enemy around (x, z) outweighs the raiders. */
-const guarded = (c: Ctx, x: number, z: number): boolean => strengthNear(c.contacts, x, z, GUARD_R) > ARMY.raidAvoid * c.strength;
+/** Where a stronger group last chased the raiders off, and until when they keep away: DANGER s, twice as long each further time. */
+interface Danger {
+  serial: number;
+  x: number;
+  z: number;
+  until: number;
+  times: number;
+}
+const DANGER = 60;
+const dangers = new WeakMap<Brain, Danger>();
+
+/** Too dangerous to raid: the enemy around (x, z) outweighs the raiders, or they were chased off there lately. */
+function guarded(c: Ctx, x: number, z: number): boolean {
+  const d = dangers.get(c.b);
+  if (d !== undefined && d.serial === c.b.serial && c.time < d.until && dist(x, z, d.x, d.z) <= AVOID_R) return true;
+  return strengthNear(c.contacts, x, z, GUARD_R) > ARMY.raidAvoid * c.strength;
+}
 
 export function orderRaid(c: Ctx, o: Extract<ArmyOrder, { kind: 'raid' }>): void {
   const reg = regionById(c.world, c.st, o.region);
@@ -69,7 +84,12 @@ export function orderRaid(c: Ctx, o: Extract<ArmyOrder, { kind: 'raid' }>): void
       tx = b.stageX;
       tz = b.stageZ;
     }
-    if (!fleeing) setPhase(b, 'flee', c.time);
+    if (!fleeing) {
+      setPhase(b, 'flee', c.time);
+      const d = dangers.get(b);
+      const times = d !== undefined && d.serial === b.serial ? d.times + 1 : 0;
+      dangers.set(b, { serial: b.serial, x: tx, z: tz, until: c.time + DANGER * 2 ** times, times });
+    }
     b.stageX = tx;
     b.stageZ = tz;
     // Run away from the group; a run already leading away from it is kept.
@@ -92,13 +112,12 @@ export function orderRaid(c: Ctx, o: Extract<ArmyOrder, { kind: 'raid' }>): void
   }
   setPhase(b, '', c.time);
   b.baseX = Number.NaN;
-  // Round 16 pass 2 (battleline): caught by a group it need not run from (enemies on top of it, or shooting
-  // at it), the raiders turn on it: in line when there is room (field.ts meetInLine), else where they stand.
+  // Caught by a group it need not run from (enemies on top of it, or shooting at it), the raiders turn on it
+  // together: in line when there is room (deploy.ts), else where they stand.
   beginFight();
   const near = addClose(c);
   const caught = near + addThreats(c);
-  if ((caught > 0 || deployBusy(c)) && meetInLine(c, near > 0)) return;
-  // Round 16b (armybrain, field.ts meetThreat): caught by a force, the raiders turn on it together.
+  if ((caught > 0 || deployBusy(c)) && lineBattle(c, near > 0)) return;
   if (caught > 0 && meetThreat(c, null, `Fighting near ${name}`)) return;
   if (caught > 0 && fightBack(c) > 0) {
     c.army.label = `Fighting near ${name}`;
@@ -124,7 +143,7 @@ export function orderRaid(c: Ctx, o: Extract<ArmyOrder, { kind: 'raid' }>): void
       const e = c.contacts[k]!;
       if (e.visible && !e.military && dist(e.x, e.z, best.x, best.z) < CLUSTER) addTarget(e);
     }
-    if (targetCount() > 0) fight(c);
+    fight(c);
     c.army.label = `Raiding ${name}`;
     c.army.path.length = 0;
     return;
@@ -139,7 +158,7 @@ export function orderRaid(c: Ctx, o: Extract<ArmyOrder, { kind: 'raid' }>): void
     stances(c, 'march');
     for (let i = 0; i < c.squads.length; i++) {
       const sq = c.squads[i]!;
-      // Squads already burning it keep at it (torches, play-test round 2).
+      // Squads already burning it keep at it (torches).
       if (sq.order.kind === 'attackBuilding' && sq.order.target === farm.id && attackStructure(world, c.st, sq, farm.id)) {
         burning++;
         continue;

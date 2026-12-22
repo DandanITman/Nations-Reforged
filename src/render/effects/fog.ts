@@ -170,6 +170,10 @@ export class FogFilter {
       case 'buildingRazed':
       case 'buildingDeleted':
       case 'trapFired':
+      case 'thievesFound':
+      case 'thievesBeaten':
+      case 'thievesPrize':
+      case 'thievesLeft':
       case 'ruinExplored':
       case 'relicDropped':
       case 'goldRush':
@@ -197,9 +201,13 @@ export class FogFilter {
         const b = world.getBuilding(e.building);
         return b !== undefined && this.at(b.x, b.z);
       }
+      case 'lastBell':
+        return this.friendly(e.owner) || this.friendly(e.by) || this.at(e.x, e.z);
       case 'generalDied':
       case 'skillUsed':
       case 'heroAbility':
+      case 'cryPaid':
+      case 'warMove':
       case 'heroFell':
         return this.friendly(e.owner) || this.at(e.x, e.z);
       case 'fieldworkDone': {

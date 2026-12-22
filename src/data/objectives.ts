@@ -1,5 +1,6 @@
 // Map objectives (GDD 12.2, docs/TECH.md section 26.2). Times are real seconds, distances map meters.
 
+import type { NationId } from './nations';
 import type { Cost } from './resources';
 
 export type ObjectiveKind =
@@ -13,7 +14,8 @@ export type ObjectiveKind =
   | 'mercenaryCamp'
   | 'supplyDepot'
   | 'sacredGrove'
-  | 'relicSite';
+  | 'relicSite'
+  | 'thievesCamp';
 
 export interface ObjectiveDef {
   kind: ObjectiveKind;
@@ -41,6 +43,7 @@ export const OBJECTIVES: Record<ObjectiveKind, ObjectiveDef> = {
   supplyDepot: o({ kind: 'supplyDepot', name: 'Supply Depot', help: 'A neutral cache: heals and resupplies squads near it.', holdRadius: 0, holdTime: 0, effectRadius: 35 }),
   sacredGrove: o({ kind: 'sacredGrove', name: 'Sacred Grove', help: 'Hold it: your squads near it rest and shake off fatigue.', holdRadius: 14, holdTime: 20, effectRadius: 50 }),
   relicSite: o({ kind: 'relicSite', name: 'Relic', help: 'An artifact. A priest carries it to a temple outside your capital.', holdRadius: 0, holdTime: 0, effectRadius: 0 }),
+  thievesCamp: o({ kind: 'thievesCamp', name: "Thieves' Camp", help: 'A few thieves with a stolen cart. Beat them early and choose a prize. They leave after a while.', holdRadius: 0, holdTime: 0, effectRadius: 30 }),
 };
 
 /** City-state bribe price by the briber's age 1 to 5 (GDD 12.2: more each age). */
@@ -82,3 +85,59 @@ export const DAM = { integrity: 4000, floodDelay: 6 };
 
 /** Signal tower vision radius by its holder's age (beacon fire, telegraph later). */
 export const SIGNAL_SIGHT: readonly number[] = [0, 140, 150, 170, 190, 220];
+
+/** What the winner of a thieves' camp takes: one of these, his choice. */
+export type ThiefPrize = 'cart' | 'join' | 'enemy';
+export const THIEF_PRIZES: readonly ThiefPrize[] = ['cart', 'join', 'enemy'];
+
+/** The three kinds of camp (one kind per match). The keys are their unit types (data/units.ts CAMP_UNITS). */
+export type ThiefKind = 'thief_club' | 'thief_bow' | 'thief_rider';
+export interface ThiefCampDef {
+  name: string;
+  /** Ten men on foot with clubs, ten bowmen on a rise, six riders. */
+  men: number;
+  /** They fight soldiers who come this near the camp (m), and any who hurt them. */
+  notice: number;
+  /** They go home once they are this far from the camp (m). */
+  leash: number;
+}
+export const THIEF_CAMPS: Record<ThiefKind, ThiefCampDef> = {
+  thief_club: { name: 'Thieves with clubs', men: 10, notice: 20, leash: 40 },
+  thief_bow: { name: 'Thieves with bows', men: 10, notice: 34, leash: 24 },
+  thief_rider: { name: 'Thieves on horses', men: 6, notice: 36, leash: 62 },
+};
+
+/** Thieves on the Hill (play-test round 17): one small camp near every start. Every prize is worth about 150 resources. */
+export const THIEVES = {
+  /** Share of matches with no camps at all. */
+  none: 0.25,
+  /** Distance from the start (m): one distance per match, give or take `slack`. */
+  near: 104,
+  far: 122,
+  slack: 3,
+  /** Sim time an unbeaten camp packs up (s). */
+  leaveAt: 600,
+  /** So few men left give up. */
+  giveUp: 2,
+  /** Seconds to choose a prize; after that the winner gets the cart. */
+  choose: 120,
+  cart: { food: 60, timber: 60, stone: 30 } as Cost,
+  /** They show the nearest enemy's town (m, s), and rob his next caravans of this much wealth in all. */
+  showRadius: 80,
+  showTime: 60,
+  rob: 75,
+  /** What they ask to go in peace (nations with `pay`). */
+  pay: { food: 80 } as Cost,
+};
+
+/** What a nation gets out of thieves: raiders find more in the cart, traders may pay them to go. */
+export const THIEF_NATIONS: Partial<Record<NationId, { cart?: number; pay?: true }>> = {
+  mongols: { cart: 1.3 },
+  mexica: { cart: 1.3 },
+  japan: { cart: 1.3 },
+  kievan_rus: { pay: true },
+  persians: { pay: true },
+  byzantines: { pay: true },
+  egypt: { pay: true },
+  haudenosaunee: { pay: true },
+};

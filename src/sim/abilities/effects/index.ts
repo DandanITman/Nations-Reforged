@@ -5,6 +5,9 @@ import type { AbilityId } from '../../../data/abilities';
 import type { AbilityEffect } from '../effect';
 import { arrowStorm } from './arrowStorm';
 import { charge } from './charge';
+import { deathWhistle } from './deathWhistle';
+import { feignedRetreat } from './feignedRetreat';
+import { greekFire } from './greekFire';
 import { holdVolley } from './holdVolley';
 import { hollowSquare } from './hollowSquare';
 import { incendiary } from './incendiary';
@@ -13,9 +16,13 @@ import { metsubushi } from './metsubushi';
 import { palings } from './palings';
 import { pila } from './pila';
 import { plantStakes } from './plantStakes';
+import { rocketSwarm } from './rocketSwarm';
+import { rollingStones } from './rollingStones';
 import { scatter } from './scatter';
 import { setSpears } from './setSpears';
+import { stampede } from './stampede';
 import { umadome } from './umadome';
+import { walkingWalls } from './walkingWalls';
 import { wheelAway } from './wheelAway';
 
 export const EFFECTS: Readonly<Record<AbilityId, AbilityEffect>> = {
@@ -33,4 +40,11 @@ export const EFFECTS: Readonly<Record<AbilityId, AbilityEffect>> = {
   umadome,
   arrowStorm,
   kirikomi,
+  feignedRetreat,
+  deathWhistle,
+  stampede,
+  greekFire,
+  rocketSwarm,
+  walkingWalls,
+  rollingStones,
 };

@@ -11,10 +11,11 @@ import { baseHp, hpPerMan } from '../../data/counters';
 import { cuttingIn } from '../abilities/hooks';
 import { hostile } from '../cities/sides';
 import type { DeathCause, Soldier, Squad } from '../types';
+import { aliveCount } from '../units/formation';
 import type { World } from '../World';
 import { atPeace } from '../peace';
 import { HIT_DUR, KNOCKDOWN_DUR, RANK_KILLS } from './constants';
-import { aliveMen, healthScale } from './health';
+import { healthScale } from './health';
 import { heroSpare } from '../heroes/buffs';
 import { castraSpare } from '../signature/state';
 import { isDown, squadCombatOf, type CombatState } from './state';
@@ -90,7 +91,7 @@ function flinch(world: World, cs: CombatState, victim: Soldier): void {
  */
 export function takeHp(world: World, vsq: Squad, dmg: number, raw = false): number {
   if (vsq.destroyed || !(dmg > 0)) return 0;
-  const alive = aliveMen(vsq);
+  const alive = aliveCount(vsq);
   if (alive === 0) return 0;
   const h = hpPerMan(vsq.type);
   const hp = alive * h - clamp(vsq.hurt, 0, h) - dmg * (raw ? 1 : takenShare(world, vsq)) / healthScale(vsq);

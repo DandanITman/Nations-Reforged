@@ -10,9 +10,11 @@
 // fast tooltip (HudTip) shows every title under the HUD. Play-test round 4: the idle citizen button above
 // the minimap.
 
+import { LAST_AGE } from '../data/ages';
 import type { Selection } from '../input/Selection';
 import type { RTSCamera } from '../render/camera/RTSCamera';
 import type { World } from '../sim/World';
+import { objectiveAt } from '../sim/objectives';
 import { peaceRemaining } from '../sim/peace';
 import type { Command } from '../sim/types';
 import { ArmiesBar } from './ArmiesBar';
@@ -23,9 +25,9 @@ import { BuildMenu } from './BuildMenu';
 import { CaptureBars } from './CaptureBars';
 import { DebugReadout } from './DebugReadout';
 import { DefenseMenu } from './DefenseMenu';
-import { ageName } from './econText';
+import { ageAdvance, ageName } from './econText';
 import { nationOf } from './cityText';
-import { el } from './dom';
+import { el, hudScale } from './dom';
 import { GovernorPanel } from './GovernorPanel';
 import { HudTip } from './HudTip';
 import { IdleButton } from './IdleButton';
@@ -33,6 +35,7 @@ import { Notifications } from './Notifications';
 import { refusedNote, toastNote } from './notify';
 import { OutcomeOverlay, type OutcomeActions } from './OutcomeOverlay';
 import type { PausedProduction } from './pausedProduction';
+import { QueueCard } from './QueueCard';
 import { RareCard } from './rares/RareCard';
 import { RareWatch } from './rares/rareNotice';
 import { SelectionPanel } from './SelectionPanel';
@@ -71,6 +74,7 @@ export class Hud {
   private readonly governor: GovernorPanel;
   private readonly workers: WorkerBadge;
   private readonly captureBars: CaptureBars;
+  private readonly queueCard: QueueCard;
   private readonly armyLabels: ArmyLabels;
   private readonly armiesBar: ArmiesBar;
   private readonly armyPanel: ArmyPanel;
@@ -95,14 +99,15 @@ export class Hud {
     const ui = selection.ui;
     // Capture bars and army labels float over the world, under every panel.
     this.workers = new WorkerBadge(root, world, camera);
-    this.captureBars = new CaptureBars(root, { world, camera });
+    this.queueCard = new QueueCard(root, { world, camera, humanPlayer, production: deps.production });
+    this.captureBars = new CaptureBars(root, { world, camera, bell: { world, humanPlayer, issue, ui } });
     this.armyLabels = new ArmyLabels(root, { world, camera, humanPlayer });
-    this.topBar = new TopBar(root, nationOf(world, humanPlayer));
+    this.topBar = new TopBar(root, nationOf(world, humanPlayer), Math.min(LAST_AGE, world.rules.lastAge));
     // Scale the anchored chrome, leaving world-space labels and pointer coordinates in CSS pixels.
     const fit = (): void => {
       const width = root.clientWidth || window.innerWidth;
       const height = root.clientHeight || window.innerHeight;
-      root.style.setProperty('--rw-scale', String(Math.min(1.25, width / 1600, height / 760)));
+      root.style.setProperty('--rw-scale', String(hudScale(width, height)));
     };
     if (typeof ResizeObserver !== 'undefined') {
       fit();
@@ -115,7 +120,12 @@ export class Hud {
     this.notifications = new Notifications(root, {
       world,
       player: humanPlayer,
-      jump: (x, z) => camera.focus(x, z),
+      jump: (x, z) => {
+        camera.focus(x, z);
+        // A thieves' camp opens its card: the prize is picked there.
+        const o = objectiveAt(world, x, z);
+        if (o?.kind === 'thievesCamp') selection.selectObjective(o.id);
+      },
       onAlert: (x, z) => ui.setLastAlert(x, z),
     });
     this.panel = new SelectionPanel(root, deps);
@@ -186,6 +196,7 @@ export class Hud {
     this.notifications.update(dt);
     this.captureBars.update();
     this.workers.selected(this.deps.selection.building, this.deps.humanPlayer);
+    this.queueCard.update(dt, this.deps.selection.building, this.buildingPanel);
     this.armyLabels.update(dt);
     this.idleButton.update(dt);
     this.acc += dt;
@@ -204,7 +215,7 @@ export class Hud {
     }
     this.lastPeace = peace;
     if (ps) {
-      this.topBar.update(ps, ageName(ps.age));
+      this.topBar.update(ps, ageName(ps.age), ageAdvance(world, humanPlayer));
       this.governor.update(ps, world);
     }
     this.panel.refresh();

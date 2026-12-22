@@ -13,11 +13,11 @@
 import { PALINGS, PLANT_STAKES } from '../../../data/abilities';
 import { FIELDWORK_LIMIT, FIELDWORKS, type FieldworkKind } from '../../../data/fieldworks';
 import { releaseCombat } from '../../combat';
-import { canDig, dropFieldwork, pieceProblem, worksOf } from '../../fieldworks';
-import { lacking, notEnough, pay } from '../../fieldworks/common';
+import { missing as lacking, notEnough, pay } from '../../economy/players';
+import { canDig, dropFieldwork, pieceProblem, rectDist2, worksOf } from '../../fieldworks';
 import { fieldStateOf } from '../../fieldworks/state';
 import { BUILD_REACH, FIELDWORK_GAP, PIECE_GAP, SITE_INTEGRITY } from '../../fieldworks/tuning';
-import type { Fieldwork, Squad } from '../../types';
+import type { Squad } from '../../types';
 import { orderStop } from '../../units/orders';
 import type { World } from '../../World';
 import type { AbilityEffect } from '../effect';
@@ -82,19 +82,6 @@ function stopWork(sq: Squad): void {
       so.actionDur = 0;
     }
   }
-}
-
-/** Squared distance from (px, pz) to a work's footprint. */
-function rectDist2(px: number, pz: number, f: Fieldwork): number {
-  const c = Math.cos(f.rot);
-  const s = Math.sin(f.rot);
-  const dx = px - f.x;
-  const dz = pz - f.z;
-  const ox = Math.abs(dx * c - dz * s) - f.w * 0.5;
-  const oz = Math.abs(dx * s + dz * c) - f.d * 0.5;
-  const ax = ox > 0 ? ox : 0;
-  const az = oz > 0 ? oz : 0;
-  return ax * ax + az * az;
 }
 
 /** Pull up every stake the squad laid. */

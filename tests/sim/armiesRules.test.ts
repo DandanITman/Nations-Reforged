@@ -142,7 +142,7 @@ describe('reinforcements', () => {
 });
 
 describe('Conquer City engage ratio', () => {
-  it.each([false, true])('only the computer general waits when the known defenders are too strong (player %s)', (isHuman) => {
+  it.each([false, true])('goes in and does not stop on the way when the known defenders are strong (player %s)', (isHuman) => {
     const w = new World(flat(480), { players: [{ ...PLAYERS[0]!, isHuman }, PLAYERS[1]!], seed: 4 });
     w.vision.revealAll = true;
     addCity(w, 0, 40, 40);
@@ -162,20 +162,13 @@ describe('Conquer City engage ratio', () => {
       if (a.label.startsWith('Waiting for') || a.label.startsWith('Enemy too strong')) waited = true;
       for (const q of s) closest = Math.min(closest, d(q, th.x, th.z));
     });
-    expect(waited).toBe(!isHuman);
-    if (isHuman) {
-      expect(closest).toBeLessThan(RANGED.tower_bow.range);
-      expect(ofKind(log, 'armyFellBack')).toHaveLength(0);
-      expect(s.slice(1).every((sq) => sq.destroyed) || city.owner === 0).toBe(true);
-      return;
-    }
-    // Round 16b (guard): guards that stand more than 30 m out from the hall are a field force (assault.ts
-    // openField): the army weighs them before it comes near and holds back out of reach, with that label.
-    expect(a.label).toMatch(/^(Waiting for \d+ more units?|Enemy too strong: holding back)$/);
-    // It never went in: the stage is out of the Town Hall's reach.
-    expect(closest).toBeGreaterThan(RANGED.tower_bow.range + 5);
-    expect(ofKind(log, 'cityCaptured')).toHaveLength(0);
-    expect(a.order.kind).toBe('conquer');
+    // Round 17: an army sent to take a city goes in, the computer's too. The computer's General weighs the city
+    // before the wave leaves and calls a beaten one home (tests/sim/aiMilitary.test.ts); the army itself does not
+    // stop on the way to weigh it again.
+    expect(waited).toBe(false);
+    expect(closest).toBeLessThan(RANGED.tower_bow.range);
+    expect(ofKind(log, 'armyFellBack')).toHaveLength(0);
+    expect(s.slice(1).every((sq) => sq.destroyed) || city.owner === 0).toBe(true);
   });
 });
 

@@ -1,12 +1,14 @@
 // Shared production uniforms for Horizon units. Equipment retains the exact carry
 // transforms and animated tool groups expected by the clip worker and death poses.
-import type { ExpansionId } from '../../../data/nations';
+import { NATIONS, type ExpansionId } from '../../../data/nations';
 import type { UnitTypeDef } from '../../../data/units';
 import { Bone } from '../rig';
 import { addBody, band, hull, PELVIS, TORSO } from './body';
+import { bow } from './gear';
+import { guardArms } from './horizonAsia';
 import { ridingSkirt } from './m2Cavalry';
 import { quiver } from './m4Gear';
-import { ball, box, cone, cyl, dome, rod, taper } from './shapes';
+import { ball, box, cone, cyl, dome, rod, slab, taper, unit } from './shapes';
 import { Parts, type Palette, type VisualDef } from './types';
 
 const H = Bone.Head;
@@ -26,6 +28,25 @@ const uniforms: Record<ExpansionId, Palette> = {
   chinese: dyes(0xd39668, 0xac3024, 0x363746, 0xeaba52, 0x525a69),
   persians: dyes(0xbf8053, 0x1f4980, 0xf4e2be, 0xf0bc56, 0xaa8b5a),
 };
+
+/** Nations that drew the short recurved composite bow, whatever long bow their kit carries. */
+const RECURVED: Partial<Record<ExpansionId, number>> = { mongols: 0x8a4b25, chinese: 0x9c3322, byzantines: 0x6b3a22, kievan_rus: 0x7a4a26 };
+
+/** Its stave (along the bow, toward the front), bottom tip first: limbs curled back at the ends. String [1, 7]. */
+const RECURVE: readonly (readonly [number, number])[] = [
+  [-.61, .015], [-.55, -.095], [-.42, -.13], [-.2, -.05], [0, 0], [.2, -.05], [.42, -.13], [.55, -.095], [.61, .015],
+];
+
+const EN_RED = NATIONS.england.primary;
+/** English lance paint (red, white) turns to the nation's own two colours. */
+const LANCE: Partial<Record<ExpansionId, readonly [number, number]>> = { byzantines: [0x6a2a72, 0xd9b45a], kievan_rus: [0x7a4a26, 0x7a4a26] };
+
+/** Horsehair falling back from a knob on the helmet's crown (crown at height y). */
+function tassel(p: Parts, slot: 'player' | 'cloth1', y: number, back: number): void {
+  p.add(H, 'accent', rod([0,y-.02,0],[0,y+.035,-.004],.017,6,.013));
+  p.add(H, slot, rod([0,y+.035,.004],[0,y+.02,-back*.55],.021,6,.034));
+  p.add(H, slot, rod([0,y+.026,-back*.5],[0,y-.125,-back],.034,6,.012));
+}
 
 /** Head pieces are separate primitives attached to the head, including plumes
  * and hanging cloth. No head movement is baked into the rest geometry. */
@@ -60,7 +81,7 @@ function head(p: Parts, n: ExpansionId, soldier: boolean, rank: number, priest: 
       if (soldier) {
         for (const s of [-1,1]) p.add(H, 'leather', box(.034,.131,.124,[.117*s,1.598,-.014],[0,0,s*9]));
         p.add(H, 'hair', taper(.093,.107,.18,.13,.136,[0,1.495,.03]));
-        if (plumed) p.add(H, 'player', rod([0,1.86,0],[0,1.92,-.18],.035,6,.012));
+        if (plumed) tassel(p, 'player', 1.856, .135);
       }
       break;
     }
@@ -77,14 +98,18 @@ function head(p: Parts, n: ExpansionId, soldier: boolean, rank: number, priest: 
       p.add(H, 'accent', cyl(.14,.14,.031,10,[0,1.666,0]));
       if (soldier) {
         p.add(H, 'accent', box(.023,.102,.021,[0,1.627,.13]));
-        if (plumed) p.add(H, 'player', ball(.052,[0,1.82,-.085],[.89,1.42,2.8],8,4));
+        if (plumed) {
+          // A stiff crest from brow to nape, its foot inside the bowl.
+          const arc = (r: number, i: number): [number, number] => [Math.cos((20+i*28)*Math.PI/180)*r, Math.sin((20+i*28)*Math.PI/180)*r*1.14];
+          p.add(H, 'player', slab([...[0,1,2,3,4,5].map(i => arc(.196,i)), ...[5,4,3,2,1,0].map(i => arc(.128,i))], .034, [0,1.657,0], [0,90,0]));
+        }
       }
       break;
     case 'chinese':
       if (soldier) {
         p.add(H, 'metal', dome(.14,[0,1.668,0],[1,.95,1.04]));
         p.add(H, 'accent', cyl(.133,.166,.038,10,[0,1.665,0]));
-        p.add(H, 'cloth1', rod([0,1.795,0],[0,1.862,-.16],.042,6,.018));
+        tassel(p, 'cloth1', 1.8, .165);
         p.add(H, 'cloth2', box(.245,.15,.08,[0,1.59,-.088]));
       } else p.add(H, 'cloth2', cone(.216,.125,10,[0,1.746,0]));
       break;
@@ -149,11 +174,19 @@ export function horizonUniform(t: UnitTypeDef, n: ExpansionId, base: VisualDef):
       // The hands must keep their existing tool choices, including the citizen's
       // four work animations. Rest-pose accessories belong to the new uniform.
       const gear = new Parts(p.gripL, p.gripR);
-      base.build(gear);
+      const composite = t.weapon === 'bow' ? RECURVED[n] : undefined;
+      // Two camp guards borrow a Varangian's drill, not his axe.
+      if ((n === 'mongols' || n === 'chinese') && t.id.endsWith('_sohei')) guardArms(gear, n === 'mongols');
+      else base.build(gear);
       for (const part of gear.list) {
-        if (part.carry || part.group) p.list.push(part);
-        else part.geo.dispose();
+        const drop = composite !== undefined && part.bone === Bone.ForearmL;
+        if ((part.carry || part.group) && !drop) {
+          const paint = t.weapon === 'lance' && part.slot === 'wood' ? LANCE[n] : undefined;
+          if (paint && part.color !== undefined) part.color = paint[part.color === EN_RED ? 0 : 1];
+          p.list.push(part);
+        } else part.geo.dispose();
       }
+      if (composite !== undefined) bow(p, Bone.ForearmL, p.gripL, unit(0, 1, .12), unit(0, -.12, 1), RECURVE, [1, 7], .01, .02, { color: composite });
     }
   };
 }

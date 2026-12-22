@@ -3,7 +3,7 @@ import type { ServiceLook } from '../serviceLooks';
 import { Mesher } from './Mesher';
 import { lantern, pavilion } from './chinese';
 import { civicDetails, civicModel } from './civicServices';
-import { amber, bark, basket, cedar, clay, dark, fire, ivory, jade, leaf, rope, standard } from './nativeCraft';
+import { amber, bark, basket, cedar, clay, dark, fire, ivory, jade, leaf, standard } from './nativeCraft';
 import { pad, PAD_Y as G } from './parts';
 import { court, dome } from './persian';
 import { crate, oreCart, weaponRack } from './props';

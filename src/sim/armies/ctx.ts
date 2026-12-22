@@ -77,15 +77,19 @@ export function commandable(world: World, sq: Squad): boolean {
 }
 
 /**
- * An offensive order to a player's army stands until the player changes it. Key this to the
- * order, not the surviving general: losing him mid-fight must not send the survivors home.
- * Ad hoc Attack Area groups (negative ids) and computer generals still weigh the odds.
+ * True when the army goes through with its order: it marches, storms and pushes, and does not stop on the way
+ * to weigh the odds again (caution.ts). Taking a city always commits, a computer's army too (round 17: its
+ * General weighs the target once before the wave leaves, and calls it home once when it is beaten,
+ * ai/military). A player's Attack Area and Capture Objective commit as well, whoever leads it: losing the
+ * general mid-fight must not send the survivors home. A computer's Attack Area is a sack or a defence, its
+ * Capture Objective a small party, and an ad hoc group (negative id) was only pointed at a place: those still
+ * weigh the odds.
  */
 export function committed(c: Ctx): boolean {
-  if (c.army.id < 0 || !c.world.players[c.owner]?.isHuman) return false;
+  if (c.army.id < 0) return false;
   const o = c.army.order;
-  return o.kind === 'attackRegion' || o.kind === 'conquer' || o.kind === 'chainConquest' ||
-    o.kind === 'siege' || (o.kind === 'frontLine' && o.push);
+  return o.kind === 'conquer' || o.kind === 'chainConquest' || o.kind === 'siege' || (o.kind === 'frontLine' && o.push) ||
+    ((o.kind === 'attackRegion' || o.kind === 'captureObjective') && c.world.players[c.owner]?.isHuman === true);
 }
 
 /** Fill the context for a think of `army`. False when the army has no living squad. */

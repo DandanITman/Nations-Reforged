@@ -8,8 +8,9 @@
 // exports the public API. Wonder building, relic and wonder bonuses, gold mines and supply depots are
 // the economy's (sim/economy).
 
+import type { ThiefPrize } from '../../data/objectives';
 import type { Cost } from '../../data/resources';
-import type { Command, Objective, Relic, Squad } from '../types';
+import type { Command, Squad } from '../types';
 import type { World } from '../World';
 import { atPeace } from '../peace';
 import { applyCommand, offerFor } from './commands';
@@ -24,12 +25,14 @@ import { stepRelics } from './relics';
 import { setup } from './setup';
 import { objOf } from './state';
 import { dropTask as dropTaskIn, setTask, stepTasks, taskOf } from './tasks';
+import { thievesProblem, thinkThieves } from './thieves';
 import { BRAIN_PHASE, EFFECT_PHASE, EFFECT_TICKS, HOLD_TICKS, PATHS_PER_TICK } from './tuning';
 import { pruneBlocked } from './util';
 import { checkCountdowns, stepCountdowns } from './victory';
 
 export { objectiveAt, relicAt } from './pick';
 export { mercenaryType } from './commands';
+export { cartOf, paysThieves } from './thieves';
 export { landmarkBonus } from './effects';
 export { carriedBy, templeProblem } from './relics';
 
@@ -65,6 +68,7 @@ export function stepObjectives(world: World, dt: number): void {
       pruneBlocked(world, st);
       thinkRaids(world, st);
       thinkGuards(world, st);
+      thinkThieves(world, st, EFFECT_TICKS * dt);
     }
     for (let i = 0; i < objectives.length; i++) {
       const o = objectives[i]!;
@@ -75,7 +79,13 @@ export function stepObjectives(world: World, dt: number): void {
   stepCountdowns(world);
 }
 
-/** Apply an objective command: bribe, exploreRuin, pickRelic, houseRelic, hireMercenaries. */
+/** What stops a player's choice at a thieves' camp (a prize, or paying them to go), or null. */
+export function thievesOffer(world: World, player: number, objective: number, choice: ThiefPrize | 'pay'): string | null {
+  const o = world.getObjective(objective);
+  return o === undefined ? 'Gone' : thievesProblem(world, objOf(world), player, o, choice);
+}
+
+/** Apply an objective command: bribe, exploreRuin, pickRelic, houseRelic, hireMercenaries, thieves. */
 export function applyObjectiveCommand(world: World, cmd: Command): void {
   applyCommand(world, objOf(world), cmd);
 }
@@ -116,15 +126,4 @@ export function dropTask(world: World, squad: number): void {
 export function squadTask(world: World, squad: number): { kind: 'pick' | 'house' | 'explore'; target: number } | null {
   const t = taskOf(objOf(world), squad);
   return t === undefined ? null : { kind: t.kind, target: t.target };
-}
-
-/** The relics `player` holds (carried or housed). */
-export function relicsOf(world: World, player: number): Relic[] {
-  return world.relics.filter((r) => r.owner === player);
-}
-
-/** The objective a relic was placed at (its pedestal), or null. */
-export function relicSiteOf(world: World, relic: number): Objective | null {
-  for (const rec of objOf(world).recs.values()) if (rec.relic === relic) return rec.o;
-  return null;
 }

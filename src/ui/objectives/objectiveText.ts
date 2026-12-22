@@ -5,6 +5,8 @@
 import { ageDef, LAST_AGE } from '../../data/ages';
 import { RAIDERS } from '../../data/events';
 import {
+  THIEF_CAMPS,
+  type ThiefKind,
   BRIBE_COST,
   DAM,
   GOLD,
@@ -223,6 +225,10 @@ export function givesLines(world: World, o: Objective, viewer: number): string[]
         : ['Destroy it to flood the valley', 'Paths change and farms there are lost'];
     case 'mercenaryCamp':
       return [`A squad of your age's best shock or cavalry unit`, `Once every ${Math.round(MERCENARY.cooldown / 60)} min per camp`];
+    case 'thievesCamp':
+      return heldByPlayer(world, o.owner)
+        ? ['The thieves are beaten', 'The winner picks one prize']
+        : [`${THIEF_CAMPS[o.unit as ThiefKind].men} thieves guard a stolen cart`, 'Send a spear squad with some archers', 'The winner picks one prize'];
     case 'supplyDepot':
       return [`Squads within ${def.effectRadius} m are supplied and heal`];
     case 'sacredGrove':

@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { CAPTURE } from '../../src/data/forts';
+import { NATIONS, type NationId } from '../../src/data/nations';
 import { DAM } from '../../src/data/objectives';
 import { NEUTRAL_COLOR, type PlayerInfo } from '../../src/data/players';
 import { Messenger } from '../../src/sim/ai/military/messages';
@@ -16,9 +17,9 @@ import { World } from '../../src/sim/World';
 import { addCity } from './fortsHelpers';
 import { flatMap, PLAYERS } from './helpers';
 
-/** A Messenger for `me` in `world` with a fixed personality and an rng that picks line `pick` (first by default). */
-function messenger(world: World, me: number, style = 'legion', pick = 0): Messenger {
-  const m = { world, me, personality: { style }, rng: { int: (a: number, b: number) => Math.min(a + pick, b) } } as unknown as Mil;
+/** A Messenger for `me` in `world` that speaks for `nation`, and an rng that picks line `pick` (first by default). */
+function messenger(world: World, me: number, nation: NationId = 'rome', pick = 0): Messenger {
+  const m = { world, me, nation, rng: { int: (a: number, b: number) => Math.min(a + pick, b) } } as unknown as Mil;
   return new Messenger(m);
 }
 
@@ -45,12 +46,12 @@ describe('AI messages on a captured capital', () => {
 
 describe('capital capture lines are public', () => {
   it('every capitalTaken line speaks of the loser in the third person (any player may read it)', () => {
-    for (const style of ['raider', 'builder', 'trader', 'legion']) {
+    for (const nation of Object.keys(NATIONS) as NationId[]) {
       for (const pick of [0, 1]) {
         const world = new World(flatMap(480), { players: PLAYERS, seed: 2 });
         addCity(world, 0, 80, 80);
         const capital = addCity(world, 1, 400, 400);
-        const captor = messenger(world, 0, style, pick);
+        const captor = messenger(world, 0, nation, pick);
         const seq = world.events.lastSeq;
         flipCity(world, capital, 0);
         world.events.forEachSince(seq, (e: SimEvent) => captor.onEvent(e));

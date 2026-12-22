@@ -12,7 +12,7 @@
 import { STANDALONE } from '../../../data/forts';
 import { cityRadiusOf } from '../../cities';
 import { MERCHANTS_PER_RARE, rareMerchantWealth } from '../../../data/rares';
-import { allied } from '../../cities/sides';
+import { allied, inDanger } from '../../cities/sides';
 import { rareSiteInfo, trainProblem } from '../../economy';
 import type { MapData, RareSite } from '../../map/types';
 import type { Building, City, Squad } from '../../types';
@@ -93,6 +93,8 @@ export class Rares {
   private earn = new Float64Array(0);
   /** Own merchants with no job (not just sent), this think. */
   private readonly idle: Squad[] = [];
+  /** Own merchants an enemy army stands by, this think: they go home. */
+  private readonly inPeril: Squad[] = [];
   /** Per site: when a merchant was last sent there, how often lately, and until when it rests. */
   private sentAt = new Float64Array(0);
   private sends = new Uint8Array(0);
@@ -151,6 +153,8 @@ export class Rares {
         state[k] = SITE_UNKNOWN;
         continue;
       }
+      // No merchant goes to a site an enemy army stands by.
+      if (inDanger(world, p, s.x, s.z)) this.restUntil[k] = Math.max(this.restUntil[k]!, ctx.time + 10);
       const owner = territory.ownerAt(s.x, s.z);
       if (owner === p) state[k] = ctx.time < this.restUntil[k]! ? SITE_RESTING : SITE_FREE;
       else state[k] = owner === -1 ? SITE_OUTSIDE : SITE_FOREIGN;
@@ -159,10 +163,15 @@ export class Rares {
     this.mine.fill(0);
     // Sites its merchants work or walk to; merchants with no job are idle (unless just sent).
     this.idle.length = 0;
+    this.inPeril.length = 0;
     const list = ctx.view.merchantSquads;
     for (let i = 0; i < list.length; i++) {
       const sq = list[i]!;
       const job = sq.job;
+      if (ctx.usable(sq) && sq.garrison < 0 && inDanger(world, p, sq.anchor.x, sq.anchor.z)) {
+        this.inPeril.push(sq);
+        continue;
+      }
       if (job !== null && job.kind === 'rare') {
         this.pending.delete(sq.id);
         if (job.site >= 0 && job.site < n) {
@@ -239,6 +248,7 @@ export class Rares {
   /** Send idle merchants to the nearest free sites (else to sites to share), then train one more merchant when a site needs one. */
   run(ctx: EconCtx): void {
     if (this.state.length === 0) return;
+    ctx.sendHome(this.inPeril);
     const sent = this.send(ctx);
     this.train(ctx, sent);
   }
@@ -306,7 +316,7 @@ export class Rares {
    */
   private train(ctx: EconCtx, sent: number): void {
     const view = ctx.view;
-    const covered = this.idle.length - sent + (this.pending.size - sent) + view.queuedMerchants;
+    const covered = this.idle.length + this.inPeril.length - sent + (this.pending.size - sent) + view.queuedMerchants;
     const have = view.merchantSquads.length + view.queuedMerchants;
     const share = Math.max(0, Math.min(this.joinSafe, RARE_SHARE_TRAIN - have));
     if (this.free + share <= covered) return;

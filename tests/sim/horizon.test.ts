@@ -106,7 +106,8 @@ describe('Empires Beyond the Horizon', () => {
     }
     expect(heroAbilityOf(hero)).toMatchObject({ nation: n, hero, name: HORIZON[n].cry });
     const squad = world.spawnSquad(0, hero, { x: 130, z: 345 }, 0);
-    expect(castHeroAbility(world, squad)).toBe(true);
+    // Round 17: a cry that would reach nobody is refused and stays ready. Only Theodora's holds the hero alone.
+    expect(castHeroAbility(world, squad)).toBe(n === 'byzantines');
     expect(castHeroAbility(world, squad)).toBe(false);
     // Fund the ability at its listed cost, including the two veteran squads on muster.
     Object.assign(world.player(0).resources, sig.power.cost);

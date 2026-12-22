@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { NationId } from '../../data/nations';
 import { Layer, Mesher, type P3 } from '../buildings/kit/Mesher';
-import { COMMON, tone } from '../buildings/kit/style';
+import { COMMON, mix, tone } from '../buildings/kit/style';
 import { rng } from '../forts/kit/geom';
 import { lin, type RGB } from '../world/palette';
 
@@ -476,10 +476,29 @@ function pennant(m: Mesher): void {
   m.layer = Layer.Core;
 }
 
-/** Dug earth under a work: a unit square (scaled to the footprint), sunk into the ground so slopes show soil. */
+/**
+ * Dug earth under a work: about a unit square (scaled to the footprint) with an uneven trodden edge, dark in
+ * the middle and paler outward, sunk into the ground so slopes show soil.
+ */
 function scar(m: Mesher): void {
-  m.jitter = 0.06;
-  m.set(tone(COMMON.soilDark, 1.08)).frustum(0, 0, -0.3, 0.035, 1, 1, 0.97, 0.97);
+  m.jitter = 0.1;
+  const r = rng(431);
+  const n = 18;
+  const rim: number[] = [];
+  for (let i = 0; i < n; i++) rim.push(0.78 + 0.21 * r());
+  const at = (i: number, k: number, y: number): P3 => {
+    const a = (i / n) * Math.PI * 2;
+    // A square with rounded corners.
+    const e = (rim[i % n]! * k * 0.5) / Math.pow(Math.pow(Math.abs(Math.sin(a)), 5) + Math.pow(Math.abs(Math.cos(a)), 5), 0.2);
+    return [Math.sin(a) * e, y, Math.cos(a) * e];
+  };
+  const up: P3 = [0, 1, 0];
+  const edge = mix(COMMON.soilLight, COMMON.lawn, 0.45);
+  for (let i = 0; i < n; i++) {
+    m.set(tone(COMMON.soilDark, 1.15)).tri([0, 0.045, 0], at(i, 0.72, 0.035), at(i + 1, 0.72, 0.035), up);
+    m.set(edge).quad(at(i, 0.72, 0.035), at(i + 1, 0.72, 0.035), at(i + 1, 1, 0.012), at(i, 1, 0.012), up);
+    m.quad(at(i, 1, 0.012), at(i + 1, 1, 0.012), at(i + 1, 1, -0.3), at(i, 1, -0.3), at(i, 1, 0));
+  }
 }
 
 /** Scattered bits of a razed work, about 1.6 by 1.2 m: splinters, a broken plank, clods and char. */

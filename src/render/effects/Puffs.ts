@@ -197,8 +197,8 @@ export class Puffs {
     }
   }
 
-  /** Write live puffs into `layer` (between its begin and end). */
-  write(layer: BillboardLayer, strategicT: number): void {
+  /** Write live puffs into `layer` (between its begin and end), their alpha times `thin`. */
+  write(layer: BillboardLayer, strategicT: number, thin = 1): void {
     const smallK = 1 - smoothstep(SMALL_FADE_FROM, SMALL_FADE_TO, strategicT);
     const bigK = 1 - (1 - BIG_FAINT) * smoothstep(SMALL_FADE_FROM, SMALL_FADE_TO, strategicT);
     for (let i = 0; i < this.count; i++) {
@@ -206,7 +206,7 @@ export class Puffs {
       const k = this.big[i] === 1 ? bigK : smallK;
       if (k <= 0.002) continue;
       const t = this.age[i]! / this.life[i]!;
-      const a = this.alpha[i]! * particleAlpha(t, this.fadeIn[i]!, this.fadePow[i]!) * k;
+      const a = this.alpha[i]! * particleAlpha(t, this.fadeIn[i]!, this.fadePow[i]!) * k * thin;
       if (a < 0.004) continue;
       const s0 = this.s0[i]!;
       const size = s0 + (this.s1[i]! - s0) * particleGrowth(t);

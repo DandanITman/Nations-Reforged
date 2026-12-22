@@ -148,9 +148,6 @@ export const townsfolkOf = (world: World): readonly Folk[] | undefined => worlds
 /** The family of house `id` (adult first), or undefined. */
 export const familyOf = (world: World, id: number): readonly Folk[] | undefined => worlds.get(world)?.families.get(id);
 
-/** The townsperson with id `id`, or undefined. */
-export const folkById = (world: World, id: number): Folk | undefined => worlds.get(world)?.byId.get(id);
-
 /** True when a townsperson is out in the world and alive (drawn). */
 export const folkOut = (f: Folk): boolean => f.mode !== FM_INSIDE && f.mode !== FM_DEAD && !f.gone;
 

@@ -87,7 +87,7 @@ function fill(c: Contact, e: Squad, alive: number, now: number): void {
   c.sq = e;
   c.x = e.anchor.x;
   c.z = e.anchor.z;
-  // Play-test round 13 (conquer): men on a wall stand on its walk, not at the anchor (the foot point
+  // Men on a wall stand on its walk, not at the anchor (the foot point
   // inside the wall): an army measures its shots to where they are.
   if (onWall(e)) {
     const sc = squadCombatOf(e);

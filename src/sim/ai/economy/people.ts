@@ -1,4 +1,4 @@
-// Who the AI trains (docs/TECH.md section 25.4): the governor's preset by phase, citizens on repeat at
+// Who the AI trains (docs/TECH.md section 25.4): citizens on repeat at
 // the capital (40 to 60 percent of the population, held to the work there is), the military's wanted
 // lines on repeat at the training buildings within the military's share of spending, the extra units
 // it asks for (generals, rams, engineers, priests, supply wagons), line upgrades, caravans for routes
@@ -7,9 +7,10 @@
 // repeat would drain it unit by unit.
 
 import { ageDef, LAST_AGE } from '../../../data/ages';
+import { PLAN_LINE, planBuilding } from '../../../data/ai';
 import { BUILDINGS } from '../../../data/buildings';
 import { SCHOLAR } from '../../../data/scholars';
-import type { Cost } from '../../../data/resources';
+import type { Cost, Resource } from '../../../data/resources';
 import type { UnitLine } from '../../../data/units';
 import { trainingLines } from '../../../data/roster';
 import { CHARTER_COST, CITY_TIERS, isImperial, isRus, tierCost } from '../../cities/urban';
@@ -17,22 +18,24 @@ import { improveProblem, SICH_COST, sichProblem } from '../../economy/urban';
 import { lineUpgradeFor, lineUpgradeSite, scholarsOfBuilding, trainProblem, unitsAliveOrQueued } from '../../economy';
 import type { Building } from '../../types';
 import { costValue } from './budget';
+import { waitFor } from './builds';
 import type { EconCtx } from './ctx';
 import {
+  AGE_SQUADS,
   CITIZEN_FOOD_MARGIN,
   CITIZENS_EARLY,
   CITIZENS_MIN,
   EXTRA_QUEUE,
-  GOVERNOR_BY_PHASE,
   MILITARY_FIRST,
   MILITARY_RESERVE,
   MILITARY_OVER,
   SPARE_CITIZENS,
   TOGGLE_GAP,
+  TOP_WAIT,
   WALL_CREW,
   WONDER_BUILDERS,
 } from './tuning';
-import { roleOf, unitDef as unitType } from './view';
+import { roleOf, TI, unitDef as unitType } from './view';
 
 /** Every military line, for upgrades of lines the military did not name. */
 const LINES: readonly UnitLine[] = ['spear', 'shock', 'archers', 'gunpowder', 'lightCav', 'heavyCav', 'siege', 'artillery'];
@@ -47,13 +50,17 @@ export class People {
   /** Building id: sim time its repeat was last changed (no flapping). */
   private readonly toggled = new Map<number, number>();
 
-  /** The governor's preset by phase (raiders lean military while building up). */
-  governor(ctx: EconCtx): void {
-    const phase = ctx.board.phase;
-    let want = GOVERNOR_BY_PHASE[phase] ?? 'balanced';
-    if (phase === 'build' && ctx.personality.style === 'raider') want = 'military';
-    if (ctx.ps.governor === want || !ctx.canIssue) return;
-    ctx.issue({ kind: 'setGovernor', player: ctx.player, focus: want, weights: null });
+  /** With no soldiers left, keep back the price of the next squad before ages, citizens and buildings spend. */
+  muster(ctx: EconCtx): void {
+    if (!ctx.bare) return;
+    for (const b of ctx.view.trainers) {
+      const typeId = this.lineFor(ctx, b, true);
+      if (typeId === null) continue;
+      const cost = unitType(typeId)!.cost;
+      ctx.bank.hold(cost);
+      if (!ctx.bank.has(cost)) ctx.bank.wishFor(cost);
+      return;
+    }
   }
 
   /** Citizens on repeat at the capital (or the first other Town Hall) while below the wanted count. */
@@ -72,7 +79,7 @@ export class People {
     const target = Math.max(CITIZENS_MIN, Math.min(Math.round(ps.popCap * ctx.citizenShare()), jobs));
     const have = view.citizens + view.queuedCitizens;
     const bank = ctx.bank;
-    const early = view.citizens < CITIZENS_EARLY;
+    const early = view.citizens < CITIZENS_EARLY * Math.min(2, ps.age);
     const type = view.citizenType;
     const on = hall.repeat === type;
     // Start with food to spare beyond the savings; stop once training eats into them (no flapping
@@ -119,9 +126,10 @@ export class People {
   military(ctx: EconCtx): void {
     const view = ctx.view;
     const board = ctx.board;
-    const urgent = board.phase === 'defend' || board.threat !== null;
+    const urgent = board.phase === 'defend' || board.threat !== null || ctx.bare;
     const share = board.militaryShare;
     const spent = ctx.spend.share;
+    const top = urgent ? null : this.topLine(ctx);
     for (let i = 0; i < view.trainers.length; i++) {
       if (!ctx.canIssue) return;
       const b = view.trainers[i]!;
@@ -132,17 +140,39 @@ export class People {
       const over = !urgent && spent > allow + MILITARY_OVER;
       // A merchant waiting on its price (the steady wealth) goes first unless the land is attacked:
       // repeat would take every coin as it comes in.
-      const yieldTo = ctx.merchantWaits && !urgent;
-      if (typeId !== null && under && share > 0 && !yieldTo && ctx.bank.has(unitType(typeId)!.cost)) {
+      const cost = typeId === null ? null : unitType(typeId)!.cost;
+      const yieldTo = !urgent && (ctx.merchantWaits || (top !== null && cost !== null && cost !== top && !this.covers(ctx, cost, top)));
+      if (typeId !== null && under && share > 0 && !yieldTo && ctx.bank.has(cost!)) {
         if (b.repeat !== typeId) this.setRepeat(ctx, b, typeId);
         continue;
       }
       const cur = b.repeat;
       if (cur === null || roleOf(cur) !== 'military') continue;
       // A unit that costs wealth stops while the next age waits for it (lineFor left it out).
-      const short = cur !== typeId && !urgent && ageWealthShort(ctx, unitType(cur)?.cost ?? {});
+      const short = cur !== typeId && !urgent && ageWealthShort(ctx, cur);
       if (typeId === null || over || share <= 0 || short || yieldTo) this.setRepeat(ctx, b, null);
     }
+  }
+
+  /**
+   * What other trainers leave the stock for: the missing building the nation's plan is built round, else the
+   * Medieval age once AGE_SQUADS squads stand and it is close, else the price of the line the military wants most that a building here can train, when it comes in soon.
+   */
+  private topLine(ctx: EconCtx): Cost | null {
+    const plan = planBuilding(ctx.personality);
+    if (plan !== null && ctx.ps.age >= 2 && ctx.view.fighters > 1 && ctx.view.placed[TI[plan]] === 0) return BUILDINGS[plan].cost;
+    if (ctx.ps.age === 2 && ctx.view.fighters >= AGE_SQUADS && ctx.ageCost !== null) return ctx.ageCost;
+    const line = ctx.board.wantLines[0] as UnitLine | undefined;
+    const id = line === undefined ? undefined : ctx.ps.lineUnit[line];
+    if (id === undefined || ctx.view.fighters === 0 || !ctx.view.trainers.some((b) => trainProblem(ctx.world, b, id) === '')) return null;
+    const cost = unitType(id)!.cost;
+    return waitFor(ctx, cost) < TOP_WAIT ? cost : null;
+  }
+
+  /** The stock covers both prices. */
+  private covers(ctx: EconCtx, a: Cost, b: Cost): boolean {
+    for (const r in a) if (ctx.bank.res[r as Resource] < a[r as Resource]! + (b[r as Resource] ?? 0)) return false;
+    return true;
   }
 
   /**
@@ -178,8 +208,8 @@ export class People {
       let want = 0;
       for (let k = i; k < list.length; k++) if (list[k] === id) want++;
       if (unitsAliveOrQueued(world, ctx.player, id) >= want) continue;
-      // A legion's first general comes before the savings (play-test round 8: the testudo forms only near him).
-      const first = type.special === 'general' && ctx.personality.style === 'legion' && unitsAliveOrQueued(world, ctx.player, id) === 0;
+      // The first general comes before the savings: no army can take a city without a leader.
+      const first = type.special === 'general' && unitsAliveOrQueued(world, ctx.player, id) === 0;
       if (!(urgent || first ? ctx.bank.has(type.cost) : ctx.bank.fits(type.cost))) continue;
       const at = this.trainerFor(ctx, id);
       if (at === null) continue;
@@ -272,7 +302,7 @@ export class People {
       // All four lines can share a single queue. An unaffordable engine must not
       // idle the Barracks when the next most needed infantry is affordable.
       if (available && (!available.includes(lines[i] as UnitLine) || !ctx.bank.has(unitType(id)!.cost))) continue;
-      if (!urgent && ageWealthShort(ctx, unitType(id)!.cost)) continue;
+      if (!urgent && ageWealthShort(ctx, id)) continue;
       if (trainProblem(ctx.world, b, id) === '') return id;
     }
     return null;
@@ -305,9 +335,10 @@ export class People {
  * Before the Medieval age wealth comes in slowly and the next age needs it: true when spending `cost`'s
  * wealth would leave less than that age's wealth and a margin (the military's rule for its extras).
  */
-function ageWealthShort(ctx: EconCtx, cost: Cost): boolean {
-  const w = cost.wealth ?? 0;
-  if (w <= 0) return false;
+function ageWealthShort(ctx: EconCtx, typeId: string): boolean {
+  const type = unitType(typeId);
+  const w = type?.cost.wealth ?? 0;
+  if (w <= 0 || (ctx.personality.lines[type!.line] ?? 1) >= PLAN_LINE) return false;
   const age = ctx.ps.age;
   if (age >= 3 || age >= Math.min(LAST_AGE, ctx.world.rules.lastAge)) return false;
   const need = ageDef(age + 1).cost.wealth ?? 0;

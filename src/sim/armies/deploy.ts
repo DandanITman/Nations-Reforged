@@ -1,12 +1,9 @@
-// Play-test round 16 (battleline: "npcs kind of crowd together instead of making it look like a
-// battlefield fight"): the battle line. An army on its way that sees an enemy army ahead forms its line
-// facing it before contact (layout.ts lineSlots: foot side by side in front, archers and the reserve foot
-// behind, engines and the general in the third line, cavalry on the wings), advances in that line, and goes
-// in from it once the enemy is near. Each squad takes the enemy block across from it (engage.ts), so the two
-// lines meet as lines instead of the march box running into the enemy as one column.
+// The battle line. An army on its way that sees an enemy army ahead forms its line facing it before contact
+// (layout.ts lineSlots: foot side by side in front, archers and the reserve foot behind, engines and the
+// general in the third line, cavalry on the wings), walks on in that line, and goes in once the enemy is
+// near. Each squad takes the enemy block across from it (engage.ts).
 //
-// The API (stable, round 16b; docs/feedback16-notes.md "battleline2"). Orders call these and never look at
-// the line's state:
+// Orders call these and never look at the line's state:
 //   lineBattle(c, close, skip)      the whole thing, one call per think on the way: true = think spent.
 //   deployBusy(c)                   a line is forming, advancing, fighting or dressing (keep calling lineBattle).
 //   formLine(c, x, z, facing)       "form a line here facing there"; true once formed.
@@ -17,23 +14,24 @@
 //   endLine(c)                      forget the line.
 //   deployLine(c, close, skip)      the state machine alone ('none' | 'forming' | 'go').
 //
-// The line is first laid out once per order (its centre DEPLOY_AHEAD m ahead of the army toward the enemy)
-// and held until most squads stand in it or DEPLOY_MAX s pass. Then it walks on, its slots DEPLOY_STEP m
-// ahead of the army centre (so the fast squads wait for the slow), until an enemy is within DEPLOY_ENGAGE m.
-// Pass 2: the fight ends (no squad in a melee and no enemy within REFORM_CLEAR m for REFORM_WAIT s): the army
-// dresses its line again where it stands (REFORM_MAX s at most) before it moves on, and the next enemy army
-// it meets is met with a new line. The same happens after a fight the army took without a line (an enemy on
-// top of it). Foot past what the front needs (one squad per enemy hand-to-hand block and FRONT_EXTRA for
-// the ends) forms and fights as a reserve behind the front (engage.ts). Runtime only (the brain is not
-// saved: saves replay commands, which give the same brain).
+// The line is laid out once per order, DEPLOY_AHEAD m ahead of the army, and held until most squads stand in
+// it or DEPLOY_MAX s pass. Then it walks on, its slots a step ahead of it (so the fast squads wait for
+// the slow), until an enemy is within DEPLOY_ENGAGE m. After the fight (no squad in a melee and no
+// enemy within REFORM_CLEAR m for REFORM_WAIT s) the army dresses its line where it stands, REFORM_MAX s at
+// most, and moves on. An enemy it cannot catch is let go (chase.ts), and a neutral garrison it only passes is
+// no enemy (bystander). Foot past what the front needs fights as a reserve behind it (engage.ts). Runtime
+// only: saves replay commands, which give the same brain.
 
+import { OBJECTIVES } from '../../data/objectives';
+import { ATTACKED_MEMORY } from '../combat/constants';
+import { squadCombatOf } from '../combat/state';
 import { rideWings } from './cavalry';
+import { hunts, letGo } from './chase';
 import { dist, roleOf, type Ctx } from './ctx';
 import { moveTo, setStance } from './drive';
 import { addTarget, fight, firingInPlace, FRONT_EXTRA, handBlock, setLineFight } from './engage';
 import { lineSlots, slotX, slotZ } from './layout';
-import type { Brain } from './state';
-import type { Contact } from './state';
+import type { Brain, Contact } from './state';
 
 /** Leaves contacts out of the enemy army a line is formed against (defenders by their walls), or null. */
 export type LineSkip = ((e: Contact) => boolean) | null;
@@ -53,8 +51,11 @@ const DEPLOY_AHEAD = 8;
 const DEPLOY_MAX = 10;
 const DEPLOY_SHARE = 0.8;
 const DEPLOY_NEAR = 4;
-/** The advancing line's slots stand this far ahead of the army centre (m). */
+/** The advancing line's slots stand this far ahead of the army's centre (m). */
 const DEPLOY_STEP = 10;
+/** A line whose foot did not get 1 m on in STUCK s gets its slots DEPLOY_MOVE m ahead of the foot from then on. */
+const STUCK = 4;
+const DEPLOY_MOVE = 6;
 /** The line goes in once an enemy squad is this close to one of its squads (m; above the CLOSE fight-back range). */
 const DEPLOY_ENGAGE = 45;
 /** A forming or advancing line that lost sight of the enemy walks on toward where it was seen this long (s). */
@@ -88,6 +89,12 @@ interface Deploy {
   calmAt: number;
   /** The most foot squads the front takes (layout.ts lineSlots frontMax), from the enemy last seen. */
   need: number;
+  /** The army fought hand to hand since its line last formed. */
+  met: boolean;
+  /** The way the foot has left on this walk (m), since when it got no shorter, and that the line got stuck. */
+  left: number;
+  leftAt: number;
+  stuck: boolean;
   /** True once a re-form ended with the line (x, z, f) dressed (reformLine does not start it again). */
   dressed: boolean;
 }
@@ -102,12 +109,13 @@ const RIDERS_ON_TOP = 35;
 /**
  * Visible enemy military squads within DEPLOY_R of the army centre (not those `skip` leaves out): their
  * strength-weighted centre, the gap between the two forces and their hand-to-hand blocks into `out`, and
- * how many. Round 16b: the gap is measured from the army's body (its foot, shooters and engines; riders
+ * how many. The gap is measured from the army's body (its foot, shooters and engines; riders
  * scout ahead of a march and skirmish there, march.ts) to the enemy's, and enemy riders count only once
  * they are on top of the body, so two scouts meeting between the armies do not stop the lines from forming.
  */
-function enemyNear(c: Ctx, out: { x: number; z: number; s: number; gap: number; hands: number }, skip: LineSkip): number {
+function enemyNear(c: Ctx, out: { x: number; z: number; s: number; gap: number; hands: number; gone: boolean }, skip: LineSkip): number {
   let n = 0;
+  let gone = false;
   let x = 0;
   let z = 0;
   let s = 0;
@@ -117,8 +125,11 @@ function enemyNear(c: Ctx, out: { x: number; z: number; s: number; gap: number; 
   const list: readonly Contact[] = c.contacts;
   for (let k = 0; k < list.length; k++) {
     const e = list[k]!;
-    if (!e.visible || !e.military || e.sq.type.special === 'general') continue;
-    if (dist(e.x, e.z, c.cx, c.cz) > DEPLOY_R || (skip !== null && skip(e))) continue;
+    if (e.sq.type.special === 'general' || !inForce(c, e, skip)) continue;
+    if (letGo(e)) {
+      gone = true;
+      continue;
+    }
     if (handBlock(e)) hands++;
     const w = Math.max(1, e.strength);
     x += e.x * w;
@@ -140,10 +151,36 @@ function enemyNear(c: Ctx, out: { x: number; z: number; s: number; gap: number; 
   out.s = s;
   out.gap = gap;
   out.hands = hands;
+  out.gone = gone;
   return n;
 }
 
-const foe = { x: 0, z: 0, s: 0, gap: Infinity, hands: 0 };
+const foe = { x: 0, z: 0, s: 0, gap: Infinity, hands: 0, gone: false };
+
+/** A neutral garrison stands within this of its town's or fort's own circle (m). */
+const GARRISON_OUT = 20;
+
+/**
+ * On the way to a city: a neutral squad that stands in its own town or fort and lets the army pass (it goes for
+ * no squad of the army and hit none of late). It is no enemy, unless that town is the target.
+ */
+export function bystander(c: Ctx, e: Contact): boolean {
+  const o = c.army.order;
+  if (c.world.players[e.sq.owner]?.neutral !== true || (o.kind !== 'conquer' && o.kind !== 'chainConquest' && o.kind !== 'siege')) return false;
+  if (c.army.squads.includes(e.sq.target)) return false;
+  for (const sq of c.members) {
+    const sc = squadCombatOf(sq);
+    if (sc.attackedBy === e.id && c.time - sc.attackedAt < ATTACKED_MEMORY) return false;
+  }
+  const target = o.kind === 'chainConquest' ? c.b.city : o.city;
+  return c.world.objectives.some(
+    (p) => p.owner === e.sq.owner && (p.city < 0 || p.city !== target) && dist(p.x, p.z, e.x, e.z) <= OBJECTIVES[p.kind].holdRadius + GARRISON_OUT,
+  );
+}
+
+/** True for an enemy squad of the force near the army that a line is formed against. */
+const inForce = (c: Ctx, e: Contact, skip: LineSkip): boolean =>
+  e.visible && e.military && !e.sq.retreating && dist(e.x, e.z, c.cx, c.cz) <= DEPLOY_R && (skip === null || !skip(e)) && !bystander(c, e);
 
 /** True when the army has a body: a commandable squad that is no rider (and no general or cart). */
 function hasBody(c: Ctx): boolean {
@@ -235,7 +272,7 @@ function inMelee(c: Ctx): boolean {
 }
 
 /** The mean facing of the army's squads (0 when they cancel out). */
-function squadsFacing(c: Ctx): number {
+export function squadsFacing(c: Ctx): number {
   let sx = 0;
   let sz = 0;
   for (let i = 0; i < c.squads.length; i++) {
@@ -288,16 +325,35 @@ function dress(c: Ctx, d: Deploy): boolean {
 }
 
 /**
- * One step of the walk in line toward (tx, tz): the slots stand DEPLOY_STEP ahead of the army centre.
+ * One step of the walk in line toward (tx, tz): the slots stand DEPLOY_STEP ahead of the army's centre.
  * False when the army stands on the point.
  */
 function stepLine(c: Ctx, d: Deploy, tx: number, tz: number): boolean {
   const l = dist(tx, tz, c.cx, c.cz);
-  if (l < 1e-6) return false;
+  if (l < 1) return false;
   const ux = (tx - c.cx) / l;
   const uz = (tz - c.cz) / l;
   d.f = Math.atan2(ux, uz);
-  lineUp(c, c.cx + ux * DEPLOY_STEP, c.cz + uz * DEPLOY_STEP, d.f, d.need);
+  // With many archers, carts, riders or spare foot the centre lies so far behind the front that the front's slots are
+  // where it stands: such a line stopped for good. Then the foot's own slots count.
+  deploySlots(c, c.cx, c.cz, d.f, d.need);
+  let ahead = 0;
+  let left = 0;
+  let n = 0;
+  for (let i = 0; i < c.squads.length; i++) {
+    const sq = c.squads[i]!;
+    if (!isHand(roleOf(sq)) || roleOf(sq) === 'cavalry') continue;
+    ahead += (sq.anchor.x - slotX[i]!) * ux + (sq.anchor.z - slotZ[i]!) * uz;
+    left += dist(tx, tz, sq.anchor.x, sq.anchor.z);
+    n++;
+  }
+  if (n > 0 && left / n < d.left - 1) {
+    d.left = left / n;
+    d.leftAt = c.time;
+  }
+  if (c.time - d.leftAt >= STUCK) d.stuck = true;
+  const step = d.stuck && n > 0 ? Math.max(DEPLOY_STEP, ahead / n + DEPLOY_MOVE) : DEPLOY_STEP;
+  lineUp(c, c.cx + ux * step, c.cz + uz * step, d.f, d.need);
   c.army.label = 'Advancing in line';
   return true;
 }
@@ -307,7 +363,7 @@ function stateOf(c: Ctx): Deploy {
   const b = c.b;
   let d = deploys.get(b);
   if (d === undefined) {
-    d = { serial: -1, phase: 'idle', x: 0, z: 0, f: 0, at: 0, ex: 0, ez: 0, seenAt: -Infinity, fought: false, calmAt: Number.NaN, need: Infinity, dressed: false };
+    d = { serial: -1, phase: 'idle', x: 0, z: 0, f: 0, at: 0, ex: 0, ez: 0, seenAt: -Infinity, fought: false, calmAt: Number.NaN, need: Infinity, met: false, left: Infinity, leftAt: 0, stuck: false, dressed: false };
     deploys.set(b, d);
   }
   if (d.serial !== b.serial) {
@@ -317,6 +373,9 @@ function stateOf(c: Ctx): Deploy {
     d.calmAt = Number.NaN;
     d.seenAt = -Infinity;
     d.need = Infinity;
+    d.met = false;
+    d.left = Infinity;
+    d.stuck = false;
     d.dressed = false;
   }
   return d;
@@ -339,17 +398,28 @@ export function deployBusy(c: Ctx): boolean {
 export function deployLine(c: Ctx, close: boolean, skip: LineSkip = null): 'none' | 'forming' | 'go' {
   const d = stateOf(c);
   const n = enemyNear(c, foe, skip);
+  const melee = inMelee(c);
   if (n > 0) {
     d.ex = foe.x;
     d.ez = foe.z;
     d.seenAt = c.time;
     d.need = frontNeed(n, foe.hands);
   }
-  // Round 16b: "on top of the army" counts when the enemy is near its body, not when a scout of its own met one ahead.
+  // "On top of the army" counts when the enemy is near its body, not when a scout of its own met one ahead.
   close = close && foe.gap < DEPLOY_ROOM;
-  const melee = inMelee(c);
-  if (melee) d.fought = true;
+  if (melee) d.fought = d.met = true;
   if (melee || d.phase !== 'idle') d.dressed = false;
+  // The line is after an enemy: he is watched (chase.ts), and once all of them are let go the order goes on, with
+  // no line to dress when it never came to blows.
+  if (d.phase !== 'idle' && d.phase !== 'reform') {
+    for (let k = 0; k < c.contacts.length; k++) if (inForce(c, c.contacts[k]!, skip)) hunts(c.contacts[k]!);
+    if (n === 0 && foe.gone && !d.met) {
+      d.phase = 'idle';
+      d.fought = false;
+      d.calmAt = Number.NaN;
+      return 'none';
+    }
+  }
   // The fight is over: dress the line before the order goes on.
   if (d.phase === 'go' || (d.phase === 'idle' && d.fought)) {
     const calm = !melee && !close && (n === 0 || foe.gap > REFORM_CLEAR);
@@ -379,6 +449,7 @@ export function deployLine(c: Ctx, close: boolean, skip: LineSkip = null): 'none
     const l = dist(foe.x, foe.z, c.cx, c.cz);
     if (l < 1e-6) return 'none';
     d.phase = 'forming';
+    d.met = false;
     d.x = c.cx + ((foe.x - c.cx) / l) * DEPLOY_AHEAD;
     d.z = c.cz + ((foe.z - c.cz) / l) * DEPLOY_AHEAD;
     d.f = Math.atan2(foe.x - c.cx, foe.z - c.cz);
@@ -401,6 +472,9 @@ export function deployLine(c: Ctx, close: boolean, skip: LineSkip = null): 'none
       return 'forming';
     }
     d.phase = 'advance';
+    d.left = Infinity;
+    d.leftAt = c.time;
+    d.stuck = false;
     if (n > 0 && foe.gap < DEPLOY_ENGAGE) {
       d.phase = 'go';
       d.fought = true;
@@ -440,11 +514,7 @@ export function lineBattle(c: Ctx, close: boolean, skip: LineSkip = null): boole
     return true;
   }
   const list = c.contacts;
-  for (let k = 0; k < list.length; k++) {
-    const e = list[k]!;
-    if (!e.visible || !e.military || (skip !== null && skip(e)) || dist(e.x, e.z, c.cx, c.cz) > DEPLOY_R) continue;
-    addTarget(e);
-  }
+  for (let k = 0; k < list.length; k++) if (inForce(c, list[k]!, skip)) addTarget(list[k]!);
   if (releaseLine(c) === 0) {
     if (!ending) return false;
     c.army.label = 'Re-forming the line';

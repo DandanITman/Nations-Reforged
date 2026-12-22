@@ -1,4 +1,4 @@
-// Conquer City takes a walled city (play-test round 13, conquer: "sieges that work"): bombard, cover,
+// Conquer City takes a walled city: bombard, cover,
 // brace, breach, charge. Siege damage numbers (one gun breaks a 10 m stone piece in about a minute, a
 // stone engine in about 90 s, a ram a stone gate in about 20 s), engine shots at buildings as a hit or
 // miss roll by range, the archers' line measured to the men on the walls, the spears' brace line, the
@@ -654,5 +654,23 @@ describe('a Siege order with engines', () => {
       expect(phases).toContain('capture');
       expect(city.owner).toBe(0);
     }
+  });
+});
+
+describe('a Conquer City with nobody left to order', () => {
+  it('does not stop the game when the player moves the last squad by hand', () => {
+    const { w, city } = scene(5, 2);
+    const { a, s } = army(w, ['jp_taisho', 'jp_samurai', 'jp_yari_ashigaru'], 250, 300);
+    w.issue({ kind: 'armyOrder', player: 0, army: a.id, order: { kind: 'conquer', city: city.id } });
+    run(w, 200, () => brain(w, a).phase === 'breach');
+    expect(brain(w, a).phase).toBe('breach');
+    run(w, 3);
+    w.issue({ kind: 'move', squadIds: [s[1]!.id], target: { x: 200, z: 300 }, facing: null, frontage: null });
+    w.issue({ kind: 'armyRemove', player: 0, squadIds: [s[0]!.id] });
+    w.step();
+    for (const p of [...s[2]!.soldiers]) if (p.alive) killSoldier(w, combatStateOf(w), p, s[2]!, null, 'arrow', 0, 0, 0);
+    // The siege looks for another side after 60 s without progress, and asked the first squad where it stands.
+    expect(() => run(w, 90)).not.toThrow();
+    expect(a.order.kind).toBe('conquer');
   });
 });

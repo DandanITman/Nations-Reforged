@@ -40,6 +40,11 @@ export function playerColor(players: readonly PlayerInfo[], owner: number): numb
   return NEUTRAL_COLOR;
 }
 
+/** Zoom of the anchored HUD in a window (--rw-scale): its layout is always at least 1600 x 760. */
+export function hudScale(width: number, height: number): number {
+  return Math.min(1.25, width / 1600, height / 760);
+}
+
 /**
  * Keep pointer presses on a HUD panel from reaching game input listeners on window or document.
  * Release events still bubble, so a drag that started on the map can end over the HUD.

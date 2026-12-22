@@ -5,7 +5,7 @@
 
 import { BUILDINGS, type BuildingTypeId } from '../../data/buildings';
 import { nationKit, type NationId } from '../../data/nations';
-import { SIGNATURE, SIGNATURES, signatureOfType, type SignatureDef } from '../../data/signatures';
+import { SIGNATURE } from '../../data/signatures';
 import type { UnitTypeDef } from '../../data/units';
 import type { Building, Squad } from '../types';
 import type { World } from '../World';
@@ -77,12 +77,6 @@ export function stateOf(world: World): SigState {
 /** The player's record without making the state (undefined before any signature step). */
 export const peek = (world: World, player: number): PlayerSig | undefined => states.get(world)?.players[player];
 
-/** The signature a nation builds. */
-export const signatureFor = (nation: NationId): SignatureDef => SIGNATURES[nation];
-
-/** True when `type` is a signature building type. */
-export const isSignatureType = (type: BuildingTypeId): boolean => signatureOfType(type) !== undefined;
-
 /** True when the player has a finished signature building of its own nation now. Pure read. */
 export function hasSignature(world: World, player: number): boolean {
   return peek(world, player)?.has === true;
@@ -106,12 +100,6 @@ export function powerCastAt(world: World, player: number): number {
 /** Sim time the player's running power ends (-Infinity, or a past time, when none runs). */
 export function powerUntil(world: World, player: number): number {
   return peek(world, player)?.until ?? -Infinity;
-}
-
-/** True while the player's power with a duration runs. */
-export function powerActive(world: World, player: number): boolean {
-  const p = peek(world, player);
-  return p !== undefined && world.time < p.until;
 }
 
 /** True while `player`'s Beacon Fires burn. */

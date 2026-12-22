@@ -376,17 +376,14 @@ export class Vision {
     const ex = this.exp[player]!;
     let changed = false;
     for (let i = 0, len = g.length; i < len; i++) {
-      if (g[i] !== 0) {
-        if (cur[i] === 0) changed = true;
-        if (ex[i] === 0) {
-          ex[i] = 1;
-          changed = true;
-        }
-      } else if (cur[i] !== 0) {
-        changed = true;
-      }
+      const now = g[i]!;
+      const old = cur[i]!;
+      if (now === old) continue;
+      cur[i] = now;
+      if (now !== 0 && old !== 0) continue;
+      ex[i] = 1;
+      changed = true;
     }
-    cur.set(g);
     if (changed) this.ver[player]!++;
   }
 

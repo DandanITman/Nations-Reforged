@@ -75,14 +75,18 @@ export const WAVE_INTERVAL = 210;
 /** The home guard keeps this share of the army's strength (plus a share by wall eagerness). */
 export const GUARD_SHARE = 0.15;
 export const GUARD_WALL_SHARE = 0.15;
+/** A seen tower counts as this much defending strength. */
+export const TOWER_WORTH = 6;
 /** After a failed wave the AI regroups at least this long. */
 export const REGROUP_MIN = 60;
 /** A wave gives up (comes home) after this long without progress (closer, walls or hall breaking, fighting, capturing). */
 export const WAVE_STALL = 240;
-/** A pressure wave (Attack Area on a city it cannot take) comes home after this long without progress. */
-export const WAVE_PRESSURE = 180;
+/** A sack (Attack Area on a city it cannot take) comes home after this long without progress. */
+export const WAVE_PRESSURE = 120;
 /** A wave goes on to its next target when it kept at least this share of its soldiers. */
 export const WAVE_GO_ON = 0.45;
+/** A wave called home to defend goes back to its attack when it kept at least this share. */
+export const WAVE_RESUME = 0.7;
 /** A returning wave joins the home army within this distance of an own city (or after RETURN_MAX). */
 export const RETURN_NEAR = 90;
 export const RETURN_MAX = 150;

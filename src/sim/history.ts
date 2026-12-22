@@ -3,6 +3,7 @@
 // Deterministic (driven by the tick count) and allocation free apart from the samples themselves.
 
 import { RESOURCES } from '../data/resources';
+import { aliveCount } from './units/formation';
 import type { World } from './World';
 
 /** Seconds between samples. */
@@ -63,10 +64,7 @@ export function sampleHistory(world: World): HistorySample {
     if (sq.destroyed || sq.type.role !== 'military') continue;
     const e = sq.owner >= 0 && sq.owner < n ? players[sq.owner] : undefined;
     if (e === undefined || world.players[sq.owner]?.neutral === true) continue;
-    const list = sq.soldiers;
-    let alive = 0;
-    for (let i = 0; i < list.length; i++) if (list[i]!.alive) alive++;
-    e.soldiers += alive;
+    e.soldiers += aliveCount(sq);
   }
   const cities = world.cities;
   for (let i = 0; i < cities.length; i++) {

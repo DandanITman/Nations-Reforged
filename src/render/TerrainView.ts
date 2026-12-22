@@ -10,7 +10,7 @@
 
 import * as THREE from 'three';
 import { clamp } from '../core/math';
-import type { MapData } from '../sim/map/types';
+import type { MapData, TreeInstance } from '../sim/map/types';
 import type { World } from '../sim/World';
 import { applyGroundFog, groundUniformsFor } from './fog/groundShader';
 import { buildBridges } from './world/bridges';
@@ -24,6 +24,7 @@ import { TerrainBuilder } from './world/terrainGeometry';
 import { makeTerrainMaterial } from './world/terrainMaterial';
 import { ForestView } from './world/forest';
 import { GroundCover } from './world/groundCover';
+import { groveTrees } from './world/groves';
 import { buildTrees, makeTreeMaterial, makeTreeShadowMaterial, settleTrees, type TreeMeshes } from './world/trees';
 import { WaterView } from './world/water';
 
@@ -34,7 +35,27 @@ const WATCH_PERIOD = 0.25;
 /** Trees and rocks this close (m) to changed ground are set on it again. */
 const PROP_MARGIN = 8;
 
+/** The ground casts from this far behind itself, along the light (m). */
+const CAST_SINK = 6;
+
+/**
+ * Shadow caster of the ground, set back from the sun by CAST_SINK. A low bank facing away from the sun
+ * would else shade itself, triangle by triangle with hard corners; hills are taller and still cast.
+ */
+function makeGroundShadowMaterial(): THREE.MeshDepthMaterial {
+  const m = new THREE.MeshDepthMaterial();
+  m.onBeforeCompile = (shader): void => {
+    // The shadow camera is orthographic: [2][2] is depth per metre.
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>\n  gl_Position.z -= projectionMatrix[2][2] * ${CAST_SINK.toFixed(2)};`,
+    );
+  };
+  return m;
+}
+
 export class TerrainView {
+  private readonly shadowMat = makeGroundShadowMaterial();
   readonly group = new THREE.Group();
   /** Terrain surface. The playable area comes first in the buffer, then the edge apron and outer ground. */
   readonly terrainMesh: THREE.Mesh;
@@ -51,6 +72,8 @@ export class TerrainView {
   private readonly treeShadowMat: THREE.MeshBasicMaterial;
   /** Tree and rock meshes (rebuilt when the ground under them changes). */
   private trees!: TreeMeshes;
+  /** The sacred groves' trees, drawn with the map's own. */
+  private readonly groves: readonly TreeInstance[];
   private readonly visibleTrees = new TreeWindow();
   private rocks: THREE.InstancedMesh[] = [];
   private propListChanged = false;
@@ -71,6 +94,7 @@ export class TerrainView {
   constructor(scene: THREE.Scene, map: MapData, world?: World) {
     this.map = map;
     this.forest = world !== undefined ? new ForestView(world) : null;
+    this.groves = world !== undefined ? groveTrees(world) : [];
     this.group.name = 'world';
     const ground = groundUniformsFor(scene);
 
@@ -84,6 +108,7 @@ export class TerrainView {
     // Front-side materials render back faces into the shadow map, so only slopes facing away from the
     // sun cast (ridges shade the ground behind them) and lit faces never self-shadow.
     this.terrainMesh.castShadow = true;
+    this.terrainMesh.customDepthMaterial = this.shadowMat;
     this.surfaceVertexCount = terrain.surfaceVertexCount;
     this.add(this.terrainMesh);
 
@@ -112,7 +137,7 @@ export class TerrainView {
     applyGroundFog(horizonMat, ground);
     this.add(buildHorizon(map, this.builder.baseY, horizonMat));
 
-    this.materials.push(terrainMat, this.propMat, this.treeMat, this.treeShadowMat, woodMat, horizonMat);
+    this.materials.push(terrainMat, this.propMat, this.treeMat, this.treeShadowMat, this.shadowMat, woodMat, horizonMat);
     this.watchFlood();
     scene.add(this.group);
   }
@@ -122,7 +147,7 @@ export class TerrainView {
     this.water.update(time);
     // A planting changes only tree instances, including on maps without a dam.
     // Attach first so saplings are drawn at their actual size on the first frame.
-    if (this.trees.crown.length !== this.map.trees.length) {
+    if (this.trees.crown.length !== this.map.trees.length + this.groves.length) {
       this.visibleTrees.clear();
       this.buildForest();
       this.navOverlay?.refresh();
@@ -254,7 +279,7 @@ export class TerrainView {
   }
 
   private buildForest(): void {
-    this.trees = buildTrees(this.map, this.treeMat, this.treeShadowMat);
+    this.trees = buildTrees(this.map, this.treeMat, this.treeShadowMat, this.groves);
     this.forest?.attach(this.trees);
     for (const mesh of this.trees.meshes) this.add(this.visibleTrees.add(mesh));
     if (!this.terrainMesh.receiveShadow) this.visibleTrees.receiveShadows(false);

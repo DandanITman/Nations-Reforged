@@ -14,6 +14,14 @@ import { RUIN_REACH, SCOUT_FAR, SCOUT_FLEE, SCOUT_FLEE_R, SCOUT_GRID, SCOUT_KEEP
 const MAX_SCOUTS = 2;
 /** A run from enemies is kept this long (s). */
 const FLEE_KEEP = 6;
+/** A scout with no way straight out runs up to three of these turns to a side (radians), and not to the map's edge (m). */
+const FLEE_TURN = 0.7;
+const EDGE = 12;
+/** A move order shows on the squad after this long at most (s). */
+const ORDER_LAG = 1.5;
+/** After this many runs without a new spot seen, the scout rides past the soldiers and towers in its way for DASH s. */
+const SCARES = 3;
+const DASH = 30;
 /** Scouts' spots stay this far apart (m). */
 const SPREAD = 90;
 /** A scout stays on a ruin this long at most (s). */
@@ -39,6 +47,9 @@ interface Spot {
   post: boolean;
   /** Ruin objective id it explores, or -1. */
   ruin: number;
+  /** Runs since it last saw a new spot, and until when it rides past whoever is in its way. */
+  scares: number;
+  braveTo: number;
 }
 
 export class Scouting {
@@ -79,19 +90,24 @@ export class Scouting {
     const time = m.world.time;
     let spot = this.findSpot(sq.id);
     // Run from enemy soldiers close by, and out of the reach of known Town Halls and towers.
-    const e = this.nearestEnemy(sq.anchor.x, sq.anchor.z, SCOUT_FLEE_R);
-    const k = e === null ? this.nearestDanger(sq.anchor.x, sq.anchor.z, SCOUT_SHY - 10) : -1;
+    const brave = spot !== undefined && time < spot.braveTo;
+    const e = brave ? null : this.nearestEnemy(sq.anchor.x, sq.anchor.z, SCOUT_FLEE_R);
+    const k = e === null && !brave ? this.nearestDanger(sq.anchor.x, sq.anchor.z, SCOUT_SHY - 10) : -1;
     if (e !== null || k >= 0) {
       if (spot !== undefined && spot.fleeing && time - spot.at < FLEE_KEEP) return;
       const fx = e !== null ? e.anchor.x : m.seen.danger[k]!;
       const fz = e !== null ? e.anchor.z : m.seen.danger[k + 1]!;
-      const d = Math.max(1e-6, dist(sq.anchor.x, sq.anchor.z, fx, fz));
-      const x = sq.anchor.x + ((sq.anchor.x - fx) / d) * SCOUT_FLEE;
-      const z = sq.anchor.z + ((sq.anchor.z - fz) / d) * SCOUT_FLEE;
-      if (this.move(sq, x, z, 0)) {
+      // A Free City by the only bridge (or one hall on each side) kept it riding up and back all match, and the enemy was never found.
+      if (spot !== undefined && ++spot.scares >= SCARES) {
+        spot.scares = 0;
+        spot.braveTo = time + DASH;
+        return;
+      }
+      this.away(sq, Math.atan2(sq.anchor.x - fx, sq.anchor.z - fz));
+      if (this.move(sq, pickX, pickZ, 0)) {
         spot = this.spotOf(sq);
-        spot.x = x;
-        spot.z = z;
+        spot.x = pickX;
+        spot.z = pickZ;
         spot.at = time;
         spot.fleeing = true;
         spot.post = false;
@@ -112,8 +128,12 @@ export class Scouting {
       if (spot.post && time - spot.at < POST_KEEP) return;
       const there = dist(sq.anchor.x, sq.anchor.z, spot.x, spot.z) < SCOUT_NEAR;
       const seen = m.world.vision.explored(m.me, spot.x, spot.z);
-      if (!spot.post && !there && !seen && time - spot.at < SCOUT_KEEP && sq.order.kind === 'move') return;
-      if (!spot.post && !seen && (there || time - spot.at >= SCOUT_KEEP)) this.skip.add(this.gridIndex(spot.x, spot.z));
+      // A ride that ended short of its spot found no way there: that spot is given up (it was picked again at every
+      // think, and the scout stood still for good).
+      const riding = sq.order.kind === 'move' || time - spot.at < ORDER_LAG;
+      if (!spot.post && !there && !seen && time - spot.at < SCOUT_KEEP && riding) return;
+      if (seen) spot.scares = 0;
+      if (!spot.post && !seen) this.skip.add(this.gridIndex(spot.x, spot.z));
     }
     let post = false;
     if (!this.pick(sq)) {
@@ -128,6 +148,17 @@ export class Scouting {
       spot.fleeing = false;
       spot.post = post;
       spot.ruin = -1;
+    }
+  }
+
+  /** Where it runs to (into pickX / pickZ): straight away, or as near to it as the map's edge and the water allow. */
+  private away(sq: Squad, angle: number): void {
+    const map = this.m.world.map;
+    for (let k = 0; k <= 6; k++) {
+      const a = angle + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * FLEE_TURN;
+      pickX = sq.anchor.x + Math.sin(a) * SCOUT_FLEE;
+      pickZ = sq.anchor.z + Math.cos(a) * SCOUT_FLEE;
+      if (pickX > EDGE && pickZ > EDGE && pickX < map.width - EDGE && pickZ < map.depth - EDGE && map.nav.isWalkable(pickX, pickZ)) return;
     }
   }
 
@@ -290,7 +321,7 @@ export class Scouting {
   private spotOf(sq: Squad): Spot {
     let s = this.findSpot(sq.id);
     if (s === undefined) {
-      s = { id: sq.id, x: 0, z: 0, at: 0, fleeing: false, post: false, ruin: -1 };
+      s = { id: sq.id, x: 0, z: 0, at: 0, fleeing: false, post: false, ruin: -1, scares: 0, braveTo: 0 };
       this.spots.push(s);
     }
     return s;

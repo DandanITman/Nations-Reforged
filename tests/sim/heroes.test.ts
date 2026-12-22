@@ -9,7 +9,7 @@ import { DIFFICULTY, PERSONALITY } from '../../src/data/ai';
 import { GENERAL_AURA } from '../../src/data/armies';
 import { ELITE_OF, ELITE_SPARE, HERO, HERO_ABILITIES, HERO_OF, heroAbilityOf, STEALTH } from '../../src/data/heroes';
 import { DEFAULT_RULES, MAP_SIDE } from '../../src/data/maps';
-import type { NationId } from '../../src/data/nations';
+import { isExpansion, type NationId } from '../../src/data/nations';
 import type { PlayerInfo } from '../../src/data/players';
 import { EXTRA_UNITS, extrasFor, unitForAge } from '../../src/data/roster';
 import { getUnitType, UNIT_TYPES } from '../../src/data/units';
@@ -65,8 +65,11 @@ describe('hero and elite data', () => {
       expect(h.armor).toBe('heavy');
       const def = heroAbilityOf(h.id)!;
       expect(def.nation).toBe(nation);
-      expect(def.cooldown).toBe(90);
-      expect(def.duration).toBe(15);
+      // Round 17: the expansion heroes' own cries have numbers of their own (heroCries.test.ts).
+      if (!isExpansion(nation)) {
+        expect(def.cooldown).toBe(90);
+        expect(def.duration).toBe(15);
+      }
       const extra = EXTRA_UNITS.find((e) => e.id === h.id)!;
       const building = nation === 'inca' || nation === 'haudenosaunee' ? 'town_hall' : 'stable';
       expect(extra).toMatchObject({ building, minAge: HERO.age, limit: 1 });

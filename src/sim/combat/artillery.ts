@@ -16,6 +16,7 @@ import { incendiaryReload, scatterHit } from '../abilities/hooks';
 import { networkReload } from '../nations/network';
 import { coverAt } from '../fieldworks/cover';
 import { emboldened } from '../generals/buffs';
+import { truced } from '../heroes/buffs';
 import { terrainAt } from '../map/heightfield';
 import { isHeavy } from '../nav/heavy';
 import { TerrainKind } from '../map/types';
@@ -205,7 +206,7 @@ export function stepArtillery(world: World, cs: CombatState, dt: number): void {
     // full aims first forced crews behind infantry to prepare twice.
     const checkingLane = !g.deployed && w.projectile === 'roundshot' && !sq.path.length &&
       g.setupLeft > LOF_RETRY && sc.gunReload <= 0 && (sq.order.kind === 'attack' || sq.order.kind === 'attackBuilding');
-    if ((fp === null && tsq === null) || broken || sq.stance === 'holdFire' || (!g.deployed && !checkingLane) || gunner === null) {
+    if ((fp === null && tsq === null) || broken || sq.stance === 'holdFire' || truced(sq, time) || (!g.deployed && !checkingLane) || gunner === null) {
       if (gunner !== null && gunner.action === 'aim') cancelAim(cs, gunner);
       continue;
     }

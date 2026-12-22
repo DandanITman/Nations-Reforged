@@ -7,6 +7,7 @@ import type { NationId } from '../data/nations';
 import { RESOURCES, RESOURCE_NAMES, type Cost, type Resource } from '../data/resources';
 import { TECHS, type TechDef, type TechTrack } from '../data/techs';
 import type { PlayerState } from '../sim/types';
+import type { World } from '../sim/World';
 
 /** Highest age (Information). */
 export const MAX_AGE = AGES.length;
@@ -89,6 +90,14 @@ export function scaleCost(cost: Cost, k: number): Cost {
 
 /** "Classical Age". */
 export const ageName = (age: number): string => ageDef(age).name;
+
+/** Share done (0 to 1) of the next age `player` is researching at a Town Hall, or 0. */
+export function ageAdvance(world: World, player: number): number {
+  for (const b of world.buildings) {
+    if (b.research?.id === 'age' && b.owner === player) return Math.min(1, b.research.progress / Math.max(0.01, b.research.time));
+  }
+  return 0;
+}
 
 /** "Needs the Classical Age". */
 export const needsAgeText = (age: number): string => `Needs the ${ageName(age)}`;

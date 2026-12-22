@@ -2,7 +2,7 @@ import { BYZANTINE_FLOOR_Y } from '../../forgeWork';
 import { lin, type RGB } from '../../world/palette';
 import type { ServiceLook } from '../serviceLooks';
 import { Mesher } from './Mesher';
-import { amber, bark, basket, cedar, clay, dark, disc, fire, ivory, jade, leaf, rope, slate, standard } from './nativeCraft';
+import { amber, bark, basket, cedar, dark, disc, fire, ivory, jade, leaf, rope, slate, standard } from './nativeCraft';
 import { chamber, prasat, platform } from './nativeStone';
 import { pad, PAD_Y as G } from './parts';
 import { barrel, cart, logPile, weaponRack, wheel } from './props';
@@ -222,25 +222,26 @@ export function civicDetails(m:Mesher,a:ServiceLook,s:Style,w:number,d:number):v
     cabin(m,3.29,2.96,2.34,2.24,1.3);
     const peak=gable(m,3.29,2.96,4.58,1.83,blue);
     flag(m,0,peak,.55,1.15);
-    m.set(copper).block(0,3.34,1.86,2.33,2.5,.19);
-    if(a.additions.includes('kr_guild_armorer')) disc(m,0,4.66,2.08,.96,red);
+    // The guild's sign fills the gable, over the windows of the upper floor.
+    m.set(copper).block(0,4.5,1.86,1.17,1.25,.1);
+    if(a.additions.includes('kr_guild_armorer')) disc(m,0,5.16,1.97,.48,red);
     else if(a.additions.includes('kr_guild_smith')) {
-      m.set(bark).beam([-.71,3.68,2.01],[.49,5.18,2.01],.24);
-      m.set(gold).beam([-.22,5.62,2.04],[.92,4.82,2.04],.59);
+      m.set(bark).beam([-.36,4.67,1.94],[.25,5.42,1.94],.12);
+      m.set(gold).beam([-.11,5.64,1.95],[.46,5.24,1.95],.29);
     } else if(a.additions.includes('kr_guild_carpenter')) {
-      m.set(gold).beam([-.81,3.76,2.06],[.81,5.37,2.06],.42);
-      for(let j=-2;j<=2;j++) m.set(copper).beam([.26*j,4.79+.26*j,2.22],[.26*j+.16,4.63+.26*j,2.22],.085);
+      m.set(gold).beam([-.41,4.71,1.96],[.41,5.52,1.96],.21);
+      for(let j=-2;j<=2;j++) m.set(copper).beam([.13*j,5.23+.13*j,2.04],[.13*j+.08,5.15+.13*j,2.04],.043);
     } else if(a.additions.includes('kr_guild_furrier')) {
-      for (const sign of sides) m.set(rope).dome(sign*.49,2.09,4.77,.41,.61,8,3);
-      m.set(rope).rod([0,4.42,2],[0,4.42,2.34],.78,9);
-      for (const sign of sides) m.set(dark).rod([sign*.35,4.52,2.36],[sign*.35,4.52,2.42],.112,7);
-      m.set(dark).rod([0,4.17,2.31],[0,4.17,2.52],.19,7);
+      for (const sign of sides) m.set(rope).dome(sign*.25,1.98,5.22,.2,.3,8,3);
+      m.set(rope).rod([0,5.04,1.93],[0,5.04,2.1],.39,9);
+      for (const sign of sides) m.set(dark).rod([sign*.18,5.09,2.11],[sign*.18,5.09,2.14],.056,7);
+      m.set(dark).rod([0,4.92,2.09],[0,4.92,2.19],.1,7);
     } else {
-      m.set(gold).block(0,3.51,2.03,.13,2.24,.13);
-      m.set(gold).block(0,5.17,2.036,2.14,.13,.17);
+      m.set(gold).block(0,4.59,1.95,.07,1.1,.07);
+      m.set(gold).block(0,5.42,1.95,1.07,.07,.09);
       for (const sign of sides) {
-        m.set(gold).cyl(sign*.73,2.13,4.16,5.19,.049,.047,5);
-        m.set(gold).cyl(sign*.73,2.13,3.91,4.19,.124,.384,8);
+        m.set(gold).cyl(sign*.37,2,4.91,5.42,.025,.024,5);
+        m.set(gold).cyl(sign*.37,2,4.79,4.93,.062,.192,8);
       }
     }
     m.pop();

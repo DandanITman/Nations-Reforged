@@ -1,11 +1,11 @@
 // The army brain (docs/TECH.md section 24.2): each army thinks every ARMY.think seconds in its own
 // slot (armies and players spread over the ticks), runs its order, and asks its general for skills when
-// they help. Retreat is the player's button and the AI General's call (TECH 32); play-test round 16b: an army
+// they help. Retreat is the player's button and the AI General's call (TECH 32); an army
 // under a hands-off order that is clearly losing breaks off and falls back to a rally point by itself
 // (caution.ts). Between thinks the module only keeps memberships tidy and
 // hands new squads to armies that take reinforcements.
 
-import { ARMY, AUTO_SKILLS, GENERAL_SKILLS, type AutoSkill, type GeneralSkill } from '../../data/armies';
+import { ARMY, AUTO_SKILLS, GENERAL_SKILLS, type AutoSkill } from '../../data/armies';
 import { hostile } from '../cities/sides';
 import { signalUseful } from '../nations/nagashino';
 import * as generals from '../generals';
@@ -14,7 +14,8 @@ import type { World } from '../World';
 import { ctx, dist, fillCtx, type Ctx } from './ctx';
 import { coverPoint, type CoverPoint } from '../generals/cover';
 import { catchUp, findBody, separateReinforcements } from './catchup';
-import { cautious, reins, wireCaution } from './caution';
+import { cautious, reins } from './caution';
+import { noteChases } from './chase';
 import { beginTold, clearCover, moveTo, setCover } from './drive';
 import { pruneManual } from './manual';
 import { marchLeft } from './march';
@@ -24,11 +25,10 @@ import { orderChainConquest, orderConquer, orderDefendCity, orderSiege } from '.
 import { orderAttackRegion, orderCaptureObjective, orderDefendRegion, orderDigIn, orderHoldArea, orderNone, orderPatrol } from './orders/field';
 import { orderFrontLine } from './orders/frontline';
 import { orderEscort, orderRetreat } from './orders/move';
-import { holdZone, stanceFor } from './orders/common';
 import { orderRaid } from './orders/raid';
 import { orderAutoScout } from './orders/scout';
 import { endRally, keepRider, rallyRunning, stepRallies } from './rally';
-import { armiesOf, brainOf, startTick, type ArmiesState, type Brain } from './state';
+import { armiesOf, brainOf, recOf, startTick, type ArmiesState, type Brain } from './state';
 
 /** Forced March is worth it on marches longer than this (m). */
 const FORCED_MARCH_LEFT = 200;
@@ -40,14 +40,6 @@ const RALLY_FATIGUE = 0.5;
 const CAST_RETRY = 3;
 
 const SKILLS: readonly AutoSkill[] = AUTO_SKILLS;
-
-// caution.ts borrows two steps of the orders (a stance that does not chase, holding a point in line).
-wireCaution(
-  (sq) => stanceFor(sq, 'retreat'),
-  (c, x, z, r, leash, facing) => {
-    holdZone(c, x, z, r, leash, facing, 0, true);
-  },
-);
 
 /** Ticks between thinks for this tick length. */
 const thinkTicks = (dt: number): number => Math.max(1, Math.round(ARMY.think / (dt > 0 ? dt : 0.05)));
@@ -104,6 +96,19 @@ function prune(world: World): void {
   }
 }
 
+/** Think when the army's slot is up, or at once after a new order (as far as the tick's budget goes). */
+function thinkDue(world: World, st: ArmiesState, a: Army, n: number, phase: number): void {
+  const b = brainOf(st, a.id, n);
+  let due = b.slot % n === phase;
+  if (!due && b.now && st.extraLeft > 0) {
+    st.extraLeft--;
+    due = true;
+  }
+  if (!due) return;
+  b.now = false;
+  think(world, st, a, b);
+}
+
 /** One sim tick of armies. */
 export function stepArmies(world: World, dt: number): void {
   const st = armiesOf(world);
@@ -120,37 +125,15 @@ export function stepArmies(world: World, dt: number): void {
   pruneGroups(world, st);
   const n = thinkTicks(dt);
   const phase = world.tick % n;
-  const armies = world.armies;
-  for (let i = 0; i < armies.length; i++) {
-    const a = armies[i]!;
-    const b = brainOf(st, a.id, n);
-    let due = b.slot % n === phase;
-    if (!due && b.now && st.extraLeft > 0) {
-      st.extraLeft--;
-      due = true;
-    }
-    if (!due) continue;
-    b.now = false;
-    think(world, st, a, b);
-  }
+  for (const a of world.armies) thinkDue(world, st, a, n, phase);
   // Attack Area groups of squads outside armies think the same way (groups.ts).
-  const groups = st.groups;
-  for (let i = 0; i < groups.length; i++) {
-    const g = groups[i]!;
-    const b = brainOf(st, g.id, n);
-    let due = b.slot % n === phase;
-    if (!due && b.now && st.extraLeft > 0) {
-      st.extraLeft--;
-      due = true;
-    }
-    if (!due) continue;
-    b.now = false;
-    think(world, st, g, b);
-  }
+  for (const g of st.groups) thinkDue(world, st, g, n, phase);
   // The generals' pre-battle rallies ride every tick (rally.ts).
   stepRallies(world);
 }
 
+/** The general covering a testudo moves once his place is this far from the last one (m). */
+const COVER_SLACK = 12;
 const cover: CoverPoint = { x: 0, z: 0, facing: 0 };
 
 /** One think of an army. */
@@ -165,11 +148,20 @@ export function think(world: World, st: ArmiesState, a: Army, b: Brain): void {
   // Roman testudo foot in a fight: the general stands close behind them (the testudo needs him near).
   const g = a.general >= 0 && !rallyRunning(b) ? world.getSquad(a.general) : undefined;
   const covering = g !== undefined && c.squads.includes(g) && g.garrison < 0 && !g.retreating && coverPoint(world, c.members, cover);
-  if (covering) setCover(g.id, cover.x, cover.z, cover.facing);
-  // Play-test round 12: squads away from the army's main body on an attack order catch up (catchup.ts).
+  if (covering) {
+    // A small shift of the blocks does not move him.
+    const r = recOf(st, g);
+    if (r.kind === 'move' && Math.hypot(r.gx - cover.x, r.gz - cover.z) < COVER_SLACK) {
+      cover.x = r.gx;
+      cover.z = r.gz;
+    }
+    setCover(g.id, cover.x, cover.z, cover.facing);
+  }
+  // Squads away from the army's main body on an attack order catch up (catchup.ts).
   beginTold();
   findBody(c);
-  // Play-test round 16b (caution.ts): an army that broke off a losing fight falls back and holds at its rally
+  noteChases(c);
+  // An army that broke off a losing fight falls back and holds at its rally
   // point instead of running its order; after the order, squads that ran ahead or chase too far are reined in.
   if (!cautious(c)) runOrder(c, a.order);
   reins(c);
@@ -237,18 +229,6 @@ function runOrder(c: Ctx, o: ArmyOrder): void {
   }
 }
 
-/** The generals module's cast function, when it has one: castSkill(world, squadId, skill). */
-type CastFn = (world: World, squad: number, skill: GeneralSkill) => unknown;
-
-/** Ask the general for a skill: through the generals module's cast function, else by command. */
-function cast(c: Ctx, g: Squad, skill: AutoSkill): void {
-  c.b.castAt[skill] = c.time;
-  // Looked up when used, so a module still loading (or without the function) never breaks this one.
-  const castFn = (generals as unknown as Record<string, unknown>)['castSkill'];
-  if (typeof castFn === 'function') (castFn as CastFn)(c.world, g.id, skill);
-  else c.world.issue({ kind: 'generalSkill', player: c.owner, squad: g.id, skill });
-}
-
 /**
  * Auto-cast (GDD 10.2): Rally when squads near the general are tired, Inspire under fire, Forced March
  * on long marches. Inspire before a charge goes out at the rally's point (rally.ts).
@@ -262,9 +242,11 @@ function autoSkills(c: Ctx): void {
     const skill = SKILLS[k]!;
     if (!a.autoSkills[skill] || c.time - c.b.castAt[skill] < CAST_RETRY) continue;
     if (generals.skillCooldown(c.world, g.id, skill) !== 0) continue;
-    if (useful(c, g, skill)) cast(c, g, skill);
+    if (!useful(c, g, skill)) continue;
+    c.b.castAt[skill] = c.time;
+    generals.castSkill(c.world, g, skill);
   }
-  // Nagashino Volley (play-test round 10b, Japan) has no switch: AI generals give the signal when their
+  // Nagashino Volley (Japan) has no switch: AI generals give the signal when their
   // gunners face an enemy; players give it by hand.
   if (c.world.players[a.owner]?.isHuman === false && c.time - (nagashinoAsked.get(a) ?? -Infinity) >= CAST_RETRY && generals.skillProblem(c.world, g, 'nagashino') === null) {
     const lead = g.soldiers.find((so) => so.alive);

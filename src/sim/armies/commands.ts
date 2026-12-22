@@ -2,7 +2,7 @@
 // sendAllArmies and armySettings, with the order rules (orderProblem) the UI shows on greyed buttons.
 // Also the squad Retreat command (TECH 32): a whole army in the list retreats as an army, the other
 // squads leave their armies and run on their own (retreat.ts). A direct squad order ends the army's
-// order for the squads it names (manual.ts, play-test round 8); a new army order clears that.
+// order for the squads it names (manual.ts); a new army order clears that.
 
 import { ARMY, ARMY_ORDERS, ATTACK_AREA, attackAreaRadius, DOCTRINES, GENERAL_SKILLS, RETREATING, type Doctrine, type GeneralSkill } from '../../data/armies';
 import { allied, hostile } from '../cities/sides';
@@ -12,6 +12,7 @@ import { atPeace, offensiveOrder, PEACE_REASON } from '../peace';
 import { applyAttackArea } from './groups';
 import { clearSquadManual, takeBack } from './manual';
 import { disband, firstGeneral, hasGeneral, joinArmy, joinsArmies, leaveArmy, setOrder, soldiersOf } from './members';
+import { mustStand } from '../heroes/buffs';
 import { canRetreat, nearestOwnCity, retreatArmy, startRetreat } from './retreat';
 import { aliveOf, strengthOf } from './strength';
 
@@ -109,7 +110,7 @@ export function createArmy(world: World, player: number, ids: readonly number[])
 }
 
 /**
- * Attack Area on region `region` (play-test round 11): the circle around the region's centre, `r` m wide
+ * Attack Area on region `region`: the circle around the region's centre, `r` m wide
  * (ATTACK_AREA.ai by default). Null when the map has no such region.
  */
 export function attackAreaOnRegion(world: World, region: number, r: number = ATTACK_AREA.ai): ArmyOrder | null {
@@ -118,7 +119,7 @@ export function attackAreaOnRegion(world: World, region: number, r: number = ATT
 }
 
 /**
- * Play-test round 11: Attack Region took a whole region; Attack Area (same kind) takes a circle on the
+ * Attack Region took a whole region; Attack Area (same kind) takes a circle on the
  * ground. An old order with a region (a save's or a replay's record) attacks the circle around that
  * region's centre, sized for `army`. Any other order comes back as it is.
  */
@@ -145,7 +146,11 @@ function retreatSquads(world: World, player: number, ids: readonly number[]): vo
     if (sq !== undefined && sq.owner === player && canRetreat(sq) && !squads.includes(sq)) squads.push(sq);
   }
   if (squads.length === 0) {
-    refuse(world, player, 'Select military squads');
+    const stand = ids.some((id) => {
+      const sq = world.getSquad(id);
+      return sq !== undefined && sq.owner === player && mustStand(sq);
+    });
+    refuse(world, player, stand ? 'They stand with Theodora: no retreat' : 'Select military squads');
     return;
   }
   if (nearestOwnCity(world, player, squads[0]!.anchor.x, squads[0]!.anchor.z) === null) {

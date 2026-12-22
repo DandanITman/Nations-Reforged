@@ -7,13 +7,12 @@
 import type { Mesher } from '../../buildings/kit/Mesher';
 import { banner, curvedRoof, facade, gableRoof } from '../../buildings/kit/parts';
 import { COMMON, tone } from '../../buildings/kit/style';
-import { lin, type RGB } from '../../world/palette';
+import type { RGB } from '../../world/palette';
 import type { FortLook } from '../look';
 import { arrowSlit, courses, cylSlits, damageCyl, damageFace, hangingBanner, merlons, onFace, prism, rubble, sandbagRing, SINK, towerSlits, type Damage, type Face, type MerlonShape, type Rnd, type Span } from './geom';
 import type { PieceInfo } from './walls';
 
 const NO_SPANS: readonly Span[] = [];
-const ABLAQ = lin(0x9c5a3e);
 
 export function tower(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, rnd: Rnd, gunPost = false, open = false): PieceInfo {
   switch (l.tower) {
@@ -185,13 +184,13 @@ function roundTower(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, r
   const r0 = S * 0.48;
   const r1 = S * 0.41;
   const rAt = (y: number): number => r0 + ((r1 - r0) * Math.max(0, y)) / yt;
-  m.set(l.base).cyl(0, 0, SINK, 0.4, r0 + 0.1, r0 + 0.1, 12, false);
+  m.set(l.base).cyl(0, 0, SINK, 0.4, r0 + 0.1, r0 + 0.1, 12, true);
   const bands = shape === 'stepped' ? 4 : 2;
   let y = 0.4;
   for (let i = 0; i < bands; i++) {
     const y1 = 0.4 + ((yt - 0.4) * (i + 1)) / bands;
     m.set(i % 2 === 0 ? l.face : tone(l.face, 0.95)).cyl(0, 0, y, y1, rAt(y), rAt(y1), 12, i === bands - 1);
-    if (shape === 'stepped' && i < bands - 1) m.set(ABLAQ).cyl(0, 0, y1 - 0.18, y1 + 0.18, rAt(y1 - 0.18) + 0.03, rAt(y1 + 0.18) + 0.03, 12, false);
+    if (shape === 'stepped' && i < bands - 1) m.set(l.band).cyl(0, 0, y1 - 0.18, y1 + 0.18, rAt(y1 - 0.18) + 0.03, rAt(y1 + 0.18) + 0.03, 12, false);
     y = y1;
   }
   m.set(l.cap).cyl(0, 0, yt - 0.25, yt, r1 + 0.1, r1 + 0.1, 12, false);
@@ -299,7 +298,7 @@ function romanTower(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, r
   const yt = H - 0.8;
   m.set(l.base).frustum(0, 0, SINK, 1.2, S, S, w + 0.12, w + 0.12);
   m.set(l.face).box(-hs, 1.1, -hs, hs, yt, hs);
-  m.set(COMMON.brick);
+  m.set(l.band);
   for (const y of [H * 0.3, H * 0.56]) m.box(-hs - 0.02, y, -hs - 0.02, hs + 0.02, y + 0.38, hs + 0.02);
   m.set(l.cap).box(-hs - 0.12, yt - 0.25, -hs - 0.12, hs + 0.12, yt, hs + 0.12);
   squareMerlons(m, l.cap, hs + 0.1, yt, 0.6, 0.65, 0.45, 0.45, 'square', dmg, rnd);
@@ -313,7 +312,7 @@ function romanTower(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, r
       m.set(l.dark);
       onFace(m, f, u - 0.28, wy, u + 0.28, wy + 0.9);
       onFace(m, f, u - 0.17, wy + 0.9, u + 0.17, wy + 1.08);
-      m.set(COMMON.brick);
+      m.set(l.band);
       onFace(m, f, u - 0.4, wy + 1.08, u + 0.4, wy + 1.22, 0.04);
     }
     m.set(l.dark);
@@ -322,7 +321,7 @@ function romanTower(m: Mesher, l: FortLook, S: number, H: number, dmg: Damage, r
     m.pop();
   }
   damageBox(m, l.face, hs, 1.2, yt - 0.3, dmg, rnd);
-  if (dmg === 2) rubble(m, [l.face, l.cap, COMMON.brick], -S * 0.45, S * 0.45, hs - 0.2, hs + 1.4, 8, 0.6, rnd);
+  if (dmg === 2) rubble(m, [l.face, l.cap, l.band], -S * 0.45, S * 0.45, hs - 0.2, hs + 1.4, 8, 0.6, rnd);
   hangingBanner(m, 0, hs + 0.02, yt - 0.35, 1.1, Math.max(0.8, Math.min(2.2, wy - 0.2 - (H * 0.56 + 0.38))), l.cap);
   return { deck: yt, outer: hs - 0.4 };
 }

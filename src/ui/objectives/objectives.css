@@ -338,3 +338,21 @@
   width: 16px;
   height: 16px;
 }
+
+/* ---- Thieves' camp (play-test round 17): the prize buttons under each other, what each gives beside it. ---- */
+/* Wider than the other cards' side column (imperial.css). */
+.rw-bottom .rw-objpanel:not(.rw-city-card) .rw-bside.rw-thieves {
+  flex: none;
+  width: 310px;
+}
+.rw-thieves-row {
+  display: grid;
+  gap: 6px;
+}
+.rw-thieves .rw-command-label {
+  --rw-ibtn: 48px;
+  width: 100%;
+}
+.rw-thieves .rw-binfo-hint {
+  white-space: normal;
+}

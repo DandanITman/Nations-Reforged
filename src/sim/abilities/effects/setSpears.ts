@@ -10,7 +10,6 @@ import { releaseCombat } from '../../combat';
 import { squadCombatOf } from '../../combat/state';
 import type { Squad } from '../../types';
 import { orderStop } from '../../units/orders';
-import type { World } from '../../World';
 import type { AbilityEffect } from '../effect';
 import { isEnemyHorse, nearestEnemy } from '../sense';
 import type { AbilitySlot } from '../state';

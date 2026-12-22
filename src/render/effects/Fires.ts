@@ -393,10 +393,19 @@ const REPAIRED = 0.98;
 // Building fire particles (play-test round 12): the flames themselves are FlameLayer tongues.
 /**
  * A thick dark grey column: leaves the flames at about 3 m/s, keeps rising (lift over drag about 2.6 m/s)
- * to 20 to 30 m, widens from 2 to 10 m and leans on the breeze; nearly opaque at its heart, fading late.
+ * to 20 to 30 m, widens from 2 to 10 m and leans on the breeze; nearly opaque at its heart, fading late
+ * (columnThin makes it see-through from above).
  * Kept faintly in strategic zoom.
  */
 export const BUILDING_SMOKE = puff({ life: 11, lifeJitter: 0.2, size0: 2, size1: 10, alpha: 0.92, r: 0.085, g: 0.08, b: 0.075, drag: 0.5, lift: 1.3, wind: 1, fadeIn: 0.05, fadePow: 0.8, spin: 0.2, big: true });
+/**
+ * Alpha factor of the smoke columns, by the sine of the camera's angle down. From the side a column is a
+ * thick dark plume; from above the eye looks along it through every puff, so each must be far thinner
+ * for the building and the fight under it to show.
+ */
+export function columnThin(down: number): number {
+  return 1 - 0.87 * smoothstep(0.45, 0.75, down);
+}
 /** Thin pale smoke of a smouldering ruin or a put-out fire. */
 export const SMOULDER_SMOKE = puff({ life: 7, lifeJitter: 0.3, size0: 0.7, size1: 4.2, alpha: 0.3, r: 0.3, g: 0.29, b: 0.28, drag: 0.8, lift: 0.9, wind: 1, fadeIn: 0.1, fadePow: 1.3, spin: 0.2, big: false });
 /** Embers and sparks: tiny, hot, swept up and drifting with the wind before they wink out. */

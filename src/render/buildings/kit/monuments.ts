@@ -95,34 +95,6 @@ export function cedar(m: Mesher, x: number, z: number, h: number, col: RGB = COM
 }
 
 /**
- * An old broad tree: a thick leaning trunk with two limbs and three lumpy crowns, `h` tall (prop layer).
- * `seed` turns the lean and the crowns so a ring of them does not repeat.
- */
-export function oldTree(m: Mesher, x: number, z: number, h: number, seed: number, leaf: RGB = COMMON.leafDark): void {
-  const l = m.layer;
-  m.layer = Layer.Prop;
-  const bark = lin(0x4d3a2a);
-  const a = seed * 2.39;
-  const lx = Math.sin(a) * h * 0.08;
-  const lz = Math.cos(a) * h * 0.08;
-  const fork: P3 = [x + lx, PAD_Y + h * 0.45, z + lz];
-  m.set(bark).rod([x, PAD_Y - 0.3, z], fork, h * 0.07, 7);
-  m.set(tone(bark, 1.1)).cyl(x, z, PAD_Y - 0.2, PAD_Y + 0.5, h * 0.11, h * 0.07, 7, false);
-  for (let k = 0; k < 3; k++) {
-    const b = a + k * 2.1;
-    const r = h * 0.2;
-    const cx = fork[0] + Math.sin(b) * r;
-    const cz = fork[2] + Math.cos(b) * r;
-    const cy = PAD_Y + h * (0.62 + 0.08 * (k % 2));
-    m.set(bark).rod(fork, [cx, cy, cz], h * 0.04, 5);
-    const cr = h * (0.26 + 0.04 * ((k + seed) % 2));
-    m.set(tone(leaf, 0.94 + 0.08 * k)).cyl(cx, cz, cy - cr * 0.5, cy + cr * 0.35, cr * 0.8, cr, 7, false, true);
-    m.cyl(cx, cz, cy + cr * 0.35, cy + cr * 1.05, cr, cr * 0.25, 7, true);
-  }
-  m.layer = l;
-}
-
-/**
  * A recumbent sphinx facing local +z on its plinth, `k` = 1 for a 3.2 m long one. A ram's head with
  * curled horns when `ram`, else a pharaoh's face under a striped nemes.
  */

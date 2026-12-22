@@ -59,6 +59,8 @@ interface Mantlet {
   /** The point the squad faces (the city): shots from that side are covered. */
   x: number;
   z: number;
+  /** Share of MANTLET_COVER they give (1; the lighter Walking Walls of the Kievan Rus less, round 17). */
+  share: number;
 }
 
 interface Suppress {
@@ -111,14 +113,15 @@ export function setReplicaSuppression(world: World, rows: [number, number][]): v
 // ---- Mantlets ----
 
 /** Give squad `sq` mantlets facing (x, z) for MANTLET_HOLD seconds (the brain renews them). */
-export function setMantlets(world: World, sq: Squad, x: number, z: number): void {
+export function setMantlets(world: World, sq: Squad, x: number, z: number, share = 1): void {
   const map = stateOf(world).mantlets;
   const m = map.get(sq.id);
-  if (m === undefined) map.set(sq.id, { until: world.time + MANTLET_HOLD, x, z });
+  if (m === undefined) map.set(sq.id, { until: world.time + MANTLET_HOLD, x, z, share });
   else {
     m.until = world.time + MANTLET_HOLD;
     m.x = x;
     m.z = z;
+    m.share = share;
   }
 }
 
@@ -152,7 +155,7 @@ export function mantletCover(world: World, sq: Squad, fromX: number, fromZ: numb
   const ax = sq.anchor.x;
   const az = sq.anchor.z;
   if ((fromX - ax) * (m.x - ax) + (fromZ - az) * (m.z - az) <= 0) return 0;
-  return MANTLET_COVER[kind];
+  return MANTLET_COVER[kind] * m.share;
 }
 
 // ---- Tower suppression ----

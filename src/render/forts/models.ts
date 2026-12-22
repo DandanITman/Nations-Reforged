@@ -7,9 +7,9 @@
 import type * as THREE from 'three';
 import type { TowerWeapon } from '../../data/forts';
 import { shadeArchitecture } from '../buildings/finish';
-import type { NationId } from '../../data/nations';
+import { NATIONS, type NationId } from '../../data/nations';
 import { Mesher } from '../buildings/kit/Mesher';
-import { clampEra, NATION_IDS, nationIndex } from '../buildings/models';
+import { clampEra } from '../buildings/models';
 import { siteExtras, ruin, type PieceKind } from './kit/extras';
 import { gate } from './kit/gates';
 import { rng, type Damage } from './kit/geom';
@@ -32,7 +32,9 @@ export const BUCKETS = 6;
 export const GATE_OVER = 1.6;
 
 const KIND_INDEX: Record<PieceKind, number> = { wall: 0, gate: 1, tower: 2, joint: 3 };
-export const PIECE_KEYS = 4 * NATION_IDS.length * 4 * (BUCKETS + 1) * 5;
+/** Every nation has its own walls: expansion nations keep their kit's forms in their own colours. */
+const WALL_NATIONS = Object.keys(NATIONS) as NationId[];
+export const PIECE_KEYS = 4 * WALL_NATIONS.length * 4 * (BUCKETS + 1) * 5;
 
 /**
  * Length bucket of a wall (or gate) `len` meters long: the model length nearest in ratio, so a piece
@@ -58,7 +60,7 @@ export function towerBucket(era: number, weapon?: TowerWeapon | null, mounted = 
 export function pieceKey(kind: PieceKind, nation: NationId, era: number, bucket: number, variant: Variant): number {
   const b = kind === 'wall' || kind === 'gate' ? Math.max(1, Math.min(BUCKETS, bucket)) :
     kind === 'tower' && (bucket === OPEN_DECK || (era === 3 && bucket === GUN_POST)) ? bucket : 0;
-  return (((KIND_INDEX[kind] * NATION_IDS.length + nationIndex(nation)) * 4 + clampEra(era) - 1) * (BUCKETS + 1) + b) * 5 + variant;
+  return (((KIND_INDEX[kind] * WALL_NATIONS.length + WALL_NATIONS.indexOf(nation)) * 4 + clampEra(era) - 1) * (BUCKETS + 1) + b) * 5 + variant;
 }
 
 /** The size a piece model is built at: length (x), depth (z) and height, before instance scaling. */

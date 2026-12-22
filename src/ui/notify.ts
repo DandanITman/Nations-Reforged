@@ -6,7 +6,7 @@
 import { BUILDINGS } from '../data/buildings';
 import { CAPTURE } from '../data/forts';
 import { getTech } from '../data/techs';
-import { UNIT_TYPES } from '../data/units';
+import { CAMP_UNITS, UNIT_TYPES } from '../data/units';
 import type { ToastTone } from '../input/UiState';
 import { hostile, regionAt } from '../sim/cities';
 import { upgradeName } from '../sim/forts';
@@ -282,7 +282,7 @@ function siegeNoteFor(world: World, e: SimEvent, player: number): NoteSpec | nul
   }
 }
 
-const unitNames = new Map(UNIT_TYPES.map((u) => [u.id, u.name]));
+const unitNames = new Map([...UNIT_TYPES, ...CAMP_UNITS].map((u) => [u.id, u.name]));
 
 /** Unit name by type id, without throwing on an unknown id. */
 const unitName = (typeId: string): string => unitNames.get(typeId) ?? typeId;

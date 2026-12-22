@@ -5,7 +5,7 @@
 // own land come from its attack spots (world.attackSpots) and enemy military seen inside its territory.
 
 import type { Vec2 } from '../../../core/math';
-import type { UnitLine } from '../../../data/units';
+import { CAMP_UNITS, type UnitLine } from '../../../data/units';
 import { squadStrength } from '../../armies';
 import { hostile } from '../../cities/sides';
 import { isPiece } from '../../structures';
@@ -26,6 +26,14 @@ import {
 
 /** Attack alerts count as threats this long (s). */
 const ALERT_KEEP = 10;
+/** An attack off its land is answered within this far of an own city, when none of its soldiers is this near (m). */
+const ROAD_HELP = 200;
+const ROAD_ARMY = 60;
+/** Robbers that stay on the road are remembered this long after the attack (s): the way there takes a while. */
+const ROAD_KEEP = 90;
+
+/** Fights this near a thieves' camp are with the thieves (m). */
+const THIEVES_R = 60;
 
 /** An enemy squad as last seen. */
 export interface Sighting {
@@ -91,6 +99,8 @@ export interface ThreatPoint {
   /** Own city whose territory it is in, or -1; its region, or -1. */
   city: number;
   region: number;
+  /** Not on its land: a caravan or merchant hit on a road near one of its cities. */
+  road: boolean;
 }
 
 /** The biggest enemy group seen of one enemy player. */
@@ -111,6 +121,8 @@ export class Perception {
   private readonly visibleStrength: number[] = [];
   /** Known enemy and neutral cities, in the order they were found. */
   readonly cities: KnownCity[] = [];
+  /** The enemy city whose fall stops a countdown that would win the match (a wonder's, or a relic's temple), or -1; its wonder; when it ends. */
+  readonly clock = { city: -1, building: -1, endsAt: Infinity };
   readonly threats: ThreatPoint[] = [];
   readonly armies: ArmySighting[] = [];
   /** Known enemy Town Halls and seen towers (scouts keep away from them): x, z pairs. */
@@ -121,6 +133,8 @@ export class Perception {
   private readonly cityById = new Map<number, KnownCity>();
   /** 'alert' attack events for the AI (x, z, sim time, region), kept ALERT_KEEP seconds. */
   private readonly alerts: number[] = [];
+  /** The latest attack on a road (at NaN: none), until ROAD_KEEP or until nobody is seen there. */
+  private readonly robbed = { x: 0, z: 0, first: 0, at: Number.NaN };
   private readonly pool: Sighting[] = [];
   private readonly threatPool: ThreatPoint[] = [];
   private readonly from: Vec2 = { x: 0, z: 0 };
@@ -242,6 +256,8 @@ export class Perception {
     for (let i = 0; i < squads.length; i++) {
       const sq = squads[i]!;
       if (sq.destroyed || sq.owner === me || !hostile(world, me, sq.owner) || !vision.squadVisible(me, sq)) continue;
+      // Thieves sit at their camp and never raid: no enemy army to arm against (./thieves.ts minds them).
+      if (CAMP_UNITS.includes(sq.type) && world.players[sq.owner]?.neutral === true) continue;
       this.visible.push(sq);
       let s = this.byId.get(sq.id);
       if (s === undefined) {
@@ -345,6 +361,7 @@ export class Perception {
       c.wallR = 0;
     }
     this.danger.length = 0;
+    this.seeClock(time);
     const list = world.buildings;
     for (let i = 0; i < list.length; i++) {
       const b = list[i]!;
@@ -392,6 +409,25 @@ export class Perception {
     }
   }
 
+  /** An enemy countdown is told to all players, so its city is known even if no scout has been there. */
+  private seeClock(time: number): void {
+    const world = this.m.world;
+    const clock = this.clock;
+    clock.city = -1;
+    clock.building = -1;
+    clock.endsAt = Infinity;
+    for (const c of world.countdowns) {
+      if (c.endsAt >= clock.endsAt || !hostile(world, this.m.me, c.player)) continue;
+      const temple = world.relics.find((r) => r.temple >= 0 && hostile(world, this.m.me, r.owner))?.temple ?? -1;
+      const city = world.getCity(world.getBuilding(c.kind === 'wonder' ? c.building : temple)?.city ?? -1);
+      if (city === undefined || city.ruined || !hostile(world, this.m.me, city.owner)) continue;
+      if (!this.cityById.has(city.id)) this.know(city, time);
+      clock.city = city.id;
+      clock.building = c.kind === 'wonder' ? c.building : -1;
+      clock.endsAt = c.endsAt;
+    }
+  }
+
   private know(city: City, time: number): KnownCity {
     const hall = this.m.world.getBuilding(city.townHall);
     const c: KnownCity = {
@@ -430,8 +466,9 @@ export class Perception {
     const spots = world.attackSpots;
     for (let i = 0; i < spots.length; i++) {
       const s = spots[i]!;
-      if (s.owner !== me || !this.ownLand(s.x, s.z)) continue;
-      this.addThreat(s.x, s.z, s.first, s.region);
+      if (s.owner !== me || this.byThieves(s.x, s.z)) continue;
+      if (this.ownLand(s.x, s.z)) this.addThreat(s.x, s.z, s.first, s.region);
+      else if (this.nearRoad(s.x, s.z)) this.addThreat(s.x, s.z, s.first, s.region, true);
     }
     // Attack alerts of the last seconds (a spot may have ended between two thinks).
     const time = world.time;
@@ -448,9 +485,19 @@ export class Perception {
     for (let i = 0; i < al.length; i += 4) {
       const x = al[i]!;
       const z = al[i + 1]!;
-      if (this.nearThreat(x, z, 50) || !this.ownLand(x, z)) continue;
-      this.addThreat(x, z, al[i + 2]!, al[i + 3]!);
+      if (this.nearThreat(x, z, 50) || this.byThieves(x, z)) continue;
+      if (this.ownLand(x, z)) this.addThreat(x, z, al[i + 2]!, al[i + 3]!);
+      else if (this.nearRoad(x, z)) this.addThreat(x, z, al[i + 2]!, al[i + 3]!, true);
     }
+    const r = this.robbed;
+    for (const t of this.threats) {
+      if (!t.road) continue;
+      r.x = t.x;
+      r.z = t.z;
+      r.first = t.first;
+      r.at = time;
+    }
+    if (time - r.at < ROAD_KEEP && !this.nearThreat(r.x, r.z, 50) && this.strengthNear(r.x, r.z, ROAD_ARMY, -1, 30) > 0) this.addThreat(r.x, r.z, r.first, -1, true);
     // Enemy military inside the territory: a threat before it strikes once it is strong enough.
     const list = this.sightings;
     for (let i = 0; i < list.length; i++) {
@@ -461,15 +508,20 @@ export class Perception {
     }
   }
 
+  /** A blow struck round a thieves' camp with no enemy army by: its own party is at work there, nothing to defend. */
+  private byThieves(x: number, z: number): boolean {
+    return this.m.world.objectives.some((o) => o.kind === 'thievesCamp' && dist(o.x, o.z, x, z) < THIEVES_R) && this.strengthNear(x, z, THIEVES_R, -1, 30) === 0;
+  }
+
   /** A threat point is already within r of (x, z). */
   private nearThreat(x: number, z: number, r: number): boolean {
     for (let k = 0; k < this.threats.length; k++) if (dist(this.threats[k]!.x, this.threats[k]!.z, x, z) < r) return true;
     return false;
   }
 
-  private addThreat(x: number, z: number, first: number, region: number): void {
+  private addThreat(x: number, z: number, first: number, region: number, road = false): void {
     const world = this.m.world;
-    const t = this.threatPool.pop() ?? { x: 0, z: 0, first: 0, strength: 0, city: -1, region: -1 };
+    const t = this.threatPool.pop() ?? { x: 0, z: 0, first: 0, strength: 0, city: -1, region: -1, road: false };
     t.x = x;
     t.z = z;
     t.first = first;
@@ -478,7 +530,26 @@ export class Perception {
     const city = cityId >= 0 ? world.getCity(cityId) : undefined;
     t.city = city !== undefined && city.owner === this.m.me && !city.ruined ? city.id : -1;
     t.region = region >= 0 ? region : city !== undefined ? city.region : -1;
+    t.road = road;
     this.threats.push(t);
+  }
+
+  /** Near an own city with none of its soldiers by: a caravan or merchant is being robbed there, not an army of its own fighting. */
+  private nearRoad(x: number, z: number): boolean {
+    const f = this.m.forces;
+    for (const sq of f.military) if (dist(sq.anchor.x, sq.anchor.z, x, z) < ROAD_ARMY) return false;
+    return f.cities.some((c) => dist(c.x, c.z, x, z) < ROAD_HELP);
+  }
+
+  /** Enemy soldiers seen within `fresh` s outside their own land, within `r` of (x, z): they came for it. */
+  besiegers(x: number, z: number, r: number, fresh: number): number {
+    const world = this.m.world;
+    let s = 0;
+    for (const e of this.sightings) {
+      if (!e.military || e.gone || world.time - e.at > fresh || dist(e.x, e.z, x, z) > r) continue;
+      if (world.territory.ownerAt(e.x, e.z) !== e.owner) s += e.strength;
+    }
+    return s;
   }
 
   /** Inside own territory, or by an own standalone fort. */

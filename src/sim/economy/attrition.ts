@@ -14,11 +14,11 @@ import { campAt } from '../camps/state';
 import { hostile } from '../cities/sides';
 import { marianSupply } from '../nations/marian';
 import type { Squad } from '../types';
+import { leadOf } from '../units/formation';
 import type { World } from '../World';
 import { isNeutral } from './players';
 import { ensureHeal, type EconState, type PlayerEcon } from './state';
 import { HEAL_RANGE, HEAL_TIME, HOME_HEAL_MIN, SUPPLY_GRACE, SUPPLY_TICKS } from './tuning';
-import { leadOf } from './work';
 
 import { healSquad, hurtMan } from '../combat/health';
 /** Note an own supply wagon's position for this tick. */

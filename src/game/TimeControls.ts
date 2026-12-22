@@ -75,6 +75,8 @@ export class TimeControls {
   readonly root: HTMLDivElement;
   readonly mouseLock = iconButton(LOCK_ICON, 'Keep mouse inside game (F8)\nPress Escape or F8 to release.');
   private readonly pauseBtn: HTMLButtonElement;
+  private readonly pauseIcon = el('span', 'rw-time-icon');
+  private readonly playIcon = el('span', 'rw-time-icon');
   private readonly slower: HTMLButtonElement;
   private readonly faster: HTMLButtonElement;
   private readonly speed: HTMLSpanElement;
@@ -89,7 +91,11 @@ export class TimeControls {
   constructor(parent: HTMLElement, private readonly deps: TimeControlsDeps) {
     this.root = el('div', 'rw-panel rw-time');
     const menu = iconButton(MENU_ICON, 'Game menu (Escape)', () => deps.openMenu());
-    this.pauseBtn = iconButton(PAUSE_ICON, 'Pause (P)', () => deps.togglePause());
+    // Both icons stay in the page and one shows: a fresh picture on every press left the button blank while it loaded.
+    this.pauseBtn = iconButton('', 'Pause (P)', () => deps.togglePause());
+    this.pauseIcon.innerHTML = PAUSE_ICON;
+    this.playIcon.innerHTML = PLAY_ICON;
+    this.pauseBtn.append(this.pauseIcon, this.playIcon);
     this.slower = iconButton(SLOWER_ICON, 'Slower (-)', () => deps.stepSpeed(-1));
     this.faster = iconButton(FASTER_ICON, 'Faster (+)', () => deps.stepSpeed(1));
     this.speed = el('span', 'rw-time-speed', '1x');
@@ -133,7 +139,8 @@ export class TimeControls {
   sync(clock: SimClock): void {
     if (clock.paused !== this.shownPaused) {
       this.shownPaused = clock.paused;
-      this.pauseBtn.innerHTML = clock.paused ? PLAY_ICON : PAUSE_ICON;
+      this.pauseIcon.hidden = clock.paused;
+      this.playIcon.hidden = !clock.paused;
       this.pauseBtn.title = this.deps.guest ? 'Only the host can pause' : clock.paused ? 'Resume (P)' : 'Pause (P)';
       this.pauseBtn.classList.toggle('on', clock.paused);
       this.banner.hidden = !clock.paused;

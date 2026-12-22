@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { Squad } from '../../src/sim/types';
 import { boxGap } from '../../src/sim/units/avoid';
 import { SIM_DT, World } from '../../src/sim/World';
+import { flatWorld, run as runFor } from './combatHelpers';
 import { flatMap, PLAYERS } from './helpers';
 
 /** Centre of the squad's soldiers. */
@@ -150,6 +151,25 @@ describe('squad avoidance', () => {
     }
   });
 
+  it('a squad sent again to a taken goal keeps its place on the map', () => {
+    // The free spot beside the goal is then the very spot it stands on: a way of no length (0 / 0) made its
+    // position not a number, and the squad was gone for good.
+    const world = new World(flatMap(300), { players: PLAYERS, seed: 4 });
+    const goal = { x: 150, z: 150 };
+    world.spawnSquad(0, 'jp_yumi_archer', goal, 0);
+    const sq = world.spawnSquad(0, 'jp_yumi_archer', { x: 150, z: 110 }, 0);
+    const send = (): void => world.issue({ kind: 'move', squadIds: [sq.id], target: goal, facing: 0, frontage: null });
+    send();
+    run(world, 600);
+    const at = { ...sq.anchor };
+    // Others stand close by, so it looks for a way round them.
+    for (const side of [-1, 1]) world.spawnSquad(0, 'jp_yumi_archer', { x: at.x + side * 13, z: at.z }, 0);
+    run(world, 20);
+    send();
+    run(world, 100);
+    expect(Math.hypot(sq.anchor.x - at.x, sq.anchor.z - at.z)).toBeLessThan(20);
+  });
+
   it('a group move to one point ends with no squads stacked', () => {
     const world = new World(flatMap(300), { players: PLAYERS, seed: 4 });
     const squads: Squad[] = [];
@@ -177,4 +197,23 @@ describe('squad avoidance', () => {
     };
     expect(play()).toEqual(play());
   });
+});
+
+it('a squad sent again to a spot a friend stands on is not lost when it has the free spot already (0 / 0)', () => {
+  const lost: string[] = [];
+  for (const type of ['jp_samurai', 'jp_yari_ashigaru', 'jp_bushi_archer']) {
+    for (const from of [0, 1, 2, 3]) {
+      const w = flatWorld(5, 300);
+      const a = (from * Math.PI) / 2;
+      const target = { x: 150, z: 150 };
+      const block = [[0, 0], [14, 0], [-14, 0]].map(([x, z]) => w.spawnSquad(0, 'jp_yari_ashigaru', { x: 150 + x!, z: 150 + z! }, 0));
+      const sq = w.spawnSquad(0, type, { x: 150 + 60 * Math.sin(a), z: 150 + 60 * Math.cos(a) }, 0);
+      for (let k = 0; k < 4; k++) {
+        w.issue({ kind: 'move', squadIds: [sq.id], target, facing: null, frontage: null });
+        runFor(w, k === 0 ? 30 : 2);
+      }
+      if (![sq, ...block].every((s) => Number.isFinite(s.anchor.x + s.anchor.z + s.facing))) lost.push(`${type} ${from}`);
+    }
+  }
+  expect(lost).toEqual([]);
 });

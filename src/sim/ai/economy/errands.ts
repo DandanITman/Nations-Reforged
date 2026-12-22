@@ -2,15 +2,17 @@
 // personality (Egypt), with or without Relic victory, housed in its temples outside the capital; and a
 // scout the military left idle sent to explore ruins it has seen (their rewards include wealth, which only
 // trade, gold and ruins give), away from enemies it can see. Scouting the land is the military's (TECH
-// 25.5): the economy never sends a scout anywhere else. Only relics and ruins on explored ground are
+// 25.5): the economy never sends a scout anywhere else. Treaties with the Free Cities its caravans go to. Only relics and ruins on explored ground are
 // known, and squads under a recent direct order (the military's) are left alone.
 
 import { hostile } from '../../cities';
+import { freeCityRoute } from '../../economy/trade';
 import { carriedBy, squadTask } from '../../objectives';
+import { TREATIES, treatyProblem } from '../../objectives/freeCities';
 import type { Building, Squad } from '../../types';
 import { enemyNear } from './builds';
 import type { EconCtx } from './ctx';
-import { ERRAND_GAP, RELIC_PRIESTS, SCOUT_IDLE } from './tuning';
+import { ERRAND_GAP, RELIC_PRIESTS, SCOUT_IDLE, TREATY_SPARE, TREATY_SQUADS } from './tuning';
 import { unitDef } from './view';
 
 /** A ruin with visible enemy soldiers this close, or a seen hostile Town Hall, tower or fort this close, is not visited (m). */
@@ -18,6 +20,8 @@ const RUIN_SAFE = 50;
 const RUIN_SHY = 95;
 /** A relic or ruin a squad was sent for is not sent for again for this long (s): it may be out of reach. */
 const TRY_AGAIN = 120;
+/** Treaties in the order they pay: the guarantee adds half to every delivery's wealth, a level 15%. */
+const TREATY_ORDER = ['protect', 'embassy', 'develop'] as const;
 
 export class Errands {
   private nextAt = 0;
@@ -32,6 +36,26 @@ export class Errands {
     this.nextAt = ctx.time + ERRAND_GAP;
     if (ctx.personality.relics) this.relics(ctx);
     this.ruins(ctx);
+    this.treaties(ctx);
+  }
+
+  /** One treaty from spare wealth, with a Free City a caravan of its own walks to (the rules let only Persia sign). */
+  private treaties(ctx: EconCtx): void {
+    const { world, player } = ctx;
+    if (!ctx.canIssue || ctx.board.threat !== null || ctx.view.fighters < TREATY_SQUADS || !ctx.bank.fits(TREATY_SPARE)) return;
+    for (const policy of TREATY_ORDER) {
+      const { cost } = TREATIES[policy];
+      if (!ctx.bank.fits(cost)) continue;
+      for (const o of world.objectives) {
+        const city = o.kind === 'cityState' ? world.getCity(o.city) : undefined;
+        if (!city?.freeCity || (freeCityRoute(world, player, city.id)?.caravan ?? -1) < 0) continue;
+        // Under another's guarantee an embassy earns too little.
+        if (policy === 'embassy' && city.freeCity.protector >= 0) continue;
+        if (treatyProblem(world, player, city, policy) !== '') continue;
+        if (ctx.issue({ kind: 'freeCity', player, objective: o.id, policy })) ctx.bank.take(cost);
+        return;
+      }
+    }
   }
 
   private relics(ctx: EconCtx): void {

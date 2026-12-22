@@ -33,34 +33,21 @@ import { phaseOf, stepSquads } from './work';
 export { applyEconomyCommand } from './commands';
 export { createPlayerState } from './players';
 export { setupSkirmishPlayer, civilTypeId } from './skirmish';
-export { lineOfResearch, lineResearchId, lineUpgradeFor, type LineUpgrade } from './lines';
-export {
-  researchOffer,
-  researchProblem,
-  researchPlanned,
-  researchItems,
-  researchCount,
-  queuedAt,
-  lineUpgradeSite,
-  AGE_RESEARCH,
-  type ResearchOffer,
-} from './research';
-export { extraOf, trainProblem, trainTime, uniqueUnitAt, unitCost, unitsAliveOrQueued } from './training';
-export { builderCap, builderCapFor, canGather, countJobs } from './work';
-export { basePriceOf, buildTimeOf, sitePriceOf, wonderOf, CASTLE_FOREST_RADIUS } from './construction';
-export { releaseWorkers, reopenSite, transferBuilding } from './ownership';
+export { lineOfResearch, lineResearchId, lineUpgradeFor } from './lines';
+export { researchOffer, researchProblem, researchPlanned, researchItems, queuedAt, lineUpgradeSite, AGE_RESEARCH } from './research';
+export { trainProblem, trainTime, unitCost, unitsAliveOrQueued } from './training';
+export { builderCap, builderCapFor, countJobs } from './work';
+export { basePriceOf, buildTimeOf } from './construction';
+export { transferBuilding } from './ownership';
 export { bonusOf, refreshBonuses, sightMul } from './bonuses';
-export { isNeutral } from './players';
 export { cityCoreAt, cityHealCamp, cityHealCity, cityHealNeed, cityHealState, type CityHealState } from './cityHeal';
-export { firstHallFree, floodFarms, hallCost } from './growth';
-export { marketPrice, isTradeGood } from './market';
-export { isCavalry, rareBonusOf, rareEnemyLand, rareSiteInfo, rareSitesOf, SITE_FULL, type RareSiteInfo } from './rares';
-export type { RareBonus } from './state';
-export { campBare, campHasTree, peekTrees, standingNear, treeFelled, treeStanding, TREE, TREE_SAPLING, TREE_STANDING, TREE_STUMP, type TreeState } from './trees';
-export { workAimOf } from './work';
+export { firstHallFree, hallCost } from './growth';
+export { marketPrice } from './market';
+export { rareBonusOf, rareEnemyLand, rareSiteInfo, rareSitesOf, SITE_FULL } from './rares';
+export { campBare, campHasTree, standingNear, TREE, TREE_SAPLING, TREE_STANDING, TREE_STUMP } from './trees';
 export { scholarActivity } from './scholars';
 export { scholarsInside, scholarsOfBuilding } from './scholarState';
-export { familyOf, townsfolkOf } from './townsfolk';
+export { townsfolkOf } from './townsfolk';
 
 /** One economy tick, after combat. */
 export function stepEconomy(world: World, dt: number): void {

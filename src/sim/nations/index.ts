@@ -11,6 +11,8 @@
 //     (./onTheMove.ts), Umadome Fences (ability), Nagashino Volley (general skill, ./nagashino.ts).
 //   Egypt (plenty, chariots): Nile Granaries, Chariot Runners, Naft Fire, Desert Heat (./egypt.ts),
 //     Ta-Seti Bowmen (Arrow Storm ability), Furusiyya (./onTheMove.ts).
+//   The nine expansion nations: one war move each (data/horizonWar.ts). Abilities, and the passives in
+//     ./warPassives.ts; ./warEdges.ts and ./warState.ts are what combat reads of them.
 
 import type { World } from '../World';
 import { stepJapan } from './japan';
@@ -19,9 +21,11 @@ import { stepMurderHoles } from './murderHoles';
 import { stepNetwork } from './network';
 import { stepTheodosian } from './theodosian';
 import { stepViae } from './viae';
+import { stepUndying } from './warPassives';
 import { stepWarwolf } from './warwolf';
+import { stepWorkElephants } from './workElephant';
 
-export { nationFx, type NationFx } from './common';
+export { nationFx } from './common';
 
 /** One sim tick of the nation uniques that act on their own. */
 export function stepNations(world: World, dt: number): void {
@@ -32,4 +36,6 @@ export function stepNations(world: World, dt: number): void {
   stepWarwolf(world);
   stepTheodosian(world, dt);
   stepJapan(world);
+  stepUndying(world);
+  stepWorkElephants(world, dt);
 }

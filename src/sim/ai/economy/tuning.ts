@@ -42,7 +42,7 @@ export const CITIZEN_SHARE: Record<AiPhase, number> = { boom: 0.6, build: 0.5, a
 /** Japan keeps a lean economy: this much lower share. */
 export const LEAN_CITIZENS = 0.08;
 export const CITIZENS_MIN = 8;
-/** Citizens trained before savings (an age-up, a building) hold them back. */
+/** Citizens trained before savings (an age-up, a building) hold them back; twice as many from the Classical age on. */
 export const CITIZENS_EARLY = 12;
 /** Citizens wanted beyond the open work slots (builders). */
 export const SPARE_CITIZENS = 3;
@@ -129,6 +129,18 @@ export const REBUILD_GAP = 90;
 export const REBUILD_CLEAR = 120;
 
 // ---- Training ----
+/** Normal and up: a Barracks goes before every other building from this time (s), and with no soldiers from BARE_AT on, the next squad goes before ages, citizens and savings. */
+export const BARRACKS_AT = 180;
+export const BARE_AT = 300;
+/** Other trainers wait for the price of the line wanted most when it comes in within this many seconds. */
+export const TOP_WAIT = 45;
+/** In the Classical age, training leaves the next age's price alone once this many squads stand (no threat, and that age is close). */
+export const AGE_SQUADS = 5;
+/** Siege Works priority: nations of engines, and the rest. */
+export const SIEGE_PRIO = 78;
+export const SIEGE_PRIO_LATE = 65;
+/** The building that trains the line a nation's plan is built round (data/ai.ts planBuilding). */
+export const PLAN_PRIO = 80;
 /** Seconds between repeat toggles of one building (no flapping). */
 export const TOGGLE_GAP = 10;
 /** Most items an extra (generals, rams, priests) may wait behind in a queue. */
@@ -157,6 +169,9 @@ export const FORTIFY_WAIT = 60;
 export const PLAN_ROUGH = 0.5;
 /** Traps per city the AI places, as a share of the city's trap limit. */
 export const TRAP_SHARE = 0.5;
+/** No new walls, towers, traps or ditches for a city with an enemy army this near (m), or hit this lately (s). */
+export const STORM_R = 150;
+export const STORM_CALM = 30;
 /** Town bell: reaction delay as a share of difficulty.reaction, own soldiers counted within ARMY_NEAR m. */
 export const BELL_REACTION = 0.3;
 export const ARMY_NEAR = 110;
@@ -210,6 +225,24 @@ export const RARE_HALL_CLEAR = 16;
 // ---- Relics, ruins and wonders ----
 /** Priests and scouts are looked at once per this many seconds. */
 export const ERRAND_GAP = 4;
+/** A treaty with a Free City needs this much to spare: an embassy pays only with the guarantee after it. */
+export const TREATY_SPARE = { wealth: 150 };
+/** And this many squads in the field first. */
+export const TREATY_SQUADS = 2;
+/** Mongol camps (camps.ts): the least time between two moves (s), and the mean grass of worked pastures that starts one. */
+export const CAMP_GAP = 300;
+export const CAMP_WORN = 0.3;
+/** No place would do: look again after this long (s). */
+export const CAMP_RETRY = 60;
+/** Directions looked at round the camp, how far fresh pasture is looked for, and how far it flees (m). */
+export const CAMP_STEPS = 12;
+export const CAMP_NEAR = 50;
+export const CAMP_FAR = 80;
+export const CAMP_FLEE = 120;
+/** An enemy army seen this near (m), of this many men and twice the camp's own, is fled from while none is within PACK_ROOM (m). */
+export const CAMP_SEEN = 220;
+export const CAMP_MIN_FOE = 30;
+export const PACK_ROOM = 100;
 /** Most priests sent after relics. */
 export const RELIC_PRIESTS = 3;
 /** A scout counts as idle after this long without a direct order (s). */

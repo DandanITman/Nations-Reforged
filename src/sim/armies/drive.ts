@@ -2,12 +2,14 @@
 // player's commands use (orderMove, orderStop, orderAttack, orderAttackBuilding, orderStance),
 // remembers what it told each one so it does not repeat itself, and never moves a soldier itself.
 // Orders come out of a per-tick budget; an order that does not fit is given on a later think.
-// Play-test round 13: a new goal near the end of the path the squad already walks reuses that path (no
+// A new goal near the end of the path the squad already walks reuses that path (no
 // search), and a goal its region cannot reach is remembered with where the search ended, until the grid
 // changes in a way that matters, so the next order to it goes there without looking again.
 
 import type { Vec2 } from '../../core/math';
 import { orderAttack, orderAttackBuilding, orderStance, releaseCombat } from '../combat';
+import { hostile } from '../cities';
+import { squadCombatOf } from '../combat/state';
 import { isHeavy } from '../nav/heavy';
 import type { NavGrid } from '../nav/NavGrid';
 import type { Squad, Stance } from '../types';
@@ -16,6 +18,7 @@ import { groupOf } from '../units/group';
 import { motionOf } from '../units/motion';
 import { orderMove, orderStop, type MoveCommand } from '../units/orders';
 import type { World } from '../World';
+import { roleOf } from './ctx';
 import { recOf, type ArmiesState } from './state';
 
 /** A new goal within this distance of the one given is the same goal (m). */
@@ -155,6 +158,43 @@ export function beginTold(): void {
 /** True when the brain addressed `sq` this think (moveTo, attackSquad, attackStructure, halt). */
 export const wasTold = (sq: Squad): boolean => told.has(sq);
 
+/** A general never turns back this soon after he set out (s), unless he was hit this recently (s) or an enemy is this near (m). */
+const GENERAL_TURN = 5;
+const GENERAL_DANGER = 20;
+
+/** The way a general last set out (unit vector) and when. */
+interface Way {
+  x: number;
+  z: number;
+  at: number;
+}
+const ways = new WeakMap<Squad, Way>();
+
+function inDanger(world: World, sq: Squad): boolean {
+  if (world.time - squadCombatOf(sq).attackedAt < GENERAL_TURN) return true;
+  for (const e of world.squads) {
+    if (e.destroyed || e.garrison >= 0 || e.type.role !== 'military' || Math.hypot(e.anchor.x - sq.anchor.x, e.anchor.z - sq.anchor.z) > GENERAL_DANGER) continue;
+    if (hostile(world, sq.owner, e.owner)) return true;
+  }
+  return false;
+}
+
+/**
+ * True when a general may not turn back yet: his place follows the army, whose centre jumps as squads fight
+ * and fall. Forced moves (his rally ride, a run out of a fight) do not ask.
+ */
+function tooSoon(world: World, sq: Squad, x: number, z: number): boolean {
+  const a = sq.anchor;
+  const d = Math.max(1e-6, Math.hypot(x - a.x, z - a.z));
+  const hx = (x - a.x) / d;
+  const hz = (z - a.z) / d;
+  const w = ways.get(sq);
+  const back = w === undefined || hx * w.x + hz * w.z < 0;
+  if (w !== undefined && back && world.time - w.at < GENERAL_TURN && !inDanger(world, sq)) return true;
+  ways.set(sq, { x: hx, z: hz, at: back || sq.order.kind !== 'move' ? world.time : w.at });
+  return false;
+}
+
 /**
  * Send a squad to (x, z), facing `facing` at the end (NaN: along its way). A squad already going there, or standing where that order ended, is
  * left alone. A squad in melee is not pulled out unless `force`. Returns false when the order was
@@ -175,10 +215,11 @@ export function moveTo(world: World, st: ArmiesState, sq: Squad, x: number, z: n
       if (Math.hypot(sq.anchor.x - r.ex, sq.anchor.z - r.ez) < DIVERTED || standsBeside(sq, r.ex, r.ez, DIVERTED)) return true;
     }
   }
-  // Play-test round 13 (engage): a squad already on its way to a goal less than GOING_GOAL m off is left on its way (no path spam).
+  // A squad already on its way to a goal less than GOING_GOAL m off is left on its way (no path spam).
   if (r.kind === 'move' && r.at >= sq.manualAt && sq.order.kind === 'move' && Math.hypot(r.gx - x, r.gz - z) < GOING_GOAL) return true;
   if (sq.engaged && !force) return false;
   if (st.ordersLeft <= 0) return false;
+  if (!force && roleOf(sq) === 'general' && tooSoon(world, sq, x, z)) return true;
   const nav = world.map.nav;
   nav.mover = sq.owner;
   if (!nav.nearestWalkableInto(x, z, SNAP, goal)) {

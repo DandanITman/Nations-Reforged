@@ -7,7 +7,8 @@ import { isSimpleRoster, unitForAge } from '../../src/data/roster';
 import { getUnitType, type UnitLine } from '../../src/data/units';
 import { createMatch } from '../../src/game/match';
 import { costValue } from '../../src/sim/ai/economy/budget';
-import { aliveMen, poolHp } from '../../src/sim/combat/health';
+import { poolHp } from '../../src/sim/combat/health';
+import { aliveCount } from '../../src/sim/units/formation';
 import { SIM_DT, World } from '../../src/sim/World';
 import { flatMap } from './helpers';
 
@@ -67,7 +68,7 @@ function battle(ours: string[], theirs: string[], side: number, seed: number, ag
       return sq;
     });
     const hp = () => squads.reduce((n, s) => n + poolHp(s), 0);
-    const men = () => squads.reduce((n, s) => n + aliveMen(s), 0);
+    const men = () => squads.reduce((n, s) => n + aliveCount(s), 0);
     return { spent, squads, hp, men, start: hp() };
   });
   for (let t = 0; t < 45 / SIM_DT; t++) {

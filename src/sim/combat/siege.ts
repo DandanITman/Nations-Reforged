@@ -20,7 +20,7 @@ import { angleDiff } from '../../core/math';
 import { GUN_MUZZLE } from '../../data/units';
 import { MELEE, RANGED, TORCH } from '../../data/weapons';
 import { hostile } from '../cities/sides';
-import { hiddenFrom } from '../heroes/buffs';
+import { hiddenFrom, truced } from '../heroes/buffs';
 import { isHeavy } from '../nav/heavy';
 import { isTarget } from '../structures';
 import type { Building, Squad, Sweep } from '../types';
@@ -38,6 +38,8 @@ import {
   LADDER_SEARCH,
   RAM_CONTACT,
   RAM_GAP,
+  RAM_LANE,
+  RAM_QUEUE,
   RETARGET_INTERVAL,
   SIEGE_APPROACH,
   SIEGE_ARRIVE,
@@ -338,7 +340,7 @@ export function stepSiege(world: World, cs: CombatState, dt: number): void {
   const squads = world.squads;
   for (let q = 0; q < squads.length; q++) {
     const sq = squads[q]!;
-    if (sq.destroyed) continue;
+    if (sq.destroyed || truced(sq, world.time)) continue;
     const gun = sq.type.gun;
     if (gun === 'ram') stepRam(world, sq, dt);
     else if (gun === 'ladder') stepLadder(world, sq, dt);
@@ -553,7 +555,7 @@ export function siegeIntents(world: World, cs: CombatState): void {
       continue;
     }
     if (!ordered) continue;
-    if (st.goalFor !== b.id || st.goalTorch !== torch) contactGoal(world, sq, st, b, role, torch);
+    if (st.goalFor !== b.id || st.goalTorch !== torch || (role === 'ram' && b.type === 'gate' && st.lane !== ramLane(world, sq, b))) contactGoal(world, sq, st, b, role, torch);
     if (!siegeMove(world, cs, sq, sc, st)) continue;
     nearestOnFootprint(b, px, pz, pt);
     face(sq, sc, pt.x, pt.z);
@@ -627,6 +629,21 @@ function standOffGoal(world: World, sq: Squad, st: SiegeSquad, b: Building, fx: 
 }
 
 /**
+ * The place of ram `sq` among its owner's rams ordered at gate `b`: 0 the middle (it is alone), 1 and -1 side by
+ * side at the doors, 2 and -2 behind those, and so on (lower squad ids first).
+ */
+function ramLane(world: World, sq: Squad, b: Building): number {
+  let before = 0;
+  let all = 0;
+  for (const o of world.squads) {
+    if (o.owner !== sq.owner || o.type.gun !== 'ram' || o.destroyed || o.retreating || o.order.kind !== 'attackBuilding' || o.order.target !== b.id) continue;
+    all++;
+    if (o.id < sq.id) before++;
+  }
+  return all < 2 ? 0 : (before % 2 === 0 ? 1 : -1) * (1 + Math.floor(before / 2));
+}
+
+/**
  * Fix the goal just outside the footprint where the squad's anchor (front rank, ram or ladder) stands:
  * torch throwers TORCH.standoff out.
  */
@@ -641,8 +658,13 @@ function contactGoal(world: World, sq: Squad, st: SiegeSquad, b: Building, role:
     const dx = a.x - b.x;
     const dz = a.z - b.z;
     const reach = role === 'ram' ? 0 : Math.max(0, b.w * 0.5 - 2);
-    const along = Math.max(-reach, Math.min(reach, dx * c - dz * s));
-    const gap = role === 'ram' ? RAM_AHEAD + RAM_GAP : LADDER_AHEAD + LADDER_GAP;
+    let along = Math.max(-reach, Math.min(reach, dx * c - dz * s));
+    let gap = LADDER_AHEAD + LADDER_GAP;
+    if (role === 'ram') {
+      st.lane = ramLane(world, sq, b);
+      gap = RAM_AHEAD + RAM_GAP + RAM_QUEUE * Math.max(0, Math.abs(st.lane) - 1);
+      along = st.lane === 0 ? 0 : (st.lane > 0 ? 1 : -1) * RAM_LANE;
+    }
     const off = (dx * s + dz * c >= 0 ? 1 : -1) * (b.d * 0.5 + gap);
     setGoal(world, sq, st, b, b.x + c * along + s * off, b.z - s * along + c * off);
     st.goalTorch = torch;

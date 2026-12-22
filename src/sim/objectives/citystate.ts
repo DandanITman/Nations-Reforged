@@ -96,10 +96,10 @@ export function placeTownBuilding(world: World, st: ObjState, city: City, th: Bu
 }
 
 /**
- * Wall the city in with a Tight ring of the neutral side's era (sim/forts plans and places it; the
+ * Wall the city in with a Tight ring of its owner's era (sim/forts plans and places it; the
  * pieces stand finished from the start). Nothing when no ring fits or it would pass the wall limit.
  */
-function wallUp(world: World, city: City): void {
+export function wallUp(world: World, city: City): void {
   const plan = planFortify(world, city.id, 'tight');
   if (plan === null || plan.pieces.length === 0) return;
   if (plan.wallLength > (WALL_LIMIT[Math.max(1, Math.min(5, city.level))] ?? 0)) return;

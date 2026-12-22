@@ -7,12 +7,12 @@
 
 import { WHEEL_AWAY } from '../../../data/abilities';
 import { hostile } from '../../cities/sides';
-import { orderAttack, releaseCombat } from '../../combat';
+import { orderAttack } from '../../combat';
 import { squadCombatOf } from '../../combat/state';
-import { moveSquadTo } from '../../units/orders';
 import type { AbilityEffect } from '../effect';
+import { awayFrom, rideOut } from '../rideOut';
 
-const tmp = { x: 0, z: 0 };
+const away = { x: 0, z: 0 };
 
 export const wheelAway: AbilityEffect = {
   problem(world, sq) {
@@ -22,43 +22,11 @@ export const wheelAway: AbilityEffect = {
   start(world, sq, slot) {
     const id = sq.order.kind === 'attack' ? sq.order.target : sq.target;
     const t = id >= 0 ? world.getSquad(id) : undefined;
-    let ax = -Math.sin(sq.facing);
-    let az = -Math.cos(sq.facing);
-    if (t !== undefined && !t.destroyed) {
-      const dx = sq.anchor.x - t.anchor.x;
-      const dz = sq.anchor.z - t.anchor.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 1e-3) {
-        ax = dx / d;
-        az = dz / d;
-      }
-    }
+    awayFrom(sq, t, away);
     slot.target = t !== undefined ? t.id : -1;
     slot.live = true;
-    slot.order = null;
     slot.until = world.time + WHEEL_AWAY.giveUp;
-    releaseCombat(world, [sq]);
-    const nav = world.map.nav;
-    nav.mover = sq.owner;
-    const found = nav.nearestWalkableInto(sq.anchor.x + ax * WHEEL_AWAY.distance, sq.anchor.z + az * WHEEL_AWAY.distance, 20, tmp);
-    nav.mover = -1;
-    if (!found || !moveSquadTo(nav, sq, tmp, Math.atan2(-ax, -az), sq.files, null)) return;
-    slot.order = sq.order;
-    // The arc: first a side step to the riders' right (or left when that is blocked), so the block wheels
-    // round instead of turning about on the spot.
-    const a = sq.anchor;
-    const first = sq.path[0];
-    if (first === undefined) return;
-    nav.mover = sq.owner;
-    for (let side = 1; side >= -1; side -= 2) {
-      const sx = a.x + az * side * WHEEL_AWAY.side + ax * WHEEL_AWAY.side * 0.6;
-      const sz = a.z - ax * side * WHEEL_AWAY.side + az * WHEEL_AWAY.side * 0.6;
-      if (nav.lineWalkableXZ(a.x, a.z, sx, sz) && nav.lineWalkableXZ(sx, sz, first.x, first.z)) {
-        sq.path.unshift({ x: sx, z: sz });
-        break;
-      }
-    }
-    nav.mover = -1;
+    slot.order = rideOut(world, sq, away.x, away.z, WHEEL_AWAY.distance, WHEEL_AWAY.side, Math.atan2(-away.x, -away.z));
   },
   stop(world, sq, slot) {
     void world;

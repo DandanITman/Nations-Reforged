@@ -17,6 +17,7 @@ import { MILESTONE5_VISUALS } from './m5';
 import { ROUND4_VISUALS } from './r4';
 import { ROUND5_VISUALS } from './r5';
 import { ROME_VISUALS } from './rome';
+import { THIEF_VISUALS } from './thieves';
 import type { VisualDef } from './types';
 
 export const VISUALS: Record<VisualId, VisualDef> = {
@@ -36,6 +37,7 @@ export const VISUALS: Record<VisualId, VisualDef> = {
   ...ROUND4_VISUALS,
   ...ROUND5_VISUALS,
   ...ROME_VISUALS,
+  ...THIEF_VISUALS,
 };
 
 // The renderer and the animation worker import this same table. A definition is

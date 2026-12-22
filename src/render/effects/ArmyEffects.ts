@@ -108,9 +108,17 @@ export class ArmyEffects {
         const sq = this.world.getSquad(e.squad);
         const x = sq !== undefined && sq.soldiers.length > 0 ? sq.soldiers[0]!.pos.x : e.x;
         const z = sq !== undefined && sq.soldiers.length > 0 ? sq.soldiers[0]!.pos.z : e.z;
-        this.recipes.rally(e.owner, x, z);
+        // The nine expansion heroes have a cry of their own (round 17, sim/heroes/cries.ts).
+        if (e.nation !== undefined) this.recipes.heroCry(e.nation, e.owner, x, z, e.at ?? []);
+        else this.recipes.rally(e.owner, x, z);
         break;
       }
+      case 'cryPaid':
+        this.recipes.cryPaid(e.x, e.z);
+        break;
+      case 'warMove':
+        this.recipes.warMove(e.nation, e.owner, e.x, e.z, e.dir);
+        break;
       case 'fieldworkDone': {
         const f = this.world.getFieldwork(e.fieldwork);
         if (f !== undefined) this.recipes.worksDone(f.x, f.z, f.w, f.rot);

@@ -150,11 +150,13 @@ export function jobLabel(world: World, sq: Squad): string {
   if (sq.migrationCity !== undefined) {
     const j = world.getCity(sq.migrationCity)?.migration;
     if (!j) return 'Moving camp';
+    if (j.start?.waits) return 'Pick a place · ' + Math.ceil(j.deadline - world.time) + ' s';
     const distance = Math.ceil(Math.hypot(sq.anchor.x-j.arrival.x, sq.anchor.z-j.arrival.z));
     return j.unpack < 6 ? 'Unpacking · ' + Math.ceil(j.unpack) + ' s' : 'Moving camp · ' + distance + ' m';
   }
   if (sq.autoScout) return 'Scouting';
   const job = sq.job;
+  if (sq.hauls) return sq.moving ? 'Moving' : 'Hauling logs';
   if (job === null) return sq.moving ? 'Moving' : 'Idle';
   if (job.kind === 'trade') {
     // An allied city's route (Trade Routes, play-test round 12).
@@ -237,7 +239,8 @@ export function tileTip(sq: Squad, nationName: string, enemy: boolean, job: stri
     stats.push(`${kills} ${kills === 1 ? 'kill' : 'kills'}`);
     stats.push(RANK_NAMES[rank]!);
   }
-  const lines = [head, stats.join(', '), camp ? 'Escort these wagons to the rally flag. The camp unpacks automatically.' : unitRoleText(sq.type)];
+  const lines = [head, stats.join(', '), camp ? 'Escort these wagons to the rally flag. The camp unpacks automatically.'
+    : sq.hauls ? 'Two citizens at the woodcutter beside it bring in double. Right-click to lead it to another lodge.' : unitRoleText(sq.type)];
   if (job !== null) lines.push(job);
   else lines.push(`${squadState(sq)}, ${formationLabel(sq)} formation${testudoNeedsGeneral(sq) ? ' (testudo needs a general)' : ''}, ${STANCE_LABEL[sq.stance]}`);
   if (job === null && sq.supplyCut > 0) lines.push(OUT_OF_SUPPLY_TIP);

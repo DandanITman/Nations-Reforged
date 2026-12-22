@@ -2,7 +2,8 @@
 // it, and of a kind. Simple scans over world.squads by anchor, run at most twice a second per squad.
 
 import { hostile } from '../cities/sides';
-import type { Squad } from '../types';
+import { combatStateOf } from '../combat/state';
+import type { Soldier, Squad } from '../types';
 import type { World } from '../World';
 
 /** Enemy horse: riders and chariots of a military squad (not a general or hero). */
@@ -11,6 +12,9 @@ export const isEnemyHorse = (e: Squad): boolean =>
 
 /** Any enemy military squad. */
 export const isEnemySoldiers = (e: Squad): boolean => e.type.role === 'military';
+
+/** Enemy soldiers who fight hand to hand. */
+export const isHandToHand = (e: Squad): boolean => e.type.role === 'military' && e.type.ranged === null && e.type.weapon !== 'crew';
 
 /**
  * Distance (m) from `sq`'s anchor to the nearest living, not retreating hostile squad within `range` that
@@ -57,6 +61,40 @@ export function nearestEnemySquad(world: World, sq: Squad, range: number, kind: 
     best = e;
   }
   return best;
+}
+
+/**
+ * Every living enemy man of `owner` in the open within `r` of (x, z), with his squad and distance. Reads the
+ * combat hash of the last tick, which is when the men last moved.
+ */
+export function enemyMen(world: World, owner: number, x: number, z: number, r: number, each: (so: Soldier, sq: Squad, d: number) => void): void {
+  const cs = combatStateOf(world);
+  const n = cs.hash.query(x, z, r, cs.nbuf);
+  // A copy: what `each` does may use the same buffer.
+  for (const j of cs.nbuf.slice(0, n)) {
+    const so = cs.items[j]!;
+    const sq = cs.itemSquad[j]!;
+    if (!so.alive || sq.destroyed || sq.garrison >= 0 || !hostile(world, owner, sq.owner)) continue;
+    const d = Math.hypot(so.pos.x - x, so.pos.z - z);
+    if (d <= r) each(so, sq, d);
+  }
+}
+
+/** Mean fatigue of the living men (1 when there are none). */
+export function meanFatigue(sq: Squad): number {
+  let sum = 0;
+  let n = 0;
+  for (const so of sq.soldiers) {
+    if (!so.alive) continue;
+    sum += so.fatigue;
+    n++;
+  }
+  return n > 0 ? sum / n : 1;
+}
+
+/** Tire every man by `amount`. */
+export function tire(sq: Squad, amount: number): void {
+  for (const so of sq.soldiers) if (so.alive) so.fatigue = Math.min(1, so.fatigue + amount);
 }
 
 /** Distance (m) between two squads' anchors. */

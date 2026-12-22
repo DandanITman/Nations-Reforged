@@ -23,7 +23,6 @@ export type TestudoClips = readonly [ActClip, ActClip, ActClip, ActClip];
 const DEG = Math.PI / 180;
 const UPPER_ARM = -BONE_OFFSET[Bone.ForearmL]![1];
 const FOREARM = -GRIP[1];
-const UPPER_L = Bone.UpperArmL * 3;
 const UPPER_R = Bone.UpperArmR * 3;
 
 /** A body change from the fighting stance (degrees, meters): added to its key pose. */

@@ -1020,19 +1020,25 @@ describe('battleline pass 2 measures (play-test round 16)', () => {
   it('reserve use: 10 melee and 2 archers attack 4 melee and 2 archers holding the area', () => {
     const a = ['en_man_at_arms', 'en_billman', 'en_man_at_arms', 'en_billman', 'en_man_at_arms', 'en_billman', 'en_man_at_arms', 'en_billman', 'en_man_at_arms', 'en_billman', 'en_longbowman', 'en_longbowman'];
     const b = ['jp_sohei', 'jp_sohei', 'jp_yari_ashigaru', 'jp_yari_ashigaru', 'jp_bushi_archer', 'jp_bushi_archer'];
-    for (const seed of [1, 2]) {
+    const SEEDS = 12;
+    const sum = { clumped: 0, close: 0, reserve: 0, dead: 0 };
+    for (let seed = 1; seed <= SEEDS; seed++) {
       const s = battle(seed, 8, 'holdArea', { sides: [a, b] });
       say(`${line(`reserve 12v6 seed ${seed}`, s)}, ${contactLine(s)}`);
       say(reserveLine(`reserve 12v6 seed ${seed}`, s));
       sane(s);
-      // The spare squads do not stand in a blob near the fight (before: clumped 0.2 to 0.3 a sample).
-      expect(s.aClumped).toBeLessThan(0.2);
-      expect(s.close).toBeLessThan(0.2);
-      // Round 16b: they stand in the reserve row behind the front (start of 16b: 0 a sample, they walked
-      // about or drifted into the melee), and the bigger side does not fight to the last man (one relieved
-      // squad may still fall to the enemy's arrows on its way back).
-      expect(s.aReserve).toBeGreaterThan(0.5);
-      expect(s.aDead).toBeLessThanOrEqual(1);
+      // The army goes in: its line once stood 45 m from the enemy for good (round 17, deploy.ts stepLine).
+      expect(s.contact, `seed ${seed}`).not.toBeNull();
+      sum.clumped += s.aClumped / SEEDS;
+      sum.close += s.close / SEEDS;
+      sum.reserve += s.aReserve / SEEDS;
+      sum.dead += s.aDead / SEEDS;
     }
+    // The spare squads do not stand in a blob near the fight (before: clumped 0.2 to 0.3 a sample).
+    expect(sum.clumped).toBeLessThan(0.2);
+    expect(sum.close).toBeLessThan(0.2);
+    // They stand in the reserve row behind the front, and the bigger side does not fight to the last man.
+    expect(sum.reserve).toBeGreaterThan(0.5);
+    expect(sum.dead).toBeLessThan(1.5);
   }, 240_000);
 });

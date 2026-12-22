@@ -1,40 +1,48 @@
 // Attack waves (docs/TECH.md section 25.5): the home army gathers at its rally point; when it holds a
-// wave's worth of soldiers (difficulty.firstWave, more each wave), or the first attack time has come,
-// most of it leaves as a wave (a guard stays, more for wall builders) with the general, the siege and
-// a supply wagon, and a Raid group splits off by the personality's raid share. The wave's order:
-// Conquer City on the target (Chain Conquest at Hard and Expert), Siege when its walls are strong and
-// the wave cannot break them, Attack Area as pressure on a capital it cannot breach yet. A wave that
-// took its city goes on to the next while strong enough; one that fails (it lost its doctrine's share) falls back
-// and the AI regroups; one that stalls comes home.
+// wave's worth of soldiers (difficulty.firstWave x the nation's waveSize, more each wave), or the first
+// attack time has come, it weighs the target ONCE: it waits a while for a general (only a led army can take
+// a city), for siege in training and for odds against the defenders it knows. Then most of it leaves as a
+// wave (a guard stays, more for wall builders) with the general, the siege and a supply wagon, and a Raid
+// group splits off by the personality's raid share. From there on it is committed (armies/ctx.ts): Conquer
+// City on the target (Chain Conquest at Hard and Expert), Siege when the walls are strong and it has nothing
+// to break them. With no leader it goes out to sack: it burns what stands outside the walls, place after
+// place, and comes home. A wave that took its city goes on to the next while strong enough; one that is
+// beaten (armies.ts) goes home once and the AI regroups; one that stalls comes home.
 
-import { DOCTRINES } from '../../../data/armies';
+import { ATTACK_AREA, DOCTRINES } from '../../../data/armies';
 import { leadsArmies } from '../../../data/units';
 import { CAPTURE } from '../../../data/forts';
-import { allied } from '../../cities/sides';
+import { allied, hostile } from '../../cities/sides';
+import { aliveMen } from '../../combat/health';
 import { attackAreaOnRegion, squadStrength } from '../../armies';
-import type { ArmyOrder, City, Squad } from '../../types';
-import { regroupTime, type ArmyManager } from './armies';
+import { isTarget } from '../../structures';
+import type { ArmyOrder, Building, City, Squad } from '../../types';
+import { fightingMen, regroupTime, type ArmyManager } from './armies';
 import { stepCamp } from './camp';
+import { foeAtHome } from './defence';
 import { dist } from './ctx';
 import { pickRaiders, raidRegion } from './detachments';
 import { canBreach, isFast, isFighter } from './forces';
 import type { KnownCity } from './perception';
-import { targetScore } from './strategist';
+import { CLOCK_WORTH, targetScore } from './strategist';
 import {
   BREACHERS_WANTED,
   CHAIN_MAX,
+  CITY_DEFENCE_R,
   GUARD_SHARE,
   GUARD_WALL_SHARE,
   RETURN_MAX,
   RETURN_NEAR,
   STRONG_TOWERS,
   STRONG_WALL_HP,
+  TOWER_WORTH,
   WAVE_GO_ON,
   WAVE_GROW,
   WAVE_INTERVAL,
   WAVE_MAX_GROW,
   WAVE_MIN_SHARE,
   WAVE_PRESSURE,
+  WAVE_RESUME,
   WAVE_STALL,
   WAVE_WAIT,
 } from './tuning';
@@ -49,10 +57,16 @@ const REINFORCE_LOST = 0.2;
 const NEAR_TARGET = 200;
 /** Getting this much closer to the target counts as progress (m). */
 const PROGRESS_STEP = 10;
-/** The wave stands off a city it holds pressure on without a region this far out (m). */
+/** A sack burns enemy buildings at least this far from the city's centre and its walls (m), this many places at most. */
+const SACK_CLEAR = 62;
+const SACK_WALL = 22;
+const SACK_MOST = 3;
+/** Two sack circles nearer to each other than this are the same place (m). */
+const SACK_STEP = 15;
+/** The wave stands off a city it knows nothing to burn at, without a region, this far out (m). */
 const PRESSURE_OUT = 130;
 /** A wave's expected pace on the march, to time its arrival (m/s). */
-const WAVE_PACE = 0.9;
+const WAVE_PACE = 2.4;
 /**
  * A wave stays this long in a city it took before it goes on (s): its Conquer City leaves a garrison
  * on its next think and starts to heal.
@@ -70,7 +84,7 @@ const raidList: Squad[] = [];
 
 /** Soldiers the next wave waits for. */
 export function waveSize(mgr: ArmyManager): number {
-  return mgr.m.difficulty.firstWave * (1 + Math.min(WAVE_MAX_GROW, WAVE_GROW * mgr.m.difficulty.waveGrow * mgr.waves));
+  return mgr.m.difficulty.firstWave * mgr.m.personality.waveSize * (1 + Math.min(WAVE_MAX_GROW, WAVE_GROW * mgr.m.difficulty.waveGrow * mgr.waves));
 }
 
 /** One think of the wave: watch it while out or on its way home, else launch one when ready. */
@@ -86,14 +100,19 @@ function ready(mgr: ArmyManager): boolean {
   const strat = mgr.strat;
   const time = m.world.time;
   const t = strat.target;
-  if (strat.phase !== 'build' || t === null || mgr.home.id < 0 || mgr.home.setup !== 0) {
+  // An enemy army by one of its cities is dealt with first; a small raid is the guard's work and holds nobody back
+  // (the time a wave has waited still counts meanwhile).
+  if (foeAtHome(mgr, HOME_CLEAR)) return false;
+  if ((!lastCall(mgr) && ((strat.phase !== 'build' && strat.phase !== 'defend') || time < strat.regroupUntil)) || t === null || mgr.home.id < 0 || mgr.home.setup !== 0) {
     mgr.readySince = Number.NaN;
     return false;
   }
   const need = waveSize(mgr);
+  // The last chance to stop a countdown that wins the enemy the match: whoever is home goes, whatever the odds.
+  if (lastCall(mgr)) return mgr.homeSoldiers > 0;
   const ps = m.world.player(m.me);
   const capped = ps.pop >= ps.popCap - 4;
-  const interval = WAVE_INTERVAL * m.difficulty.think;
+  const interval = WAVE_INTERVAL * m.difficulty.think * m.personality.waveEvery;
   // The first attack time is when the wave should strike: it leaves a march earlier.
   const march = mgr.rallyX === mgr.rallyX ? dist(mgr.rallyX, mgr.rallyZ, t.x, t.z) / WAVE_PACE : 0;
   const due = time + march >= m.difficulty.firstAttack;
@@ -108,19 +127,52 @@ function ready(mgr: ArmyManager): boolean {
   // Rush protection (GDD 13.4): a capital's first minutes are left alone (the wave arrives after them).
   if (t.capital && time + march < CAPTURE.rushGuard + 30) return false;
   if (mgr.readySince !== mgr.readySince) mgr.readySince = time;
-  // A legion (Rome) waits for its general while one is being trained: the testudo forms only near him.
-  if (m.personality.style === 'legion' && !mgr.homeGeneral && (m.forces.generalsAll > m.forces.generals || time - mgr.readySince < LEGION_WAIT)) return false;
-  // Wait a little for a general or for siege being trained.
-  if (time - mgr.readySince < WAVE_WAIT) {
-    const f = m.forces;
-    if (!mgr.homeGeneral && f.generalsAll > f.generals) return false;
-    if (t.capital && f.breachers < BREACHERS_WANTED && f.breachersAll > f.breachers) return false;
-  }
+  // The one weighing, before it goes: a leader, engines on their way, and odds against the defenders it knows.
+  const waited = time - mgr.readySince;
+  const f = m.forces;
+  if (!mgr.homeGeneral && waited < LEADER_WAIT) return false;
+  if ((t.capital || t.pieces > 0) && f.breachers < BREACHERS_WANTED && f.breachersAll > f.breachers && waited < WAVE_WAIT) return false;
+  if (!capped && waited < ODDS_WAIT && Math.min(mgr.homeStrength * (1 - GUARD_SHARE), waveMost(mgr)) < LAUNCH_ODDS * defenders(mgr, t)) return false;
   return !m.slips();
 }
 
-/** A legion with no general at home waits this long for one to be trained before it goes without (s). */
-const LEGION_WAIT = 150;
+/** No wave leaves within this long of an enemy army by one of its cities (s). */
+const HOME_CLEAR = 30;
+/** Only a led army can take a city: a wave with no general at home waits this long for one before it goes out to sack (s). */
+const LEADER_WAIT = 180;
+/** A wave waits until it is worth LAUNCH_ODDS x the defenders it knows, this long at most (s). */
+const LAUNCH_ODDS = 1.1;
+const ODDS_WAIT = 150;
+
+/** Time a wave needs at a city to stop a countdown in it (s). */
+const CLOCK_FIGHT = 300;
+
+/** The target holds a countdown that wins the enemy the match, and a wave must leave now to be in time. */
+function lastCall(mgr: ArmyManager): boolean {
+  const t = mgr.strat.target;
+  const clock = mgr.m.seen.clock;
+  if (t === null || t.id !== clock.city) return false;
+  const march = mgr.rallyX === mgr.rallyX ? dist(mgr.rallyX, mgr.rallyZ, t.x, t.z) / WAVE_PACE : 0;
+  return clock.endsAt - mgr.m.world.time < march + CLOCK_FIGHT;
+}
+
+/** What the AI knows to defend `t`: every enemy squad it remembers there, or that enemy's army seen elsewhere, and the towers. */
+function defenders(mgr: ArmyManager, t: KnownCity): number {
+  const seen = mgr.m.seen;
+  const army = seen.armies.find((a) => a.owner === t.owner)?.strength ?? 0;
+  return Math.max(army, seen.strengthNear(t.x, t.z, Math.max(CITY_DEFENCE_R, t.wallR + 25), t.owner, Infinity)) + t.towers * TOWER_WORTH;
+}
+
+/**
+ * Most fighters a wave takes: Easy and Normal send waveTake x the wave size (play-test round 11), but Normal at
+ * least WAVE_SHARE of its army, or it trickles out in handfuls while most of it stands at home.
+ */
+function waveMost(mgr: ArmyManager): number {
+  const d = mgr.m.difficulty;
+  if (d.waveTake <= 0 || lastCall(mgr)) return Infinity;
+  return Math.max(d.waveTake * waveSize(mgr), d.id === 'easy' ? 0 : mgr.homeSoldiers * WAVE_SHARE);
+}
+const WAVE_SHARE = 0.6;
 
 function launch(mgr: ArmyManager): void {
   const m = mgr.m;
@@ -130,28 +182,26 @@ function launch(mgr: ArmyManager): void {
   if (waveList.length === 0) return;
   // The raid group by personality, from the wave's riders.
   raidList.length = 0;
-  const region = mgr.busy(mgr.raid) ? -1 : raidRegion(mgr);
+  const region = mgr.busy(mgr.raid) || lastCall(mgr) ? -1 : raidRegion(mgr);
   if (region >= 0) pickRaiders(waveList, raidList, m.personality.raidShare);
+  // Not when it would leave too small a wave.
+  if (fightingMen(waveList) - fightingMen(raidList) < waveSize(mgr) * WAVE_MIN_SHARE) raidList.length = 0;
   if (raidList.length > 0) {
     for (let i = 0; i < raidList.length; i++) waveList.splice(waveList.indexOf(raidList[i]!), 1);
   }
   if (waveList.length === 0) return;
   const order = waveOrder(mgr, t, waveList);
   if (!mgr.create(mgr.wave, waveList, order)) return;
-  let soldiers = 0;
-  for (let i = 0; i < waveList.length; i++) {
-    const sq = waveList[i]!;
-    if (sq.type.special !== null || sq.type.role !== 'military') continue;
-    for (let k = 0; k < sq.soldiers.length; k++) if (sq.soldiers[k]!.alive) soldiers++;
-  }
   mgr.waves++;
   mgr.attacks++;
   mgr.waveTarget = t.id;
   mgr.waveStart = time;
   resetProgress(mgr);
-  mgr.waveSoldiers0 = soldiers;
+  mgr.waveSoldiers0 = fightingMen(waveList);
   mgr.readySince = Number.NaN;
   mgr.recalled = false;
+  mgr.recalls = 0;
+  mgr.sacked = 0;
   if (mgr.waves === 1) mgr.messages.say('firstAttack', t.name);
   if (raidList.length > 0 && mgr.create(mgr.raid, raidList, { kind: 'raid', region })) {
     mgr.raids++;
@@ -173,13 +223,13 @@ function pickWave(mgr: ArmyManager, out: Squad[]): void {
     total += squadStrength(home[i]!);
     if (isFighter(home[i]!)) fighters++;
   }
-  const need = total * (GUARD_SHARE + GUARD_WALL_SHARE * m.personality.wallEagerness);
+  const need = lastCall(mgr) ? 0 : total * (GUARD_SHARE + GUARD_WALL_SHARE * m.personality.wallEagerness);
   let kept = 0;
   const guard = mgr.list2;
   guard.length = 0;
   // Do not post the only gunners or their only spear screen on the walls.
   // Pick a pair before allocating the guard so both can go even on a capped wave.
-  const most = m.difficulty.waveTake > 0 ? m.difficulty.waveTake * waveSize(mgr) : Infinity;
+  const most = waveMost(mgr);
   const guns = home.find((s) => isFighter(s) && s.type.line === 'gunpowder');
   const pikes = guns && home.find((s) => isFighter(s) && s.type.line === 'spear');
   const pair = guns && pikes && guns.soldiers.length + pikes.soldiers.length <= most;
@@ -189,14 +239,16 @@ function pickWave(mgr: ArmyManager, out: Squad[]): void {
     home.sort((a, b) => priority(a) - priority(b));
   }
   if (fighters >= 4) {
-    // Ranged first (they hold walls), then spears, then the rest of the foot; never riders.
+    // Ranged first (they hold walls), but at most half of them: a wave needs its own. Then spears, then the rest of
+    // the foot; never riders.
+    let bows = Math.ceil(home.reduce((n, s) => n + (isFighter(s) && !isFast(s) && s.type.ranged !== null ? 1 : 0), 0) / 2);
     for (let pass = 0; pass < 3 && kept < need; pass++) {
       for (let i = 0; i < home.length && kept < need; i++) {
         const sq = home[i]!;
         if (pair && i < 2) continue;
         if (!isFighter(sq) || isFast(sq) || guard.includes(sq)) continue;
         const cls = sq.type.ranged !== null ? 0 : sq.type.line === 'spear' ? 1 : 2;
-        if (cls !== pass) continue;
+        if (cls !== pass || (cls === 0 && bows-- <= 0)) continue;
         guard.push(sq);
         kept += squadStrength(sq);
       }
@@ -211,8 +263,7 @@ function pickWave(mgr: ArmyManager, out: Squad[]): void {
     if (guard.includes(sq)) continue;
     if (sq.type.special === 'general' && generals++ > 0) continue;
     if (isFighter(sq)) {
-      let alive = 0;
-      for (let k = 0; k < sq.soldiers.length; k++) if (sq.soldiers[k]!.alive) alive++;
+      const alive = aliveMen(sq);
       if (sent > 0 && sent + alive > most) continue;
       sent += alive;
     }
@@ -224,7 +275,7 @@ function pickWave(mgr: ArmyManager, out: Squad[]): void {
 }
 
 /** The wave's order on `t` for the squads going. */
-export function waveOrder(mgr: ArmyManager, t: KnownCity, squads: readonly Squad[]): ArmyOrder {
+function waveOrder(mgr: ArmyManager, t: KnownCity, squads: readonly Squad[]): ArmyOrder {
   const m = mgr.m;
   let general = false;
   let breach = 0;
@@ -236,12 +287,13 @@ export function waveOrder(mgr: ArmyManager, t: KnownCity, squads: readonly Squad
     if (canBreach(sq.type)) breach++;
     if (sq.type.gun === 'ram' || sq.type.gun === 'ladder') rams++;
   }
-  const strong = t.towers >= STRONG_TOWERS || t.wallHp >= STRONG_WALL_HP;
-  if (!general) return pressure(mgr, t);
-  // Play-test round 13 (conquer): rams and ladders storm a capital too (its hall then burns, GDD 13.1).
-  if (t.capital && breach === 0 && rams === 0) return strong ? { kind: 'siege', city: t.id } : pressure(mgr, t);
-  if (strong && breach === 0 && rams === 0) return { kind: 'siege', city: t.id };
   const id = m.difficulty.id;
+  // Easy opens with a sack: a new player gets one attack that is not after the city itself.
+  const opening = id === 'easy' && mgr.waves + (mgr.waveTarget < 0 ? 1 : 0) <= 1;
+  if (!general || opening) return sack(mgr, t);
+  // Foot burn gates and halls (GDD 13.1), so only strong walls ask for engines, rams or ladders.
+  const strong = t.towers >= STRONG_TOWERS || t.wallHp >= STRONG_WALL_HP;
+  if (strong && breach === 0 && rams === 0) return { kind: 'siege', city: t.id };
   if (id === 'hard' || id === 'expert') {
     const list = chainList(mgr, t, breach > 0);
     if (list.length > 1) return { kind: 'chainConquest', cities: list };
@@ -249,15 +301,48 @@ export function waveOrder(mgr: ArmyManager, t: KnownCity, squads: readonly Squad
   return { kind: 'conquer', city: t.id };
 }
 
-/** Pressure on a city the wave cannot take: Attack Area around its region's centre, else hold ground before it. */
-function pressure(mgr: ArmyManager, t: KnownCity): ArmyOrder {
-  const area = t.region >= 0 ? attackAreaOnRegion(mgr.m.world, t.region) : null;
+/** True for an enemy building the AI has seen standing, that an army can attack (map sites are taken, not burnt). */
+const burnable = (m: ArmyManager['m'], b: Building): boolean =>
+  b.state !== 'razed' && !b.concealed && b.type !== 'town_hall' && isTarget(b) && hostile(m.world, m.me, b.owner) && m.world.vision.buildingSeen(m.me, b);
+
+/**
+ * A wave that cannot take `t` sacks it: Attack Area on the seen enemy building nearest the wave that stands
+ * clear of the hall and the walls; with none known, on the region's centre, else it holds ground before the city.
+ */
+function sack(mgr: ArmyManager, t: KnownCity): ArmyOrder {
+  const m = mgr.m;
+  // The wonder that is about to win the match comes first, wherever it stands.
+  const wonder = t.id === m.seen.clock.city ? m.world.getBuilding(m.seen.clock.building) : undefined;
+  if (wonder !== undefined) return { kind: 'attackRegion', x: wonder.x, z: wonder.z, r: ATTACK_AREA.radius };
+  mgr.centreOf(mgr.wave.id >= 0 ? mgr.wave : mgr.home, centre);
+  const clear = Math.max(SACK_CLEAR, t.wallR + SACK_WALL);
+  let best: Building | null = null;
+  let bestD = Infinity;
+  for (const b of m.world.buildings) {
+    if (b.owner !== t.owner || !burnable(m, b) || dist(b.x, b.z, t.x, t.z) < clear) continue;
+    const d = dist(b.x, b.z, centre.x, centre.z);
+    if (d < bestD) {
+      bestD = d;
+      best = b;
+    }
+  }
+  if (best !== null) return { kind: 'attackRegion', x: best.x, z: best.z, r: ATTACK_AREA.radius };
+  const area = t.region >= 0 ? attackAreaOnRegion(m.world, t.region) : null;
   if (area !== null) return area;
   const cx = mgr.rallyX === mgr.rallyX ? mgr.rallyX : mgr.m.world.map.width / 2;
   const cz = mgr.rallyZ === mgr.rallyZ ? mgr.rallyZ : mgr.m.world.map.depth / 2;
   const d = Math.max(1e-6, dist(cx, cz, t.x, t.z));
   const out = Math.min(PRESSURE_OUT, d * 0.5);
   return { kind: 'holdArea', x: t.x + ((cx - t.x) / d) * out, z: t.z + ((cz - t.z) / d) * out, r: 50 };
+}
+
+/** The wave stands in its sack circle and nothing in it is left to burn or fight: on to the next place, or home. */
+function sackDone(mgr: ArmyManager, o: Extract<ArmyOrder, { kind: 'attackRegion' }>): boolean {
+  const m = mgr.m;
+  mgr.centreOf(mgr.wave, centre);
+  if (!(dist(centre.x, centre.z, o.x, o.z) <= o.r + ATTACK_AREA.leash)) return false;
+  if (m.seen.strengthNear(o.x, o.z, o.r + ATTACK_AREA.leash, -1, 5) > 0) return false;
+  return !m.world.buildings.some((b) => dist(b.x, b.z, o.x, o.z) <= o.r && burnable(m, b));
 }
 
 /** Chain Conquest: the target first, then the next weakest known enemy cities (a capital last, with siege). */
@@ -273,7 +358,7 @@ function chainList(mgr: ArmyManager, first: KnownCity, breach: boolean): number[
     for (let i = 0; i < list.length; i++) {
       const c = list[i]!;
       if (!c.live || c.neutral || c.reach === 2 || out.includes(c.id) || (c.capital && !breach)) continue;
-      const s = targetScore(c, home.x, home.z, breach) + (c.capital ? 1000 : 0);
+      const s = targetScore(c, home.x, home.z, breach) + (c.capital ? 1000 : 0) - (c.id === m.seen.clock.city ? CLOCK_WORTH : 0);
       if (s < bestS) {
         bestS = s;
         best = c;
@@ -314,6 +399,9 @@ function watch(mgr: ArmyManager): void {
     }
     mgr.strat.regroupUntil = Math.max(mgr.strat.regroupUntil, time + regroupTime(mgr));
     mgr.lastWaveEnd = time;
+    // Said to the player who beat it, so only when that is a human.
+    const owner = m.world.getCity(mgr.waveTarget)?.owner;
+    if (owner !== undefined && m.world.players[owner]?.isHuman === true && hostile(m.world, m.me, owner)) mgr.messages.say('waveBroken');
     return;
   }
   if (mgr.recalled) return;
@@ -339,6 +427,16 @@ function watch(mgr: ArmyManager): void {
   mgr.doneAt = Number.NaN;
   const kind = a.order.kind;
   if ((kind === 'siege' || kind === 'attackRegion' || kind === 'holdArea') && storm(mgr, kind === 'siege')) return;
+  if (a.order.kind === 'attackRegion' && sackDone(mgr, a.order)) {
+    const t = m.seen.city(mgr.waveTarget);
+    const next = t !== undefined && mgr.sacked + 1 < SACK_MOST ? sack(mgr, t) : null;
+    if (next === null || next.kind !== 'attackRegion' || dist(next.x, next.z, a.order.x, a.order.z) < SACK_STEP) mgr.sendHome(s);
+    else if (mgr.order(s, next)) {
+      mgr.sacked++;
+      resetProgress(mgr);
+    }
+    return;
+  }
   // No way forward: come home and try again later. Progress is getting closer, the target's walls or
   // hall losing integrity, fighting, filling the capture bar, or holding its water cut in a siege; a
   // slow siege train keeps progressing.
@@ -395,8 +493,8 @@ export function resetProgress(mgr: ArmyManager): void {
 
 /**
  * A siege or a pressure wave turns into a storm (Conquer City) once it can: a general and engines
- * that can break the walls joined it, or a siege has held the water of a city other than a capital
- * cut long enough (thirst wears its defenders down). True when the new order was given. Play-test
+ * that can break the walls joined it, or a siege has held the city's water cut long enough (thirst wears
+ * its defenders down). True when the new order was given. Play-test
  * round 13 (conquer): a Siege order with engines, rams or ladders along bombards and storms by itself
  * meanwhile (armies/orders/assault.ts orderSiege), a capital too.
  */
@@ -412,8 +510,7 @@ function storm(mgr: ArmyManager, siege: boolean): boolean {
   if (time - mgr.reorderAt < SIEGE_RECHECK) return false;
   let order = waveOrder(mgr, t, mgr.squadsOf(mgr.wave, mgr.list));
   if (order.kind === 'siege') {
-    // A capital falls to siege engines only (GDD 13.1): thirst alone does not open it.
-    if (!siege || t.capital || !(time - mgr.cutSince >= SIEGE_STORM)) return false;
+    if (!siege || !(time - mgr.cutSince >= SIEGE_STORM)) return false;
     order = { kind: 'conquer', city: id };
   } else if (order.kind !== 'conquer' && order.kind !== 'chainConquest') return false;
   mgr.reorderAt = time;
@@ -467,6 +564,15 @@ function cityDone(mgr: ArmyManager, id: number): boolean {
   return city === undefined || city.ruined || allied(m.world, m.me, city.owner);
 }
 
+/** The land is quiet again: a called back wave that kept most of its soldiers goes on with its attack. */
+export function resumeWave(mgr: ArmyManager): boolean {
+  const t = mgr.m.seen.city(mgr.waveTarget);
+  if (t === undefined || !t.live || cityDone(mgr, t.id) || waveSoldiers(mgr) < mgr.waveSoldiers0 * WAVE_RESUME) return false;
+  if (!mgr.order(mgr.wave, waveOrder(mgr, t, mgr.squadsOf(mgr.wave, mgr.list)))) return false;
+  resetProgress(mgr);
+  return true;
+}
+
 /** A won wave goes on to the next target while it kept enough soldiers; else it comes home. */
 function onToNext(mgr: ArmyManager): void {
   const m = mgr.m;
@@ -486,11 +592,19 @@ function onToNext(mgr: ArmyManager): void {
   mgr.sendHome(s);
 }
 
-/** Send the missing siege train even when the waiting infantry have taken no losses. */
+/** Send a leader to a wave without one, and the missing siege train even when the waiting infantry have taken no losses. */
 function reinforce(mgr: ArmyManager, near: boolean): void {
   const m = mgr.m;
   const time = m.world.time;
   if (mgr.strat.defending || !Number.isNaN(mgr.defendKey) || mgr.home.id < 0) return;
+  // Only a led army can take a city: a general or hero trained since the wave left goes after it.
+  if (!mgr.squadsOf(mgr.wave, mgr.list2).some((q) => leadsArmies(q.type))) {
+    const leader = mgr.squadsOf(mgr.home, mgr.list).find((q) => leadsArmies(q.type) && !q.engaged);
+    if (leader !== undefined) {
+      m.issue({ kind: 'armyAdd', player: m.me, army: mgr.wave.id, squadIds: [leader.id] }, 1);
+      return;
+    }
+  }
   const replace = near && time - mgr.reinforceAt >= REINFORCE_EVERY &&
     (waveSoldiers(mgr) <= mgr.waveSoldiers0 * (1 - REINFORCE_LOST) || tooWeak(mgr));
   const target = m.seen.city(mgr.waveTarget);
@@ -548,14 +662,7 @@ function tooWeak(mgr: ArmyManager): boolean {
 
 /** Fighting soldiers alive in the wave. */
 function waveSoldiers(mgr: ArmyManager): number {
-  const list = mgr.squadsOf(mgr.wave, mgr.list2);
-  let n = 0;
-  for (let i = 0; i < list.length; i++) {
-    const sq = list[i]!;
-    if (sq.type.special !== null || sq.type.role !== 'military') continue;
-    for (let k = 0; k < sq.soldiers.length; k++) if (sq.soldiers[k]!.alive) n++;
-  }
-  return n;
+  return fightingMen(mgr.squadsOf(mgr.wave, mgr.list2));
 }
 
 /** Distance from (x, z) to the wave's nearest squad. */

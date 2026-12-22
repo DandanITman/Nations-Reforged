@@ -20,6 +20,9 @@ export function chooseOne(b: Building, prefix: string, id: string): void {
   add(b, id);
 }
 export const stock = (b: Building | PlayerState) => b.legacy ??= {};
+/** The Inca start's Qullqa is full to the roof: it does no other work before its food is handed out. */
+export const FULL_STORE = 'The Qullqa is full. Redistribute its food first';
+export const sealed = (b: Building): boolean => (b.legacy?.inFull ?? 0) > 0 && (b.reserve ?? 0) > 0;
 export const amount = (b: Building | PlayerState | undefined, key: string) => b?.legacy?.[key] ?? 0;
 export const HORSE_LIMIT = 12;
 // A farm's ordinary local perks reset on transfer. Its herd can only be

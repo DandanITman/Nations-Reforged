@@ -1,7 +1,7 @@
 // Town Hall > Pack camp uses the normal rally flag as a destination. The world steps
 // the caravan on the ordinary heavy-unit nav grid. No UI clock or random state is involved.
 import { BUILDINGS, CITY_MIN_SPACING } from '../../data/buildings';
-import type { Vec2 } from '../../core/math';
+import { forward, type Vec2 } from '../../core/math';
 import { clearFieldsUnder, planFarmSlots, regionAt, setFootprint } from '../cities';
 import { rectsOverlap } from '../cities/geometry';
 import { buildingProblem, cutTreesUnder, depositProblem, groundProblem, rareProblem } from '../cities/site';
@@ -18,6 +18,11 @@ import { policy } from './easternRules';
 
 const CAMP_COOLDOWN = 60;
 const SEASON = 300;
+/**
+ * The match start on the wagon (data/starts.ts): seconds to choose, how far from the start area the tent
+ * may go (m, and as a share of the way to the nearest other start), and seconds to put it up.
+ */
+export const OPENING = { wait: 60, reach: 90, share: 0.3, unpack: 3 };
 type Journey = NonNullable<City['migration']>;
 type Lot = Journey['lots'][number];
 type Order = Extract<Command,{kind:'moveCamp'}>;
@@ -67,9 +72,8 @@ function spaced(world: World, origin: City, x: number, z: number): boolean {
 }
 
 /** Settle around the flag, preserving the existing layout when possible. */
-export function campLayout(world: World, city: City, goal: Vec2): Lot[] | null {
+export function campLayout(world: World, city: City, goal: Vec2, hall = world.getBuilding(city.townHall)): Lot[] | null {
   if (!Number.isFinite(goal.x) || !Number.isFinite(goal.z) || !spaced(world,city,goal.x,goal.z)) return null;
-  const hall = world.getBuilding(city.townHall);
   if (!hall) return null;
   const cargo = [hall, ...world.buildings.filter(b => b !== hall && b.city === city.id && !fixed(b) && b.state === 'done')];
   const lots: Lot[] = [];
@@ -111,11 +115,13 @@ export function orderMigration(world: World, order: Order): void {
 /** Both the rally preview and the actual move require room for every lot and a route for a heavy cart. */
 function planMove(world: World, city: City, hall: Building, goal: Vec2) {
   const owner = city.owner;
-  const lots = campLayout(world,city,goal);
+  const lots = campLayout(world,city,goal,hall);
   if (!lots) return 'Choose open ground away from other towns for the whole camp';
   const {x,z} = lots[0]!;
   const origin = {x:0,z:0};
-  doorOf(world,hall,3,origin);
+  const cart = city.migration && world.getSquad(city.migration.cart);
+  if (cart) { origin.x = cart.anchor.x; origin.z = cart.anchor.z; }
+  else doorOf(world,hall,3,origin);
   if (!nearestFor(world,owner,origin.x,origin.z,16,origin)) return 'No road out of camp';
   const nav = world.map.nav, prev = nav.mover, heavy = nav.heavy, expanded = nav.lastExpanded;
   try {
@@ -199,6 +205,77 @@ function startMigration(world: World, city: City, seasonal: boolean): string {
   return '';
 }
 
+/** Match start: the Great Tent of a fresh capital goes back on its wagon, and its owner picks the place. */
+export function startOnWagon(world: World, city: City): void {
+  const hall = world.getBuilding(city.townHall)!;
+  const {x,z} = hall;
+  setFootprint(world,hall,false);
+  world.removeBuilding(hall.id);
+  const cart = world.spawnSquad(city.owner,civilTypeId('mongols','caravan'),{x,z},hall.rot,2);
+  cart.migrationCity = city.id;
+  cart.speedMult = 1.4;
+  cart.name = 'The Great Tent';
+  const people = world.squads.filter(sq => sq.owner === city.owner && sq.type.role === 'citizen');
+  const deadline = world.time + OPENING.wait;
+  for (const sq of people) sq.manualAt = deadline;
+  city.migration = {cart:cart.id,arrival:{x,z},lots:[{building:hall,x,z,workers:[]}],people:people.map(sq => sq.id),
+    deadline,unpack:OPENING.unpack,retryAt:0,start:{x,z,waits:true}};
+  city.farmSlots = [];
+  refreshPlayer(world,city.owner);
+  rebuildTerritory(world);
+}
+
+/** How far from its start area this player's tent may stop (m): never near another player. */
+export function openingReach(world: World, owner: number, from: Vec2): number {
+  let near = Infinity;
+  for (const c of world.cities) if (c.owner !== owner && !c.freeCity) near = Math.min(near,Math.hypot(c.x-from.x,c.z-from.z));
+  return Math.min(OPENING.reach,near * OPENING.share);
+}
+
+/** A move order (or a stop, with no target) to a wagon of the match start: the tent goes there. */
+export function steerCamp(world: World, ids: readonly number[], target?: Vec2): void {
+  for (const id of ids) {
+    const cart = world.getSquad(id);
+    const city = world.getCity(cart?.migrationCity ?? -1);
+    const j = city?.migration;
+    if (!cart || !city || !j?.start || j.cart !== id) continue;
+    const {start} = j;
+    const goal = {...(target ?? cart.anchor)};
+    const far = Math.hypot(goal.x-start.x,goal.z-start.z), reach = openingReach(world,city.owner,start);
+    if (far > reach) {
+      goal.x = start.x + (goal.x-start.x)*reach/far;
+      goal.z = start.z + (goal.z-start.z)*reach/far;
+    }
+    const hall = j.lots[0]!.building;
+    // Its own two reserved plots must not stand in the way of a new choice.
+    const {lots} = j;
+    j.lots = [];
+    const plan = planMove(world,city,hall,goal);
+    j.lots = lots;
+    if (typeof plan === 'string') {
+      world.events.push({kind:'refused',owner:city.owner,reason:plan},world.tick);
+      continue;
+    }
+    j.lots = plan.lots;
+    const {x,z} = j.arrival = {x:plan.lots[0]!.x,z:plan.lots[0]!.z};
+    start.waits = false;
+    j.unpack = OPENING.unpack;
+    j.retryAt = world.time + 3;
+    const before = j.deadline;
+    j.deadline = world.time + OPENING.wait + 2*OPENING.reach;
+    walkTo(world,cart,x,z,hall.rot);
+    // The people wait where the new door will be.
+    const f = forward(hall.rot);
+    j.people.forEach((p,i) => {
+      const sq = world.getSquad(p);
+      if (!sq || sq.destroyed || sq.manualAt !== before) return;
+      sq.manualAt = j.deadline;
+      const side = (i%3-1)*2.4, ahead = hall.d/2 + 5 + Math.floor(i/3)*2.2;
+      walkTo(world,sq,x+f.x*ahead+f.z*side,z+f.z*ahead-f.x*side,hall.rot);
+    });
+  }
+}
+
 function land(world: World, city: City, j: Journey, success: boolean): void {
   const owner = city.owner;
   const st = econOf(world);
@@ -218,7 +295,7 @@ function land(world: World, city: City, j: Journey, success: boolean): void {
   for (const lot of j.lots) {
     const b = lot.building;
     if (success) { b.x = lot.x; b.z = lot.z; }
-    else b.integrity = Math.max(1,b.integrity * .6);
+    else if (!j.start) b.integrity = Math.max(1,b.integrity * .6);
     b.rally = null;
     world.addBuilding(b);
     cutTreesUnder(world,b);
@@ -239,7 +316,7 @@ function land(world: World, city: City, j: Journey, success: boolean): void {
     if (!sq.job && site?.resource) assignJob(world,st,sq,site,'gather');
     else if (!success) walkTo(world,sq,city.x,city.z,0);
   }
-  if (!success) world.events.push({kind:'refused',owner,reason:'Migration failed. The damaged camp regrouped at its old site.'},world.tick);
+  if (!success && !j.start) world.events.push({kind:'refused',owner,reason:'Migration failed. The damaged camp regrouped at its old site.'},world.tick);
 }
 
 export function stepMigration(world: World, dt: number): void {
@@ -262,6 +339,7 @@ export function stepMigration(world: World, dt: number): void {
       continue;
     }
     const sq = world.getSquad(j.cart);
+    if (j.start?.waits && sq && !sq.destroyed && world.time < j.deadline) continue;
     if (!sq || sq.destroyed || world.time >= j.deadline) {
       land(world,city,j,false);
       continue;

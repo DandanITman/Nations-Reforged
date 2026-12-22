@@ -19,6 +19,7 @@ const PICK_RADIUS: Record<ObjectiveKind, number> = {
   supplyDepot: 8,
   sacredGrove: 14,
   relicSite: 4,
+  thievesCamp: 9,
 };
 
 /** Pick radius of a relic on the ground or carried (m). */
@@ -26,7 +27,7 @@ const RELIC_PICK = 2;
 
 /**
  * The objective whose site contains (x, z) grown by `pad` meters; the nearest centre wins. Null when none.
- * Explored ruins are gone from the map (they crumble to dust, play-test round 11): never picked.
+ * Explored ruins and finished thieves' camps are gone from the map (they crumble to dust): never picked.
  */
 export function objectiveAt(world: World, x: number, z: number, pad = 0): Objective | null {
   let best: Objective | null = null;
@@ -34,7 +35,7 @@ export function objectiveAt(world: World, x: number, z: number, pad = 0): Object
   const list = world.objectives;
   for (let i = 0; i < list.length; i++) {
     const o = list[i]!;
-    if (o.kind === 'ruins' && o.used) continue;
+    if (o.used && (o.kind === 'ruins' || o.kind === 'thievesCamp')) continue;
     const b = o.building >= 0 ? world.getBuilding(o.building) : undefined;
     let hit: boolean;
     if (b !== undefined) hit = pointInRect(x, z, b.x, b.z, b.w * 0.5, b.d * 0.5, b.rot, pad);

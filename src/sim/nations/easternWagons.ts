@@ -18,7 +18,6 @@ import type { World } from '../World';
 import { annexSite } from './annex';
 import { add, amount, choice, chooseOne, has, HORSE_LIMIT, policy, stock } from './easternRules';
 import { goods, journeys, type Cargo } from './wagonCargo';
-export { movingService } from './wagonCargo';
 
 const DECISIONS = {
   war: ['War', 'Military recruits take 15% less time. Smith research runs 25% faster.'],

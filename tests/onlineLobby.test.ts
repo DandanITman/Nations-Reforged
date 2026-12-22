@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Game } from '../src/game/Game';
 import { Session } from '../src/multiplayer/Session';
+import { SAVE_VERSION } from '../src/save/types';
 import { lobbyProblems, setAiCount } from '../src/menu/lobby';
 import { onlineOptions, onlineState, parseInvitation, resizeSeats, waitingFor } from '../src/multiplayer/onlineLobby';
 import type { Room } from '../src/multiplayer/protocol';
@@ -35,7 +36,7 @@ describe('online game setup', () => {
     try {
       await vi.advanceTimersByTimeAsync(1);
       for (let i = 0; i < 3; i++) {
-        session.signal(0, { start: true, id: String(i) });
+        session.signal(0, { start: true, id: String(i), build: SAVE_VERSION });
         await vi.advanceTimersByTimeAsync(20_100);
       }
       expect(fail).not.toHaveBeenCalled();
@@ -43,6 +44,50 @@ describe('online game setup', () => {
       expect(fail).toHaveBeenCalledWith(expect.stringMatching(/connect to the host/i));
     } finally {
       session.close();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it('turns away a guest or a host whose game is another version, and says why', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('document', { createElement: () => ({
+      style: {}, setAttribute() {}, isConnected: true, remove() {},
+    }) });
+    vi.stubGlobal('requestAnimationFrame', (paint: () => void) => paint());
+    vi.stubGlobal('RTCPeerConnection', class { close() {} });
+    const status = { style: {}, setAttribute() {}, isConnected: true, remove() {}, textContent: '', hidden: false };
+    vi.stubGlobal('document', { createElement: () => status });
+    vi.stubGlobal('RTCPeerConnection', class { close() {} createDataChannel() { return { close() {} }; } createOffer() { return new Promise(() => {}); } });
+    const room = { ...example(), started: true };
+    const open = (seat: number, sent: { type: string; data?: { start?: boolean } }[], fail: () => void) => new Session(seat, room, [], (m) => sent.push(m as never), {
+      ui: {} as HTMLElement, fail, start: () => ({ clock: { setSpeed() {} }, world: {} }) as unknown as Game,
+    });
+    const sent: { type: string; data?: { start?: boolean } }[] = [];
+    const starts = (): number => sent.filter((m) => m.data?.start === true).length;
+    const fail = vi.fn();
+    const host = open(0, sent, fail);
+    let guest: Session | null = null;
+    try {
+      await vi.advanceTimersByTimeAsync(1);
+      host.signal(1, { request: true });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(starts()).toBe(0);
+      expect(status.textContent).toMatch(/Kaja has another version .* refresh/);
+      // He refreshed the page.
+      host.signal(1, { request: true, build: SAVE_VERSION });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(starts()).toBe(1);
+      expect(status.textContent).toMatch(/Connecting to Kaja/);
+      expect(fail).not.toHaveBeenCalled();
+      guest = open(1, [], fail);
+      await vi.advanceTimersByTimeAsync(1);
+      guest.signal(0, { start: true, id: 'old' });
+      expect(fail).toHaveBeenCalledWith(expect.stringMatching(/another version/));
+    } finally {
+      host.close();
+      guest?.close();
       vi.unstubAllGlobals();
       vi.useRealTimers();
     }

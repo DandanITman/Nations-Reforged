@@ -14,13 +14,13 @@ import type { Building } from '../../types';
 import type { Mil } from './ctx';
 
 /** Beacon Fires: an attack this close to an own tower, fort or keep lights them (m). */
-export const SIG_BEACON_REACH = 120;
+const SIG_BEACON_REACH = 120;
 /** An attack spot counts while its latest hit is this recent (s). */
-export const SIG_ATTACK_FRESH = 8;
+const SIG_ATTACK_FRESH = 8;
 /** Legion Muster outside a war: the bank must hold this many times its price. */
-export const SIG_MUSTER_SPARE = 2.5;
+const SIG_MUSTER_SPARE = 2.5;
 /** Swift Relay: the moving squads an army needs. */
-export const SIG_RELAY_SQUADS = 3;
+const SIG_RELAY_SQUADS = 3;
 
 /** One think: cast the signature power when it is ready and worth it. */
 export function useSignature(m: Mil): void {

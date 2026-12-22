@@ -8,7 +8,11 @@
 import { WALL_MEN } from '../../data/armies';
 import { hpPerMan } from '../../data/counters';
 import type { Soldier, Squad } from '../types';
+import { aliveCount } from '../units/formation';
 import { onWall } from './wallMen';
+
+/** For armies/orders/assault.ts; new code imports aliveCount itself. */
+export { aliveCount as aliveMen } from '../units/formation';
 
 export interface SquadHealth {
   /** Current pool, 0 when the squad is dead. */
@@ -19,20 +23,12 @@ export interface SquadHealth {
   share: number;
 }
 
-/** Living men of a squad. */
-export function aliveMen(sq: Squad): number {
-  let n = 0;
-  const s = sq.soldiers;
-  for (let i = 0; i < s.length; i++) if (s[i]!.alive) n++;
-  return n;
-}
-
 /** Store hurt in base HP so climbing and leaving a wall always preserve the injured man's health fraction. */
 export const healthScale = (sq: Squad): number => onWall(sq) ? WALL_MEN.health : 1;
 
 /** The squad's HP pool now, including any bonus for being posted on a wall. */
 export function poolHp(sq: Squad): number {
-  const alive = aliveMen(sq);
+  const alive = aliveCount(sq);
   return alive > 0 ? (alive * hpPerMan(sq.type) - Math.max(0, sq.hurt)) * healthScale(sq) : 0;
 }
 

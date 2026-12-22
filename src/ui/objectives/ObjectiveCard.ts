@@ -6,7 +6,7 @@
 // at about 10 Hz. Icon round: the head shows the painted icon (the landmark at its holder's stage, the relic
 // lying at a relic site), the button the kind's.
 
-import { MERCENARY, OBJECTIVES, RUIN_EXPLORE_TIME } from '../../data/objectives';
+import { MERCENARY, OBJECTIVES, RUIN_EXPLORE_TIME, THIEF_CAMPS, type ThiefKind } from '../../data/objectives';
 import { getUnitType, UNIT_TYPES } from '../../data/units';
 import type { Selection } from '../../input/Selection';
 import { keyLabel, PANEL_KEYS, type HotkeyAction } from '../../input/UiState';
@@ -25,6 +25,7 @@ import { iconOr } from '../iconFiles';
 import { costText } from '../econText';
 import { objectiveCardIcon, objectiveIcon } from './objectiveIcons';
 import { freeCityKey, freeCityTreaties } from './FreeCities';
+import { choicesOf, thievesActions, thievesClock } from './ThievesCard';
 import {
   actionKindOf,
   ageOf,
@@ -123,7 +124,9 @@ export class ObjectiveCard {
     const { world, selection } = this.deps;
     const id = selection.objective;
     const o = id >= 0 ? world.getObjective(id) : undefined;
-    if (!o) {
+    // A finished thieves' camp is gone from the map.
+    if (!o || (o.kind === 'thievesCamp' && o.used)) {
+      if (o) selection.objective = -1;
       if (this.builtId !== -1 || !this.root.hidden) this.hide();
       return;
     }
@@ -167,7 +170,7 @@ export class ObjectiveCard {
     const broken = o.kind === 'dam' && damBroken(world, o) ? 1 : 0;
     return (
       `${o.id}|${o.owner}|${o.used ? 1 : 0}|${bonusAge(world, o, humanPlayer)}|${ageOf(world, humanPlayer)}|` +
-      `${relic}|${broken}|${Math.round(o.sight)}|${o.unit}|${actionKindOf(world, o)}|${freeCityKey(world, humanPlayer, o)}`
+      `${relic}|${broken}|${Math.round(o.sight)}|${o.unit}|${actionKindOf(world, o)}|${freeCityKey(world, humanPlayer, o)}|${choicesOf(world, humanPlayer, o).join()}`
     );
   }
 
@@ -248,6 +251,13 @@ export class ObjectiveCard {
     const kind = actionKindOf(world, o);
     if (kind === 'bribe') info.append(this.buildAction(o, kind));
     else if (kind !== 'none') this.root.append(this.buildAction(o, kind));
+    const prizes = o.kind === 'thievesCamp' ? thievesActions(this.deps, this.actions, this.hotkeys, o) : null;
+    if (prizes) {
+      this.note = el('div', 'rw-obj-note');
+      this.note.hidden = true;
+      prizes.append(this.note);
+      this.root.append(prizes);
+    }
     this.deps.selection.ui.setHotkeys(HOTKEY_OWNER, this.hotkeys.size > 0 ? this.hotkeys : null);
     this.root.hidden = false;
     this.patch(o);
@@ -269,6 +279,7 @@ export class ObjectiveCard {
     if (place !== '') sub.append(el('span', '', place));
     if (o.owner === this.deps.humanPlayer) sub.append(el('span', 'rw-obj-tag', 'Yours'));
     if (o.kind === 'ruins') sub.append(el('span', o.used ? 'rw-obj-tag rw-obj-spent' : 'rw-obj-tag', o.used ? 'Explored' : 'Not explored'));
+    if (o.kind === 'thievesCamp') sub.append(el('span', '', THIEF_CAMPS[o.unit as ThiefKind].name));
     if (o.kind === 'dam' && damBroken(world, o)) sub.append(el('span', 'rw-tag-razed', 'Destroyed'));
     title.append(name, sub);
     const close = panelButton('rw-x');
@@ -331,7 +342,7 @@ export class ObjectiveCard {
   private buildGives(o: Objective): HTMLDivElement {
     const { world, humanPlayer } = this.deps;
     const box = el('div', 'rw-bsection rw-obj-gives');
-    const head = o.kind === 'dam' ? 'Effect' : o.kind === 'ruins' ? 'Reward' : o.kind === 'mercenaryCamp' ? 'Offers' : o.kind === 'relicSite' ? 'Bonus while housed' : 'Gives its holder';
+    const head = o.kind === 'dam' ? 'Effect' : o.kind === 'ruins' ? 'Reward' : o.kind === 'mercenaryCamp' ? 'Offers' : o.kind === 'thievesCamp' ? 'The camp' : o.kind === 'relicSite' ? 'Bonus while housed' : 'Gives its holder';
     box.append(el('div', 'rw-bsection-head', o.kind === 'cityState' ? 'City benefits' : head));
     for (const line of givesLines(world, o, humanPlayer)) box.append(el('div', 'rw-obj-line', line));
     return box;
@@ -368,7 +379,8 @@ export class ObjectiveCard {
         break;
       }
       case 'mercenaryCamp':
-        this.cooldown = this.row(gives, 'Camp');
+      case 'thievesCamp':
+        this.cooldown = this.row(gives, o.kind === 'thievesCamp' ? 'Time' : 'Camp');
         break;
       case 'relicSite': {
         const r = relicAtSite(world, o);
@@ -537,7 +549,7 @@ export class ObjectiveCard {
       }
     }
     if (this.quest) setText(this.quest, questText(world, o, humanPlayer));
-    if (this.cooldown) setText(this.cooldown, cooldownText(o));
+    if (this.cooldown) setText(this.cooldown, o.kind === 'thievesCamp' ? thievesClock(world, humanPlayer, o) : cooldownText(o));
     if (this.integrity) {
       const b = o.building >= 0 ? world.getBuilding(o.building) : undefined;
       const v = b ? Math.round(b.integrity) : -2;

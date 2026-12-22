@@ -2,8 +2,8 @@
 // Era 1 primitive wood and mud, 2 medieval, 3 early modern stone and brick, 4 modern concrete and steel.
 // Colours are authored as sRGB hex and stored linear, like the world palette.
 
-import { fromKits } from '../../../data/nations';
-import type { NationId } from '../../../data/nations';
+import { fromKits, isExpansion } from '../../../data/nations';
+import type { ExpansionId, NationId } from '../../../data/nations';
 import { lin, type RGB } from '../../world/palette';
 
 /** Roof forms the kit can build. */
@@ -158,6 +158,50 @@ const STYLES: Record<NationId, Style[]> = fromKits<Style[]>({
 export function styleOf(nation: NationId, era: number): Style {
   const list = STYLES[nation];
   return list[Math.max(1, Math.min(4, Math.round(era))) - 1]!;
+}
+
+type Local = Record<'wall' | 'wall2' | 'stone' | 'timber' | 'roof' | 'roofEdge' | 'trim' | 'accent' | 'accent2' | 'ground', number> & { roofKind: RoofKind; frame: boolean };
+
+/**
+ * Materials of the expansion nations for the buildings they build with the shared kit (mines, camps, forts,
+ * walls). They match the nation's own town buildings, so a mine doesn't look like it came from the source kit.
+ */
+const LOCAL: Record<ExpansionId, Local> = {
+  // Fitted grey stone under steep rush thatch.
+  inca: { wall: 0x9c9082, wall2: 0xb0a28d, stone: 0x7f766a, timber: 0x804729, roof: 0xc98c3a, roofEdge: 0x966325, trim: 0x7a4a2c, accent: 0x992718, accent2: 0xf5bb42, ground: 0xb08d62, roofKind: 'thatch', frame: false },
+  // Lime plaster, flat roofs, red and green trim.
+  mexica: { wall: 0xeacfa6, wall2: 0xf3e2c4, stone: 0xa58f75, timber: 0x804729, roof: 0xb9683f, roofEdge: 0x992718, trim: 0xb8432a, accent: 0x126f68, accent2: 0xf5bb42, ground: 0xc0a47c, roofKind: 'flat', frame: false },
+  // Elm bark on poles.
+  haudenosaunee: { wall: 0x9a6236, wall2: 0xb07a48, stone: 0x8b7b66, timber: 0x533521, roof: 0x8a5d38, roofEdge: 0x5a3b24, trim: 0x533521, accent: 0x664388, accent2: 0xffedbc, ground: 0x916238, roofKind: 'thatch', frame: true },
+  // Pale felt on a red-brown frame.
+  mongols: { wall: 0xe9d9b8, wall2: 0xf6e8cc, stone: 0x93806a, timber: 0x8a4a2f, roof: 0xd9c49c, roofEdge: 0x935235, trim: 0x935235, accent: 0x158489, accent2: 0xf6b745, ground: 0xb09c68, roofKind: 'slate', frame: true },
+  // Cream plaster between red posts, dark curved tiles.
+  chinese: { wall: 0xe9d5ab, wall2: 0xefe6cd, stone: 0xaa9c87, timber: 0xa5301c, roof: 0x47556a, roofEdge: 0x2c3646, trim: 0xb9341c, accent: 0xb9341c, accent2: 0xf5be55, ground: 0xb4a187, roofKind: 'curved', frame: true },
+  // Sandstone and crimson tiles.
+  khmer: { wall: 0xbb8656, wall2: 0xcb9c6c, stone: 0x96704c, timber: 0x804729, roof: 0xa93222, roofEdge: 0xd59a38, trim: 0xd59a38, accent: 0x992718, accent2: 0xf5bb42, ground: 0xb88a5c, roofKind: 'slate', frame: false },
+  // Mudbrick with turquoise glaze.
+  persians: { wall: 0xd6a073, wall2: 0xf0d3a4, stone: 0xb6845f, timber: 0x794329, roof: 0xd9b184, roofEdge: 0x109496, trim: 0x109496, accent: 0x224376, accent2: 0xf2b749, ground: 0xc59968, roofKind: 'flat', frame: false },
+  // Pale stone and brick, terracotta tiles.
+  byzantines: { wall: 0xefd9b0, wall2: 0xaa4931, stone: 0xc7b5a3, timber: 0x744329, roof: 0xce6039, roofEdge: 0x96401f, trim: 0xaa4931, accent: 0x82376b, accent2: 0xf7be46, ground: 0xbfa98d, roofKind: 'tile', frame: false },
+  // Logs, plank roofs, ochre and blue trim.
+  kievan_rus: { wall: 0x8f5a34, wall2: 0xa8713f, stone: 0x8f8578, timber: 0x5d3822, roof: 0x7b3a28, roofEdge: 0x54271b, trim: 0xe0b35a, accent: 0x2c5f86, accent2: 0xf2b749, ground: 0x86603c, roofKind: 'slate', frame: true },
+};
+
+const locals = new Map<string, Style>();
+
+/** Materials of a nation's shared-kit buildings: an expansion nation's own, else the kit's style itself. */
+export function localStyleOf(nation: NationId, era: number): Style {
+  const base = styleOf(nation, era);
+  if (!isExpansion(nation)) return base;
+  const key = `${nation}:${base.era}`;
+  let s = locals.get(key);
+  if (s === undefined) {
+    const { roofKind, frame, ...c } = LOCAL[nation];
+    s = { ...base, nation, roofKind, frame };
+    for (const k of Object.keys(c) as (keyof typeof c)[]) s[k] = lin(c[k]);
+    locals.set(key, s);
+  }
+  return s;
 }
 
 /** Mix two colours. */

@@ -28,11 +28,12 @@ import { ModelBatch, NO_CLIP } from '../buildings/Batch';
 import { footprintVisible, HostileTable } from '../buildings/fog';
 import { createBuildingMaterials, createUniforms, type BuildingMaterials, type BuildingUniforms } from '../buildings/material';
 import { groundLevel, standLevel } from '../buildings/placement';
+import { objectiveYaw } from '../world/groves';
 import { lin, type RGB } from '../world/palette';
 import { GlowKind, Glows } from './glows';
 import { HoldRings, MAX_RINGS, type RingSpec } from './holdRings';
 import { CRUMBLE_DELAY, CRUMBLE_END, Crumbles } from './crumble';
-import { buildObjectiveModel, OBJECTIVE_MODELS, OM, PEDESTAL_TOP, ruinModel, type ObjectiveModel } from './kit';
+import { buildObjectiveModel, OBJECTIVE_MODELS, OM, PEDESTAL_TOP, ruinModel, THIEF_FIRE, type ObjectiveModel } from './kit';
 
 /** Strategic map tint, like the buildings. */
 const STRATEGIC_TINT_MAX = 0.75;
@@ -202,7 +203,7 @@ export class ObjectiveRenderer {
       const s = list[i]!;
       this.updateFog(s);
       if (s.ring >= 0) anyRing = this.ring(s) || anyRing;
-      if (s.o.kind === 'ruins') {
+      if (crumbles(s.o)) {
         this.watchRuin(s);
         if (s.gone || !s.explored) continue;
         if (s.crumble >= 0 && this.time >= s.crumble) {
@@ -299,7 +300,7 @@ export class ObjectiveRenderer {
       if (i >= 0) this.list.splice(i, 1);
     }
     const model = this.modelFor(o);
-    const rot = ((o.id * 2.399963) % (Math.PI * 2)) - Math.PI;
+    const rot = o.kind === 'thievesCamp' ? this.homeYaw(o) : objectiveYaw(o.id);
     // Ground level under the model's own size (the pedestal is small: it stands on its spot).
     const size = model === OM.Grove ? 16 : model === OM.Pedestal ? 1.6 : model >= 0 ? 8 : 2;
     const s: ObjState = {
@@ -321,7 +322,7 @@ export class ObjectiveRenderer {
       simUsed: o.used,
       crumble: -1,
       // Explored before the renderer knew it (a loaded game): already gone.
-      gone: o.kind === 'ruins' && o.used,
+      gone: crumbles(o) && o.used,
       phase: (o.id * 0.618034) % 1,
       gx: o.x,
       gz: o.z,
@@ -359,11 +360,26 @@ export class ObjectiveRenderer {
         return OM.Depot;
       case 'sacredGrove':
         return OM.Grove;
+      case 'thievesCamp':
+        return o.unit === 'thief_bow' ? OM.ThiefBow : o.unit === 'thief_rider' ? OM.ThiefRider : OM.ThiefClub;
       case 'relicSite':
         return OM.Pedestal;
       default:
         return -1;
     }
+  }
+
+  /** A thieves' camp opens toward the nearest start: its men stand before the tents on that side. */
+  private homeYaw(o: Objective): number {
+    let best = Infinity;
+    let yaw = 0;
+    for (const p of this.world.map.starts) {
+      const d = Math.hypot(p.x - o.x, p.z - o.z);
+      if (d >= best) continue;
+      best = d;
+      yaw = Math.atan2(p.x - o.x, p.z - o.z);
+    }
+    return yaw;
   }
 
   /** Region flavour: the nearest map site with a nation, else one picked from the region. */
@@ -581,10 +597,12 @@ export class ObjectiveRenderer {
         this.glows.add(x, y, z, 0.6 + 1.0 * tw, GOLD_GLINT[0] * 2.4 * tw, GOLD_GLINT[1] * 2.4 * tw, GOLD_GLINT[2] * 2.4 * tw, GlowKind.Spark);
       }
       this.glows.add(s.gx, s.y + 0.8, s.gz, s.gr * 0.9, GOLD_GLINT[0] * 0.16, GOLD_GLINT[1] * 0.14, GOLD_GLINT[2] * 0.08, GlowKind.Halo);
-    } else if (s.model === OM.Camp) {
-      // The camp fire flickers (the fire is at (0.2, 0.2) in the model).
-      const fx = s.x + 0.2 * s.cos + 0.2 * s.sin;
-      const fz = s.z - 0.2 * s.sin + 0.2 * s.cos;
+    } else if (s.model === OM.Camp || o.kind === 'thievesCamp') {
+      // The camp fire flickers (the mercenaries' is at (0.2, 0.2) in the model).
+      const mx = s.model === OM.Camp ? 0.2 : THIEF_FIRE.x;
+      const mz = s.model === OM.Camp ? 0.2 : THIEF_FIRE.z;
+      const fx = s.x + mx * s.cos + mz * s.sin;
+      const fz = s.z - mx * s.sin + mz * s.cos;
       if (!this.inView(fx, s.y + 1, fz, 3)) return;
       const f = 0.8 + 0.2 * Math.sin(t * 13 + s.phase * 9) + 0.1 * Math.sin(t * 29);
       this.glows.add(fx, s.y + 0.8, fz, 2.4 * f, FIRE_GLOW[0] * 0.9 * f, FIRE_GLOW[1] * 0.9 * f, FIRE_GLOW[2] * 0.9 * f, GlowKind.Halo);
@@ -743,6 +761,9 @@ export class ObjectiveRenderer {
     this.drawn++;
   }
 }
+
+/** Explored ruins and finished thieves' camps crumble to dust. */
+const crumbles = (o: Objective): boolean => o.kind === 'ruins' || o.kind === 'thievesCamp';
 
 /** The first living soldier of a squad, or null. */
 function leadSoldier(q: Squad): Squad['soldiers'][number] | null {

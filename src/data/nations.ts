@@ -13,7 +13,7 @@ export const HORIZON = {
       "Tambo Colorado", "Pumpu", "Huarautambo", "Raqchi", "Vilcashuasi",
     ],
     hero: "Pachacuti", elite: "Sun Guard", cry: "Mountain Call",
-    perk: "Highland terraces", help: "Four army lines upgrade automatically. Terraces produce 12% more food. Spears cost 10% less.", focus: 'spear',
+    perk: "Highland terraces", help: "Own the hills. Your foot climb without slowing, hit harder from above and roll stones down on men below. Terraces produce 12% more food. Spears cost 10% less. Four army lines upgrade automatically.", focus: 'spear',
     wonders: ["Intihuatana","Qorikancha","Highland Road","Machu Picchu"], troops: ["Slinger","Highland Guard","Ayllu Spearmen"],
   },
   mexica: {
@@ -25,7 +25,7 @@ export const HORIZON = {
       "Cuauhnahuac", "Tepetlaoztoc", "Tula", "Tetzcotzinco", "Tlaltizapan",
     ],
     hero: "Itzcoatl", elite: "Jaguar Warriors", cry: "Eagle Standard",
-    perk: "Warrior societies", help: "Promotions earn prestige and 10 wealth. Spend prestige on festivals or Jaguar Warriors. Shock troops train 15% faster. From the Gunpowder Age, use Final Levy once at a Town Hall to turn pairs of farmers into Eagle Warrior squads.", focus: 'shock',
+    perk: "Warrior societies", help: "Blow the Death Whistle, then charge: shaken men fight badly. Promotions earn prestige and 10 wealth; spend prestige on festivals or Jaguar Warriors. Shock troops train 15% faster. From the Gunpowder Age, use Final Levy once at a Town Hall to turn pairs of farmers into Eagle Warrior squads.", focus: 'shock',
     wonders: ["Floating Gardens","House of Eagles","Sacred Precinct","Templo Mayor"], troops: ["Eagle Hunters","Eagle Warriors","Calpulli Guard"],
   },
   mongols: {
@@ -37,7 +37,7 @@ export const HORIZON = {
       "Altai Camp", "Orkhon", "Tula Camp", "Khentii", "Onon",
     ],
     hero: "Börte", elite: "Keshig", cry: "Blue Sky",
-    perk: "Steppe camps", help: "Move the Great Tent to fresh pastures. Gers refund all timber. Light cavalry ride 10% faster.", focus: 'lightCav',
+    perk: "Steppe camps", help: "Run away to win. Whoever chases your Feigned Retreat is out of order when the riders turn. Move the Great Tent to fresh pastures. Gers refund all timber. Light cavalry ride 10% faster.", focus: 'lightCav',
     wonders: ["Orkhon Camp","Great Relay","Silk Road Fair","Silver Tree Palace"], troops: ["Steppe Bowmen","Camp Guard","Clan Spearmen"],
   },
   haudenosaunee: {
@@ -49,7 +49,7 @@ export const HORIZON = {
       "Gandaouage", "Kendaia", "Cayuga", "Canandaigua", "Kanadario",
     ],
     hero: "Jigonhsasee", elite: "Forest Wardens", cry: "Council Fire",
-    perk: "Woodland villages", help: "Expand Three Sisters gardens. Plant forests for lodges and a Grand Council that recruits Forest Wardens. Four army lines upgrade automatically. Logging is 15% faster. Archers train 10% faster.", focus: 'archers',
+    perk: "Woodland villages", help: "Fight from the trees. Foot that stand still among them are hidden, and their first blow hits much harder. Expand Three Sisters gardens. Plant forests for lodges and a Grand Council that recruits Forest Wardens. Four army lines upgrade automatically. Logging is 15% faster. Archers train 10% faster.", focus: 'archers',
     wonders: ["Longhouse Circle","Council Grove","Great Trading Ground","Tree of Peace"], troops: ["Woodland Hunters","Trail Guard","Village Watch"],
   },
   khmer: {
@@ -60,8 +60,8 @@ export const HORIZON = {
       "Sambor", "Srah Srang", "Oudong", "Lovek", "Phnom Penh",
       "Battambang", "Kampong Thom", "Kampong Cham", "Pursat", "Kampot",
     ],
-    hero: "Jayavarman", elite: "Elephant Guard", cry: "Royal Procession",
-    perk: "Temple estates", help: "Temple estates boost rice production on any map. Regular heavy cavalry costs 10% less. From Medieval, train Elephant Guard at the Elephant Yard or Royal Elephant Stables. Upgrade the Yard to save 25% on cost and training time there.", focus: 'heavyCav',
+    hero: "Jayavarman", elite: "Elephant Guard", cry: "King’s Healers",
+    perk: "Temple estates", help: "Stampede straight through the enemy line, and watch his horses shy. Temple estates boost rice production on any map. Regular heavy cavalry costs 10% less. From Medieval, train Elephant Guard at the Elephant Yard or Royal Elephant Stables. Upgrade the Yard to save 25% on cost and training time there.", focus: 'heavyCav',
     wonders: ["East Baray","Bayon","West Baray","Angkor Wat"], troops: ["Lake Archers","Temple Guard","Baray Guard"],
   },
   byzantines: {
@@ -73,7 +73,7 @@ export const HORIZON = {
       "Iconium", "Cherson", "Patras", "Rhodes", "Mystras",
     ],
     hero: "Theodora", elite: "Cataphracts", cry: "Purple Banner",
-    perk: "Imperial districts", help: "Link plazas to expand one metropolis and add floors. Buildings have 15% more integrity. Heavy cavalry trains 10% faster.", focus: 'heavyCav',
+    perk: "Imperial districts", help: "Your spears carry Greek Fire: a short jet that burns men, engines and gates. Link plazas to expand one metropolis and add floors. Buildings have 15% more integrity. Heavy cavalry trains 10% faster.", focus: 'heavyCav',
     wonders: ["Hippodrome","Basilica Cistern","Golden Horn","Hagia Sophia"], troops: ["Imperial Archers","Varangian Guard","Skoutatoi"],
   },
   kievan_rus: {
@@ -84,8 +84,8 @@ export const HORIZON = {
       "Turov", "Ryazan", "Murom", "Halych", "Ladoga",
       "Lutsk", "Poltava", "Minsk", "Vitebsk", "Volodymyr",
     ],
-    hero: "Olga of Kyiv", elite: "Druzhina", cry: "Prince’s Circuit",
-    perk: "Cityforts", help: "Cityforts build and expand themselves. Upgrade Frontier Stables to recruit Cossacks. Caravans travel 15% faster. Light cavalry costs 10% less.", focus: 'lightCav',
+    hero: "Olga of Kyiv", elite: "Druzhina", cry: "Burning Birds",
+    perk: "Cityforts", help: "Bring your own wall. Archers and gunners walk behind big wooden shields that stop more than half the shots from the front. Cityforts build and expand themselves. Upgrade Frontier Stables to recruit Cossacks. Caravans travel 15% faster. Light cavalry costs 10% less.", focus: 'lightCav',
     wonders: ["River Wharf","Golden Gate","Merchant Quarter","Saint Sophia"], troops: ["Forest Archers","City Retainers","Town Militia"],
   },
   chinese: {
@@ -97,7 +97,7 @@ export const HORIZON = {
       "Jinan", "Fuzhou", "Wuchang", "Taiyuan", "Lanzhou",
     ],
     hero: "Wu Zetian", elite: "Repeating Crossbowmen", cry: "Imperial Decree",
-    perk: "Imperial examinations", help: "Cities hold 50% more people at base and houses add 16. Troops cost 20% less and train 10% sooner (15% for siege), with 12% less health. Scholars cost 20% less. Appoint prefects, build the Great Wall and unlock tier IV at the Library.", focus: 'siege',
+    perk: "Imperial examinations", help: "Darken the sky with a Rocket Swarm, then send in the crowd. Cities hold 50% more people at base and houses add 16. Troops cost 20% less and train 10% sooner (15% for siege), with 12% less health. Scholars cost 20% less. Appoint prefects, build the Great Wall and unlock tier IV at the Library.", focus: 'siege',
     wonders: ["Great Wall","Imperial Academy","Silk Markets","Forbidden City"], troops: ["Palace Archers","Imperial Guard","Provincial Spearmen"],
   },
   persians: {
@@ -108,8 +108,8 @@ export const HORIZON = {
       "Yazd", "Kerman", "Tus", "Ctesiphon", "Gorgan",
       "Qazvin", "Istakhr", "Shushtar", "Arbela", "Bam",
     ],
-    hero: "Cyrus", elite: "Immortals", cry: "Royal Standard",
-    perk: "Royal Road", help: "Trade with Free Cities for more income than conquest. Caravans cost 20% less. Heavy cavalry ride 8% faster.", focus: 'heavyCav',
+    hero: "Cyrus", elite: "Immortals", cry: "Royal Pardon",
+    perk: "Royal Road", help: "Your shock foot fill their ranks back up after a fight; the Immortals do it fastest. Trade with Free Cities for more income than conquest. Caravans cost 20% less. Heavy cavalry ride 8% faster.", focus: 'heavyCav',
     wonders: ["Royal Road","Paradise Garden","Great Bazaar","Apadana"], troops: ["Royal Archers","Palace Guard","Shield Bearers"],
   },
 } as const;

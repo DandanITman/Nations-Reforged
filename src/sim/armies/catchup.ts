@@ -1,4 +1,4 @@
-// Catching up with the army (play-test round 12): "I had an army set to conquer a city and 3 units stayed
+// Catching up with the army: "I had an army set to conquer a city and 3 units stayed
 // in base". While an attack order runs (Conquer City, Chain Conquest, Siege, Attack Area, Capture
 // Objective), the army's squads are split into groups: squads within LINK of each other are one group
 // (a march stray, sprinting after the box, links nobody). The main body is the group with the most

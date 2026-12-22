@@ -4,12 +4,12 @@
 import type { UnitTypeDef } from '../../../data/units';
 import { Bone } from '../rig';
 import { addBody, band, hull, type Hull } from './body';
-import { bow, roundShield } from './gear';
+import { bow, roundShield, shaft } from './gear';
 import { ridingSkirt } from './m2Cavalry';
 import { heldLance } from './m2Gear';
-import { ANGULAR_BOW, curvedSword, quiver, straightSword } from './m4Gear';
+import { ANGULAR_BOW, curvedSword, ellipse, heldShield, patch, quiver, rect, shoulderFrame, STEEL, straightSword } from './m4Gear';
 import { longCape } from './r4Heroes';
-import { ball, box, cone, cyl, disc, dome, ring, rod, sheet, strip, taper, unit, type V3 } from './shapes';
+import { along, ball, box, cone, cyl, disc, dome, ring, rod, sheet, strip, taper, unit, type V3 } from './shapes';
 import type { Palette, Parts, VisualDef } from './types';
 
 const H = Bone.Head;
@@ -108,8 +108,8 @@ function keshig(p: Parts): void {
   p.add(H, 'cloth1', ring(.137, .041, [0, 1.677, 0], [5, 0, 0], undefined, 4, 10), fur);
   p.add(H, 'leather', sheet(.143, .183, .19, 9, 54, 252, [0, 1.573, -.008]), { double: true });
   p.add(H, 'accent', cyl(.026, .046, .059, 6, [0, 1.853, -.032]), gold);
-  p.add(H, 'cloth2', strip([[0, 1.867, -.034], [.022, 1.907, -.15], [.04, 1.846, -.29], [.069, 1.742, -.36]],
-    [.026, .064, .07, .013], .039, [1, 0, 0]));
+  p.add(H, 'cloth2', strip([[0, 1.885, -.03], [.004, 1.872, -.105], [.01, 1.78, -.18], [.018, 1.625, -.205]],
+    [.026, .06, .078, .02], .039, [1, 0, 0]));
   quiver(p, T, [.108, .973, -.196], [-.14, 1.477, -.239], .068, 'leather', {}, 5, ['accent', gold]);
   bow(p, Bone.ForearmL, p.gripL, unit(0, 1, .082), unit(0, -.082, 1), ANGULAR_BOW, [1, 5], .021, .01, { color: 0xad3e22 });
 }
@@ -227,6 +227,31 @@ function angkorRider(p: Parts, king: boolean): void {
     roundShield(p, Bone.ForearmL, [x + .046, y - .048, z + .043], .238, 47);
     heldLance(p, { len: 2.47, back: .733, r: .025, head: .357, headWidth: .102, pennon: true });
   }
+}
+
+/** The camp guards carry their own arms: a Mongol glaive with a round hide shield, a Chinese halberd with a tall board. */
+export function guardArms(p: Parts, mongol: boolean): void {
+  const { g, d, n, at } = shoulderFrame(p);
+  const F = Bone.ForearmR;
+  const steel = { color: STEEL, shine: .9 };
+  shaft(p, F, g, d, .5, 1.45, .018, { color: mongol ? 0x6a3a22 : 0x8a241c });
+  p.hold(F, 'accent', rod(along(g, d, 1.4), along(g, d, 1.48), .026, 6), gold);
+  if (mongol) {
+    p.hold(F, 'metal', strip([at(1.47, 0), at(1.66, .005), at(1.82, .02), at(1.94, .035)], [.05, .088, .07, 0], .014, n), steel);
+    p.hold(F, 'cloth2', rod(along(g, d, 1.27), along(g, d, 1.4), .05, 6, .022), { color: 0x241915 });
+    const [x, y, z] = p.gripL;
+    roundShield(p, Bone.ForearmL, [x + .03, y - .06, z + .05], .36, 12);
+    return;
+  }
+  p.hold(F, 'metal', strip([at(1.47, 0), at(1.6, 0), at(1.86, 0)], [.045, .07, 0], .014, n), steel);
+  // The side blade: a crescent on two short bars.
+  p.hold(F, 'metal', strip([at(1.6, .15), at(1.49, .115), at(1.38, .15)], [.012, .055, .012], .012, n), steel);
+  for (const t of [1.44, 1.54]) p.hold(F, 'metal', rod(at(t, 0), at(t, .11), .009, 4), steel);
+  p.hold(F, 'cloth2', rod(along(g, d, 1.22), along(g, d, 1.4), .048, 6, .02), { color: 0xb3261c });
+  const f = heldShield(p, { outline: rect(.46, .92, .07), drop: .12, board: ['wood', { color: 0x4a2a1c }], face: .9 });
+  patch(p, f, ellipse(.3, .3, 12), 0, .14, .03, 'accent', gold);
+  patch(p, f, ellipse(.2, .2, 10), 0, .14, .038, 'cloth2', { color: 0x8a1c1a });
+  patch(p, f, rect(.36, .05), 0, -.25, .03, 'accent', gold);
 }
 
 /** Six named units retain the pose and mount chosen by their gameplay type. */

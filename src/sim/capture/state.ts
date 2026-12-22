@@ -2,6 +2,7 @@
 // stands in the square and at the water point, the water hold timer, and per squad thirst. Kept
 // beside the World in a WeakMap, like the economy and combat state.
 
+import { CAPTURE } from '../../data/forts';
 import type { City } from '../types';
 import type { World } from '../World';
 import { allied } from '../cities/sides';
@@ -54,6 +55,14 @@ export interface CityCap {
   hallLeft: number;
   hallAway: number;
   hallPaused: boolean;
+  /**
+   * The Last Bell (lastBell.ts): until this sim time the countdown runs at `bellClock` of its speed and the
+   * capture bar at `bellBar`. `hallTotal` is what the countdown last stood at in full (the UI's bar).
+   */
+  bellUntil: number;
+  bellClock: number;
+  bellBar: number;
+  hallTotal: number;
   /** Military soldiers of each player within CAPTURE.hallReach of the Town Hall (scratch, broken halls only). */
   near: Int32Array;
 }
@@ -119,6 +128,10 @@ export function capOf(world: World, st: CaptureState, city: City): CityCap {
       hallLeft: Number.NaN,
       hallAway: 0,
       hallPaused: false,
+      bellUntil: -1,
+      bellClock: 1,
+      bellBar: 1,
+      hallTotal: CAPTURE.hallCountdown,
       near: new Int32Array(n),
     };
     st.cities.set(city.id, cap);

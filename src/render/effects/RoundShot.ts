@@ -24,6 +24,8 @@ import { shotAge } from './structureArrows';
 const BALL_R = 0.09;
 const BALL_R_PER_M = 0.0042;
 const BALL_R_MAX = 1.6;
+/** An Inca boulder (round 17). */
+const BOULDER_R = 0.42;
 /** Spent balls on the ground grow less (they lie among the men). */
 const SPENT_R_PER_M = 0.0018;
 const SPENT_R_MAX = 0.4;
@@ -78,6 +80,9 @@ export class RoundShot {
   private readonly tZ = new Float32Array(TRACK);
   private readonly tSeen = new Uint32Array(TRACK);
   private frame = 1;
+  /** Inca boulders (round 17): the same ball in grey stone. */
+  private readonly boulders: Instances;
+  private readonly rock = new THREE.MeshStandardMaterial({ color: 0x8a8276, roughness: 0.95, metalness: 0, flatShading: true });
   /** Smoke puffs emitted (for tests). */
   puffs = 0;
 
@@ -91,6 +96,7 @@ export class RoundShot {
     this.material = new THREE.MeshStandardMaterial({ color: 0x2a2a2d, roughness: 0.45, metalness: 0.55, flatShading: true });
     // Room for every spent ball plus a few in flight, so the first write does not rebuild the mesh.
     this.inst = new Instances(scene, this.geometry, this.material, SPENT_CAP + 16, false);
+    this.boulders = new Instances(scene, this.geometry, this.rock, 24, false);
   }
 
   /** A spent ball at (x, z) rolling on at (vx, vz) m/s. */
@@ -132,13 +138,16 @@ export class RoundShot {
   ): void {
     if (!visible) {
       this.inst.commit(0);
+      this.boulders.commit(0);
       return;
     }
     const frame = ++this.frame;
     let balls = 0;
     for (let p = 0; p < projectiles.length; p++) if (projectiles[p]!.kind === 'roundshot') balls++;
     this.inst.ensure(balls + SPENT_CAP);
+    this.boulders.ensure(balls);
     const m = this.inst.matrices;
+    let stones = 0;
     const world = this.world;
     let n = 0;
     for (let p = 0; p < projectiles.length; p++) {
@@ -147,12 +156,12 @@ export class RoundShot {
       const x = pr.px + (pr.x - pr.px) * alpha;
       const z = pr.pz + (pr.z - pr.pz) * alpha;
       const dist = camDistance(x - camX, pr.y - camY, z - camZ);
-      const r = ballRadius(x - camX, pr.y - camY, z - camZ);
+      const r = Math.max(pr.roll === undefined ? 0 : BOULDER_R, ballRadius(x - camX, pr.y - camY, z - camZ));
       const gy = world.surfaceY(x, z);
       // A ball drawn large still sits on the ground, not in it.
       const y = Math.max(pr.py + (pr.y - pr.py) * alpha, gy + r * 0.9);
-      writeAxisMatrix(m, n * 16, 0, 0, 1, r, r, r, x, y, z);
-      n++;
+      if (pr.roll === undefined) writeAxisMatrix(m, n++ * 16, 0, 0, 1, r, r, r, x, y, z);
+      else writeAxisMatrix(this.boulders.matrices, stones++ * 16, Math.sin(x), Math.cos(z), 0.5, r, r * 0.85, r, x, y, z);
       const vs = viewScale(dist);
       const sp = Math.sqrt(pr.vx * pr.vx + pr.vy * pr.vy + pr.vz * pr.vz);
       if (sp > 1) {
@@ -180,6 +189,7 @@ export class RoundShot {
       n++;
     }
     this.inst.commit(n);
+    this.boulders.commit(stones);
   }
 
   /**
@@ -262,6 +272,8 @@ export class RoundShot {
 
   dispose(): void {
     this.inst.dispose();
+    this.boulders.dispose();
+    this.rock.dispose();
     this.geometry.dispose();
     this.material.dispose();
   }

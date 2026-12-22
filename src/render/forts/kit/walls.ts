@@ -261,7 +261,7 @@ function curtainEn(m: Mesher, l: FortLook, L: number, T: number, H: number, dmg:
     m.set(l.cap);
     if (yb + 0.2 < top) bandOn(m, f, s.x0, s.x1, yb, 0.16, 0.06);
     if (l.nation === 'rome') {
-      m.set(l.era === 2 ? COMMON.brick : l.cap);
+      m.set(l.era === 2 ? l.band : l.cap);
       for (const y of [H * 0.3, H * 0.58]) if (y + 0.35 < top - 0.1) bandOn(m, f, s.x0, s.x1, y, 0.35, 0.02);
     }
     if (s.k >= 1) courses(m, f, l.face, s.x0, s.x1, yb + 0.18, top - 0.08);

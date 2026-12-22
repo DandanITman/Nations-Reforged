@@ -11,6 +11,7 @@ import { factionPicker } from './factionPicker';
 import { combatControls } from './combatRules';
 import { HORIZON, isExpansion } from '../data/nations';
 import { PLAYER_COLORS, type Difficulty } from '../data/players';
+import { STARTS } from '../data/starts';
 import { cssColor, el, labelIcon, withIcon } from '../ui/dom';
 import { iconOr } from '../ui/iconFiles';
 import {
@@ -304,15 +305,16 @@ export class SkirmishSetup {
       this.rows.append(row);
     });
     const nation = s.players[0]!.nation;
+    const card = el('div', 'rw-setup-perk');
+    card.setAttribute('aria-live', 'polite');
     if (isExpansion(nation)) {
       const info = HORIZON[nation];
-      const card = el('div', 'rw-setup-perk');
-      card.setAttribute('aria-live', 'polite');
       const headline = el('div', 'rw-setup-perk-title');
       headline.append(el('strong', '', info.perk), el('span', '', info.hero + ' · ' + info.elite));
       card.append(headline, el('div', '', info.help));
-      this.rows.append(card);
     }
+    card.append(el('div', '', 'Start: ' + STARTS[nation].short));
+    this.rows.append(card);
     this.addBtn.disabled = aiCount(s) >= MAX_AIS;
     this.check();
   }

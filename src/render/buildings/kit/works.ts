@@ -184,7 +184,7 @@ export function mine(m: Mesher, s: Style, w: number, d: number): void {
   oreCart(m, s, 0.8, 2.4, 3.2, 0, COMMON.oreGrey);
   if (s.era === 3) {
     // Engine house with a tall chimney.
-    hall(m, s, -2.0, -2.1, 2.2, 2.0, 3.2, { roof: s.nation === 'egypt' ? 'flat' : 'slate', wall: s.nation === 'japan' ? s.wall : s.stone, ov: s.nation === 'egypt' ? 0.1 : 0.25, rise: 1.0, doorW: 0.8 });
+    hall(m, s, -2.0, -2.1, 2.2, 2.0, 3.2, { roof: s.roofKind, wall: s.nation === 'japan' ? s.wall : s.stone, ov: s.roofKind === 'flat' ? 0.1 : 0.25, rise: 1.0, doorW: 0.8 });
     m.set(s.nation === 'england' ? s.wall : s.stone).cyl(-2.75, -2.75, PAD_Y, PAD_Y + 7.0, 0.42, 0.3, 8);
     m.set(COMMON.black).cyl(-2.75, -2.75, PAD_Y + 7.0, PAD_Y + 7.15, 0.3, 0.3, 8);
     m.vent(-2.75, PAD_Y + 7.05, -2.75);

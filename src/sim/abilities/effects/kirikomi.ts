@@ -20,7 +20,7 @@ import { orderFormation } from '../../units/orders';
 import type { World } from '../../World';
 import type { AbilityEffect } from '../effect';
 import { armCuts } from '../hooks';
-import { anchorGap, isEnemySoldiers, nearestEnemySquad } from '../sense';
+import { anchorGap, isEnemySoldiers, nearestEnemySquad, tire } from '../sense';
 
 /** The squad its attack order is on, when that one is a living enemy in reach; else the nearest enemy squad in reach, or null. */
 function foeOf(world: World, sq: Squad): Squad | null {
@@ -54,11 +54,7 @@ export const kirikomi: AbilityEffect = {
     void world;
     if (slot.n === 1 && sq.formation === 'loose') orderFormation(sq, 'tight');
     slot.n = 0;
-    const men = sq.soldiers;
-    for (let i = 0; i < men.length; i++) {
-      const so = men[i]!;
-      if (so.alive) so.fatigue = Math.min(1, so.fatigue + KIRIKOMI.fatigue);
-    }
+    tire(sq, KIRIKOMI.fatigue);
   },
   step(world, sq, slot) {
     // A retreat ends it at once (the framework stops it this tick).

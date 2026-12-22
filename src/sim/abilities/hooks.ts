@@ -5,9 +5,11 @@
 // data, so combat can import it without a cycle. Every read is allocation free (hot loops).
 
 import { CHARGE_BOOST, HOLD_VOLLEY, HOLLOW_SQUARE, INCENDIARY, PILA, PILUM, SCATTER, SET_SPEARS } from '../../data/abilities';
+import { FEINT, STAMPEDE, WALLS, WHISTLE } from '../../data/horizonWar';
 import { KIRIKOMI } from '../../data/japan';
 import { MELEE, type RangedWeaponDef, type ShieldSize } from '../../data/weapons';
 import { BRACE_MIN, GANG_PULL, SPEARS_HOME, SPEARS_HOME_MAX } from '../combat/constants';
+import { lured, shy } from '../nations/warState';
 import { isBracing, isDown, type CombatState, type SquadCombat } from '../combat/state';
 import type { RangedResult, Soldier, Squad } from '../types';
 import type { SquadMotion } from '../units/motion';
@@ -101,8 +103,13 @@ export function setBrace(sq: Squad, so: Soldier, fromAngle: number): number {
 
 // ---- Charge! ----
 
-/** Speed (m/s) Charge! (or Japan's Kirikomi, the faster of the two) adds to the squad's charge burst. */
-export const chargeBoost = (sq: Squad): number => (live(sq, 'kirikomi') ? KIRIKOMI.speed : live(sq, 'charge') ? CHARGE_BOOST.speed : 0);
+/** Speed (m/s) added to the squad's charge burst: the fastest of its running abilities (Charge!, Kirikomi, the war moves). */
+export function chargeBoost(sq: Squad): number {
+  if (live(sq, 'kirikomi')) return KIRIKOMI.speed;
+  if (live(sq, 'deathWhistle')) return WHISTLE.speed;
+  if (feintCharge(sq)) return FEINT.speed;
+  return live(sq, 'charge') ? CHARGE_BOOST.speed : 0;
+}
 
 /** True while the squad's next charge knocks men flat as cavalry do (Charge!). */
 export const chargeKnocks = (sq: Squad): boolean => live(sq, 'charge');
@@ -158,8 +165,8 @@ export const scatterHit = (sq: Squad): number => (live(sq, 'scatter') ? SCATTER.
 
 // ---- Wheel Away ----
 
-/** True while the squad wheels away: no blow lands on it (no free hits on the riders pulling out). */
-export const wheeling = (sq: Squad): boolean => live(sq, 'wheelAway');
+/** True while the squad wheels away (or turns to feign a retreat): no blow lands on it (no free hits on the riders pulling out). */
+export const wheeling = (sq: Squad): boolean => live(sq, 'wheelAway') || live(sq, 'feignedRetreat');
 
 // ---- Incendiary Shot ----
 
@@ -331,3 +338,25 @@ export const duelPull = (sq: Squad): number => (live(sq, 'kirikomi') ? -KIRIKOMI
 
 /** resolveImpacts' hook: kill chance multiplier of a cavalry charge (`horse`) on men of `esq` (KIRIKOMI.cavTaken while they cut in). */
 export const chargeTaken = (esq: Squad, horse: boolean): number => (horse && live(esq, 'kirikomi') ? KIRIKOMI.cavTaken : 1);
+
+// ---- The war moves of the expansion nations (round 17, data/horizonWar.ts) ----
+
+/** True while Mongol riders run in a Feigned Retreat, and while they charge back out of it. */
+export const feigning = (sq: Squad): boolean => sq.type.nation === 'mongols' && feintPhase(sq) === 0;
+export const feintCharge = (sq: Squad): boolean => sq.type.nation === 'mongols' && feintPhase(sq) === 1;
+function feintPhase(sq: Squad): number {
+  const s = slotOf(sq, 'feignedRetreat');
+  return s !== null && s.on ? s.n : -1;
+}
+
+/** resolveImpacts' hooks: men who chased a feint do not brace; the charge out of it kills more; shy horses hit softer. */
+export const outOfOrder = (sq: Squad, time: number): boolean => lured(sq, time);
+export const feintKill = (sq: Squad, esq: Squad, time: number): number => (feintCharge(sq) ? (lured(esq, time) ? FEINT.killLured : FEINT.kill) : 1);
+export const shyForce = (sq: Squad, time: number): number => (shy(sq, time) ? STAMPEDE.shyForce : 1);
+
+/** True while the squad carries its Walking Walls, and what loading behind them costs. */
+export const wallsUp = (sq: Squad): boolean => sq.type.nation === 'kievan_rus' && live(sq, 'walkingWalls');
+export const wallsReload = (sq: Squad): number => (wallsUp(sq) ? WALLS.reload : 1);
+
+/** True while a war move of its own drives the riders (Feigned Retreat, Stampede): the army brain leaves them alone. */
+export const ownRide = (sq: Squad): boolean => feintPhase(sq) >= 0 || slotOf(sq, 'stampede')?.on === true;

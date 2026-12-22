@@ -218,7 +218,9 @@ export interface CapeSpec {
 export function cape(p: Parts, s: CapeSpec = {}): void {
   const [cs, co] = paint(s.cloth ?? 'player');
   p.add(T, cs, hull({ w0: 0.48, d0: 0.32, w1: 0.24, d1: 0.21, y0: 1.29, y1: 1.47 }), co);
-  p.add(T, cs, strip([[0, 1.43, -0.145], [0, 1.15, -0.2], [0, s.bottom ?? 0.82, -0.25]], [0.44, 0.5, 0.54], 0.025, [1, 0, 0]), { ...co, double: true });
+  // The back falls in a curve round the shoulders, not as a flat board.
+  const hem = s.bottom ?? 0.82;
+  p.add(T, cs, sheet(0.232, 0.292, 1.4 - hem, 7, 104, 152, [0, (1.4 + hem) / 2, 0.01], undefined, [1, 1, 0.82]), { ...co, double: true });
   const [bs, bo] = paint(s.brooch ?? ['accent', { color: GILT, shine: 0.9 }]);
   p.add(T, bs, disc(0.03, 0.02, 6, [-0.14, 1.41, 0.115]), bo);
 }

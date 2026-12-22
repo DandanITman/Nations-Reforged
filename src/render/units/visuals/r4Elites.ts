@@ -20,7 +20,7 @@ import { limbRings, quiver, rect, selfBowProfile, shinRadius, straightSword } fr
 import { ropeCoil } from './m5Gear';
 import { longCape } from './r4Heroes';
 import { along, ball, box, cyl, dirOf, perp, ring, rod, sheet, slab, strip, unit, type V3 } from './shapes';
-import type { Parts, VisualDef } from './types';
+import type { VisualDef } from './types';
 
 const T = Bone.Torso;
 const H = Bone.Head;

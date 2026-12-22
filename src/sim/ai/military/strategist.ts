@@ -62,12 +62,23 @@ const CAP_THREAT = 1.5;
 /** Elite squads (data/heroes ELITE_OF) wanted once the age allows them and the AI is past its boom. */
 const ELITES = 2;
 
+/** A target with no known way to it scores this much worse. */
+const NO_WAY = 1e4;
+/** The city that holds a countdown which would win the enemy the match comes before any other it can reach. */
+export const CLOCK_WORTH = 5e3;
+/** Two threats outside cities this close are one (m); a new one must be this much stronger to turn the army round. */
+const THREAT_SAME = 90;
+const THREAT_SWITCH = 1.5;
+
+/** What a threat is at: 0 a road, 1 its land, 2 one of its cities, 3 the capital. */
+const worth = (t: ThreatPoint, m: Mil): number => (t.road ? 0 : t.city < 0 ? 1 : t.city === m.forces.capital?.id ? 3 : 2);
+
 export class Strategist {
   phase: AiPhase = 'boom';
   /** Sim time the current defence incident began (the reaction delay counts from it), NaN when none. */
   incidentAt = Number.NaN;
   /** The threat being answered (kept while the incident lasts). */
-  readonly threat: ThreatPoint = { x: 0, z: 0, first: 0, strength: 0, city: -1, region: -1 };
+  readonly threat: ThreatPoint = { x: 0, z: 0, first: 0, strength: 0, city: -1, region: -1, road: false };
   /** Sim time a failed wave's regroup ends. */
   regroupUntil = -Infinity;
   /** The target chosen at the latest think, or null. */
@@ -110,13 +121,20 @@ export class Strategist {
   private updateThreat(time: number): void {
     const threats = this.m.seen.threats;
     let urgent: ThreatPoint | null = null;
+    let now: ThreatPoint | null = null;
     let first = Infinity;
     for (let i = 0; i < threats.length; i++) {
       const t = threats[i]!;
       if (t.first < first) first = t.first;
       // Threats in a city come first (the capital's first), then the strongest.
       if (urgent === null || this.rank(t) > this.rank(urgent)) urgent = t;
+      const k = this.threat;
+      const same = t.city >= 0 || k.city >= 0 ? t.city === k.city : dist(t.x, t.z, k.x, k.z) < THREAT_SAME;
+      if (this.defending && same && (now === null || t.strength > now.strength)) now = t;
     }
+    // The place it answers now keeps the army until it is clear, a much stronger attack comes, or a more
+    // precious place is hit: two towns under attack made the army walk between them.
+    if (urgent !== null && now !== null && worth(urgent, this.m) <= worth(now, this.m) && urgent.strength < now.strength * THREAT_SWITCH) urgent = now;
     if (urgent !== null) {
       if (!this.defending) this.incidentAt = Math.min(time, first);
       this.clearAt = time;
@@ -128,17 +146,14 @@ export class Strategist {
       k.strength = urgent.strength;
       k.city = urgent.city;
       k.region = urgent.region;
+      k.road = urgent.road;
       this.threatVec.x = urgent.x;
       this.threatVec.z = urgent.z;
     } else if (this.defending && time - this.clearAt >= DEFEND_CLEAR) this.incidentAt = Number.NaN;
   }
 
   private rank(t: ThreatPoint): number {
-    const cap = this.m.forces.capital;
-    let r = t.strength;
-    if (t.city >= 0) r += 1000;
-    if (cap !== null && t.city === cap.id) r += 1000;
-    return r;
+    return t.strength + 1000 * worth(t, this.m);
   }
 
   private pickPhase(armies: ArmyView, time: number): AiPhase {
@@ -195,8 +210,9 @@ export class Strategist {
     const list = m.seen.cities;
     for (let i = 0; i < list.length; i++) {
       const c = list[i]!;
-      if (!c.live || c.reach === 2) continue;
-      const s = targetScore(c, home.x, home.z, canBreach, c.neutral && this.cityStateNear(c));
+      if (!c.live) continue;
+      // A city no way was found to is the last choice: the search can miss one, and no target at all is no war.
+      const s = targetScore(c, home.x, home.z, canBreach, c.neutral && this.cityStateNear(c)) + (c.reach === 2 ? NO_WAY : 0) - (c.id === m.seen.clock.city ? CLOCK_WORTH : 0);
       if (s < bestS) {
         bestS = s;
         best = c;
@@ -225,6 +241,9 @@ export class Strategist {
     const m = this.m;
     const out = m.board.fortify;
     out.length = 0;
+    // A walled camp can never move again: the horde rides out or packs up (economy/camps.ts), and walls come
+    // only by the economy's own late clock.
+    if (m.nation === 'mongols') return;
     const threats = m.seen.threats;
     for (let i = 0; i < threats.length; i++) {
       const c = threats[i]!.city;
@@ -274,9 +293,10 @@ export class Strategist {
     // Generals: one for the home army and one for a wave, as the age allows.
     const limit = GENERAL_LIMIT[Math.min(GENERAL_LIMIT.length - 1, age)] ?? 0;
     const wanted = Math.min(limit, armies.waveActive || this.phase === 'regroup' ? 2 : 1);
-    // A legion (Rome) needs its general near for the testudo (play-test round 8): it trains him even when wealth is tight.
-    const legion = m.personality.style === 'legion';
-    if (busy && ids.general !== '' && f.generalsAll < wanted && (legion || !wealthTight(m, costOf(ids.general)))) listTimes(out, ids.general, wanted);
+    // Only a led army takes a city, so the first one comes before the savings for the next age once half a
+    // wave stands ready (a legion's always: the testudo forms only near him).
+    const lead = f.generalsAll === 0 && (m.personality.style === 'legion' || armies.homeSoldiers >= armies.waveSize() * 0.5);
+    if (busy && ids.general !== '' && f.generalsAll < wanted && (lead || !wealthTight(m, costOf(ids.general)))) listTimes(out, ids.general, wanted);
     // Play-test round 4: its hero once it reaches the Medieval age (again after he falls and the
     // wait is over), and a couple of its elite squads while the age allows them.
     if (busy && age >= HERO.age && ids.hero !== '' && f.heroesAll < 1 && heroWait(m.world, m.me, ids.hero) <= 0) listTimes(out, ids.hero, 1);

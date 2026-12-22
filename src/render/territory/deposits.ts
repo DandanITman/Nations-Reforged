@@ -1,21 +1,24 @@
 // Resource deposits on the map (docs/TECH.md 22.4, 26.6 and 32). Each kind reads from the default camera:
-// big pale stone boulders with cut blocks and chips, dark host rock with copper veins and crystals for
-// metal, warm gold rock with bright yellow veins and nuggets for gold. A draped ground bed (inner patch to
-// the deposit's radius, the mine area, and a darker rim) marks the ground under each. Oil pools with a
+// big pale stone boulders with cut blocks and chips, dark host rock with bands and lumps of copper ore for
+// metal, warm gold rock with bright yellow bands and nuggets for gold. The biggest boulders stand in the
+// middle and the stones get smaller outward. A draped bed of worn ground out to the deposit's radius (the
+// mine area) fades into the grass around it. Oil pools with a
 // derrick stub come with the Industrial age (post-MVP). Built once; a few draw calls in all. The rocks and
 // beds take the ground's fog of war (TerritoryView patches their materials) and the glints read the same
-// fog texture. Rocks, crystals, nuggets and their glints are recorded as pieces, so the ones under a mine's
+// fog texture. Rocks, ore lumps, nuggets and their glints are recorded as pieces, so the ones under a mine's
 // footprint can be hidden by rewriting the index buffer (DepositPieces.hideUnder).
 
 import { LAST_AGE } from '../../data/ages';
 import * as THREE from 'three';
 import { OIL_FIRST_AGE } from '../../sim/cities/deposits';
 import { pointInRect } from '../../sim/cities/geometry';
-import { heightAt } from '../../sim/map/heightfield';
+import { heightAt, normalAt } from '../../sim/map/heightfield';
 import type { Deposit, MapData } from '../../sim/map/types';
+import { applyGroundFog, type GroundUniforms } from '../fog/groundShader';
 import { deformPart, flatPart } from '../world/geo';
 import { pointHash, rnd } from '../world/noise';
 import { lin, type RGB } from '../world/palette';
+import { applyStrategicTint, type StrategicUniform } from '../world/strategicTint';
 
 type MineKind = 'stone' | 'metal' | 'gold';
 
@@ -33,9 +36,9 @@ export const DEPOSIT_LOOK = {
   },
   metal: {
     host: [0x3f3b39, 0x4b4542, 0x353130, 0x57504a],
-    vein: [0xd9823f, 0xc0612b, 0xa8452a],
+    vein: [0xd9823f, 0xc0612b, 0xa85a2e],
     extra: [0xf0a050, 0xd9823f],
-    share: 0.3,
+    share: 0.17,
     scale: 1.05,
     height: 0.85,
     bedIn: 0x6b4834,
@@ -45,7 +48,7 @@ export const DEPOSIT_LOOK = {
     host: [0xb98a3e, 0xa47a36, 0xc89a4a, 0x9c7031],
     vein: [0xffc61a, 0xf2b20c],
     extra: [0xffd23f, 0xffc21a],
-    share: 0.35,
+    share: 0.2,
     scale: 1.0,
     height: 0.8,
     bedIn: 0xc4a05a,
@@ -57,6 +60,7 @@ interface Look {
   host: RGB[];
   vein: RGB[] | null;
   extra: RGB[];
+  /** Half width of the ore band across a rock (unit rock). */
   share: number;
   scale: number;
   height: number;
@@ -95,23 +99,34 @@ const ROCKS_MAX = 24;
 const SPREAD = 0.95;
 /** Glint size (m). */
 const GLINT_R = 0.24;
-/** Ground bed: lift over the ground (m) and rim width (m). */
-const BED_LIFT = 0.06;
+/** Ground bed: lift over the ground (m) and the width it fades out over (m). */
+export const BED_LIFT = 0.06;
 const BED_RIM = 1.4;
 const BED_SEGMENTS = 20;
 /** A piece hides under a mine when its centre lies in the footprint grown by this (m). */
 const HIDE_PAD = 0.4;
 
-/** Rock shapes (unit, flat base at y = -0.35), shared by all deposits. */
-function rockShapes(): THREE.BufferGeometry[] {
+/** Boulders at least this big (m) use the finer shapes. */
+const FINE_FROM = 1.5;
+/** Flat base of a unit rock (local y), under the ground when placed. */
+const BASE_Y = -0.5;
+/** Golden angle (rad): spreads the rocks round the outcrop without clumps or gaps. */
+const GOLDEN = 2.39996;
+
+/** Stretch (x, y, z) of the rock shapes: long, chunky, slab, upright. */
+const STRETCH = [[1.2, 0.72, 0.84], [0.95, 0.85, 1.02], [1.24, 0.56, 1], [0.86, 1, 0.88]] as const;
+
+/** Rounded boulders (unit, flat base at y = BASE_Y), shared by all deposits: `detail` 1 for big ones, 0 for small. */
+function rockShapes(detail: number): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
-  for (let v = 0; v < 4; v++) {
-    const g = flatPart(new THREE.DodecahedronGeometry(1, 0));
+  for (let v = 0; v < STRETCH.length; v++) {
+    const [ex, ey, ez] = STRETCH[v]!;
+    const g = flatPart(new THREE.IcosahedronGeometry(1, detail));
     deformPart(g, (p) => {
-      const j = 0.75 + 0.45 * pointHash(p[0], p[1], p[2], 9173 + v * 31);
-      p[0] *= j;
-      p[1] = Math.max(p[1] * j * 0.62, -0.35);
-      p[2] *= j;
+      const j = 0.8 + 0.36 * pointHash(p[0], p[1], p[2], 9173 + v * 31);
+      p[0] *= j * ex;
+      p[1] = Math.max(p[1] * j * ey, BASE_Y);
+      p[2] *= j * ez;
     });
     out.push(g);
   }
@@ -154,28 +169,32 @@ class Soup {
     this.pEnd.push(this.vertices);
   }
 
-  /** Append a non-indexed geometry through a matrix with one colour (top faces a little lighter). */
+  /** Append a non-indexed geometry through a matrix with one colour (tops lighter, the foot darker). */
   add(g: THREE.BufferGeometry, m: THREE.Matrix4, c: RGB, shadeSeed: number): void {
     this.addFaces(g, m, c, null, 0, shadeSeed);
   }
 
   /**
-   * Append a non-indexed geometry through a matrix: `host` colour, and on upward faces (model space) a
-   * `share` of faces in a `vein` colour instead. Each face gets a small shade.
+   * Append a non-indexed geometry through a matrix: `host` colour, with one tilted ore band of half width
+   * `share` (model space) across it in one of the `vein` colours. Each face gets a small shade.
    */
   addFaces(g: THREE.BufferGeometry, m: THREE.Matrix4, host: RGB, vein: readonly RGB[] | null, share: number, seed: number): void {
     const p = g.getAttribute('position');
     const v = new THREE.Vector3();
+    const a = rnd(seed, 3, 53) * Math.PI * 2;
+    const off = (rnd(seed, 5, 53) - 0.5) * 0.5;
     for (let i = 0; i < p.count; i += 3) {
-      let ySum = 0;
-      for (let k = 0; k < 3; k++) ySum += p.getY(i + k);
-      let c = host;
-      if (vein !== null && ySum > 0 && rnd(i, seed, 53) < share) c = vein[Math.floor(rnd(i, seed, 59) * vein.length) % vein.length]!;
-      const shade = (0.88 + 0.16 * rnd(i, seed, 77)) * (ySum > 0 ? 1.05 : 0.86);
+      const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3;
+      const cy = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3;
+      const cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+      const along = cx * Math.sin(a) * 0.8 + cz * Math.cos(a) * 0.8 + cy * 0.6 - off;
+      const c = vein !== null && Math.abs(along) < share ? vein[seed % vein.length]! : host;
+      const shade = 0.92 + 0.12 * rnd(i, seed, 77);
       for (let k = 0; k < 3; k++) {
+        const lit = shade * (0.86 + 0.22 * Math.max(-0.5, Math.min(1, p.getY(i + k) * 1.3)));
         v.fromBufferAttribute(p, i + k).applyMatrix4(m);
         this.pos.push(v.x, v.y, v.z);
-        this.col.push(c[0] * shade, c[1] * shade, c[2] * shade);
+        this.col.push(c[0] * lit, c[1] * lit, c[2] * lit);
       }
     }
   }
@@ -294,10 +313,20 @@ export class DepositPieces {
   }
 }
 
+/** A round patch of worn ground: its middle and edge colours, faded out past the radius. */
+export interface GroundBed {
+  id: number;
+  x: number;
+  z: number;
+  radius: number;
+  bedIn: RGB;
+  bedRim: RGB;
+}
+
 export interface DepositMeshes {
   rocks: THREE.Mesh | null;
   glints: THREE.Mesh | null;
-  /** Ground beds under the stone, metal and gold deposits. */
+  /** Ground beds under the stone, metal and gold deposits, and the other worn ground patches. */
   beds: THREE.Mesh | null;
   oil: THREE.Mesh | null;
   derricks: THREE.Mesh | null;
@@ -368,16 +397,17 @@ class GlintSoup {
 
 /**
  * Build the deposit meshes. `rockMat` is a vertex-coloured lit material (rocks and derricks), `bedMat`
- * the same kind for the ground beds (with a polygon offset).
+ * the same kind for the ground beds (with a polygon offset). `patches` are more beds (patches.ts).
  */
-export function buildDeposits(map: MapData, rockMat: THREE.Material, bedMat: THREE.Material, oilMat: THREE.Material, glintU: GlintUniforms): DepositMeshes {
-  const shapes = rockShapes();
+export function buildDeposits(map: MapData, rockMat: THREE.Material, bedMat: THREE.Material, oilMat: THREE.Material, glintU: GlintUniforms, patches: readonly GroundBed[] = []): DepositMeshes {
+  const fine = rockShapes(1);
+  const small = rockShapes(0);
   const nugget = nuggetShape();
-  const crystal = flatPart(new THREE.OctahedronGeometry(1, 0));
   const block = flatPart(new THREE.BoxGeometry(1, 1, 1));
   const looks: Record<MineKind, Look> = { stone: look('stone'), metal: look('metal'), gold: look('gold') };
   const rocks = new Soup();
-  const beds = new Soup();
+  const beds = new BedSoup();
+  for (const g of patches) bed(map, g, beds);
   const oil = new Soup();
   const derricks = new Soup();
   const gl = new GlintSoup();
@@ -418,33 +448,35 @@ export function buildDeposits(map: MapData, rockMat: THREE.Material, bedMat: THR
     const lk = looks[d.kind];
     const id = d.id;
     const R = Math.max(1, d.radius);
-    bed(map, d, lk, beds);
+    bed(map, { id, x: d.x, z: d.z, radius: d.radius, bedIn: lk.bedIn, bedRim: lk.bedRim }, beds);
     const n = Math.max(ROCKS_MIN, Math.min(ROCKS_MAX, Math.round(d.radius * ROCKS_PER_M)));
     rockCount[di] = n;
     for (let k = 0; k < n; k++) {
-      // Big rocks near the middle, smaller ones around.
-      const a = rnd(id, k * 5, 311) * Math.PI * 2;
-      const r = Math.sqrt(rnd(id, k * 5 + 1, 311)) * d.radius * SPREAD;
+      // The biggest rocks stand together in the middle, smaller ones lie around them.
+      const u = (k + 0.3 + 0.4 * rnd(id, k * 5 + 1, 311)) / n;
+      const a = id * 1.7 + k * GOLDEN + (rnd(id, k * 5, 311) - 0.5) * 0.9;
+      const r = Math.pow(u, 0.75) * d.radius * SPREAD;
       const x = d.x + Math.sin(a) * r;
       const z = d.z + Math.cos(a) * r;
-      const size = (0.7 + 2.1 * (1 - r / R) * (0.6 + 0.4 * rnd(id, k * 5 + 2, 311))) * lk.scale;
+      const size = (0.45 + 1.75 * (1 - r / R) * (0.65 + 0.35 * rnd(id, k * 5 + 2, 311))) * lk.scale;
       const sy = size * lk.height;
-      const y = heightAt(map, x, z) - size * 0.18;
-      place(x, y, z, (rnd(id, k * 5 + 3, 311) - 0.5) * 0.4, rnd(id, k * 5 + 4, 311) * 6.28, 0, size, sy, size * (0.8 + 0.3 * rnd(id, k, 911)));
+      const y = heightAt(map, x, z) + size * 0.02;
+      place(x, y, z, (rnd(id, k * 5 + 3, 311) - 0.5) * 0.5, rnd(id, k * 5 + 4, 311) * 6.28, (rnd(id, k, 907) - 0.5) * 0.4, size, sy, size * (0.8 + 0.3 * rnd(id, k, 911)));
       rocks.beginPiece(x, z);
-      const shape = shapes[(id + k) % shapes.length]!;
-      rocks.addFaces(shape, m, lk.host[(id * 3 + k) % lk.host.length]!, lk.vein, lk.share, id * 31 + k);
-      const top = y + sy * 0.55;
+      const big = size >= FINE_FROM;
+      const shape = (big ? fine : small)[(id + k) % STRETCH.length]!;
+      // Big rocks carry a band of ore; a small one is ore all through or plain rock.
+      const ore = !big && lk.vein !== null && rnd(id, k, 919) < 0.45;
+      rocks.addFaces(shape, m, ore ? lk.vein![k % lk.vein!.length]! : lk.host[(id * 3 + k) % lk.host.length]!, big ? lk.vein : null, lk.share, id * 31 + k);
+      const top = y + sy * 0.62;
       if (d.kind === 'metal' && rnd(id, k, 613) < 0.6) {
-        // Copper crystals poking out of the rock top.
-        const nc = 1 + Math.floor(rnd(id, k, 617) * 3);
+        // Lumps of copper ore set in the rock's shoulders.
+        const nc = 1 + Math.floor(rnd(id, k, 617) * 2.4);
         for (let c = 0; c < nc; c++) {
-          const cx = x + (rnd(id, k * 7 + c, 619) - 0.5) * size * 0.5;
-          const cz = z + (rnd(id, k * 7 + c, 631) - 0.5) * size * 0.5;
-          const w = 0.18 + 0.1 * rnd(id, k * 7 + c, 641);
-          const h = 0.55 + 0.25 * rnd(id, k * 7 + c, 643);
-          place(cx, top - 0.1 + h * 0.4, cz, (rnd(id, k * 7 + c, 647) - 0.5), rnd(id, k * 7 + c, 653) * 6.28, (rnd(id, k * 7 + c, 659) - 0.5), w, h, w);
-          rocks.add(crystal, m, lk.extra[c % lk.extra.length]!, id * 37 + k * 7 + c);
+          const la = rnd(id, k * 7 + c, 619) * Math.PI * 2;
+          const w = size * (0.17 + 0.09 * rnd(id, k * 7 + c, 641));
+          place(x + Math.sin(la) * size * 0.6, y + sy * 0.38, z + Math.cos(la) * size * 0.5, la, la * 3, 0, w, w, w);
+          rocks.add(nugget, m, lk.extra[c % lk.extra.length]!, id * 37 + k * 7 + c);
         }
       }
       if (d.kind === 'gold' && k % 2 === 0) {
@@ -488,7 +520,7 @@ export function buildDeposits(map: MapData, rockMat: THREE.Material, bedMat: THR
         const cs = 0.3 + 0.2 * rnd(id, c, 761);
         place(x, heightAt(map, x, z) - cs * 0.1, z, 0, rnd(id, c, 769) * 6.28, 0, cs, cs * 0.8, cs);
         rocks.beginPiece(x, z);
-        rocks.add(shapes[c % shapes.length]!, m, lk.host[c % lk.host.length]!, id * 47 + c);
+        rocks.add(small[c % small.length]!, m, lk.host[c % lk.host.length]!, id * 47 + c);
         rocks.endPiece();
       }
     }
@@ -509,9 +541,8 @@ export function buildDeposits(map: MapData, rockMat: THREE.Material, bedMat: THR
   }
   glint.dispose();
   nugget.dispose();
-  crystal.dispose();
   block.dispose();
-  for (const g of shapes) g.dispose();
+  for (const g of [...fine, ...small]) g.dispose();
 
   let rockSet: PieceSet | null = null;
   let glintSet: PieceSet | null = null;
@@ -540,7 +571,6 @@ export function buildDeposits(map: MapData, rockMat: THREE.Material, bedMat: THR
   }
   out.pieces = new DepositPieces(rockSet, glintSet);
   if (beds.pos.length > 0) {
-    fixWinding(beds);
     out.beds = new THREE.Mesh(beds.build(), bedMat);
     out.beds.receiveShadow = true;
     out.beds.castShadow = false;
@@ -566,33 +596,61 @@ export function buildDeposits(map: MapData, rockMat: THREE.Material, bedMat: THR
   return out;
 }
 
+/** Material of ground beds: lit like the grass, see-through at the edge, drawn just over the ground, dark in the fog. */
+export function makeBedMaterial(tint: StrategicUniform, ground: GroundUniforms): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  applyStrategicTint(m, tint);
+  applyGroundFog(m, ground);
+  return m;
+}
+
+/** Bed triangles with an opacity per corner and the ground's own normals, so the bed is lit like the grass round it. */
+class BedSoup {
+  readonly pos: number[] = [];
+  readonly nrm: number[] = [];
+  readonly col: number[] = [];
+
+  corner(map: MapData, x: number, z: number, c: RGB, shade: number, alpha: number): void {
+    const [nx, ny, nz] = normalAt(map, x, z);
+    this.pos.push(x, heightAt(map, x, z) + BED_LIFT, z);
+    this.nrm.push(nx, ny, nz);
+    this.col.push(c[0] * shade, c[1] * shade, c[2] * shade, alpha);
+  }
+
+  build(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 4));
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+/** Opacity of the bed's middle, its inner ring and its edge ring; outside the edge it fades to nothing. */
+const BED_ALPHA = [0.95, 0.88, 0.6, 0] as const;
+
 /**
- * The ground bed of a deposit, draped on the ground: an inner patch out to about the deposit's radius
- * (where a mine's centre may go) in two rings, and a darker rim band BED_RIM m wide outside it.
+ * The ground bed of a deposit, draped on the ground: worn earth out to about the deposit's radius (where a
+ * mine's centre may go) in two uneven rings, and a band BED_RIM m wide outside it that fades into the grass.
  */
-function bed(map: MapData, d: Deposit, lk: Look, out: Soup): void {
+function bed(map: MapData, d: GroundBed, out: BedSoup): void {
   const n = BED_SEGMENTS;
-  const at = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(x, heightAt(map, x, z) + BED_LIFT, z);
-  const edge: number[] = [];
-  for (let i = 0; i < n; i++) edge.push(d.radius * (0.94 + 0.08 * rnd(d.id, i, 4451)));
-  const ring = (i: number, k: number, extra = 0): THREE.Vector3 => {
-    const a = ((i % n) / n) * Math.PI * 2;
-    const r = edge[i % n]! * k + extra;
-    return at(d.x + Math.sin(a) * r, d.z + Math.cos(a) * r);
+  const put = (i: number, ring: number): void => {
+    const s = i % n;
+    const a = (s / n) * Math.PI * 2;
+    const edge = d.radius * (0.8 + 0.2 * rnd(d.id, s, 4451));
+    const r = ring === 0 ? 0 : ring === 1 ? edge * 0.6 : ring === 2 ? edge : d.radius + BED_RIM * (0.35 + 0.65 * rnd(d.id, s, 4463));
+    const c = ring < 2 ? d.bedIn : d.bedRim;
+    out.corner(map, d.x + Math.sin(a) * r, d.z + Math.cos(a) * r, c, 0.88 + 0.24 * rnd(d.id, s + ring * n, 4457), BED_ALPHA[ring]!);
   };
-  const c = at(d.x, d.z);
+  // Counter-clockwise seen from above (the angle runs from +z to +x).
   for (let i = 0; i < n; i++) {
-    const m0 = ring(i, 0.5);
-    const m1 = ring(i + 1, 0.5);
-    const e0 = ring(i, 1);
-    const e1 = ring(i + 1, 1);
-    const r0 = ring(i, 1, BED_RIM);
-    const r1 = ring(i + 1, 1, BED_RIM);
-    out.tri(c, m0, m1, lk.bedIn);
-    out.tri(m0, e0, e1, lk.bedIn);
-    out.tri(m0, e1, m1, lk.bedIn);
-    out.tri(e0, r0, r1, lk.bedRim);
-    out.tri(e0, r1, e1, lk.bedRim);
+    put(i, 0), put(i, 1), put(i + 1, 1);
+    for (let ring = 1; ring < 3; ring++) {
+      put(i, ring), put(i, ring + 1), put(i + 1, ring + 1);
+      put(i, ring), put(i + 1, ring + 1), put(i + 1, ring);
+    }
   }
 }
 
@@ -629,7 +687,7 @@ function oilPool(map: MapData, d: Deposit, out: Soup): void {
   fixWinding(out);
 }
 
-/** Make every triangle of the soup face up (pools and beds are seen from above). */
+/** Make every triangle of the soup face up (pools are seen from above). */
 function fixWinding(s: Soup): void {
   const p = s.pos;
   for (let i = 0; i < p.length; i += 9) {

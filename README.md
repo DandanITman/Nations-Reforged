@@ -22,6 +22,16 @@ Play against each other or choose the same team and add an AI opponent. Once eve
 
 The host runs the game. Direct connections can reveal players' IP addresses to each other and may fail on restrictive networks. See the [multiplayer guide](backend/README.md) for connection and recovery details.
 
+## December 21, 2026 update
+
+- **Armies that push.** An attack order goes in and keeps going. Battle lines no longer stop in front of the enemy, archers answer enemies who shoot from afar, and computer players find your capital and march on it.
+- **Thirteen starts.** Every nation begins a skirmish with its own gift. Rome has a squad under arms from the first second.
+- **The Last Bell.** Once per match, when an enemy is taking your capital, press **F2** or the red button. Each nation has its own last trick. Rome's sets the countdown back to 60 seconds.
+- **Thieves on the hills.** In most matches a small camp sits near your town for the first ten minutes. Beat it and pick one prize: the cart, the thieves as a squad, or a look at the nearest enemy town.
+- **War cries and war moves.** Nine more heroes have a war cry, and nine nations have a move only they can make: walking walls, stampedes, rocket swarms and more.
+- **A tidier screen.** The nation panel joins the top bar, the bottom dock is as wide as its content, and the training queue floats over its building.
+- **Saves from older versions do not load.** Finish a match you care about before you update.
+
 ## December 17, 2026 update
 
 - **[Choose a peaceful opening](docs/media/peace-settings.jpg).** Give everyone 5 to 60 game minutes to scout, build and train before combat begins. Turn off neutral raiders independently. Both settings are available in Skirmish and multiplayer rooms.

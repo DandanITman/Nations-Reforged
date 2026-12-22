@@ -97,6 +97,8 @@ function visibleEvent(world: World, seat: number, e: SimEvent): boolean {
       return e.owner === seat;
     case 'eventAnnounced': case 'eventStarted': case 'eventEnded':
       return e.target === seat;
+    case 'lastBell':
+      return allied(world, seat, e.owner) || allied(world, seat, e.by) || world.vision.visible(seat, e.x, e.z);
     case 'swing':
       return [e.attacker, e.target].some(id => {
         const sq = world.squadOfSoldier(id);
@@ -114,6 +116,12 @@ function visibleEvent(world: World, seat: number, e: SimEvent): boolean {
     }
   }
   return false;
+}
+
+/** An enemy war cry in sight can reach a place in the fog (Wu Zetian's Barracks): that place is left out. */
+function inSight<E extends SimEvent>(world: World, seat: number, e: E): E {
+  if (e.kind !== 'heroAbility' || e.at === undefined || allied(world, seat, e.owner)) return e;
+  return { ...e, at: e.at.filter(p => world.vision.visible(seat, p.x, p.z)) };
 }
 
 // The seat keeps its discoveries across transport reconnects. A new world starts fresh.
@@ -194,7 +202,7 @@ export function createReplica(world: World, viewer: number) {
       const earliest = world.tick - 10;
       recent = recent.filter(e => e.tick >= earliest);
       lastSeq = world.events.forEachSince(lastSeq, e => {
-        if (e.tick >= earliest && visibleEvent(world, viewer, e)) recent.push(e);
+        if (e.tick >= earliest && visibleEvent(world, viewer, e)) recent.push(inSight(world, viewer, e));
       });
       const state = view(world, viewer, seen, fog);
       const frame: Frame = { viewer, tick: world.tick, time: world.time, outcome: world.outcome, base, full, events: recent, rows: {} };

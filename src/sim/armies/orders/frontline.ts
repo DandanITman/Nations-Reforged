@@ -5,7 +5,7 @@ import type { Vec2 } from '../../../core/math';
 import { hostile } from '../../cities/sides';
 import type { ArmyOrder } from '../../types';
 import { committed, dist, roleOf, type Ctx } from '../ctx';
-import { arrived, moveTo } from '../drive';
+import { moveTo } from '../drive';
 import { addTarget, beginFight, fight, isTarget, keepsShot, placesSupport, setHomes, targetCount } from '../engage';
 import { slotX, slotZ } from '../layout';
 import { marchTo } from '../march';
@@ -23,8 +23,6 @@ const PUSH_SHARE = 2 / 3;
 const PUSH_CONTACT = 55;
 /** Enemies within this distance in front of the line are what it fights (m). */
 const FRONT_FIGHT = 35;
-/** The strength in front is counted this far ahead (m). */
-const FRONT_LOOK = 90;
 /** Squads chasing farther than this from their place come back (m). */
 const LEASH = 45;
 /** Supports (general, engines, carts) stand this far behind the line (m). */
@@ -179,8 +177,7 @@ export function orderFrontLine(c: Ctx, o: Extract<ArmyOrder, { kind: 'frontLine'
   const press = committed(c);
   if (b.phase === 'march') {
     beginFight();
-    if (addClose(c) + (press ? addThreats(c) : 0) > 0) {
-      fight(c);
+    if (addClose(c) + (press ? addThreats(c) : 0) > 0 && fight(c) > 0) {
       c.army.label = 'Fighting';
       return;
     }
@@ -250,17 +247,15 @@ export function orderFrontLine(c: Ctx, o: Extract<ArmyOrder, { kind: 'frontLine'
     }
   }
   nav.mover = -1;
-  const walkable = line > 0 && (press ? open >= line * PUSH_SHARE : open === line);
-  // Fight what comes within reach in front of the line; strength in front for the push.
+  const walkable = line > 0 && open >= line * PUSH_SHARE;
+  // Fight what comes within reach in front of the line.
   beginFight();
-  let front = 0;
   for (let e = 0; e < c.contacts.length; e++) {
     const ct = c.contacts[e]!;
     rel(pts, sign, ct.x, ct.z);
     const ahead = relOff - b.push;
     if (relGap > 25 || ahead < -15) continue;
     if (ct.visible && ahead < (press ? PUSH_CONTACT : FRONT_FIGHT)) addTarget(ct);
-    if (ct.military && ahead < FRONT_LOOK) front += ct.strength;
   }
   addClose(c, 25);
   if (press) addThreats(c);
@@ -281,32 +276,17 @@ export function orderFrontLine(c: Ctx, o: Extract<ArmyOrder, { kind: 'frontLine'
     c.army.label = 'Pushing the line';
     return;
   }
-  let settled = true;
   for (let i = 0; i < n; i++) {
     const sq = c.squads[i]!;
     const rec = recOf(c.st, sq);
     const out = !press && dist(sq.anchor.x, sq.anchor.z, slotX[i]!, slotZ[i]!) > LEASH;
     if (press && sq.engaged) continue;
-    if (!out && sent > 0 && rec.kind === 'attack' && isTarget(rec.target)) {
-      settled = false;
-      continue;
-    }
+    if (!out && sent > 0 && rec.kind === 'attack' && isTarget(rec.target)) continue;
     if (!out && sent > 0 && rec.kind === 'building') continue;
-    // A shooter with a live attack keeps it (play-test round 13: steady orders).
-    if (!out && keepsShot(c, sq)) {
-      settled = false;
-      continue;
-    }
+    // A shooter with a live attack keeps it (steady orders).
+    if (!out && keepsShot(c, sq)) continue;
     stanceFor(sq, 'hold');
     moveTo(world, c.st, sq, slotX[i]!, slotZ[i]!, slotF[i]!, out);
-    if (!arrived(c.st, sq, 8)) settled = false;
-  }
-  if (!press && o.push && settled && sent === 0 && walkable && c.time - b.pushAt >= PUSH_WAIT && front < c.strength) {
-    // The general's rally before the first push, toward the middle of the line's front (rally.ts).
-    const f = along(pts, L * 0.5);
-    if (rallyBefore(c, q.x + Math.cos(f) * sign * (b.push + 60), q.z - Math.sin(f) * sign * (b.push + 60))) return;
-    b.push += PUSH_STEP;
-    b.pushAt = c.time;
   }
   c.army.path.length = 0;
   if (sent > 0) c.army.label = 'Fighting on the line';

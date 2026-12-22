@@ -23,13 +23,14 @@ import { wallLift } from '../../sim/combat/wallMen';
 import type { SimEvent } from '../../sim/types';
 import { SIM_DT, type World } from '../../sim/World';
 import { ARMY_GLOW_CAP, ARMY_SMOKE_CAP, ArmyEffects } from './ArmyEffects';
+import { BellEffects } from './BellEffects';
 import { Arrows, SHAFT_ARROW, SHAFT_BENT, SHAFT_JAVELIN } from './Arrows';
 import { makeEffectAtlas } from './atlas';
 import { BillboardLayer } from './BillboardLayer';
 import { BURN_GLOW_CAP, BURN_SMOKE_CAP, BurningMen } from './BurningMen';
 import { Debris } from './Debris';
 import { ECON_GLOW_CAP, ECON_SMOKE_CAP, EconomyEffects } from './EconomyEffects';
-import { BUILDING_FLAME_CAP, COLUMN_CAP, EMITTER_FLAME_CAP } from './Fires';
+import { BUILDING_FLAME_CAP, COLUMN_CAP, columnThin, EMITTER_FLAME_CAP } from './Fires';
 import { FlameLayer } from './FlameLayer';
 import { FogFilter } from './fog';
 import { ForgeEffects } from './ForgeEffects';
@@ -118,6 +119,8 @@ export class Effects {
   private readonly siege: SiegeEffects;
   private readonly bits: Debris;
   private readonly army: ArmyEffects;
+  /** The Last Bell (play-test round 17). */
+  private readonly bell: BellEffects;
   private readonly objectives: ObjectiveEffects;
   /** Signature powers: beacon fires, the legion's muster, relay riders, the Nile's glow (play-test round 10b). */
   private readonly signature: SignatureEffects;
@@ -185,6 +188,7 @@ export class Effects {
     this.heavy.stoneRadius = (id) => this.siege.shots.stoneRadius(id);
     this.bits = new Debris(scene, BITS_CAP, this.rng);
     this.army = new ArmyEffects(world, this.rng, this.bits, this.fog);
+    this.bell = new BellEffects(scene, world, this.rng, this.army, this.siege.emitters);
     this.objectives = new ObjectiveEffects(world, this.rng, this.bits, this.fog);
     this.signature = new SignatureEffects(scene, world, this.rng, this.fog);
     this.burning = new BurningMen(world, this.rng, this.fog);
@@ -240,6 +244,7 @@ export class Effects {
     this.forge.update(this.focusX, this.focusZ, strategicT, shown);
     this.siege.update(dt, alpha, this.focusX, this.focusZ, strategicT);
     this.army.update(dt, this.focusX, this.focusZ, strategicT, shown);
+    this.bell.update(dt);
     this.objectives.update(dt, this.focusX, this.focusZ, strategicT);
     this.signature.update(dt, this.focusX, this.focusZ, strategicT);
     this.burning.update(dt, alpha, this.focusX, this.focusZ, small, world.projectiles, mask);
@@ -252,7 +257,7 @@ export class Effects {
     this.objectives.writeSmoke(this.smokeLayer, strategicT);
     this.signature.writeSmoke(this.smokeLayer, strategicT);
     this.burning.writeSmoke(this.smokeLayer, strategicT);
-    this.siege.fires.column.write(this.smokeLayer, strategicT);
+    this.siege.fires.column.write(this.smokeLayer, strategicT, columnThin(-this.camFy));
     this.smokeLayer.end();
 
     // Economy, siege and objective light stay on in strategic zoom (the age-up burst, signal beacons and
@@ -316,6 +321,7 @@ export class Effects {
     this.balls.dispose();
     this.economy.dispose();
     this.siege.dispose();
+    this.bell.dispose();
     this.bits.dispose();
     this.heavy.dispose();
     this.signature.dispose();
@@ -379,6 +385,8 @@ export class Effects {
         break;
       case 'skillUsed':
       case 'heroAbility':
+      case 'cryPaid':
+      case 'warMove':
       case 'fieldworkDone':
       case 'fieldworkRazed':
       case 'fieldworkHit':
@@ -387,6 +395,10 @@ export class Effects {
       case 'retreatCaught':
         this.army.handle(e);
         break;
+      case 'lastBell':
+        this.bell.handle(e);
+        break;
+      case 'thievesPrize':
       case 'ruinExplored':
       case 'relicTaken':
       case 'relicHoused':

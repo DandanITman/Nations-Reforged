@@ -492,6 +492,32 @@ Tick items as they finish. Add new ones as they turn up.
 - [x] Engines not lost to sallies; Defend City sally loop answered (builder engines, round 16b)
 - [x] Type-check, full suite, browser check, GDD, TECH, SAVE_VERSION, backup (.backups/feedback16)
 
+## Play-test round 17 (2026-12-21)
+
+- [x] Nation panel at the top left is one piece with the bar; HUD review with 12 ideas (`docs/HUD_REVIEW.md`)
+- [x] Attacks commit and push: no stop on the way, no turning back inside a town, one recall at most, for the capital only
+- [x] Computer armies: waves lead by a general, weigh a city before they leave, small raids no longer hold a wave back
+- [x] Computer armies go for an enemy wonder or relic countdown
+- [x] Siege code: squads turn back 0.48 times each, from 0.82 (some go back to load the guns); two rams at one gate; ladders and mantlets on time
+- [x] Scouts, the computer's and the player's Auto Scout, no longer ride back and forth in front of a Free City
+- [x] Lost squads (NaN places) and jumping wall men fixed
+- [x] Workers, scouts, guards, merchants: fewer orders, no far jobs, no long chases, builders keep away from a storm
+- [x] A war move for each of the nine expansion nations (GDD 5.8c)
+- [x] A war cry for each of the nine expansion heroes (GDD 5.8d)
+- [x] The Last Bell (GDD 7.3)
+- [x] Thieves' camps (GDD 12.2)
+- [x] Bottom dock fits its content; training queue at the building
+- [x] Weird models: three passes over buildings, forts, rares, objectives, mounts and effects
+- [x] Ideas for the user: `docs/GAMEPLAY_IDEAS.md`, `docs/PLAYSTYLES.md` and a private page with Yes, Maybe, No
+- [x] Thirteen Starts (GDD 15)
+- [x] Computer Khmer base, nation techs, Free City treaties, Mongol camp moves
+- [x] Attacking armies no longer freeze in front of the enemy (7 of 60 random attacks before, 0 now)
+- [x] Field armies under fire: archers step up and shoot back, or a rider squad goes. Open: foot only against archers who keep backing off
+- [x] Egyptian guns round an inlet fire at 145 s again
+- [x] All 13 nations in full 30-minute computer matches on the final code (9 matches, 2 with a winner); Rome and China in the real game, no errors
+- [x] Full tests (3,900), build, GDD, TECH, SAVE_VERSION 12, commit
+- [ ] Open: two hard computers rarely finish a match inside 30 minutes (1 of 8)
+
 ## Empires Beyond the Horizon follow-up
 
 - [x] Classify the Supply Wagon as a military support unit in unit lists and filters. Keep its healing and resupply functions.

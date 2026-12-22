@@ -48,6 +48,8 @@ export interface SiegeSquad {
   goalZ: number;
   /** The goal is a torch thrower's (just outside the footprint) rather than a ranged stand-off. */
   goalTorch: boolean;
+  /** Rams: the place at a gate the goal was fixed for (siege.ts ramLane). */
+  lane: number;
   /** Ladders: seconds spent raising, and the ladder once it stands. */
   raise: number;
   ladder: Ladder | null;
@@ -132,7 +134,7 @@ export function siegeStateOf(world: World): SiegeState {
 export function siegeOf(sq: Squad): SiegeSquad {
   let s = squadStates.get(sq);
   if (s === undefined) {
-    s = { auto: false, goalFor: -1, goalVersion: -1, goalX: 0, goalZ: 0, goalTorch: false, raise: 0, ladder: null, ramT: -1, work: -1, workGoal: -1, shoot: -1, side: -1, sideGo: false };
+    s = { auto: false, goalFor: -1, goalVersion: -1, goalX: 0, goalZ: 0, goalTorch: false, lane: 0, raise: 0, ladder: null, ramT: -1, work: -1, workGoal: -1, shoot: -1, side: -1, sideGo: false };
     squadStates.set(sq, s);
   }
   return s;
@@ -163,15 +165,18 @@ export function prepareSiege(world: World, cs: CombatState): SiegeState {
   const ss = siegeStateOf(world);
   const list = ss.structures;
   const all = ss.targets;
-  list.length = 0;
-  all.length = 0;
+  // Filled in place: emptying them first would allocate both again every tick.
+  let nl = 0;
+  let na = 0;
   const buildings = world.buildings;
   for (let i = 0; i < buildings.length; i++) {
     const b = buildings[i]!;
     if (b.state === 'razed') continue;
-    if (isStructure(b)) list.push(b);
-    if (isTarget(b)) all.push(b);
+    if (isStructure(b)) list[nl++] = b;
+    if (isTarget(b)) all[na++] = b;
   }
+  list.length = nl;
+  all.length = na;
   const hash = ss.squadHash;
   hash.clear();
   let maxR = 0;

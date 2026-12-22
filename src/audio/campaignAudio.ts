@@ -12,7 +12,7 @@ import { type SiegeStroke, type SiegeStrokeFn, SiegeWorkScan } from '../render/e
 import { hash01, pulseCount } from '../render/effects/workSites';
 import type { SimEvent } from '../sim/types';
 import type { World } from '../sim/World';
-import { armyCue, type SoundCue, worksBrokenCues, worksHitCues } from './armyCues';
+import { armyCue, LAST_STAND, type SoundCue, worksBrokenCues, worksHitCues } from './armyCues';
 import { CountdownWatch, objectiveCue } from './objectiveCues';
 import { SOUND_INDEX } from './sounds';
 import { ambientGain } from './spatial';
@@ -83,12 +83,18 @@ export class CampaignAudio {
       }
       case 'skillUsed':
       case 'heroAbility':
+      case 'cryPaid':
+      case 'warMove':
       case 'generalDied':
       case 'trapDisarmed': {
         const c = armyCue(e, this.human);
         if (c !== null) this.play(c, e.x, e.z, true);
         return true;
       }
+      case 'lastBell':
+        this.play(armyCue(e, this.human)!, e.x, e.z, true);
+        this.play(LAST_STAND[e.nation], e.x, e.z, true);
+        return true;
       case 'bell': {
         const city = world.getCity(e.city);
         if (city === undefined) return true;
@@ -117,6 +123,9 @@ export class CampaignAudio {
         for (let i = 0; i < cues.length; i++) this.sink.at(S[cues[i]!.sound], e.x, e.z, cues[i]!.weight, 0);
         return true;
       }
+      case 'thievesFound':
+      case 'thievesBeaten':
+      case 'thievesPrize':
       case 'ruinExplored':
       case 'relicTaken':
       case 'relicDropped':

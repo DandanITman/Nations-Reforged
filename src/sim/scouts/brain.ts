@@ -7,16 +7,19 @@
 import type { Vec2 } from '../../core/math';
 import { hostile } from '../cities/sides';
 import { releaseCombat } from '../combat';
+import { segDist2 } from '../combat/scan';
 import { armedTower, structureWeapon } from '../combat/structureFire';
 import { isHeavy } from '../nav/heavy';
 import { NODE_LIMIT, type NavGrid } from '../nav/NavGrid';
 import { autoExplore, dropTask, squadTask } from '../objectives';
 import type { Squad } from '../types';
-import { orderMove, type MoveCommand } from '../units/orders';
+import { orderMove, orderStop, type MoveCommand } from '../units/orders';
 import type { World } from '../World';
 import { playerOf, recOf, scoutsOf, type PlayerScouts, type ScoutMode, type ScoutRec, type ScoutsState } from './state';
 import {
   AVOID,
+  DASH,
+  DEEP,
   FLEE,
   FLEE_KEEP,
   FLEE_R,
@@ -31,6 +34,7 @@ import {
   RUIN_REACH,
   RUIN_RETRY,
   RUIN_SAFE,
+  SCARES,
   SHY_PAD,
   SHY_SLACK,
   SNAP,
@@ -79,7 +83,7 @@ function escapeGoal(nav: NavGrid, sq: Squad, ps: PlayerScouts, fx: number, fz: n
       for (let i = 0; i < ps.threats.length; i += 2) {
         clearance = Math.min(clearance, dist(gx, gz, ps.threats[i]!, ps.threats[i + 1]!) - FLEE_R);
       }
-      for (let i = 0; i < ps.danger.length; i += 3) {
+      for (let i = 0; i < ps.danger.length; i += 4) {
         clearance = Math.min(clearance, dist(gx, gz, ps.danger[i]!, ps.danger[i + 1]!) - ps.danger[i + 2]!);
       }
       if (clearance <= best) continue;
@@ -139,13 +143,15 @@ function think(world: World, st: ScoutsState, sq: Squad, r: ScoutRec): void {
   let fx = 0;
   let fz = 0;
   let flee = false;
-  const k = nearestThreat(ps, ax, az, FLEE_R);
+  // A Free City it only sees on the way may stand right on its road: then it is no longer brave.
+  const brave = time < r.braveTo && !tooDeep(ps, sq);
+  const k = brave ? -1 : nearestThreat(ps, ax, az, FLEE_R);
   if (k >= 0) {
     fx = ps.threats[k]!;
     fz = ps.threats[k + 1]!;
     flee = true;
   } else {
-    const j = inDanger(ps, ax, az, SHY_SLACK);
+    const j = inDanger(ps, ax, az, SHY_SLACK, brave);
     if (j >= 0) {
       fx = ps.danger[j]!;
       fz = ps.danger[j + 1]!;
@@ -154,6 +160,13 @@ function think(world: World, st: ScoutsState, sq: Squad, r: ScoutRec): void {
   }
   if (flee) {
     if (r.mode === 'flee' && time - r.at < FLEE_KEEP && sq.order.kind === 'move') return;
+    // Guards or a Free City by the only way through kept it riding up and back for good.
+    if (++r.scares >= SCARES) {
+      r.scares = 0;
+      r.braveTo = time + DASH;
+      r.now = true;
+      return;
+    }
     if (r.mode === 'ruin') dropTask(world, sq.id);
     const nav = world.map.nav;
     nav.mover = p;
@@ -183,7 +196,7 @@ function think(world: World, st: ScoutsState, sq: Squad, r: ScoutRec): void {
     const age = time - r.at;
     const there = sq.order.kind !== 'move' && dist(ax, az, r.ex, r.ez) < NEAR;
     const seen = r.mode === 'explore' ? vision.explored(p, r.gx, r.gz) : vision.visible(p, r.gx, r.gz);
-    const safe = inDanger(ps, r.gx, r.gz, 0) < 0 && nearestThreat(ps, r.gx, r.gz, AVOID) < 0;
+    const safe = inDanger(ps, r.gx, r.gz, 0) < 0 && (brave || nearestThreat(ps, r.gx, r.gz, AVOID) < 0);
     if (!seen && safe && sq.order.kind === 'move') {
       let left = 0;
       let prev = sq.anchor;
@@ -197,6 +210,7 @@ function think(world: World, st: ScoutsState, sq: Squad, r: ScoutRec): void {
       }
       if (time - r.progressAt < STALL) return;
     }
+    if (seen) r.scares = 0;
     if (seen && age < MIN_LEG) return;
     if (!seen && (there || time - r.progressAt >= STALL) && r.cell >= 0) {
       if (r.mode === 'explore') ps.skip.add(r.cell);
@@ -219,7 +233,12 @@ function think(world: World, st: ScoutsState, sq: Squad, r: ScoutRec): void {
   // A footprint may have just covered the anchor. Use the same start snap as findPath.
   const from = nav.nearestWalkableInto(ax, az, nav.cell * 4, goal) ? nav.cellAt(goal.x, goal.z) : -1;
   let mode: ScoutMode = 'explore';
-  let cell = pickUnexplored(world, st, ps, sq, from);
+  let cell = pickUnexplored(world, st, ps, sq, from, brave);
+  if (cell < 0 && !brave) {
+    // New ground lies only past a Free City or its guards: it rides through.
+    cell = pickUnexplored(world, st, ps, sq, from, true);
+    if (cell >= 0) r.braveTo = time + DASH;
+  }
   if (cell < 0) {
     mode = 'refresh';
     cell = pickStale(world, st, ps, sq, from);
@@ -258,6 +277,7 @@ function sense(world: World, ps: PlayerScouts, p: number): void {
     ps.dangerTick = tick;
     ps.dangerVersion = ver;
     const danger = ps.danger;
+    const before = danger.length;
     danger.length = 0;
     const list = world.buildings;
     for (let i = 0; i < list.length; i++) {
@@ -265,8 +285,10 @@ function sense(world: World, ps: PlayerScouts, p: number): void {
       if (b.state !== 'done' || !SHOOTERS.has(b.type) || !hostile(world, p, b.owner)) continue;
       if (b.type === 'tower' && !armedTower(b)) continue;
       if (!vision.buildingSeen(p, b)) continue;
-      danger.push(b.x, b.z, structureWeapon(b).range + SHY_PAD);
+      danger.push(b.x, b.z, structureWeapon(b).range + SHY_PAD, world.players[b.owner]?.neutral === true ? 1 : 0);
     }
+    // One is gone: ways given up on may be open now.
+    if (danger.length < before) ps.skip.clear();
   }
 }
 
@@ -299,32 +321,36 @@ function nearestThreat(ps: PlayerScouts, x: number, z: number, r: number): numbe
   return best;
 }
 
-/** Index (into ps.danger) of a shooter whose kept distance, less `slack`, (x, z) is inside, or -1. */
-function inDanger(ps: PlayerScouts, x: number, z: number, slack: number): number {
+/** Index (into ps.danger) of a shooter whose kept distance, less `slack`, (x, z) is inside, or -1; a `brave` scout does not mind neutral ones. */
+function inDanger(ps: PlayerScouts, x: number, z: number, slack: number, brave = false): number {
   const g = ps.danger;
-  for (let k = 0; k < g.length; k += 3) if (dist(g[k]!, g[k + 1]!, x, z) < g[k + 2]! - slack) return k;
+  for (let k = 0; k < g.length; k += 4) if (!(brave && g[k + 3] === 1) && dist(g[k]!, g[k + 1]!, x, z) < g[k + 2]! - slack) return k;
   return -1;
 }
 
 /** True when the straight ride from (ax, az) to (bx, bz) goes deep enough into a shooter's reach to make the scout run. */
-function crossesDanger(ps: PlayerScouts, ax: number, az: number, bx: number, bz: number): boolean {
+function crossesDanger(ps: PlayerScouts, ax: number, az: number, bx: number, bz: number, brave = false, slack = SHY_SLACK): boolean {
   const g = ps.danger;
-  const dx = bx - ax;
-  const dz = bz - az;
-  const l2 = dx * dx + dz * dz;
-  for (let k = 0; k < g.length; k += 3) {
-    const cx = g[k]!;
-    const cz = g[k + 1]!;
-    const t = l2 > 0 ? Math.min(1, Math.max(0, ((cx - ax) * dx + (cz - az) * dz) / l2)) : 0;
-    if (dist(ax + dx * t, az + dz * t, cx, cz) < g[k + 2]! - SHY_SLACK) return true;
+  for (let k = 0; k < g.length; k += 4) {
+    if (!(brave && g[k + 3] === 1) && segDist2(g[k]!, g[k + 1]!, ax, az, bx, bz) < Math.max(0, g[k + 2]! - slack) ** 2) return true;
+  }
+  return false;
+}
+
+/** True when the road ahead goes right under a shooter's arrows. */
+function tooDeep(ps: PlayerScouts, sq: Squad): boolean {
+  let from = sq.anchor;
+  for (const wp of sq.path) {
+    if (crossesDanger(ps, from.x, from.z, wp.x, wp.z, false, DEEP)) return true;
+    from = wp;
   }
   return false;
 }
 
 /** A goal for the scout at (x, z) is safe and away from the player's other auto scouts' goals. */
-function goodSpot(st: ScoutsState, ps: PlayerScouts, sq: Squad, x: number, z: number): boolean {
+function goodSpot(st: ScoutsState, ps: PlayerScouts, sq: Squad, x: number, z: number, brave = false): boolean {
   if (inDanger(ps, x, z, 0) >= 0 || nearestThreat(ps, x, z, AVOID) >= 0) return false;
-  if (crossesDanger(ps, sq.anchor.x, sq.anchor.z, x, z)) return false;
+  if (crossesDanger(ps, sq.anchor.x, sq.anchor.z, x, z, brave)) return false;
   for (const [id, o] of st.recs) {
     if (id === sq.id || o.owner !== sq.owner || (o.mode !== 'explore' && o.mode !== 'refresh')) continue;
     if (dist(o.gx, o.gz, x, z) < SPREAD) return false;
@@ -333,7 +359,7 @@ function goodSpot(st: ScoutsState, ps: PlayerScouts, sq: Squad, x: number, z: nu
 }
 
 /** Nearest unexplored walkable grid cell, a cell ahead counting nearer than one behind; -1 when none. */
-function pickUnexplored(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squad, from: number): number {
+function pickUnexplored(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squad, from: number, brave: boolean): number {
   const vision = world.vision;
   const nav = world.map.nav;
   const p = sq.owner;
@@ -354,7 +380,7 @@ function pickUnexplored(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squ
       const d = Math.hypot(dx, dz);
       const cos = d > 1e-6 ? (dx * fs + dz * fc) / d : 0;
       const score = d * (1 - FORWARD * cos);
-      if (score >= best || !nav.connected(from, nav.cellAt(x, z)) || !goodSpot(st, ps, sq, x, z)) continue;
+      if (score >= best || !nav.connected(from, nav.cellAt(x, z)) || !goodSpot(st, ps, sq, x, z, brave)) continue;
       best = score;
       found = i;
     }
@@ -465,7 +491,9 @@ function drive(world: World, st: ScoutsState, ps: PlayerScouts, sq: Squad, r: Sc
   }
   r.ex = sq.order.target.x;
   r.ez = sq.order.target.z;
-  if (cell >= 0 && dist(r.ex, r.ez, x, z) > GIVE_UP && nav.lastExpanded <= NODE_LIMIT) {
+  const shut = cell >= 0 && time < r.braveTo && tooDeep(ps, sq);
+  if (shut || (cell >= 0 && dist(r.ex, r.ez, x, z) > GIVE_UP && nav.lastExpanded <= NODE_LIMIT)) {
+    if (shut) orderStop(sq);
     ps.skip.add(cell);
     r.mode = 'none';
     r.now = true;

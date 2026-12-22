@@ -14,11 +14,16 @@ import type { NationId } from '../../src/data/nations';
 import { NEUTRAL_COLOR, type Difficulty, type PlayerInfo } from '../../src/data/players';
 import { newBlackboard } from '../../src/sim/ai/blackboard';
 import { AiMilitary, type KnownCity } from '../../src/sim/ai/military';
+import { foeAtHome } from '../../src/sim/ai/military/defence';
+import type { ThreatPoint } from '../../src/sim/ai/military/perception';
 import { wantLines } from '../../src/sim/ai/military/composition';
 import { targetScore, type ArmyView } from '../../src/sim/ai/military/strategist';
 import { SCOUT_SHY } from '../../src/sim/ai/military/tuning';
 import { flipCity } from '../../src/sim/capture/flip';
 import { setupSkirmishPlayer } from '../../src/sim/economy';
+import { placeBuilding } from '../../src/sim/economy/construction';
+import { foundCity } from '../../src/sim/economy/growth';
+import { econOf } from '../../src/sim/economy/state';
 import { setupObjectives } from '../../src/sim/objectives';
 import { generateMap } from '../../src/sim/map/generate';
 import type { MapData } from '../../src/sim/map/types';
@@ -126,6 +131,19 @@ describe('AI military: scouting and the home army', () => {
     expect(s.mil.board.wantLines.length).toBeGreaterThan(0);
   });
 
+  it('gives up a spot its scout cannot get to, and goes on exploring', () => {
+    const s = setup(smallMap(7), 'england', 'hard');
+    const scout = s.world.squads.find((q) => q.owner === AI && q.type.role === 'scout')!;
+    const goals = new Set<string>();
+    // Every ride ends at once, as when no way there is found.
+    run(s, 30, () => {
+      const o = scout.order;
+      if (o.kind === 'move') goals.add(`${Math.round(o.target.x)},${Math.round(o.target.z)}`);
+      scout.order = { kind: 'hold' };
+    });
+    expect(goals.size).toBeGreaterThan(5);
+  });
+
   it('keeps within its share of the difficulty command cap', () => {
     const s = setup(smallMap(9), 'japan', 'easy');
     spawnAi(s, ['jp_hoko_spear', 'jp_bronze_sword']);
@@ -201,7 +219,9 @@ describe('AI military: scouting and the home army', () => {
     run(one.s, 8);
     expect(one.s.world.getArmy(one.army)!.order.kind).toBe('conquer');
     run(one.s, 20);
-    expect(one.s.world.getArmy(one.army)?.order.kind).not.toBe('conquer');
+    // On to the next city (the capital), or home: never back at the one it holds.
+    const next = one.s.world.getArmy(one.army)?.order;
+    expect(next?.kind === 'conquer' ? next.city : -1).not.toBe(one.cs);
   });
 
   it('keeps the jobs of the armies it finds after a load (a wave out on Conquer City goes on)', () => {
@@ -247,8 +267,9 @@ describe('AI military: scouting and the home army', () => {
     const home = w.getSquad(guard[0]!)!.army;
     w.issue({ kind: 'armyOrder', player: AI, army: assault, order: { kind: 'siege', city: target.id } });
     run(s, 5);
+    // No strong walls to starve out: the siege it was given turns into an assault at once.
     expect(s.mil.armies.wave.id).toBe(assault);
-    expect(w.getArmy(assault)!.order.kind).toBe('siege');
+    expect(w.getArmy(assault)!.order.kind).toBe('conquer');
     const guns = spawnAi(s, ['en_bombard', 'en_saker'], -10);
     const distance = (id: number): number => {
       const at = w.getSquad(id)!.anchor;
@@ -271,7 +292,7 @@ describe('AI military: scouting and the home army', () => {
     expect(ordersOf(w, 'conquer')).toHaveLength(1);
   });
 
-  it('calls a wave home once it lost its doctrine share (players have no retreat rule; the AI General decides)', () => {
+  it('presses on after losses with no enemy near, and calls a wave home once, when only a remnant is left', () => {
     const s = setup(flatMap(480), 'england', 'hard');
     const wave = spawnAi(s, ['en_general', 'en_briton_spear', 'en_briton_warband', 'en_briton_spear']);
     s.world.issue({ kind: 'createArmy', player: AI, squadIds: wave });
@@ -281,15 +302,20 @@ describe('AI military: scouting and the home army', () => {
     run(s, 4);
     expect(s.mil.armies.wave.id).toBe(a.id);
     expect(a.order.kind).toBe('conquer');
-    // Kill past the doctrine's fall-back share.
     const cs = combatStateOf(s.world);
-    const share = DOCTRINES[a.doctrine].fallBackAt;
-    let left = Math.ceil(a.strength0 * share) + 1;
-    for (const id of wave) {
-      const q = s.world.getSquad(id)!;
-      if (q.type.special === 'general') continue;
-      for (const so of q.soldiers) if (so.alive && left-- > 0) killSoldier(s.world, cs, so, q, null, 'arrow', 0, 0, 0);
-    }
+    const lose = (share: number): void => {
+      let alive = 0;
+      const men = s.world.squads.filter((q) => wave.includes(q.id) && !q.destroyed && q.type.special !== 'general');
+      for (const q of men) for (const so of q.soldiers) if (so.alive) alive++;
+      let left = alive - Math.floor((a.strength0 - 1) * (1 - share));
+      for (const q of men) for (const so of q.soldiers) if (so.alive && left-- > 0) killSoldier(s.world, cs, so, q, null, 'arrow', 0, 0, 0);
+    };
+    // Past the doctrine's fall-back share, but nobody stands in its way: it goes on (round 17).
+    lose(DOCTRINES[a.doctrine].fallBackAt + 0.05);
+    run(s, 6);
+    expect(a.order.kind).toBe('conquer');
+    expect(ordersOf(s.world, 'retreat')).toHaveLength(0);
+    lose(0.95);
     run(s, 6);
     expect(ordersOf(s.world, 'retreat').length).toBeGreaterThanOrEqual(1);
     // Falling back, or already home and merged into the home army.
@@ -384,6 +410,147 @@ describe('AI military: defence', () => {
     expect(s.mil.board.phase).not.toBe('defend');
     const home = s.world.getArmy(s.mil.armies.home.id)!;
     expect(home.order.kind).toBe('holdArea');
+  });
+
+  /** Enemy squads standing at (dx, dz) from the AI's capital, holding their fire and their ground. */
+  const camp = (s: Setup, n: number, dx: number, dz: number): void => {
+    const cap = s.world.getCity(s.world.player(AI).capital)!;
+    for (let i = 0; i < n; i++) s.world.spawnSquad(HUMAN, 'jp_hoko_spear', { x: cap.x + dx + i * 10, z: cap.z + dz }, 0).stance = 'standGround';
+  };
+
+  it('goes out to an enemy army that keeps standing by its town once it is clearly stronger', () => {
+    const s = setup(flatMap(480), 'england', 'hard');
+    s.world.vision.revealAll = true;
+    spawnAi(s, Array.from({ length: 9 }, () => 'en_briton_spear'));
+    run(s, 4);
+    camp(s, 3, 90, 90);
+    run(s, 45);
+    expect(ordersOf(s.world, 'attackRegion').length).toBeGreaterThan(0);
+  });
+
+  it('stays on the walls when the army outside is the stronger one', () => {
+    const s = setup(flatMap(480), 'england', 'hard');
+    s.world.vision.revealAll = true;
+    spawnAi(s, ['en_briton_spear', 'en_briton_spear', 'en_briton_spear']);
+    run(s, 4);
+    camp(s, 6, 90, 90);
+    run(s, 45);
+    expect(ordersOf(s.world, 'attackRegion')).toHaveLength(0);
+  });
+
+  it('starts no attack while an enemy army stands by one of its cities', () => {
+    const s = setup(flatMap(480), 'england', 'hard');
+    s.world.vision.revealAll = true;
+    camp(s, 3, 90, 90);
+    run(s, 2);
+    expect(foeAtHome(s.mil.armies, 30)).toBe(true);
+    // The same men at home in their own land threaten nobody.
+    const t = setup(flatMap(480), 'england', 'hard');
+    t.world.vision.revealAll = true;
+    run(t, 2);
+    expect(foeAtHome(t.mil.armies, 30)).toBe(false);
+  });
+
+  it.each([[0, true], [14, false]])('weighs a city before it leaves: %i squads known in it, it goes: %s', (guards, goes) => {
+    const s = setup(flatMap(480), 'england', 'hard');
+    // Past the minutes in which a capital is left alone.
+    s.world.tick = Math.round(520 / SIM_DT);
+    s.world.time = 520;
+    s.world.vision.revealAll = true;
+    spawnAi(s, ['en_general', ...Array.from({ length: 9 }, () => 'en_briton_spear')]);
+    const cap = s.world.getCity(s.world.player(HUMAN).capital)!;
+    for (let i = 0; i < guards; i++) {
+      s.world.spawnSquad(HUMAN, 'jp_hoko_spear', { x: cap.x - 30 + (i % 7) * 10, z: cap.z + 20 + Math.floor(i / 7) * 10 }, 0).stance = 'standGround';
+    }
+    // Room to grow: an army at the population limit goes whatever the odds.
+    run(s, 40, () => (s.world.player(AI).popCap = 400));
+    // It is not held back by its early quiet phase, only by the odds.
+    expect(s.mil.board.phase).toBe(goes ? 'attack' : 'build');
+    expect(s.mil.armies.wave.id >= 0).toBe(goes);
+  });
+
+  it('goes for a wonder that is about to win the match, first by choice and at the last call with everybody', () => {
+    const s = setup(flatMap(480), 'england', 'hard', 5, { wonderVictory: true });
+    const w = s.world;
+    w.tick = Math.round(520 / SIM_DT);
+    w.time = 520;
+    w.vision.revealAll = true;
+    const cap = w.getCity(w.player(HUMAN).capital)!;
+    const home = w.getCity(w.player(AI).capital)!;
+    // A second, open town of the human much nearer to the AI: the better target by itself.
+    const hall = placeBuilding(w, HUMAN, 'town_hall', (cap.x + 2 * home.x) / 3, (cap.z + 2 * home.z) / 3, 0, -1, true);
+    foundCity(w, econOf(w), hall, false);
+    spawnAi(s, ['en_general', ...Array.from({ length: 5 }, () => 'en_briton_spear')]);
+    for (let i = 0; i < 14; i++) w.spawnSquad(HUMAN, 'jp_hoko_spear', { x: cap.x - 30 + (i % 7) * 10, z: cap.z + 20 + Math.floor(i / 7) * 10 }, 0).stance = 'standGround';
+    const roomy = (): number => (w.player(AI).popCap = 400);
+    run(s, 4, roomy);
+    expect(s.mil.board.target).toBe(hall.city);
+
+    placeBuilding(w, HUMAN, 'wonder', cap.x + 50, cap.z, 0, cap.id, true, 'white_heron');
+    run(s, 4, roomy);
+    expect(w.countdowns).toHaveLength(1);
+    expect(s.mil.board.target).toBe(cap.id);
+    // Fourteen squads guard it and there is time: it does not run into them.
+    expect(s.mil.armies.wave.id).toBe(-1);
+
+    w.countdowns[0]!.endsAt = w.time + 200;
+    run(s, 6, roomy);
+    const wave = w.getArmy(s.mil.armies.wave.id)!;
+    expect(s.mil.armies.waveTarget).toBe(cap.id);
+    expect(w.squads.filter((q) => q.owner === AI && !q.destroyed && q.type.role === 'military' && q.army !== wave.id)).toEqual([]);
+  });
+
+  it('does not turn its attack round for a small raid on its capital', () => {
+    const s = setup(flatMap(480), 'england', 'normal');
+    const wave = spawnAi(s, ['en_general', ...Array.from({ length: 6 }, () => 'en_briton_spear')]);
+    s.world.issue({ kind: 'createArmy', player: AI, squadIds: wave });
+    s.world.step();
+    const army = s.world.armies.find((a) => a.owner === AI)!;
+    s.world.issue({ kind: 'armyOrder', player: AI, army: army.id, order: { kind: 'conquer', city: s.world.player(HUMAN).capital } });
+    run(s, 5);
+    const cap = s.world.getCity(s.world.player(AI).capital)!;
+    const raider = s.world.spawnSquad(HUMAN, 'jp_hoko_spear', { x: cap.x - 40, z: cap.z - 45 }, 0);
+    s.world.issue({ kind: 'attackBuilding', squadIds: [raider.id], target: cap.townHall });
+    run(s, 30);
+    expect(s.mil.armies.recalled).toBe(false);
+    expect(s.world.getArmy(army.id)!.order.kind).toBe('conquer');
+  });
+
+  it('sends a general after an attack that left without one', () => {
+    const s = setup(flatMap(480), 'england', 'hard');
+    const w = s.world;
+    const wave = ['en_briton_spear', 'en_briton_warband', 'en_briton_spear'].map((t, i) => w.spawnSquad(AI, t, { x: 234 + i * 8, z: 246 }, 0).id);
+    const guard = spawnAi(s, ['en_briton_slinger', 'en_briton_spear'], -28);
+    w.issue({ kind: 'createArmy', player: AI, squadIds: wave });
+    w.issue({ kind: 'createArmy', player: AI, squadIds: guard });
+    w.step();
+    const out = w.getSquad(wave[0]!)!.army;
+    w.issue({ kind: 'armyOrder', player: AI, army: out, order: { kind: 'attackRegion', x: 60, z: 60, r: 60 } });
+    run(s, 4);
+    expect(s.mil.armies.wave.id).toBe(out);
+    s.mil.armies.waveTarget = w.player(HUMAN).capital;
+    const [general] = spawnAi(s, ['en_general'], -10);
+    run(s, 8);
+    expect(w.getSquad(general!)!.army).toBe(out);
+  });
+
+  it('stays with the town it defends when a second one is hit no harder', () => {
+    const s = setup(flatMap(480), 'england', 'hard');
+    run(s, 2);
+    const point = (city: number, strength: number): ThreatPoint => ({ x: city * 200, z: 0, first: 0, strength, city, region: -1, road: false });
+    const strat = s.mil.strat as unknown as { updateThreat(time: number): void; threat: ThreatPoint };
+    const threats = s.mil.seen.threats;
+    const answer = (...list: ThreatPoint[]): number => {
+      threats.length = 0;
+      threats.push(...list);
+      strat.updateThreat(1);
+      return strat.threat.city;
+    };
+    expect(answer(point(901, 40), point(902, 30))).toBe(901);
+    expect(answer(point(901, 40), point(902, 50))).toBe(901);
+    expect(answer(point(901, 40), point(902, 70))).toBe(902);
+    expect(answer(point(902, 40), point(s.world.player(AI).capital, 10))).toBe(s.world.player(AI).capital);
+    expect(answer(point(901, 40))).toBe(901);
   });
 });
 

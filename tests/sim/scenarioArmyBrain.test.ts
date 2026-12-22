@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlayerInfo } from '../../src/data/players';
 import { planFarmSlots } from '../../src/sim/cities';
 import { squadStrength } from '../../src/sim/armies';
-import { senseOf, setArmySense, setSenseSkip } from '../../src/sim/armies/caution';
+import { senseOf } from '../../src/sim/armies/caution';
 import { armiesOf } from '../../src/sim/armies/state';
 import { structureShots, structureWeapon } from '../../src/sim/combat/structureFire';
 import { applyFortCommand } from '../../src/sim/forts';
@@ -437,13 +437,6 @@ function runs(id: CaseId): BrainRun[] {
 
 const mean = (list: readonly number[]): number => list.reduce((s, x) => s + x, 0) / Math.max(1, list.length);
 
-// ARMYBRAIN_SENSE=0 measures the same runs with the army sense switched off (the "before" numbers).
-setArmySense(process.env.ARMYBRAIN_SENSE !== '0');
-setSenseSkip(Number(process.env.ARMYBRAIN_SKIP ?? '0') || 0);
-
-// The checks hold with the army sense on (the default). With it off (ARMYBRAIN_SENSE=0, the "before" numbers
-// in docs/feedback16-notes.md "armybrain") the runs are only measured.
-const ON = process.env.ARMYBRAIN_SENSE !== '0';
 const LONG = 240_000;
 
 describe('scenario army brain (play-test round 16b)', () => {
@@ -451,7 +444,6 @@ describe('scenario army brain (play-test round 16b)', () => {
     '(a) Attack Area on an equal force in the open: the army goes in together',
     () => {
       const rs = runs('a');
-      if (!ON) return;
       // An even fight stays an even fight (it is fought out); the army arrives as one.
       expect(mean(rs.map((r) => r.in20))).toBeGreaterThanOrEqual(0.75);
       for (const r of rs) expect(r.contactAt).toBeGreaterThan(0);
@@ -463,7 +455,6 @@ describe('scenario army brain (play-test round 16b)', () => {
     '(b) Attack Area on a walled town with towers: the army does not stand under their fire and die',
     () => {
       const rs = runs('b');
-      if (!ON) return;
       for (const r of rs) {
         // Before: 95 percent of the army dead under the towers, 170 to 270 squad-seconds idle under their fire.
         expect(r.ownLoss).toBeLessThan(0.35);
@@ -479,7 +470,6 @@ describe('scenario army brain (play-test round 16b)', () => {
     '(b0) the same with no engine: it holds out of reach and says why',
     () => {
       const rs = runs('b0');
-      if (!ON) return;
       for (const r of rs) {
         expect(r.ownLoss).toBeLessThan(0.1);
         expect(r.underTower).toBeLessThanOrEqual(10);
@@ -493,7 +483,6 @@ describe('scenario army brain (play-test round 16b)', () => {
     '(c) Attack Area on a force twice as strong: the army breaks off instead of dying',
     () => {
       const rs = runs('c');
-      if (!ON) return;
       for (const r of rs) {
         // Before: wiped out in every run, the general and the gun with it.
         expect(r.ownLoss).toBeLessThan(0.35);
@@ -509,7 +498,6 @@ describe('scenario army brain (play-test round 16b)', () => {
     '(d1) Conquer City, hit from the side on the march by half its strength: it turns, wins and goes on',
     () => {
       const rs = runs('d1');
-      if (!ON) return;
       for (const r of rs) {
         expect(r.outcome).toBe('won');
         expect(r.lossAtWin).toBeLessThan(0.3);
@@ -527,7 +515,6 @@ describe('scenario army brain (play-test round 16b)', () => {
     '(d2) Conquer City, the defenders come out when the army is close: it wins and goes on',
     () => {
       const rs = runs('d2');
-      if (!ON) return;
       for (const r of rs) {
         expect(r.outcome).toBe('won');
         expect(r.lossAtWin).toBeLessThan(0.3);
@@ -541,7 +528,6 @@ describe('scenario army brain (play-test round 16b)', () => {
     '(e) an army strung out over 300 m gathers before it goes in',
     () => {
       const rs = runs('e');
-      if (!ON) return;
       // The riders ride round the wings (about 15 to 18 s) and the gun is slow: the rest is in within 15 s.
       expect(mean(rs.map((r) => r.in15))).toBeGreaterThanOrEqual(0.7);
       expect(mean(rs.map((r) => r.in20))).toBeGreaterThanOrEqual(0.75);
@@ -554,7 +540,6 @@ describe('scenario army brain (play-test round 16b)', () => {
     '(f1) Raid with a guard force by the farms',
     () => {
       const rs = runs('f1');
-      if (!ON) return;
       for (const r of rs) {
         expect(r.ownLoss).toBeLessThan(0.4);
         expect(r.generalDead).toBe(false);
@@ -568,7 +553,6 @@ describe('scenario army brain (play-test round 16b)', () => {
     () => {
       const rs = runs('f2');
       say(`mean own loss f2 ${pct(mean(rs.map((r) => r.ownLoss)))}`);
-      if (!ON) return;
       for (const r of rs) {
         expect(r.outcome).toBe('won');
         expect(r.ownLoss).toBeLessThan(0.3);

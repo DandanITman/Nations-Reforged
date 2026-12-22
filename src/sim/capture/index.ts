@@ -14,16 +14,18 @@ import type { World } from '../World';
 import { atPeace, PEACE_REASON } from '../peace';
 import { revealFinishedCastles } from '../economy/castle';
 import { stepHall } from './countdown';
+import { ringLastBell, stepLastBells } from './lastBell';
 import { applyRebuild } from './rebuild';
 import { hallBreached, refreshRegion, stepBar, tally } from './square';
 import { capOf, captureOf } from './state';
 import { ensureWater, stepThirst, stepWater } from './water';
 
-export { rebuildOffer, foundationsOf, rebuildPrice, REBUILD_SHARE } from './rebuild';
+export { rebuildOffer } from './rebuild';
 export { findWaterPoint } from './water';
-export { hallFloor, hallInfo, hallRepairLock, newHallInfo, type HallInfo } from './hall';
-export { captureBlocked, isInfantry, hallBreached, inSquare } from './square';
-export { checkVictory, declareWinner, defeat, flipCity, spawnPatriots } from './flip';
+export { hallInfo, hallRepairLock, newHallInfo } from './hall';
+export { hallBreached, inSquare } from './square';
+export { defeat, flipCity } from './flip';
+export { lastBellProblem } from './lastBell';
 
 /** Capture runs every this many ticks (4 Hz) with the time gathered since (bars fill over 30 s). */
 export const CAPTURE_TICKS = 5;
@@ -34,6 +36,7 @@ const SWEEP_PHASE = 12;
 /** One sim tick of capture: after the economy. */
 export function stepCapture(world: World, dt: number): void {
   if (!(dt > 0)) return;
+  stepLastBells(world);
   const st = captureOf(world);
   st.acc += dt;
   const tick = world.tick;
@@ -74,7 +77,7 @@ export function stepCapture(world: World, dt: number): void {
     const city = active[k]!;
     const cap = caps[k]!;
     if (city.ruined) continue;
-    if (stepBar(world, city, cap, dt)) continue;
+    if (stepBar(world, city, cap, world.time < cap.bellUntil ? dt * cap.bellBar : dt)) continue;
     if (stepHall(world, city, cap, dt)) continue;
     stepWater(world, city, cap, dt);
     if (city.waterCut) anyCut = true;
@@ -84,11 +87,15 @@ export function stepCapture(world: World, dt: number): void {
   caps.length = 0;
 }
 
-/** Apply a capture command: rebuild. */
+/** Apply a capture command: rebuild, lastBell. */
 export function applyCaptureCommand(world: World, cmd: Command): void {
-  if (cmd.kind !== 'rebuild') return;
+  if (cmd.kind !== 'rebuild' && cmd.kind !== 'lastBell') return;
   const p = cmd.player;
   if (!Number.isInteger(p) || p < 0 || p >= world.playerStates.length) return;
+  if (cmd.kind === 'lastBell') {
+    ringLastBell(world, p, cmd.city);
+    return;
+  }
   applyRebuild(world, p, cmd.city);
 }
 

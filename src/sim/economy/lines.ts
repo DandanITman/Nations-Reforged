@@ -11,8 +11,9 @@ import type { NationId } from '../../data/nations';
 import { EXTRA_UNITS, isSimpleRoster, keptOf, ROSTER, unitForAge } from '../../data/roster';
 import { getUnitType, type UnitLine, type UnitTypeDef } from '../../data/units';
 import { RANGED } from '../../data/weapons';
-import { aliveMen, squadHealth } from '../combat/health';
+import { squadHealth } from '../combat/health';
 import { combatStateOf, squadCombatOf } from '../combat/state';
+import { aliveCount } from '../units/formation';
 import { motionOf, syncLayout } from '../units/motion';
 import { assignSlots } from '../units/slots';
 import type { Squad } from '../types';
@@ -86,7 +87,7 @@ function resizeForAge(world: World, sq: Squad, next: UnitTypeDef): void {
   if (next.squadSize === sq.type.squadSize && chunk === hpPerMan(sq.type)) return;
   const strength = squadHealth(sq).share * next.squadSize;
   const target = Math.max(1, Math.ceil(strength - 1e-9));
-  let alive = aliveMen(sq);
+  let alive = aliveCount(sq);
   if (alive === 0) return;
   if (alive < target) {
     for (; alive < target; alive++) world.addSoldier(sq, sq.anchor.x, sq.anchor.z, sq.facing);

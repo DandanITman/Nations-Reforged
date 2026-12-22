@@ -3,7 +3,7 @@
 // rushes announced (with the place and a live countdown) and started, the dam, wonders and the relic and
 // wonder victory countdowns. Only what the human player would know shows. Plain data.
 
-import { OBJECTIVES, RUIN_RESOURCES, type RuinReward } from '../data/objectives';
+import { OBJECTIVES, RUIN_RESOURCES, type RuinReward, type ThiefPrize } from '../data/objectives';
 import { RELICS } from '../data/relics';
 import { getWonder } from '../data/wonders';
 import { hostile, regionAt } from '../sim/cities';
@@ -71,6 +71,13 @@ function placeOf(world: World, x: number, z: number): string {
   return r >= 0 ? regionName(world, r) : 'your land';
 }
 
+/** What a prize from a thieves' camp does. */
+const PRIZE_TEXT: Record<ThiefPrize, string> = {
+  cart: 'The stolen cart is yours',
+  join: 'The thieves fight for you now',
+  enemy: 'The thieves show you an enemy town and rob their caravans',
+};
+
 /** The card for a milestone 7 event, or null. */
 export function mapNoteFor(world: World, e: SimEvent, player: number): NoteSpec | null {
   switch (e.kind) {
@@ -86,6 +93,27 @@ export function mapNoteFor(world: World, e: SimEvent, player: number): NoteSpec 
     case 'ruinExplored':
       if (e.owner !== player) return null;
       return spec('ruin', `ruin:${e.objective}`, 'good', `Ruins explored: ${rewardText(e.reward)}`, e.objective, e.x, e.z, NOTE_LIFE);
+    case 'thievesFound':
+      if (e.owner !== player) return null;
+      return withIcon(spec('ruin', `thieves:${e.objective}`, 'info', "Thieves' camp found. Beat them and pick a prize", e.objective, e.x, e.z, NOTE_LIFE), 'notes/raiders');
+    case 'thievesBeaten':
+      if (e.owner !== player) return null;
+      return withIcon(
+        spec('ruin', `thieves:${e.objective}`, 'good', `Thieves ${e.paid ? 'paid off' : 'beaten'}! Click to pick your prize`, e.objective, e.x, e.z, ALERT_LIFE),
+        'notes/raiders',
+      );
+    case 'thievesPrize':
+      if (e.owner !== player) return null;
+      return withIcon(spec('ruin', `thieves:${e.objective}`, 'good', PRIZE_TEXT[e.prize], e.objective, e.x, e.z, NOTE_LIFE), 'notes/raiders');
+    case 'thievesLeft':
+      if (e.owner !== player) return null;
+      return withIcon(spec('ruin', `thieves:${e.objective}`, 'info', 'The thieves packed up and left', e.objective, e.x, e.z, NOTE_LIFE), 'notes/raiders');
+    case 'thievesRobbed': {
+      if (e.owner !== player) return null;
+      const got = e.amount > 0;
+      const text = got ? `Your thieves robbed ${playerName(world, e.other)}: +${e.amount} wealth` : `Thieves robbed your caravan: ${e.amount} wealth`;
+      return withIcon(spec('ruin', 'robbed', got ? 'good' : 'bad', text, e.other, NaN, NaN, NOTE_LIFE), 'notes/raiders');
+    }
     case 'bribed': {
       const o = world.getObjective(e.objective);
       const x = o ? o.x : NaN;

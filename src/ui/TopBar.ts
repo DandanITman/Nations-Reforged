@@ -1,12 +1,13 @@
 // Top bar (docs/TECH.md section 22.5): each resource with its amount, rate per minute and a red mark when
-// capped; population used and cap; the age; the game clock; and the Economy Governor button.
+// capped; population used and cap; the nation's crest, name and age; the game clock; and the Economy Governor button.
 
+import { ageDef, LAST_AGE } from '../data/ages';
 import { houseCapacity } from '../data/buildings';
 import { MILITARY_POP } from '../data/library';
 import { NATIONS, type NationId } from '../data/nations';
 import type { Resource } from '../data/resources';
 import type { GovernorFocus, PlayerState } from '../sim/types';
-import { el, isolatePointer, setText } from './dom';
+import { cssColor, el, isolatePointer, setText, shade } from './dom';
 import { formatAmount, formatRate, OIL_AGE } from './econText';
 import { iconOr } from './iconFiles';
 import { CLOCK_ICON, GOVERNOR_ICON, POP_ICON, RESOURCES, type ResourceId } from './icons';
@@ -40,6 +41,31 @@ interface ResItem {
   capped: boolean | null;
 }
 
+/** Text on the nation banner (imperial.css .rw-nation-name). */
+export const BANNER_TEXT = 0xffeec4;
+
+/** WCAG relative luminance of a 0xRRGGBB colour. */
+export function luminance(hex: number): number {
+  const c = (shift: number): number => {
+    const v = ((hex >> shift) & 255) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * c(16) + 0.7152 * c(8) + 0.0722 * c(0);
+}
+
+/** Banner cloth and stripe. A bright main colour (Egypt's gold) is the stripe; the cloth is dark enough to read on. */
+export function bannerColors(nation: NationId): { cloth: number; stripe: number } {
+  const { primary, secondary } = NATIONS[nation];
+  const bright = luminance(primary) > 0.3;
+  let cloth = bright ? secondary : primary;
+  while ((luminance(BANNER_TEXT) + 0.05) / (luminance(cloth) + 0.05) < 6) cloth = shade(cloth, -0.05);
+  return { cloth, stripe: bright ? primary : secondary };
+}
+
+/** The bar's gold trim, dipping round the medallion: one line from the screen edge back into the bar's own border. */
+const TRIM = 'M0 55H9A8 8 0 0 1 14.9 57.7A36 36 0 0 0 69.1 57.7A8 8 0 0 1 75 55H84';
+const COLLAR = `<svg class="rw-nation-collar" viewBox="0 0 84 74" aria-hidden="true"><path d="${TRIM}"/><circle cx="42" cy="34" r="36"/></svg>`;
+
 export class TopBar {
   readonly root: HTMLDivElement;
   /** Opens the Economy Governor panel (the HUD wires the click). */
@@ -55,6 +81,9 @@ export class TopBar {
   private readonly pop: HTMLDivElement;
   private readonly popText: HTMLSpanElement;
   private readonly govLabel: HTMLSpanElement;
+  /** The crest, name and age; null when the match has no nation. */
+  private readonly identity: HTMLDivElement | null = null;
+  private ageStep = -1;
   private lastSecond = -1;
   private popUsed = -1;
   private popCap = -1;
@@ -62,7 +91,7 @@ export class TopBar {
   private oilShown: boolean | null = null;
   private focus: GovernorFocus | null = null;
 
-  constructor(parent: HTMLElement, nation?: NationId) {
+  constructor(parent: HTMLElement, nation?: NationId, private readonly lastAge = LAST_AGE) {
     this.root = el('div', 'rw-panel rw-topbar');
     for (const r of RESOURCES) {
       const root = el('div', 'rw-res');
@@ -91,20 +120,27 @@ export class TopBar {
 
     // The age's painted icon (ages/age_<n>.png) beside its name; hidden while there is no file.
     this.age = el('div', 'rw-age');
-    this.age.title = 'Current age';
     this.ageIcon = el('span', 'rw-ico rw-age-ico');
     this.ageText = el('span', 'rw-age-name', 'Ancient Age');
     this.age.append(this.ageIcon, this.ageText);
     this.setAgeIcon(1);
     if (nation) {
+      const { cloth, stripe } = bannerColors(nation);
+      const identity = this.identity = el('div', 'rw-nation');
+      identity.style.setProperty('--cloth', cssColor(cloth));
+      identity.style.setProperty('--stripe', cssColor(stripe));
+      identity.style.setProperty('--ages', String(lastAge));
+      identity.addEventListener('animationend', (e) => { if (e.animationName === 'rw-age-gleam') identity.classList.remove('rw-age-up'); });
       const crest = el('span', 'rw-nation-crest');
-      crest.innerHTML = iconOr('nations', nation, '');
-      const identity = el('div', 'rw-nation');
+      crest.innerHTML = COLLAR + '<i></i>' + iconOr('nations', nation, '');
       const caption = el('div', 'rw-nation-caption');
       caption.append(el('strong', 'rw-nation-name', NATIONS[nation].name), this.age);
-      identity.append(crest, caption);
+      identity.append(caption, crest);
       this.root.append(identity);
-    } else this.root.append(this.age);
+    } else {
+      this.age.title = 'Current age';
+      this.root.append(this.age);
+    }
 
     const clockItem = el('div', 'rw-clock');
     clockItem.title = 'Game time';
@@ -181,9 +217,10 @@ export class TopBar {
 
   /**
    * Patch amounts, rates, capped marks, population, age and governor focus from the player's state.
+   * `advance` is the share done (0 to 1) of the research of the next age.
    * Writes the DOM only where a shown value changed (call at about 10 Hz).
    */
-  update(ps: PlayerState, ageName: string): void {
+  update(ps: PlayerState, ageName: string, advance = 0): void {
     const showOil = ps.age >= OIL_AGE || ps.resources.oil > 0;
     if (showOil !== this.oilShown) {
       this.oilShown = showOil;
@@ -216,7 +253,16 @@ export class TopBar {
       setText(this.popText, `${ps.pop} / ${ps.popCap}`);
       this.pop.classList.toggle('full', ps.popCap > 0 ? ps.pop >= ps.popCap : ps.pop > 0);
     }
+    const step = ps.age * 100 + Math.floor(Math.min(advance, 0.99) * 100);
+    if (this.identity && step !== this.ageStep) {
+      this.ageStep = step;
+      this.identity.style.setProperty('--age', String(step / 100));
+      const percent = step % 100;
+      this.identity.title = `${ageName}, ${ps.age} of ${this.lastAge}`
+        + (percent ? ` · Advancing to the ${ageDef(ps.age + 1).name}: ${percent}%` : '');
+    }
     if (ps.age !== this.ageShown) {
+      if (this.ageShown > 0 && ps.age > this.ageShown) this.identity?.classList.add('rw-age-up');
       this.ageShown = ps.age;
       this.setAge(ageName);
       this.setAgeIcon(ps.age);

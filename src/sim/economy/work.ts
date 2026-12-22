@@ -20,8 +20,10 @@ import { cityfortSite } from '../cities/urban';
 import { buildingFire, douseFire } from '../combat/torches';
 import { nileFood } from '../nations/egypt';
 import { graze } from '../nations/pasture';
+import { haulMul } from '../nations/workElephant';
 import { isHeavy } from '../nav/heavy';
 import { inundationFoodMul, keepRepairMul } from '../signature/state';
+import { leadOf } from '../units/formation';
 import { motionOf } from '../units/motion';
 import { orderStop } from '../units/orders';
 import { noteRepair, repairHoldLeft } from '../structures';
@@ -280,13 +282,6 @@ export function walkTo(world: World, sq: Squad, x: number, z: number, facing: nu
   sq.moving = true;
   motionOf(sq).settle = 0;
   return true;
-}
-
-/** First living soldier of a squad, or undefined. */
-export function leadOf(sq: Squad): Squad['soldiers'][number] | undefined {
-  const s = sq.soldiers;
-  for (let i = 0; i < s.length; i++) if (s[i]!.alive) return s[i];
-  return undefined;
 }
 
 function removeWorker(b: Building, id: number): void {
@@ -868,6 +863,7 @@ export function doWork(world: World, st: EconState, sq: Squad, c: CivState, b: B
       if (sq.type.nation === 'chinese' && activeOffice(world, b) === 'agriculture') rate *= 1.2;
     }
     if (r === 'timber' && sq.type.nation === 'haudenosaunee') rate *= 1.15;
+    if (r === 'timber' && sq.type.nation === 'khmer') rate *= haulMul(world, b, sq);
     rate *= lineMulOf(pe.fx, b.type) * easternWorkMul(world, b, false);
     // AIs gather by difficulty: Expert a little faster (GDD 14; the lobby says so), Easy and Normal slower (play-test round 11).
     const info = world.players[sq.owner];

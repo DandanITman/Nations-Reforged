@@ -25,6 +25,7 @@ import { cityInside, insideAt, type Inside } from '../forts/inside';
 import { greatWallOf, GREAT_WALL_STYLE } from '../forts/greatWall';
 import { alongMarch, intact, marchSoldier, wallMarch, type WallMarch } from '../forts/wallMarch';
 import type { Building, Soldier, Squad, SquadOrder } from '../types';
+import { aliveCount } from '../units/formation';
 import { motionOf } from '../units/motion';
 import { moveSquadTo } from '../units/orders';
 import type { World } from '../World';
@@ -59,8 +60,9 @@ interface WallMan {
   /** Wall walk height (m) the men stand at, and per piece the stand line's offset inward from its axis (m). */
   walkY: number;
   walkIn: number[];
-  /** Seconds climbed. */
+  /** Seconds climbed, and how long the climb takes (longer when a man starts far behind). */
   t: number;
+  climbDur: number;
   /** Up on the wall and walking the wall walk to new spots (shiftPost, play-test round 8): seconds walked and the walk's length. */
   glideT: number;
   glideDur: number;
@@ -281,13 +283,6 @@ function room(b: Building): number {
   return Math.max(1, Math.floor((2 * half) / WALL_MEN.spacing) + 1);
 }
 
-/** Living soldiers of a squad. */
-function aliveOf(sq: Squad): number {
-  let n = 0;
-  for (let i = 0; i < sq.soldiers.length; i++) if (sq.soldiers[i]!.alive) n++;
-  return n;
-}
-
 /** Inward unit vector of piece `b` into `out`: the side of it inside the ring (else toward (cx, cz)). */
 function inwardOf(inside: Inside | null, b: Building, cx: number, cz: number, out: Vec2): void {
   const fx = Math.sin(b.rot);
@@ -346,7 +341,7 @@ export function startManning(world: World, sq: Squad, main: Building, by: 'army'
   const hall = city !== undefined ? world.getBuilding(city.townHall) : undefined;
   const cx = hall !== undefined ? hall.x : city !== undefined ? city.x : main.x;
   const cz = hall !== undefined ? hall.z : city !== undefined ? city.z : main.z;
-  const pieces = choosePieces(world, sq, main, aliveOf(sq));
+  const pieces = choosePieces(world, sq, main, aliveCount(sq));
   const nx: number[] = [];
   const nz: number[] = [];
   const walkIn: number[] = [];
@@ -384,6 +379,7 @@ export function startManning(world: World, sq: Squad, main: Building, by: 'army'
     walkY: walk.y,
     walkIn,
     t: 0,
+    climbDur: WALL_MEN.climb,
     glideT: 0,
     glideDur: 0,
     order: sq.order,
@@ -443,6 +439,8 @@ export function orderManWall(world: World, squads: readonly Squad[], id: number)
 
 /** Pace of a squad walking along the wall walk to new spots (m/s). */
 const GLIDE_SPEED = 1.3;
+/** Pace of the climb for a man who starts far behind (m/s). */
+const CLIMB_SPEED = 5;
 
 /** The piece a squad up on a wall holds (its own piece, not the ones its men spill onto), or null. */
 export function wallPiece(sq: Squad): Building | null {
@@ -471,7 +469,7 @@ export function shiftPost(world: World, sq: Squad, main: Building): boolean {
   const hall = city !== undefined ? world.getBuilding(city.townHall) : undefined;
   const cx = hall !== undefined ? hall.x : city !== undefined ? city.x : main.x;
   const cz = hall !== undefined ? hall.z : city !== undefined ? city.z : main.z;
-  const pieces = choosePieces(world, sq, main, aliveOf(sq));
+  const pieces = choosePieces(world, sq, main, aliveCount(sq));
   const walk: WallWalk = { y: 0, z: 0 };
   m.nx.length = 0;
   m.nz.length = 0;
@@ -567,7 +565,7 @@ function layout(m: WallMan): void {
     m.fz = grow(m.fz);
     m.pk = new Int16Array(n);
   }
-  let left = aliveOf(sq);
+  let left = aliveCount(sq);
   let k = 0;
   let j = 0;
   let row = 0;
@@ -602,6 +600,49 @@ function layout(m: WallMan): void {
   m.laid = n;
 }
 
+/**
+ * The squad's roll changed. Losses: the men left keep their places. New men: everyone walks along the wall
+ * to his new place (a new man starts at his own). They all jumped there in one tick before.
+ */
+function relay(m: WallMan): void {
+  const soldiers = m.sq.soldiers;
+  const settled = m.phase === 'up' && !m.march && m.glideT >= m.glideDur;
+  if (settled && soldiers.length < m.laid) {
+    let j = 0;
+    let i = 0;
+    for (; i < soldiers.length; i++, j++) {
+      const { pos } = soldiers[i]!;
+      while (j < m.laid && (m.px[j] !== pos.x || m.pz[j] !== pos.z)) j++;
+      if (j >= m.laid) break;
+      m.px[i] = m.px[j]!;
+      m.pz[i] = m.pz[j]!;
+      m.pk[i] = m.pk[j]!;
+    }
+    if (i === soldiers.length) {
+      m.laid = i;
+      return;
+    }
+  }
+  const had = m.laid;
+  layout(m);
+  if (m.march) return;
+  const u = m.phase === 'climb' ? Math.min(1, m.t / m.climbDur) : 0;
+  const e = u * u * (3 - 2 * u);
+  let far = 0;
+  for (let i = 0; i < soldiers.length; i++) {
+    const { pos } = soldiers[i]!;
+    const d = Math.hypot(m.px[i]! - pos.x, m.pz[i]! - pos.z);
+    // A new man (last on the roll) comes up at his place.
+    const joins = e > 0.98 || i >= had;
+    m.fx[i] = joins ? m.px[i]! : (pos.x - m.px[i]! * e) / (1 - e);
+    m.fz[i] = joins ? m.pz[i]! : (pos.z - m.pz[i]! * e) / (1 - e);
+    if (!joins) far = Math.max(far, d);
+  }
+  if (m.phase !== 'up') return;
+  m.glideT = 0;
+  m.glideDur = far / GLIDE_SPEED;
+}
+
 /** The walk ended at the foot: hold, drop any fight and path, and start the climb from where the men stand. */
 function startClimb(world: World, m: WallMan): void {
   const sq = m.sq;
@@ -619,15 +660,18 @@ function startClimb(world: World, m: WallMan): void {
   m.phase = 'climb';
   m.t = 0;
   layout(m);
+  let far = 0;
   for (let i = 0; i < sq.soldiers.length; i++) {
     const so = sq.soldiers[i]!;
     m.fx[i] = so.pos.x;
     m.fz[i] = so.pos.z;
+    if (so.alive) far = Math.max(far, Math.hypot(m.px[i]! - so.pos.x, m.pz[i]! - so.pos.z));
     if (so.foe !== -1) {
       so.foe = -1;
       cs.strike[so.id] = 0;
     }
   }
+  m.climbDur = Math.max(WALL_MEN.climb, far / CLIMB_SPEED);
 }
 
 /** Put the post's men on the ground at the inside foot of their pieces; the anchor at the foot point. */
@@ -789,11 +833,11 @@ export function stepWallMen(world: World, dt: number): void {
       leaveWall(world, sq);
       continue;
     }
-    if (sq.soldiers.length !== m.laid) layout(m);
+    if (sq.soldiers.length !== m.laid) relay(m);
     const soldiers = sq.soldiers;
     if (m.phase === 'climb') {
       m.t += dt;
-      const u = Math.min(1, m.t / WALL_MEN.climb);
+      const u = Math.min(1, m.t / m.climbDur);
       const e = u * u * (3 - 2 * u);
       for (let k = 0; k < soldiers.length; k++) {
         const so = soldiers[k]!;

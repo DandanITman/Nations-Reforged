@@ -1,9 +1,9 @@
-// Defend City on the walls (docs/TECH.md section 33.x, play-test round 3): the army's archers,
+// Defend City on the walls (docs/TECH.md section 33.x): the army's archers,
 // crossbows and gunners climb onto the city's finished wall pieces (combat/wallMen.ts does the walk,
 // the climb and the posts), the sides nearest seen enemies first, else spread evenly round the ring.
 // Squads with a post on the city's walls leave the order's stations: they hold their posts while the
 // army defends the city. Melee and spear squads keep the gates and the square (defend.ts). In peace
-// the wall men move along the wall walk to a free piece nearby now and then (play-test round 8).
+// the wall men move along the wall walk to a free piece nearby now and then.
 
 import { hash01 } from '../../../core/rng';
 import { WALL_MEN } from '../../../data/armies';

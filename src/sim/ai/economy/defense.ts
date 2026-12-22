@@ -31,6 +31,7 @@ import {
   upgradeProblem,
 } from '../../forts';
 import { guardOffer } from '../../guards';
+import { inDanger } from '../../cities/sides';
 import type { Building } from '../../types';
 import { costValue } from './budget';
 import { enemyNear, ownNear } from './builds';
@@ -154,13 +155,15 @@ export class Defense {
       // Count nearby reinforcements when deciding to shelter, but a squad camping
       // outside the bell's reach cannot keep a city closed after the raid ends.
       const enemy = enemyNear(ctx, hall.x, hall.z, TOWN_BELL.radius + (c.bell ? 0 : BELL_PAD));
+      const own = ownNear(ctx, hall.x, hall.z, ARMY_NEAR);
       if (!c.bell) {
         if (st.last < 0 || ctx.time - st.last > 6 || ctx.time - st.first < delay) continue;
-        if (ownNear(ctx, hall.x, hall.z, ARMY_NEAR) >= Math.max(1, enemy)) continue;
+        if (own >= Math.max(1, enemy)) continue;
         if (ctx.issue({ kind: 'ringBell', player: ctx.player, city: c.id, on: true })) st.calm = -1;
         continue;
       }
-      if (enemy > 0 || ctx.time - st.last < BELL_CALM) {
+      // Back to work once the enemy is gone or an army half as strong again stands between.
+      if (own < enemy * 1.5 || ctx.time - st.last < BELL_CALM) {
         st.calm = -1;
         continue;
       }
@@ -192,11 +195,12 @@ export class Defense {
    */
   save(ctx: EconCtx): void {
     this.savedKey = -1;
+    if (ctx.barracksDue) return;
     const fortify = ctx.board.fortify;
     const era = Math.min(4, eraOfAge(ctx.ps.age));
     for (let i = 0; i < fortify.length; i++) {
       const cv = ctx.view.cityOf(fortify[i]!);
-      if (cv === null || cv.city.ruined || cv.hall === null || cv.hall.state !== 'done') continue;
+      if (cv === null || cv.city.ruined || cv.hall === null || cv.hall.state !== 'done' || ctx.stormed(cv)) continue;
       const layout = this.layoutFor(ctx, cv, era);
       if (layout === null) continue;
       const key = cv.city.id * 8 + LAYOUT_KEYS.indexOf(layout);
@@ -356,6 +360,7 @@ export class Defense {
       if (open > 0) continue;
       if (ctx.time - (this.ditchAt.get(c.id) ?? -Infinity) < DITCH_LOOK) continue;
       this.ditchAt.set(c.id, ctx.time);
+      if (ctx.stormed(cv)) continue;
       // Planned afresh (never the UI's cached offer), so every run of a game decides alike.
       const dig = hasDitch(ctx.world, c.id) ? null : planDitch(ctx.world, c);
       if (dig !== null && dig.problem === null && ctx.bank.fits(dig.cost)) {
@@ -387,7 +392,7 @@ export class Defense {
   private tryFortify(ctx: EconCtx, cv: CityView, urgent: boolean): boolean {
     const c = cv.city;
     const hall = cv.hall;
-    if (this.ordered || c.ruined || hall === null || hall.state !== 'done') return false;
+    if (this.ordered || ctx.barracksDue || c.ruined || hall === null || hall.state !== 'done' || ctx.stormed(cv)) return false;
     // A ring around a hamlet is wasted: wait for a few buildings unless the military asks.
     if (!urgent && c.level < 2) return false;
     // A ring ordered here lately applies first (or was refused).
@@ -550,7 +555,7 @@ export class Defense {
       if (ctx.time - (this.upgradeAt.get(c.id) ?? -Infinity) < UPGRADE_LOOK) continue;
       this.upgradeAt.set(c.id, ctx.time);
       const offer = upgradeOffer(ctx.world, c.id);
-      if (offer === null || offer.problem !== null) continue;
+      if (offer === null || offer.problem !== null || (!offer.armOnly && ctx.stormed(cv))) continue;
       // A raid can leave the whole workforce sheltered. Put crews on the towers that
       // can defend them now, even when that means dipping into expansion savings.
       const urgent = offer.armOnly && c.bell && cv.built('tower') > 0;
@@ -588,7 +593,7 @@ export class Defense {
       }
       const c = cv.city;
       const limit = Math.floor((TRAP_LIMIT[Math.max(1, Math.min(5, c.level))] ?? 0) * TRAP_SHARE);
-      if (this.trapsIn(ctx, c.id) >= limit) continue;
+      if (this.trapsIn(ctx, c.id) >= limit || ctx.stormed(cv)) continue;
       const host = this.freeHost(ctx, c.id, gate !== null ? 'gate' : null, tower !== null ? 'tower' : null);
       if (host === null) continue;
       const def = host.type === 'gate' ? gate! : tower!;
@@ -607,7 +612,7 @@ export class Defense {
     const traps = ctx.world.traps;
     for (let i = 0; i < traps.length; i++) {
       const t = traps[i]!;
-      if (t.owner !== ctx.player || t.state !== 'spent') continue;
+      if (t.owner !== ctx.player || t.state !== 'spent' || inDanger(ctx.world, ctx.player, t.x, t.z)) continue;
       const offer = rearmOffer(ctx.world, ctx.player, t.id);
       if (offer === null || offer.problem !== null || !ctx.bank.fits(offer.cost)) continue;
       if (ctx.issue({ kind: 'rearmTrap', player: ctx.player, trap: t.id })) ctx.bank.take(offer.cost);

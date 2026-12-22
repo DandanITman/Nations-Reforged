@@ -27,7 +27,6 @@ import {
 import { alertsOf, pushAlert, type AlertState } from './state';
 import { stepIdle, stepIncome } from './watch';
 
-export { isIdle } from './watch';
 
 function handle(world: World, st: AlertState, e: SimEvent): void {
   switch (e.kind) {

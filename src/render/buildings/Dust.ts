@@ -1,16 +1,20 @@
 // Dust puffs for buildings (docs/TECH.md 22.4): when a site is placed, a building is finished, razed, or
-// pops into a new era. Low poly puffs that swell, drift up and shrink away. One instanced draw, a fixed
-// pool, no per-frame allocations.
+// pops into a new era. Soft puffs that swell, drift up and thin out (the dust mode of objectives/glows.ts).
+// One instanced draw, a fixed pool, no per-frame allocations.
 
-import * as THREE from 'three';
+import type * as THREE from 'three';
+import { Glows } from '../objectives/glows';
 import { lin } from '../world/palette';
 
 const POOL = 256;
 const DUST = lin(0xc9b48f);
 const DUST_DARK = lin(0x9c8a6c);
+/** Opacity of a fresh puff at its heart. */
+const ALPHA = 0.85;
 
 export class Dust {
-  readonly mesh: THREE.InstancedMesh;
+  readonly mesh: THREE.Mesh;
+  private readonly puffs: Glows;
   private readonly px = new Float32Array(POOL);
   private readonly py = new Float32Array(POOL);
   private readonly pz = new Float32Array(POOL);
@@ -20,28 +24,16 @@ export class Dust {
   private readonly age = new Float32Array(POOL);
   private readonly life = new Float32Array(POOL);
   private readonly size = new Float32Array(POOL);
-  private readonly spin = new Float32Array(POOL);
   /** Shade of each puff, 0 (light) to 1 (dark): it travels with the puff into its draw slot. */
   private readonly shade = new Float32Array(POOL);
   private next = 0;
   private live = 0;
   private seed = 1;
-  private readonly color = new THREE.Color();
 
   constructor(parent: THREE.Object3D) {
-    const geo = new THREE.IcosahedronGeometry(1, 0);
-    const mat = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.8, depthWrite: false, flatShading: true });
-    this.mesh = new THREE.InstancedMesh(geo, mat, POOL);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.frustumCulled = false;
-    this.mesh.matrixAutoUpdate = false;
-    this.mesh.count = 0;
-    this.mesh.visible = false;
+    this.puffs = new Glows(parent, POOL, true);
+    this.mesh = this.puffs.mesh;
     this.mesh.name = 'building-dust';
-    this.mesh.renderOrder = 5;
-    this.mesh.setColorAt(0, this.color.setRGB(DUST[0], DUST[1], DUST[2]));
-    this.mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
-    parent.add(this.mesh);
   }
 
   private rand(): number {
@@ -89,7 +81,6 @@ export class Dust {
       this.age[i] = 0;
       this.life[i] = 1.1 + this.rand() * 0.9;
       this.size[i] = size * (0.6 + this.rand() * 0.7);
-      this.spin[i] = this.rand() * 6.28;
       this.shade[i] = this.rand();
     }
     this.live = Math.min(POOL, this.live + n);
@@ -97,10 +88,7 @@ export class Dust {
 
   update(dt: number): void {
     if (this.live === 0) return;
-    const arr = this.mesh.instanceMatrix.array as Float32Array;
-    const col = this.mesh.instanceColor!.array as Float32Array;
-    let n = 0;
-    let alive = 0;
+    this.puffs.begin();
     for (let i = 0; i < POOL; i++) {
       const life = this.life[i]!;
       if (life <= 0) continue;
@@ -109,7 +97,6 @@ export class Dust {
         this.life[i] = 0;
         continue;
       }
-      alive++;
       this.age[i] = a;
       const drag = Math.exp(-2.2 * dt);
       this.vx[i] = this.vx[i]! * drag;
@@ -119,40 +106,21 @@ export class Dust {
       this.py[i] = this.py[i]! + this.vy[i]! * dt;
       this.pz[i] = this.pz[i]! + this.vz[i]! * dt;
       const f = a / life;
-      const k = this.size[i]! * Math.min(1, f * 6) * (1 - f * f * f) * (0.7 + 0.6 * f);
-      const sp = this.spin[i]! + f * 1.5;
-      const cs = Math.cos(sp) * k;
-      const sn = Math.sin(sp) * k;
-      const o = n * 16;
-      arr[o] = cs;
-      arr[o + 1] = 0;
-      arr[o + 2] = -sn;
-      arr[o + 3] = 0;
-      arr[o + 4] = 0;
-      arr[o + 5] = k * 0.8;
-      arr[o + 6] = 0;
-      arr[o + 7] = 0;
-      arr[o + 8] = sn;
-      arr[o + 9] = 0;
-      arr[o + 10] = cs;
-      arr[o + 11] = 0;
-      arr[o + 12] = this.px[i]!;
-      arr[o + 13] = this.py[i]!;
-      arr[o + 14] = this.pz[i]!;
-      arr[o + 15] = 1;
+      const k = 1.5 * this.size[i]! * Math.min(1, 0.4 + f * 4) * (1 + 1.2 * f);
       const t = this.shade[i]!;
-      col[n * 3] = DUST[0] + (DUST_DARK[0] - DUST[0]) * t;
-      col[n * 3 + 1] = DUST[1] + (DUST_DARK[1] - DUST[1]) * t;
-      col[n * 3 + 2] = DUST[2] + (DUST_DARK[2] - DUST[2]) * t;
-      n++;
+      this.puffs.add(
+        this.px[i]!,
+        this.py[i]! + k * 0.3,
+        this.pz[i]!,
+        k,
+        DUST[0] + (DUST_DARK[0] - DUST[0]) * t,
+        DUST[1] + (DUST_DARK[1] - DUST[1]) * t,
+        DUST[2] + (DUST_DARK[2] - DUST[2]) * t,
+        ALPHA * Math.min(1, f * 10) * (1 - f) * (1 - f * 0.5),
+      );
     }
-    this.live = alive;
-    this.mesh.count = n;
-    this.mesh.visible = n > 0;
-    if (n > 0) {
-      this.mesh.instanceMatrix.needsUpdate = true;
-      this.mesh.instanceColor!.needsUpdate = true;
-    }
+    this.live = this.puffs.count;
+    this.puffs.end(1);
   }
 
   /** Live puffs (tests and stats). */
@@ -161,9 +129,6 @@ export class Dust {
   }
 
   dispose(): void {
-    this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
-    (this.mesh.material as THREE.Material).dispose();
-    this.mesh.dispose();
+    this.puffs.dispose();
   }
 }

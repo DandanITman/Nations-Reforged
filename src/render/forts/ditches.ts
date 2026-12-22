@@ -44,8 +44,8 @@ export interface DitchLook {
 const BANK = lin(0x77703f);
 const RIM = lin(0x6e5c40);
 const LIP = lin(0x5e4a33);
-const SIDE = lin(0x5a4330);
-const FLOOR = lin(0x30251b);
+const SIDE = lin(0x6e5238);
+const FLOOR = lin(0x3a2d21);
 const FRESH = lin(0x7d6447);
 const LOOSE = lin(0x8a7458);
 const WATER = lin(0x3f6c78);
@@ -71,6 +71,8 @@ const CAP_ROWS = 6;
 const BANK_OUT = 1.7;
 const BANK_TOP = 1.1;
 const BANK_H = 0.2;
+/** Width of the hard step from the lip to the side (m). */
+const CUT = 0.07;
 /** Side width (m) from the rim down to the floor. */
 const SIDE_W = 0.9;
 /** Water lift above the ground (m). */
@@ -107,24 +109,24 @@ interface RowLook {
 /**
  * The trench cross-section of a row into `out` (COLS columns; column k mirrors column COLS - 1 - k). The
  * inner half (city side) is a flat lip; the outer half carries the spoil bank. Both edges fade out (alpha
- * 0) so the cut blends into whatever ground lies under it.
+ * 0) so the cut blends into whatever ground lies under it; the lip itself is a sharp edge (CUT wide).
  */
 function trenchProfile(look: RowLook, out: Profile): void {
   const hd = look.d * 0.5;
-  const half = [hd + BANK_OUT, hd + BANK_TOP, hd, hd - SIDE_W * 0.5, hd - SIDE_W, Math.min(0.35, (hd - SIDE_W) * 0.5)];
+  const half = [hd + BANK_OUT, hd + BANK_TOP, hd + CUT, hd, hd - SIDE_W, hd - SIDE_W - 2 * CUT];
   const p = clamp01(look.dig);
   const f = clamp01(look.fill);
   const side = mixRGB(FRESH, SIDE, p);
   const floor = mixRGB(FRESH, FLOOR, 0.3 + 0.7 * p);
   const lip = mixRGB(FRESH, LIP, p);
-  const innerCol: RGB[] = [RIM, RIM, lip, side, mixRGB(side, floor, 0.6), floor];
-  const outerCol: RGB[] = [BANK, BANK, lip, side, mixRGB(side, floor, 0.6), floor];
+  const innerCol: RGB[] = [RIM, RIM, lip, side, side, floor];
+  const outerCol: RGB[] = [BANK, BANK, lip, side, side, floor];
   const innerLift = [0.03, 0.04, 0.06, 0.045, 0.035, 0.03];
   const outerLift = [0.03, 0.05 + BANK_H * p, 0.07, 0.045, 0.035, 0.03];
   const fillCol: RGB[] = [LOOSE, LOOSE, FRESH, FRESH, FRESH, FRESH];
   const fillLift = [0.03, 0.12, 0.09, 0.08, 0.07, 0.07];
   const alpha = [0, 1, 1, 1, 1, 1];
-  const lean = [0, 0, 0.5, 1.1, 0.5, 0];
+  const lean = [0, 0, 0, 1.1, 1.1, 0];
   for (let j = 0; j < 6; j++) {
     for (let s = 0; s < 2; s++) {
       const k = s === 0 ? j : COLS - 1 - j;
