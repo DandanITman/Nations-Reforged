@@ -234,13 +234,39 @@ export interface Squad {
   riderless?: true;
   /** A packed settlement travels under its own orders until it lands. */
   delivery?: boolean;
+  /** A merchant from elsewhere under this player's protection: his own way, no sight for the player, and out of his sight not shown. */
+  guest?: boolean;
   migrationCity?: number;
-  /** The Khmer start's old work elephant (nations/workElephant.ts). */
+  /** The Khmer start's old work elephant (nations/workElephant.ts), and what it does now. */
   hauls?: boolean;
+  haul?: Haul;
   /** Shift-queued orders, next first (units/queue.ts). Any order that is not queued clears it. */
   queue: QueuedOrder[];
   /** Civil units: Shift-queued job buildings (ids), next first (economy/work.ts nextQueuedJob). */
   jobQueue: number[];
+}
+
+/** The work elephant's errand (nations/workElephant.ts); render poses its trunk and the log from it. */
+export interface Haul {
+  /** told: under its owner's order; fled: it waits at the hall for enemies to go. */
+  phase: 'seek' | 'toTree' | 'lift' | 'toDrop' | 'lay' | 'rest' | 'told' | 'fled';
+  /** Sim time the phase began. */
+  at: number;
+  /** Timber in the log it carries, 0 without one. */
+  load: number;
+  /** Tree it goes to (map tree index), the one it could not reach, and failed walks in a row. */
+  tree: number;
+  skip: number;
+  fails: number;
+  /** Building it brings the log to. */
+  drop: number;
+  /** Where its owner sent it to work: a woodcutter's lodge (building id, -1 none) or a wood. */
+  post: number;
+  wood: Vec2 | null;
+  /** Newest owner's order seen (Squad.manualAt). */
+  stamp: number;
+  /** Logs laid down so far, by building. (x, z) is the middle of the pile, `rot` the way from it to the elephant. */
+  piles: { drop: number; x: number; z: number; rot: number; logs: number }[];
 }
 
 /** A civil unit's work (GDD 6.2). */
@@ -775,6 +801,8 @@ export type SimEvent = EventBase &
     /** A trade route has no caravan (repeated every 30 s while missing). */
     | { kind: 'routeMissing'; owner: number; route: number; region: number; x: number; z: number }
     | { kind: 'tradeArrived'; owner: number; route: number; amount: number; x: number; z: number; visitor?: boolean }
+    /** Goods somebody carried in and handed over at (x, z): the owner sees "+amount" rise there (ui/GainPops.ts). */
+    | { kind: 'delivered'; owner: number; res: Resource; amount: number; x: number; z: number }
     /** An order could not be paid or placed; `reason` is short UI text. */
     | { kind: 'refused'; owner: number; reason: string }
     /** A Market bought or sold `lots` lots of a good; `wealth` is what was paid (buy) or earned (sell). */
@@ -845,6 +873,8 @@ export type SimEvent = EventBase &
     | { kind: 'heroAbility'; squad: number; owner: number; x: number; z: number; nation?: ExpansionId; at?: Vec2[] }
     /** Round 17: an enemy squad fell near Itzcoatl during his cry (sim/heroes/cries.ts): one prestige for `owner`. `squad` is the hero. */
     | { kind: 'cryPaid'; squad: number; owner: number; x: number; z: number }
+    /** Round 18: a squad's ability used by hand (not auto-cast), for the ones without a warMove: the answer to the click. */
+    | { kind: 'abilityUsed'; ability: AbilityId; squad: number; owner: number; x: number; z: number }
     /** Play-test round 17: a squad used its nation's signature war move (data/horizonWar.ts WAR_MOVES), going along `dir` (facing angle). */
     | { kind: 'warMove'; nation: ExpansionId; squad: number; owner: number; x: number; z: number; dir: number }
     | { kind: 'heroFell'; squad: number; owner: number; typeId: string; x: number; z: number }

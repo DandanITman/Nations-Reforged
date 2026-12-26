@@ -23,6 +23,15 @@ export class HorseState {
   light = false;
   /** Uses the Elephant Guard rig in the same 19-bone palette. */
   elephant = false;
+  /** The Khmer start's work elephant: harness and mahout, no howdah. Its trunk (elephantHaul.ts): stretched into a tree, down at the ground, round a log. */
+  work = false;
+  pull = 0;
+  reach = 0;
+  hold = 0;
+  /** An elephant of the Elephant Yard (buildings/ElephantYard.ts): how far it rears (0 to 1), and where each foot is, so none slides in a turn:
+   * x, z, lift and turn of the four, in the body's own frame. Null: it walks straight on by its stride. */
+  rear = 0;
+  feet: Float32Array | null = null;
 
   // Per-horse variation: size and colour variation tone.
   readonly scale: number;

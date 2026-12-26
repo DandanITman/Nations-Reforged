@@ -275,7 +275,8 @@ describe('unit renderer with civil units', () => {
     expect(Math.abs(st(waller).workTurn)).toBeLessThan(0.05);
     expect(st(waller).workKind).toBe(Work.Hammer);
     expect(st(scholar).workKind).toBe(Work.Read);
-    expect(st(idle).work).toBe(0);
+    // Nothing to do: he passes the time (clipsRest.ts, round 18), and does no work.
+    expect([Work.Rest, Work.Talk]).toContain(st(idle).workKind);
     expect(st(idle).tool).toBeGreaterThan(0);
     // A new job: walking off fades the work out, the new tool shows at once.
     cutter.job = { kind: 'gather', building: farm.id };

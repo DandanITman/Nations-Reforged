@@ -24,7 +24,7 @@ export function hasNative(n: NationId,t: BuildingTypeId): boolean {
   }
 }
 
-const clayPath=lin(0xb58556), floor=lin(0xc6ac86), elephantStone=lin(0x6c6861);
+const clayPath=lin(0xb58556), floor=lin(0xc6ac86);
 const indigo=lin(0x43306b);
 
 /** Carved mask framing a dark entrance. The upper jaw is a canopy over the door. */
@@ -59,38 +59,14 @@ export function warriorMask(m: Mesher,y: number,z: number,eagle: boolean): void 
 }
 const crimson = lin(0xa1261c);
 
-/** A three-dimensional guardian carved for the entrance of the elephant enclosure. */
-function guardian(m: Mesher,x: number,z: number): void {
-  m.push().move(x,0,z);
-  m.set(slate).frustum(0,0,.07,.43,2.18,3.35,1.98,3.07);
-  for (const a of [-1,1]) for (const b of [-1,1]) {
-    m.set(elephantStone).cyl(a*.513,b*.83,.42,1.8,.268,.321,7);
-    m.set(rope).cyl(a*.513,b*.83,.61,.71,.29,.288,7,false);
-  }
-  m.set(elephantStone).frustum(0,0,1.22,2.12,1.33,2.07,1.74,2.5);
-  m.frustum(0,0,2.12,2.74,1.74,2.5,1.03,1.7);
-  m.set(crimson).frustum(0,-.14,2.15,2.79,1.81,1.82,1.12,1.49);
-  m.set(amber).block(0,2.8,-.14,1.19,.13,1.54);
-  for (const side of [-1,1]) {
-    m.player().block(side*.87,1.51,-.14,.13,.71,1.59);
-    m.set(amber).block(side*.87,1.44,-.14,.15,.14,1.65);
-    m.set(elephantStone).rod([side*.58,2.26,.79],[side*.78,2.29,1.22],.51,8);
-    m.set(ivory).rod([side*.35,1.99,1.47],[side*.47,1.84,1.99],.095,5);
-    m.rod([side*.47,1.84,1.99],[side*.5,2.07,2.34],.065,5);
-  }
-  m.set(elephantStone).cyl(0,1.36,1.87,2.55,.43,.657,9);
-  m.dome(0,1.36,2.55,.657,.43,9,3);
-  m.rod([0,2.48,1.71],[0,1.44,2.02],.228,7);
-  m.rod([0,1.48,2.02],[0,.81,1.99],.172,7);
-  m.rod([0,.85,1.99],[0,.84,2.43],.122,7);
-  m.set(amber).cyl(0,1.36,2.49,2.62,.671,.681,9,false);
-  for (const side of [-1,1]) m.set(dark).block(side*.31,2.29,1.84,.104,.104,.088);
-  m.pop();
-}
+/** The trough of the Elephant Yard, from the middle of its ground. */
+export const TROUGH = { x: -4.1, z: 2.62 };
+/** The Royal Elephant Stables keep the same herd, this far from where the Yard has it. */
+export const ROYAL_HERD = { x: -.6, z: 1.2 };
 
 function sanctuary(m: Mesher,w: number,d: number,royal: boolean): void {
-  const span=royal ? 8.49 : 6.4;
-  const h=chamber(m,'khmer',0,-d*.259,span,d*.34,royal?3.82:2.85,true);
+  // The front stays open: live elephants walk there (render/buildings/ElephantYard.ts).
+  const h=royal ? chamber(m,'khmer',0,-d*.259,8.49,d*.34,3.82,true) : chamber(m,'khmer',0,-d*.33,5.4,d*.26,2.85,true);
   if (royal) {
     prasat(m,0,-d*.26,h-1.66,1.5);
     for (const side of [-1,1]) {
@@ -101,18 +77,36 @@ function sanctuary(m: Mesher,w: number,d: number,royal: boolean): void {
   }
   for (const side of [-1,1] as const) {
     const x=side*w*.288;
-    guardian(m,x,royal?1.16: .96);
     rail(m,x,d*.414,w*.29,5);
     m.push().move(side*w*.461,0,0).turn(-side*Math.PI/2);
     rail(m,0,0,d*.74,7);
     m.pop();
-    standard(m,side*w*.156,d*.39,royal?6.12:4.36,1.54,side);
-    basket(m,side*1.35,.08,1.65,.53,leaf);
+    if (royal) standard(m,side*6.9,-5.9,6.12,1.54,-side as 1|-1);
+    else standard(m,side*4.95,-3.98,4.36,1.4,-side as 1|-1);
   }
+  // Fodder for the one that eats, and the trough it eats from.
+  if (royal) basket(m,-4.9,.08,-.9,.53,leaf);
+  else {
+    m.set(rope).cyl(-4.15,-2.75,.08,.5,.98,1.02,10);
+    m.set(amber).dome(-4.15,-2.75,.5,1.02,1.05,10,4);
+  }
+  m.push().move(TROUGH.x+(royal?ROYAL_HERD.x:0),.08,TROUGH.z+(royal?ROYAL_HERD.z:0));
+  m.set(slate).block(0,0,0,1.5,.3,.78);
+  for (const side of [-1,1]) {
+    m.set(slate).block(0,.3,side*.33,1.5,.24,.12);
+    m.block(side*.69,.3,0,.12,.24,.78);
+  }
+  m.set(leaf).block(0,.3,0,1.26,.16,.54);
+  m.set(amber).dome(.2,.02,.44,.3,.16,7,2);
+  m.pop();
   if (royal) {
-    for (const side of [-1,1]) fire(m,side*1.92,.08,3.61,.94);
-    m.set(amber).frustum(0,4.82,5.34,6.91,5.98,2.06,3.25,.33);
-    for (const side of [-1,1]) m.set(crimson).block(side*2.44,0,4.82,.37,5.43,.38);
+    for (const side of [-1,1]) fire(m,side*6.3,.08,-.9,.94);
+    // Gate pillars without a roof: it would hide the elephants from the camera.
+    for (const side of [-1,1]) {
+      m.set(crimson).block(side*2.44,0,4.82,.5,3.3,.5);
+      m.set(amber).frustum(side*2.44,4.82,3.3,3.62,.6,.6,.92,.92);
+      m.frustum(side*2.44,4.82,3.62,4.7,.8,.8,.1,.1);
+    }
   }
 }
 

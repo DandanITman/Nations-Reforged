@@ -88,7 +88,7 @@ export class SquadVisibility {
 
   private see(sq: Squad, viewer: number): boolean {
     if (sq.garrison >= 0) return false;
-    if (viewer < 0 || !hostile(this.world, viewer, sq.owner)) return true;
+    if (viewer < 0 || (sq.guest !== true && !hostile(this.world, viewer, sq.owner))) return true;
     return this.world.vision.squadVisible(viewer, sq);
   }
 

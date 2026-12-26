@@ -34,9 +34,11 @@ export interface CartRenderStats {
 const NATIONS: readonly NationId[] = ['japan', 'egypt', 'england', 'rome'];
 const NATION_INDEX: Record<NationId, number> = fromKits<number>({ japan: 0, egypt: 1, england: 2, rome: 3 });
 const FIRST_WAGON = NATIONS.length * 2;
+/** Models after the nations' carts: the Mongols' wagons, then the loads that go without a cart. */
+const OTHERS: readonly (readonly [NationId, CartKind])[] = [...WAGON_KINDS.map((k) => ['mongols', k] as const), ['inca', 'llama'], ['mexica', 'bearer']];
 const modelIndex = (nation: NationId, kind: CartKind): number => kind==='caravan' || kind==='supply'
   ? NATION_INDEX[nation] * 2 + (kind === 'caravan' ? 1 : 0)
-  : FIRST_WAGON + WAGON_KINDS.indexOf(kind);
+  : FIRST_WAGON + OTHERS.findIndex((o) => o[1] === kind);
 
 /** Coats of the draft animals (body colour, points), sRGB: mules for Japan and Egypt, oxen for England. */
 const MULE_COATS: readonly (readonly [number, number])[] = [
@@ -50,6 +52,13 @@ const OX_COATS: readonly (readonly [number, number])[] = [
   [0x2e2a28, 0x1a1716],
   [0xa88a62, 0x5a4632],
   [0xd2c8b6, 0x5a524a],
+];
+
+const LLAMA_COATS: readonly (readonly [number, number])[] = [
+  [0xe6dcc6, 0xcfc2a6],
+  [0xb98a5a, 0x7a5638],
+  [0xa67c5c, 0x5c4232],
+  [0xcdb48c, 0x8f7450],
 ];
 
 /** Seconds a wreck stays, then sinks over SINK_TIME until its top is SINK_MARGIN (m) under. */
@@ -91,10 +100,10 @@ export class CartRenderer {
         this.batches.push(new RigidBatch(scene, `carts:${n}:${kind}`, m.built.geometry, CART_BONES, START_CAPACITY));
       }
     }
-    for (const kind of WAGON_KINDS) {
-      const m = buildCart('mongols', kind);
+    for (const [n, kind] of OTHERS) {
+      const m = buildCart(n, kind);
       this.models.push(m);
-      this.batches.push(new RigidBatch(scene, 'carts:mongols:'+kind, m.built.geometry, CART_BONES, START_CAPACITY));
+      this.batches.push(new RigidBatch(scene, `carts:${n}:${kind}`, m.built.geometry, CART_BONES, START_CAPACITY));
     }
   }
 
@@ -266,7 +275,7 @@ export class CartRenderer {
   /** Pick the animal's coat for a new cart. */
   private paintNew(st: CartState, mi: number): void {
     st.model = mi;
-    const coats = this.models[mi]!.nation === 'england' || this.models[mi]!.nation === 'rome' ? OX_COATS : MULE_COATS;
+    const coats = this.models[mi]!.kind === 'llama' ? LLAMA_COATS : this.models[mi]!.nation === 'england' || this.models[mi]!.nation === 'rome' ? OX_COATS : MULE_COATS;
     const pick = coats[Math.floor(hash01(st.id * 13 + 1) * coats.length) % coats.length]!;
     this.coat.setHex(pick[0]);
     st.paint[4] = this.coat.r;

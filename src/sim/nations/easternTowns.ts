@@ -3,7 +3,7 @@
 import type { LegacyChoice } from '../../data/legacy';
 import { getUnitType } from '../../data/units';
 import { CITY_TIERS } from '../cities/urban';
-import { healSquad } from '../combat/health';
+import { healSquad, hurtMan } from '../combat/health';
 import { outOfCombat } from '../economy/cityHeal';
 import { refreshPlayer } from '../economy/players';
 import { econOf } from '../economy/state';
@@ -13,6 +13,7 @@ import type { World } from '../World';
 import { add, amount, choice, chooseOne, has, home, stock } from './easternRules';
 import { woodCount } from './projects';
 import { earn } from './easternIncome';
+import { stepErrands } from './errands';
 
 const SHOPS = {
   by_baker: ['Bakery', 'Bake bread for 20 food per minute.'],
@@ -138,6 +139,7 @@ export function stepTown(w: World,b: Building): void {
   const hall = home(w,b);
   if (!hall) return;
   const owner = b.owner;
+  stepErrands(w,b);
   if (b.type === 'stable' && b.sich) stepSich(w,b);
   if (b.type === 'market' && w.players[owner]?.nation === 'kievan_rus' && !w.getCity(b.city)?.bell) {
     earn(w,owner,'wealth',24/60);
@@ -176,7 +178,13 @@ export function stepTown(w: World,b: Building): void {
   if (has(b,'by_healer') && Math.floor(w.time)%4 === 0) {
     const injured = w.squads.find(s => s.owner === owner && s.hurt > 0 && outOfCombat(w,s) &&
       (s.anchor.x-b.x)**2 + (s.anchor.z-b.z)**2 <= 35**2);
-    if (injured) healSquad(injured,2);
+    // The one he tends: render walks him there (render/buildings/Errands.ts).
+    stock(b).byPatient = injured ? injured.id+1 : 0;
+    if (injured) {
+      const man = hurtMan(injured);
+      healSquad(injured,2);
+      if (man) w.events.push({kind:'healed',soldier:man.id,squad:injured.id,owner},w.tick);
+    }
   }
 }
 

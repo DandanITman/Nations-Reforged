@@ -1,12 +1,13 @@
 import { PLANT_FOREST, PROJECTS, type LocalProject } from '../../data/districts';
 import { getUnitType } from '../../data/units';
-import { healSquad } from '../combat/health';
 import { missing, pay, refreshPlayer, refund } from '../economy/players';
 import { econOf } from '../economy/state';
 import { spawnTrained } from '../economy/training';
 import { plantTrees, standingNear } from '../economy/trees';
 import type { Building, Command, PlayerState } from '../types';
 import type { World } from '../World';
+import { amount, stock } from './easternRules';
+import { redistribute, tend } from './western';
 import { FOREST_GROWTH, forestPlan } from './woodland';
 
 export function projectsFor(world: World, b: Building): LocalProject[] {
@@ -57,7 +58,7 @@ export function applyProject(world: World, c: Extract<Command,{kind:'districtPro
   b.practice = b.practice === p.id || p.id === 'logging' || p.id === 'distribute' ? undefined : p.id;
   b.practiceUntil = p.duration ? world.time + p.duration : undefined;
   switch (p.id) {
-    case 'distribute': refund(ps,{food:b.reserve ?? 0}); b.reserve = 0; break;
+    case 'distribute': redistribute(world,b); break;
     case 'garden': refreshPlayer(world,c.player); break;
     case 'jaguar': spawnTrained(world,econOf(world),b,getUnitType('mx_elite')); break;
     case 'festival': refund(ps,{food:150,knowledge:60}); break;
@@ -91,8 +92,11 @@ export function harvest(world: World, b: Building, food: number): number {
   if (n === 'khmer') {
     const temple = program(world,b.owner,'estate',b.city);
     if (temple && Math.hypot(temple.x-b.x,temple.z-b.z)<=55) food *= 1.25;
-    if (world.buildings.some(x => x.owner===b.owner && x.city===b.city && x.state==='done' && x.additions?.includes('kh_grain'))) food *= 1.15;
+    const granary = world.buildings.find(x => x.owner===b.owner && x.city===b.city && x.state==='done' && x.additions?.includes('kh_grain'));
+    if (granary) food *= 1.15;
     if (b.practice === 'rice') food *= 1.15;
+    // What the granaries gave: their carriers show it (western.ts).
+    if (granary) stock(granary).rice = amount(granary,'rice') + food - food/1.15;
   }
   if (n === 'inca') {
     if (program(world,b.owner,'mita',b.city)) food *= .75;
@@ -138,7 +142,7 @@ export function stepProjects(world: World, dt: number): void {
         break;
       case 'herbs':
         if (woodCount(world,b,4) >= 4) for (const sq of world.squads) {
-          if (sq.owner===b.owner && !sq.destroyed && !sq.engaged && sq.hurt>0 && Math.hypot(sq.anchor.x-b.x,sq.anchor.z-b.z)<35) healSquad(sq,2);
+          if (sq.owner===b.owner && !sq.destroyed && !sq.engaged && sq.hurt>0 && Math.hypot(sq.anchor.x-b.x,sq.anchor.z-b.z)<35) tend(world,sq,2);
         }
         break;
     }

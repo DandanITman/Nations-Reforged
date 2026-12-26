@@ -22,7 +22,7 @@ import { OBJECTIVES } from '../../data/objectives';
 import { NEUTRAL_COLOR } from '../../data/players';
 import { RELICS } from '../../data/relics';
 import { heightAt } from '../../sim/map/heightfield';
-import type { Objective, Relic, Squad } from '../../sim/types';
+import type { Building, Objective, Relic, Squad } from '../../sim/types';
 import type { World } from '../../sim/World';
 import { ModelBatch, NO_CLIP } from '../buildings/Batch';
 import { footprintVisible, HostileTable } from '../buildings/fog';
@@ -125,6 +125,8 @@ export class ObjectiveRenderer {
   /** Per relic id: where the viewer last saw it on the ground (for the viewer's fog). */
   private readonly relicMemory = new Map<number, RelicMemory>();
   private readonly hostile: HostileTable;
+  /** Where envoys' tents stand, by city and place in its list. */
+  private readonly envoys = new Map<number, { x: number; y: number; z: number }>();
 
   private readonly frustum = new THREE.Frustum();
   private readonly projScreen = new THREE.Matrix4();
@@ -215,6 +217,8 @@ export class ObjectiveRenderer {
       if (showModels && s.model >= 0) this.drawSite(s);
       if (glowFade > 0) this.siteGlows(s);
     }
+
+    if (showModels) this.drawEmbassies();
 
     // Relics.
     const relics = this.world.relics;
@@ -564,6 +568,50 @@ export class ObjectiveRenderer {
     }
     this.batch(s.model).add(s.x, s.y, s.z, s.cos, s.sin, 1, 1, r, g, b, NO_CLIP);
     this.drawn++;
+  }
+
+  /** The tent and banner of every player with an embassy, beside the Free City's hall. */
+  private drawEmbassies(): void {
+    const { world } = this;
+    for (const city of world.cities) {
+      const envoys = city.freeCity?.embassies;
+      if (!envoys?.length || city.ruined) continue;
+      const hall = world.getBuilding(city.townHall);
+      if (hall === undefined || (this.viewer >= 0 && !world.vision.explored(this.viewer, hall.x, hall.z))) continue;
+      for (let i = 0; i < envoys.length; i++) {
+        const at = this.envoySpot(city.id, hall, i);
+        const m = this.model(OM.Envoy);
+        if (!this.inView(at.x, at.y + m.height / 2, at.z, m.radius)) continue;
+        const c = this.colorOf(envoys[i]!, this.tmpColor);
+        this.batch(OM.Envoy).add(at.x, at.y, at.z, Math.cos(hall.rot), Math.sin(hall.rot), 1, 1, c.r, c.g, c.b, NO_CLIP);
+        this.drawn++;
+      }
+    }
+  }
+
+  /** Free ground for the `i`-th envoy: beside the hall, else in a ring round it. Found once. */
+  private envoySpot(city: number, hall: Building, i: number): { x: number; y: number; z: number } {
+    const key = city * 16 + i;
+    let out = this.envoys.get(key);
+    if (out !== undefined) return out;
+    const { map } = this.world;
+    const free = (x: number, z: number): boolean => {
+      for (let a = 0; a < 8; a++) if (!map.nav.isWalkable(x + 2.4 * Math.sin(a * Math.PI / 4), z + 2.4 * Math.cos(a * Math.PI / 4))) return false;
+      for (const at of this.envoys.values()) if (Math.hypot(at.x - x, at.z - z) < 6) return false;
+      return true;
+    };
+    let x = hall.x, z = hall.z;
+    // From the front corners outward, so the banner stands where visitors arrive.
+    search: for (let r = Math.max(hall.w, hall.d) / 2 + 4; r < 40; r += 2) {
+      for (const a of [0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3]) {
+        x = hall.x + Math.sin(hall.rot + a) * r;
+        z = hall.z + Math.cos(hall.rot + a) * r;
+        if (free(x, z)) break search;
+      }
+    }
+    out = { x, y: heightAt(map, x, z), z };
+    this.envoys.set(key, out);
+    return out;
   }
 
   /** Glints and flames of an objective's site. */

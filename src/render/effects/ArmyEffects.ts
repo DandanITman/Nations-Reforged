@@ -8,6 +8,7 @@ import type { Rng } from '../../core/rng';
 import type { SimEvent, Squad } from '../../sim/types';
 import type { World } from '../../sim/World';
 import { SMOKE } from '../../data/japan';
+import { stampeding } from '../../sim/abilities/hooks';
 import { smokeClouds } from '../../sim/nations/smoke';
 import { ArmyRecipes } from './armyRecipes';
 import type { BillboardLayer } from './BillboardLayer';
@@ -31,6 +32,8 @@ const WORK_RANGE = 200;
 /** A squad on a forced march: speed multiplier above this, moving. Dust puffs per second per squad. */
 const MARCH_MULT = 1.01;
 const MARCH_RATE = 6;
+/** A stampede raises this many times as much (round 18). */
+const STAMPEDE_DUST = 3;
 /** Most marching squads that raise dust in one frame, and most field work strokes shown per frame. */
 const MARCH_MAX = 24;
 const STROKES_MAX = 16;
@@ -118,6 +121,9 @@ export class ArmyEffects {
         break;
       case 'warMove':
         this.recipes.warMove(e.nation, e.owner, e.x, e.z, e.dir);
+        break;
+      case 'abilityUsed':
+        this.recipes.abilityUsed(e.owner, e.x, e.z);
         break;
       case 'fieldworkDone': {
         const f = this.world.getFieldwork(e.fieldwork);
@@ -236,7 +242,7 @@ export class ArmyEffects {
     let n = 0;
     for (let i = 0; i < squads.length && n < MARCH_MAX; i++) {
       const sq = squads[i]!;
-      if (!(sq.speedMult > MARCH_MULT) || !sq.moving || sq.destroyed || sq.garrison >= 0) continue;
+      if (!(sq.speedMult > MARCH_MULT || stampeding(sq)) || !sq.moving || sq.destroyed || sq.garrison >= 0) continue;
       const ox = sq.anchor.x - focusX;
       const oz = sq.anchor.z - focusZ;
       if (ox * ox + oz * oz > r2) continue;
@@ -253,7 +259,7 @@ export class ArmyEffects {
       this.marchAcc[k] = this.rng.next();
     }
     // Bigger squads raise more dust, up to twice as much.
-    const size = Math.min(2, 0.5 + sq.soldiers.length / 40);
+    const size = stampeding(sq) ? STAMPEDE_DUST : Math.min(2, 0.5 + sq.soldiers.length / 40);
     let acc = this.marchAcc[k]! + dt * MARCH_RATE * size;
     const list = sq.soldiers;
     while (acc >= 1) {

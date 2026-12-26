@@ -1,14 +1,15 @@
 // Low poly draft animals (docs/GDD.md section 3): a mule (Japan, Egypt) with long ears, an upright
 // mane and a tufted tail, and an ox (England) with a deep barrel, a hump, a dewlap and horns. Each
 // stands square on the cart rig (cartRig.ts), in the cart frame, in its harness. Coat and points
-// (mane, tail switch, lower legs) are painted per instance like horses.
+// (mane, tail switch, lower legs) are painted per instance like horses. The llama of the Inca (round 18) has
+// no cart: it carries two bags under a cloth in the player's colour.
 
 import { nationKit, type NationId } from '../../../data/nations';
 import { loft, ribbon, type Ring } from '../mount/loft';
 import type { RigidParts } from '../mount/rigidBuild';
 import { RigidPaint } from '../mount/rigidMaterial';
 import { box, chain, cone, ring, rod, type V3 } from '../visuals/shapes';
-import { CB, LEG_LOWER, LEG_UPPER, legPair, legSide, MULE, OX, type Draft } from './cartRig';
+import { CB, LEG_LOWER, LEG_UPPER, legPair, legSide, LLAMA, MULE, OX, type Draft } from './cartRig';
 
 const WHITE = 0xffffff;
 const HOOF = 0x2b2622;
@@ -115,6 +116,31 @@ export function addOx(p: RigidParts): void {
   // Harness: a padded collar round the neck and a wooden bar over it for the shafts.
   p.fixed(CB.Body, 0x6a4a2e, ring(0.26, 0.06, [0, 1.06, d.az + 0.7], [70, 0, 0], [1, 1.15, 1], 4, 12), { shine: 0.2 });
   p.fixed(CB.Body, 0x7a5a38, box(0.84, 0.08, 0.1, [0, 1.3, d.az + 0.66]));
+}
+
+/** Llama: a woolly barrel, a long upright neck, a small head with banana ears, and its pack. */
+export function addLlama(p: RigidParts): void {
+  const d = LLAMA;
+  const r = at(d);
+  coat(p, CB.Body, loft([r(0.98, -0.54, 0.2, 0.24), r(0.98, -0.46, 0.36, 0.44), r(0.92, -0.2, 0.46, 0.56), r(0.91, 0.12, 0.46, 0.58), r(0.95, 0.36, 0.38, 0.52), r(1.0, 0.46, 0.16, 0.22)], { seg: 9, phase: 90 }));
+  coat(p, CB.Head, loft([r(0.98, 0.32, 0.34, 0.42), r(1.18, 0.43, 0.27, 0.32), r(1.42, 0.48, 0.23, 0.26), r(1.6, 0.52, 0.17, 0.2)], { seg: 8, phase: 90 }));
+  coat(p, CB.Head, loft([r(1.67, 0.5, 0.13, 0.15), r(1.67, 0.6, 0.16, 0.19), r(1.62, 0.72, 0.11, 0.13), r(1.59, 0.82, 0.08, 0.09)], { seg: 8, phase: 90 }));
+  p.fixed(CB.Head, 0x4a3a30, box(0.07, 0.05, 0.03, [0, 1.59, d.az + 0.83]));
+  for (const s of [1, -1]) {
+    coat(p, CB.Head, cone(0.03, 0.19, 4, [0.055 * s, 1.83, d.az + 0.54], [6, 0, -10 * s], [1, 1, 0.6]));
+    p.fixed(CB.Head, EYE, box(0.02, 0.03, 0.035, [0.072 * s, 1.69, d.az + 0.67]));
+    // Tassels of coloured wool in the ears, as on a train's lead animal.
+    p.add(CB.Head, RigidPaint.Player, WHITE, box(0.025, 0.07, 0.03, [0.095 * s, 1.72, d.az + 0.55]));
+  }
+  coat(p, CB.Tail, loft([r(1.1, -0.5, 0.1, 0.12), r(1.0, -0.6, 0.12, 0.12), r(0.86, -0.61, 0.05, 0.05)], { seg: 5 }));
+  legs(p, d, 0.85, true);
+  // The pack: a cloth over the back, a bag on each side and the rope round it all.
+  p.add(CB.Body, RigidPaint.Player, WHITE, box(0.46, 0.035, 0.5, [0, 1.2, d.az - 0.06]));
+  for (const s of [1, -1]) {
+    p.fixed(CB.Body, 0xc8a870, loft([r(1.22, -0.06, 0.12, 0.4, 0.25 * s), r(1.06, -0.06, 0.24, 0.52, 0.31 * s), r(0.86, -0.06, 0.22, 0.48, 0.31 * s), r(0.78, -0.06, 0.1, 0.34, 0.29 * s)], { seg: 7 }));
+    p.add(CB.Body, RigidPaint.Player, WHITE, box(0.02, 0.08, 0.5, [0.43 * s, 1.0, d.az - 0.06]));
+  }
+  p.fixed(CB.Body, LEATHER, box(0.68, 0.03, 0.035, [0, 1.235, d.az - 0.06]));
 }
 
 /** The draft animal of a nation's carts. */

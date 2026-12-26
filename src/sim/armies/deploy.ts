@@ -45,8 +45,11 @@ const DEPLOY_STRENGTH = 0.3;
 const DEPLOY_HAND = 3;
 /** ...and the enemy is still at least this far from its nearest squad when the order meets him (room to form, m). */
 const DEPLOY_ROOM = 40;
-/** The front line's centre stands this far ahead of the army centre toward the enemy (m). */
+/** The front line's centre stands at least this far ahead of the army centre toward the enemy (m). */
 const DEPLOY_AHEAD = 8;
+/** A line given up because the enemy went out of sight is not formed again for AGAIN_WAIT s unless he comes within AGAIN_GAP (m): one squad at the edge of DEPLOY_R made the army step back and forth. */
+const AGAIN_WAIT = 30;
+const AGAIN_GAP = 65;
 /** Forming takes at most this long (s), and ends once this share of the squads stand within DEPLOY_NEAR m of their places. */
 const DEPLOY_MAX = 10;
 const DEPLOY_SHARE = 0.8;
@@ -95,6 +98,8 @@ interface Deploy {
   left: number;
   leftAt: number;
   stuck: boolean;
+  /** When a line was last given up with the enemy out of sight. */
+  lostAt: number;
   /** True once a re-form ended with the line (x, z, f) dressed (reformLine does not start it again). */
   dressed: boolean;
 }
@@ -325,6 +330,31 @@ function dress(c: Ctx, d: Deploy): boolean {
 }
 
 /**
+ * How far the foot stands ahead of its slots in a line facing `f` with its front on the army's centre (m, the mean;
+ * 0 with no foot). Archers, carts and riders behind pull that centre back.
+ */
+function footAhead(c: Ctx, f: number, need: number): number {
+  deploySlots(c, c.cx, c.cz, f, need);
+  let ahead = 0;
+  let n = 0;
+  for (let i = 0; i < c.squads.length; i++) {
+    const role = roleOf(c.squads[i]!);
+    if (role !== 'melee' && role !== 'spear') continue;
+    const a = c.squads[i]!.anchor;
+    ahead += (a.x - slotX[i]!) * Math.sin(f) + (a.z - slotZ[i]!) * Math.cos(f);
+    n++;
+  }
+  return n > 0 ? ahead / n : 0;
+}
+
+/** Where a line facing `f` forms, written to `out`: where the foot stands, so it does not walk back to meet an enemy ahead. */
+export function linePoint(c: Ctx, f: number, need: number, out: { x: number; z: number }): void {
+  const d = Math.max(DEPLOY_AHEAD, footAhead(c, f, need));
+  out.x = c.cx + Math.sin(f) * d;
+  out.z = c.cz + Math.cos(f) * d;
+}
+
+/**
  * One step of the walk in line toward (tx, tz): the slots stand DEPLOY_STEP ahead of the army's centre.
  * False when the army stands on the point.
  */
@@ -363,7 +393,7 @@ function stateOf(c: Ctx): Deploy {
   const b = c.b;
   let d = deploys.get(b);
   if (d === undefined) {
-    d = { serial: -1, phase: 'idle', x: 0, z: 0, f: 0, at: 0, ex: 0, ez: 0, seenAt: -Infinity, fought: false, calmAt: Number.NaN, need: Infinity, met: false, left: Infinity, leftAt: 0, stuck: false, dressed: false };
+    d = { serial: -1, phase: 'idle', x: 0, z: 0, f: 0, at: 0, ex: 0, ez: 0, seenAt: -Infinity, fought: false, calmAt: Number.NaN, need: Infinity, met: false, left: Infinity, leftAt: 0, lostAt: -Infinity, stuck: false, dressed: false };
     deploys.set(b, d);
   }
   if (d.serial !== b.serial) {
@@ -376,6 +406,7 @@ function stateOf(c: Ctx): Deploy {
     d.met = false;
     d.left = Infinity;
     d.stuck = false;
+    d.lostAt = -Infinity;
     d.dressed = false;
   }
   return d;
@@ -446,18 +477,18 @@ export function deployLine(c: Ctx, close: boolean, skip: LineSkip = null): 'none
     if (hands < DEPLOY_HAND) return 'none';
     // An enemy already on top of the army when it meets him: no time to form; fight as before.
     if (close || foe.gap < DEPLOY_ROOM) return 'none';
-    const l = dist(foe.x, foe.z, c.cx, c.cz);
-    if (l < 1e-6) return 'none';
+    if (c.time - d.lostAt < AGAIN_WAIT && foe.gap > AGAIN_GAP) return 'none';
+    if (dist(foe.x, foe.z, c.cx, c.cz) < 1e-6) return 'none';
     d.phase = 'forming';
     d.met = false;
-    d.x = c.cx + ((foe.x - c.cx) / l) * DEPLOY_AHEAD;
-    d.z = c.cz + ((foe.z - c.cz) / l) * DEPLOY_AHEAD;
     d.f = Math.atan2(foe.x - c.cx, foe.z - c.cz);
+    linePoint(c, d.f, d.need, d);
     d.at = c.time;
   }
   // Forming or advancing: the enemy out of sight too long, march on as before.
   if (n === 0 && c.time - d.seenAt > DEPLOY_LOST) {
     d.phase = 'idle';
+    d.lostAt = c.time;
     return 'none';
   }
   if (close || (n > 0 && foe.gap < DEPLOY_ENGAGE && d.phase === 'advance')) {

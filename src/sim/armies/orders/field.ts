@@ -19,7 +19,7 @@ import { letGo } from '../chase';
 import { committed, dist, regionName, roleOf, squadsShort, waitLabel, type Ctx } from '../ctx';
 import { arrived, attackSquad, attackStructure, moveTo, setStance, wasTold } from '../drive';
 import { addTarget, beginFight, fight, keepsShot, placesSupport, targetCount, targetNear, wasSent } from '../engage';
-import { bystander, deployBusy, formLine, lineBattle, releaseLine, squadsFacing } from '../deploy';
+import { bystander, deployBusy, formLine, lineBattle, linePoint, releaseLine, squadsFacing } from '../deploy';
 import { boxSlots, lineSlots, slotX, slotZ } from '../layout';
 import { haltMarch, marchTo, type MarchOpts } from '../march';
 import { standPlaces } from '../places';
@@ -118,6 +118,8 @@ export function roomToForm(c: Ctx): boolean {
 
 /** The line toward a threat starts afresh when no force was near for this long (s). */
 const MEET_LOST = 10;
+/** A force seen near this lately is still met a little farther off and a little weaker (s). */
+const MEET_KEEP = 4;
 
 interface Meet {
   serial: number;
@@ -151,6 +153,10 @@ export function meetThreat(c: Ctx, skip: ((e: Contact) => boolean) | null = null
   let hit = false;
   let gunThreat = false;
   let gap = Infinity;
+  // A force the army already turned to stays one until it is well away (it stepped back and forth at the edge).
+  const was = meets.get(c.b);
+  const again = was !== undefined && was.serial === c.b.serial && c.time - was.seenAt < MEET_KEEP;
+  const watch = again ? WATCH_R + 15 : WATCH_R;
   const list = c.contacts;
   for (let k = 0; k < list.length; k++) {
     const e = list[k]!;
@@ -160,7 +166,7 @@ export function meetThreat(c: Ctx, skip: ((e: Contact) => boolean) | null = null
     for (let i = 0; i < c.members.length; i++) {
       const sq = c.members[i]!;
       const d = dist(sq.anchor.x, sq.anchor.z, e.x, e.z);
-      if (d <= WATCH_R) near = true;
+      if (d <= watch) near = true;
       if (d < gap) gap = d;
       // Protect a trailing gun on a committed advance before the charge
       // hits. An uncommitted army must still be free to break off.
@@ -183,7 +189,7 @@ export function meetThreat(c: Ctx, skip: ((e: Contact) => boolean) | null = null
     for (let i = 0; i < c.squads.length && !close; i++) if (dist(c.squads[i]!.anchor.x, c.squads[i]!.anchor.z, e.x, e.z) < CLOSE) close = true;
   }
   if (force.length === 0) return false;
-  if (!gunThreat && s < c.strength * FORCE_SHARE && !orphaned(c)) return false;
+  if (!gunThreat && s < c.strength * FORCE_SHARE * (again ? 0.75 : 1) && !orphaned(c)) return false;
   ex /= force.length;
   ez /= force.length;
   beginFight();
@@ -196,11 +202,9 @@ export function meetThreat(c: Ctx, skip: ((e: Contact) => boolean) | null = null
     meets.set(c.b, m);
   }
   if (m.serial !== c.b.serial || c.time - m.seenAt > MEET_LOST) {
-    const d = Math.max(1e-6, dist(ex, ez, c.cx, c.cz));
     m.serial = c.b.serial;
     m.at = c.time;
-    m.x = c.cx + ((ex - c.cx) / d) * 8;
-    m.z = c.cz + ((ez - c.cz) / d) * 8;
+    linePoint(c, Math.atan2(ex - c.cx, ez - c.cz), Infinity, m);
   }
   m.seenAt = c.time;
   if (!close && !hit && gap > MEET_NOW && (!committed(c) || c.time - m.at < 8)) {

@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import { Rng } from '../../core/rng';
 import { shieldStripUntil } from '../../sim/abilities/hooks';
 import { wallLift } from '../../sim/combat/wallMen';
-import type { SimEvent } from '../../sim/types';
+import type { SimEvent, Squad } from '../../sim/types';
 import { SIM_DT, type World } from '../../sim/World';
 import { ARMY_GLOW_CAP, ARMY_SMOKE_CAP, ArmyEffects } from './ArmyEffects';
 import { BellEffects } from './BellEffects';
@@ -70,6 +70,10 @@ const CHEST = 1.2;
 const RIDER_CHEST = 2.1;
 /** Seconds from a knockdown to the body landing (dust). */
 const KNOCKDOWN_LAND = 0.35;
+/** Round 18 (combat): front men of a charge who show their crash, how far ahead of them (m) and over how long (s). */
+const CLASH_MEN = 10;
+const CLASH_AHEAD = 0.9;
+const CLASH_SPREAD = 0.3;
 /** Bullet tracer: length (m) and alpha. Very faint. */
 const TRACER_LEN = 2.2;
 const TRACER_ALPHA = 0.2;
@@ -353,6 +357,7 @@ export class Effects {
         break;
       case 'swing':
         if (e.result === 'shield' || e.result === 'armor' || e.result === 'parry') this.onBlowStopped(e);
+        else if (e.result !== 'miss') this.onBlowLanded(e);
         break;
       case 'death':
         // Canister strikes men without an 'impact' event: show the blow (round shot has its own impacts).
@@ -387,6 +392,7 @@ export class Effects {
       case 'heroAbility':
       case 'cryPaid':
       case 'warMove':
+      case 'abilityUsed':
       case 'fieldworkDone':
       case 'fieldworkRazed':
       case 'fieldworkHit':
@@ -593,6 +599,7 @@ export class Effects {
     const sq = this.world.getSquad(e.squad);
     const cavalry = sq !== undefined ? sq.type.mount === 'horse' : e.force >= 2;
     this.recipes.chargeDust(e.x, e.z, e.force, cavalry);
+    if (sq !== undefined) this.clashAlong(sq, e.x, e.z, cavalry);
     if (!cavalry) return;
     this.findFocus();
     const dx = e.x - this.focusX;
@@ -600,6 +607,42 @@ export class Effects {
     const height = Math.max(0, this.camY - this.focusY) / CHARGE_SHAKE_HEIGHT;
     const strength = CHARGE_SHAKE * Math.min(1, e.force / 6);
     this.shakeSum += shakeAt(strength, Math.sqrt(dx * dx + dz * dz), CHARGE_SHAKE_HALF) / (1 + height * height);
+  }
+
+  /**
+   * Round 18 (combat): the event tells of the first charger only. The rest of the front rank crashes in along
+   * the line in the next moments, the men beside him first.
+   */
+  private clashAlong(sq: Squad, x: number, z: number, heavy: boolean): void {
+    const dx = Math.sin(sq.facing);
+    const dz = Math.cos(sq.facing);
+    let n = 0;
+    for (let i = 0; i < sq.soldiers.length && n < CLASH_MEN; i++) {
+      const so = sq.soldiers[i]!;
+      if (!so.alive || so.slot >= sq.files) continue;
+      n++;
+      const side = Math.abs((so.pos.x - x) * dz - (so.pos.z - z) * dx);
+      this.recipes.clash(so.pos.x + dx * CLASH_AHEAD, so.pos.z + dz * CLASH_AHEAD, dx, dz, Math.min(CLASH_SPREAD, side * 0.05) + this.rng.next() * 0.08, heavy);
+    }
+  }
+
+  /** Round 18 (combat): a melee blow that wounds or fells its man. */
+  private onBlowLanded(e: Ev<'swing'>): void {
+    const f = this.finder;
+    if (!f.place(e.target, this.alpha)) return;
+    const x = f.x;
+    const z = f.z;
+    const y = this.world.surfaceY(x, z) + wallLift(f.squad!, this.alpha) + (f.squad!.type.mount === 'horse' ? RIDER_CHEST : CHEST);
+    let dx = -Math.sin(f.facing);
+    let dz = -Math.cos(f.facing);
+    if (f.place(e.attacker, this.alpha)) {
+      const l = Math.hypot(x - f.x, z - f.z);
+      if (l > 1e-3) {
+        dx = (x - f.x) / l;
+        dz = (z - f.z) / l;
+      }
+    }
+    this.recipes.blowLanded(x - dx * 0.2, y, z - dz * 0.2, dx, dz, e.result === 'kill');
   }
 
   /** A melee blow stopped by a shield (splinters), parry or armour (a spark). */

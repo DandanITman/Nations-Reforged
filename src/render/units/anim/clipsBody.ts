@@ -77,8 +77,8 @@ export function bodyClips(ctx: SetCtx): BodyClips {
     ctx,
     [
       [0, Smooth, {}],
-      [0.06, Snap, { torso: [-13, 9, 7], head: [-14, 8, -3], upperArmL: [-9], upperArmR: [-5], offset: [-0.038, 0, -0.064] }],
-      [0.16, Out, { torso: [-5, 5, 5], head: [5, 4, -2], upperArmL: [-3], upperArmR: [-1], offset: [-0.021, 0, -0.049] }],
+      [0.06, Snap, { torso: [-21, 14, 10], head: [-19, 11, -4], upperArmL: [-16], upperArmR: [-9], offset: [-0.06, 0, -0.13] }],
+      [0.16, Out, { torso: [-9, 7, 7], head: [6, 5, -2], upperArmL: [-6], upperArmR: [-2], offset: [-0.035, 0, -0.1] }],
       [0.28, Smooth, { torso: [4, -3, -1], head: [4, -2, 0], offset: [0, 0, 0.012] }],
       [0.43, Smooth, {}],
     ],
@@ -89,7 +89,7 @@ export function bodyClips(ctx: SetCtx): BodyClips {
     ctx,
     [
       [0, Smooth, {}],
-      [0.05, Snap, { torso: [-8, 4, 2], head: [-6], upperArmL: [-6], upperArmR: [-6], forearmL: [-8], forearmR: [-8], offset: [0, 0, -0.045] }],
+      [0.05, Snap, { torso: [-11, 5, 3], head: [-8], upperArmL: [-8], upperArmR: [-8], forearmL: [-10], forearmR: [-10], offset: [0, 0, -0.07] }],
       [0.15, Out, { torso: [2, -3, 0], head: [4], upperArmL: [3], upperArmR: [3] }],
       [0.25, Smooth, {}],
     ],

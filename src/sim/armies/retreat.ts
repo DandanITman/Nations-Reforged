@@ -194,7 +194,7 @@ function runTo(world: World, squads: readonly Squad[], city: City): void {
 export function startRetreat(world: World, squads: readonly Squad[], city: City): number {
   const go = squads.filter(canRetreat);
   if (go.length === 0) return 0;
-  releaseCombat(world, go);
+  releaseCombat(world, go, true);
   const st = armiesOf(world);
   for (let i = 0; i < go.length; i++) {
     const sq = go[i]!;

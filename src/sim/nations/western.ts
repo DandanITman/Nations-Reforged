@@ -1,8 +1,9 @@
+import { localToWorld } from '../../core/math';
 import type { LegacyChoice } from '../../data/legacy';
 import { supportsResearch } from '../../data/militarySites';
 import { getTech } from '../../data/techs';
 import { hostile } from '../cities/sides';
-import { healSquad } from '../combat/health';
+import { healSquad, hurtMan } from '../combat/health';
 import { applyResearch } from '../economy/research';
 import { civilTypeId } from '../economy/skirmish';
 import { econOf } from '../economy/state';
@@ -10,10 +11,12 @@ import { standingNear, treesOf } from '../economy/trees';
 import { doorOf, walkTo } from '../economy/work';
 import { razeBuilding } from '../structures';
 import { vanish } from '../objectives/util';
+import type { Resource } from '../../data/resources';
 import type { Building, Squad } from '../types';
 import type { World } from '../World';
 import { earn } from './easternIncome';
-import { add, amount, choice, has, stock, ready } from './easternRules';
+import { add, amount, choice, has, home, stock, ready } from './easternRules';
+import { frontOf } from './errands';
 
 const blades = ['bronze_edges','iron_weapons','steel_weapons','plug_bayonets'];
 const bows = ['fletching','ballistics','bodkin_points','paper_cartridges','flintlocks'];
@@ -32,7 +35,8 @@ function counts(w: World,b: Building) {
   }
   return {used,finished,limit:has(b,'kh_outer') ? 8 : has(b,'kh_inner') ? 6 : 4};
 }
-function raided(w: World,b: Building) {
+/** Pilgrims stay away while enemies are near. */
+export function raided(w: World,b: Building) {
   return w.squads.some(s => !s.destroyed && s.type.role === 'military' && hostile(w,b.owner,s.owner) &&
     Math.hypot(s.anchor.x-b.x,s.anchor.z-b.z) < 45);
 }
@@ -80,8 +84,8 @@ export function westernChoices(w: World,b: Building): LegacyChoice[] {
         school('in_road','Mountain riding',riding);
       }
       if (b.type === 'market') {
-        upgrade('in_share','Share reserves','Release 50 food in a shortage. Otherwise send 50 reserves to a town with less food every 45 seconds.',{timber:30});
-        upgrade('in_exchange','Llama exchange','Every 45s, send 40 surplus food to another town for 35 wealth. Local barter pays 16 wealth with only one city.',{timber:60});
+        upgrade('in_share','Share reserves','With less than 100 food, llamas bring 50 reserves at a time to the Town Hall. Otherwise one takes 50 to a town with less food every 45 seconds.',{timber:30});
+        upgrade('in_exchange','Llama exchange','Every 45 seconds a llama takes 40 surplus food to another town for 35 wealth. With one city it goes to your own Town Hall for 16.',{timber:60});
       }
       break;
     case 'mexica':
@@ -156,7 +160,8 @@ export function applyWestern(w: World,b: Building,c: LegacyChoice) {
   if (c.id==='mx_fire') {
     stock(b).fireReady = w.time+180;
     ps.resources.knowledge += 200;
-    for (const s of w.squads) if (s.owner===b.owner && !s.destroyed && s.hurt) healSquad(s,30);
+    w.events.push({kind:'delivered',owner:b.owner,res:'knowledge',amount:200,...frontOf(b)},w.tick);
+    for (const s of w.squads) if (s.owner===b.owner && !s.destroyed && s.hurt) tend(w,s,30);
     return;
   }
   add(b,c.id);
@@ -189,9 +194,20 @@ export function westernTraining(w:World,b:Building) {
   return mul;
 }
 
-interface Cargo { source: Building; target: Building; money: number; food:number; expires: number }
+/** Heal a squad, and let it show on one of its men. */
+export function tend(w: World,s: Squad,hp: number) {
+  const man = hurtMan(s);
+  healSquad(s,hp);
+  if (man) w.events.push({kind:'healed',soldier:man.id,squad:s.id,owner:s.owner},w.tick);
+}
+/** How long the New Fire still burns on the pyramid (s): render shows it. */
+export const FIRE_BURNS = 30;
+export const newFire = (w: World,b: Building) => amount(b,'fireReady')-w.time-(180-FIRE_BURNS);
+
+/** `spend`: food for the player's own stock, not for the target's reserve. */
+interface Cargo { source: Building; target: Building; to: {x:number;z:number}; money: number; food:number; spend: boolean; expires: number }
 const carts = new WeakMap<World, Map<Squad,Cargo>>();
-function send(w:World,b:Building,target:Building,money:number,food=0) {
+function send(w:World,b:Building,target:Building,money:number,food=0,spend=false) {
   const from = {x:0,z:0}, to = {x:0,z:0};
   doorOf(w,b,3,from);
   doorOf(w,target,3,to);
@@ -202,27 +218,80 @@ function send(w:World,b:Building,target:Building,money:number,food=0) {
   if (!walkTo(w,cart,to.x,to.z,target.rot)) { vanish(cart); return false; }
   const list = carts.get(w) ?? new Map<Squad,Cargo>();
   carts.set(w,list);
-  list.set(cart,{source:b,target,money,food,expires:w.time+90+Math.hypot(b.x-target.x,b.z-target.z)});
+  list.set(cart,{source:b,target,to,money,food,spend,expires:w.time+90+Math.hypot(b.x-target.x,b.z-target.z)});
   return true;
 }
 function deliver(w:World) {
   const list = carts.get(w);
   if (!list) return;
-  for (const [s,{source,target,money,food,expires}] of list) {
+  for (const [s,{source,target,to,money,food,spend,expires}] of list) {
+    const ps = w.player(s.owner);
     if (!s.destroyed && ready(w,source) && ready(w,target) && source.owner===s.owner && target.owner===s.owner && w.time < expires) {
-      if (Math.hypot(s.anchor.x-target.x,s.anchor.z-target.z)>14) continue;
-      if (food) {
+      // At the door, or as near as it could come.
+      if (Math.hypot(s.anchor.x-to.x,s.anchor.z-to.z)>2.5 && (s.moving || Math.hypot(s.anchor.x-target.x,s.anchor.z-target.z)>14)) continue;
+      w.events.push({kind:'delivered',owner:s.owner,res:food ? 'food' : 'wealth',amount:food || money,...frontOf(target)},w.tick);
+      if (spend) ps.resources.food += food;
+      else if (food) {
         const stored = Math.min(food,Math.max(0,300-(target.reserve ?? 0)));
         target.reserve = (target.reserve ?? 0)+stored;
-        w.player(s.owner).resources.food += food-stored;
+        ps.resources.food += food-stored;
       } else {
         earn(w,s.owner,'wealth',money);
         stock(source).deliveries = amount(source,'deliveries')+1;
       }
-    }
+    } else if (spend && !s.destroyed) ps.resources.food += food;
     if (!s.destroyed) vanish(s);
     list.delete(s);
   }
+}
+/** The least food of one load, and the seconds between two llamas out of one Qullqa. */
+const LOAD = 75;
+const LLAMA_GAP = 5;
+/** Redistribute (projects.ts): a first load is handed out at the Qullqa, three llamas at most bring the rest to the hall. */
+export function redistribute(w:World,b:Building) {
+  const all = b.reserve ?? 0;
+  const first = home(w,b) ? Math.min(all,Math.max(LOAD,all/4)) : all;
+  b.reserve = 0;
+  w.player(b.owner).resources.food += first;
+  if (first) w.events.push({kind:'delivered',owner:b.owner,res:'food',amount:first,...frontOf(b)},w.tick);
+  if (all>first) {
+    stock(b).out = amount(b,'out')+all-first;
+    stock(b).load = Math.max(LOAD,amount(b,'out')/3);
+  }
+}
+/** The next llama from Qullqa `b` to its own hall. What cannot walk is paid at once. */
+function llamas(w:World,b:Building) {
+  if (w.time<amount(b,'nextLlama')) return;
+  const p = w.player(b.owner);
+  let food = Math.min(amount(b,'out'),amount(b,'load'));
+  if (food) stock(b).out! -= food;
+  else {
+    if (!has(b,'in_share') || !b.reserve || p.resources.food>=100) return;
+    let coming = 0;
+    for (const [s,c] of carts.get(w) ?? []) if (c.spend && s.owner===b.owner) coming += c.food;
+    if (p.resources.food+coming>=100) return;
+    b.reserve -= food = Math.min(b.reserve,50);
+  }
+  const hall = home(w,b);
+  if (hall && ready(w,hall) && send(w,b,hall,0,food,true)) stock(b).nextLlama = w.time+LLAMA_GAP;
+  else p.resources.food += food;
+}
+/** The granary of a Temple Mountain (kit/civicServices.ts temple()): its door, from the middle of the temple (m),
+ * and the seconds between two carriers (render/buildings/Pilgrims.ts). */
+export const GRANARY = { x: 3.036, z: 4.5, every: 20 };
+/** The carrier who arrives now shows what the granaries added to the farms since the last one. The farmers have already
+ * brought that food in: nothing is paid here. */
+function rice(w:World,b:Building) {
+  if ((Math.floor(w.time)+b.id*7)%GRANARY.every) return;
+  const food = Math.floor(amount(b,'rice'));
+  if (!food) return;
+  stock(b).rice! -= food;
+  const {x,z} = localToWorld(b,b.rot,GRANARY.x,GRANARY.z);
+  w.events.push({kind:'delivered',owner:b.owner,res:'food',amount:food,x,z},w.tick);
+}
+/** Somebody shows every half minute (or `every` seconds) what a steady income came to. */
+function tell(w:World,b:Building,res:Resource,perSecond:number,every=30) {
+  if ((Math.floor(w.time)+b.id*7)%every===0) w.events.push({kind:'delivered',owner:b.owner,res,amount:perSecond*every,...frontOf(b)},w.tick);
 }
 export function stepWestern(w:World) {
   deliver(w);
@@ -235,26 +304,33 @@ export function stepWestern(w:World) {
       if (trees>=4) {
         stock(b).protected = 1;
         earn(w,b.owner,'knowledge',.25);
+        tell(w,b,'knowledge',.25);
       } else if (!trees && amount(b,'protected')) {
         razeBuilding(w,b);
         continue;
       }
     }
-    if (b.service==='kh_temple' && !raided(w,b)) earn(w,b.owner,'wealth',counts(w,b).finished/10);
+    if (b.service==='kh_temple' && !raided(w,b)) {
+      const { finished } = counts(w,b);
+      if (finished && earn(w,b.owner,'wealth',finished/10)) tell(w,b,'wealth',finished/10,20);
+    }
+    if (amount(b,'out') || has(b,'in_share')) llamas(w,b);
     if (!b.additions?.length) continue;
-    if (has(b,'ha_elders')) earn(w,b.owner,'knowledge',1/6);
+    if (has(b,'kh_grain')) rice(w,b);
+    if (has(b,'ha_elders')) {
+      earn(w,b.owner,'knowledge',1/6);
+      tell(w,b,'knowledge',1/6);
+    }
     if (has(b,'kh_monastery') || has(b,'ha_medicine')) {
       const kh = has(b,'kh_monastery');
       for (const s of w.squads) if (s.owner===b.owner && !s.destroyed && !s.engaged && s.hurt>0 &&
-        Math.hypot(s.anchor.x-b.x,s.anchor.z-b.z)<(kh ? 40 : 32)) healSquad(s,kh ? 3 : 2);
+        Math.hypot(s.anchor.x-b.x,s.anchor.z-b.z)<(kh ? 40 : 32)) tend(w,s,kh ? 3 : 2);
     }
-    if (has(b,'mx_stage2')) earn(w,b.owner,'knowledge',.2);
+    if (has(b,'mx_stage2')) {
+      earn(w,b.owner,'knowledge',.2);
+      tell(w,b,'knowledge',.2);
+    }
     const p = w.player(b.owner);
-    if (has(b,'in_share') && p.resources.food<100 && (b.reserve ?? 0)>0) {
-      const food = Math.min(b.reserve!,50);
-      p.resources.food+=food;
-      b.reserve!-=food;
-    }
     if (has(b,'in_share') && (b.reserve ?? 0)>=100 && w.time>=amount(b,'nextShare')) {
       const other = w.buildings.find(x=>x.owner===b.owner && x.city!==b.city && x.service==='in_store' &&
         ready(w,x) && (x.reserve ?? 0)<=Math.min(250,b.reserve!-100));
@@ -274,13 +350,8 @@ export function stepWestern(w:World) {
     if (amount(b,'nextCart')>w.time) continue;
     if (has(b,'in_exchange') && p.resources.food>=140) {
       const dest = w.buildings.find(x=>x.owner===b.owner && x.city!==b.city && x.type==='town_hall' && ready(w,x));
-      if (!dest || send(w,b,dest,35)) {
-        if (!dest) {
-          earn(w,b.owner,'wealth',16);
-          stock(b).deliveries = amount(b,'deliveries')+1;
-        }
-        p.resources.food-=40;
-      }
+      const hall = dest ?? home(w,b);
+      if (hall && ready(w,hall) && send(w,b,hall,dest ? 35 : 16)) p.resources.food-=40;
       stock(b).nextCart = w.time+45;
     }
     if (has(b,'mx_tribute') && amount(b,'stores')>=80) {

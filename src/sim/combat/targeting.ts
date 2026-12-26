@@ -49,7 +49,7 @@ import { reformStep } from './reform';
 import { autoStructure, siegeTargets, stonesOnly } from './siege';
 import { siegeOf, siegeStateOf } from './siegeState';
 import { workTargets } from './siegeWorks';
-import { combatStateOf, squadCombatOf, type CombatState, type SquadCombat } from './state';
+import { combatStateOf, goingFor, squadCombatOf, type CombatState, type SquadCombat } from './state';
 import { endSweepFight, keepHand, sweepLeft, sweepMarching, sweepNearer, sweepScan } from './sweep';
 import { shunned } from './towerShy';
 import { offGround, wallRangeMult } from './wallMen';
@@ -148,6 +148,8 @@ function updateTarget(world: World, cs: CombatState, q: number, sq: Squad, works
   const sc = cs.scs[q]!;
   sc.repathT -= dt;
   if (sc.disengageT > 0) sc.disengageT = Math.max(0, sc.disengageT - dt);
+  if (sc.dashT > 0) sc.dashT = Math.max(0, sc.dashT - dt);
+  if (sc.goForT > 0) sc.goForT = sq.order.kind === 'attack' && sq.order.target === sc.goFor ? Math.max(0, sc.goForT - dt) : 0;
   if (sq.retreating || sq.garrison >= 0) {
     sq.target = -1;
     return;
@@ -506,7 +508,7 @@ function meleeIntent(world: World, sq: Squad, sc: SquadCombat, t: Squad, tc: Squ
     stopCombatPath(sq, sc);
     return;
   }
-  if (sq.engaged) {
+  if (sq.engaged && goingFor(sc) === -1) {
     // In contact: hold the line and creep toward the enemy to keep it touching.
     stopCombatPath(sq, sc);
     const n = nearestSoldier(t, sq.anchor.x, sq.anchor.z);

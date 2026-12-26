@@ -215,6 +215,8 @@ export class SoldierAnim implements LocoWeights {
   light = false;
   /** Elephant Guard riders use a taller seat, including offscreen falls. */
   elephant = false;
+  /** The work elephant's mahout, on its neck. */
+  haul = false;
 
   // ---- Work (civil units, docs/TECH.md section 22.4) ----
   /** Seated on a cart (supply and caravan drivers) rather than a horse; `mounted` is set too. */

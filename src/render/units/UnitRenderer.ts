@@ -44,6 +44,7 @@ import { scholarActivity } from '../../sim/economy/scholars';
 import { wallLift } from '../../sim/combat/wallMen';
 import { surfaceAt } from '../../sim/map/heightfield';
 import type { Building, SimEvent, Soldier, Squad } from '../../sim/types';
+import { allied } from '../../sim/cities/sides';
 import { SIM_DT, type World } from '../../sim/World';
 import { fieldSurface } from '../buildings/looks';
 import { DigCrew, fieldStrokeOf, workDir } from '../effects/fieldSites';
@@ -66,15 +67,17 @@ import { BeastRenderer } from './beast/BeastRenderer';
 import { BladeTrails } from './BladeTrails';
 import { TownsfolkRenderer } from './Townsfolk';
 import { ForgeSmithsRenderer } from './ForgeSmiths';
+import { IdleChat, resting } from './idleChat';
 import { buildVisual, encodeTone, type BuiltVisual } from './build';
 import { CartRenderer, type CartKind } from './cart/CartRenderer';
 import { wagonKind } from './cart/cartModel';
 import { movingService } from '../../sim/nations/wagonCargo';
 import { ChariotRenderer, type Stand } from './chariot/ChariotRenderer';
-import { SEAT_HIP } from './cart/cartRig';
+import { packOf, SEAT_HIP } from './cart/cartRig';
 import { Corpses } from './Corpses';
 import { MountRenderer, type Seat } from './mount/MountRenderer';
-import { ELEPHANT_SEAT } from './mount/elephant';
+import { ELEPHANT_SEAT, MAHOUT_AHEAD, MAHOUT_SEAT } from './mount/elephant';
+import type { HaulLook } from './mount/elephantHaul';
 import { deathPush, RagdollPool } from './ragdoll/Ragdoll';
 import { BONES_SIZE, GRIP } from './rig';
 import { VisualBatch } from './VisualBatch';
@@ -118,6 +121,9 @@ const STOP_RUSH = 1;
 const STOP_WOUND = 3;
 const STOP_KNOCK = 2;
 const STOP_DEATH = 2;
+/** Round 18 (combat): the chargers who hit home, those this near (m) the first contact. */
+const STOP_CHARGE = 3;
+const CHARGE_STOP_DIST = 3;
 /** A man killed on a wall is thrown inward at this speed (m/s); a canned fall lies this far inside the wall (m). */
 const WALL_FALL_SPEED = 3.5;
 const WALL_FALL_CLEAR = 0.6;
@@ -139,6 +145,7 @@ const VEL_RATE = 8;
 /** Seats used to pose a rider or a cart driver who was not drawn lately. */
 const DEFAULT_SEAT: Seat = { y: 1.35, pitch: 0, roll: 0, phase: 0, gallop: 0 };
 const GUARD_SEAT: Seat = { ...DEFAULT_SEAT, y: ELEPHANT_SEAT };
+const NECK_SEAT: Seat = { ...DEFAULT_SEAT, y: MAHOUT_SEAT };
 const CART_SEAT: Seat = { y: SEAT_HIP, pitch: 0, roll: 0, phase: 0, gallop: 0 };
 /**
  * Chariots: a fighter in a duel keeps his car's heading until his foe is more than CAR_HOLD (rad) off
@@ -214,6 +221,7 @@ export class UnitRenderer {
   private readonly beasts: BeastRenderer;
   private readonly trails: BladeTrails;
   /** The families of the Houses (play-test round 10): ambient townsfolk, not squads. */
+  private readonly chat = new IdleChat();
   private readonly folk: TownsfolkRenderer;
   /** The Forges' smiths (play-test round 10b): two free figures per Forge, not squads. */
   private readonly smiths: ForgeSmithsRenderer;
@@ -345,6 +353,7 @@ export class UnitRenderer {
     this.chariots.begin(step, strategicT);
     this.beasts.begin(step, strategicT, now);
     this.trails.begin();
+    this.chat.update(world);
     const ce = camera.matrixWorld.elements;
     this.camX = ce[12]!;
     this.camY = ce[13]!;
@@ -439,12 +448,17 @@ export class UnitRenderer {
       const set = this.setFor(type, b);
       // The old work elephant of the Khmer start is a caravan squad without a cart.
       const elephant = type.id === 'kh_elite' || sq.hauls === true;
+      const haul = sq.haul !== undefined && !sq.destroyed ? this.haulLook(sq) : null;
       const onCart = type.mount === 'cart' && !elephant;
-      const mounted = type.mount === 'horse' || onCart || elephant;
+      // A llama's driver and a bearer walk (cartRig.ts).
+      const pack = onCart ? packOf(type) : undefined;
+      const mounted = type.mount === 'horse' || (onCart && pack === undefined) || elephant;
       const chariot = type.mount === 'chariot';
       const light = type.role === 'scout' || type.line === 'lightCav';
-      const cartKind: CartKind = type.role === 'caravan' ? wagonKind(movingService(sq)) : 'supply';
+      const cartKind: CartKind = pack ?? (type.role === 'caravan' ? wagonKind(movingService(sq)) : 'supply');
       const working = set.work !== null;
+      // Citizens with nothing to do talk, stretch and look round (round 18).
+      const idle = working && resting(sq);
       const workplace = working && sq.job !== null && 'building' in sq.job ? world.getBuilding(sq.job.building) : undefined;
       // Field work: whether any of the squad digs now (only sets with work clips can show it).
       const digging = working && this.crew.begin(sq);
@@ -483,6 +497,7 @@ export class UnitRenderer {
           a.chariot = chariot;
           a.light = light;
           a.elephant = elephant;
+          a.haul = sq.hauls === true;
           // A citizen starts out with one of his tools; his first job picks the right one. Other sets
           // show only their own thrown item (a line upgrade must not keep the old set's group).
           if (set.kind === 'tool') {
@@ -546,6 +561,7 @@ export class UnitRenderer {
         a.beatKey = workKey(sq.id, so.slot);
         if (digging) facing += this.dig(a, so, sx, sz, facing, frozen ? 0 : step);
         else if (sieging || a.wallIn > 0) facing += this.siege(a, so, sq, sieging, facing, frozen ? 0 : step);
+        else if (idle) facing += this.rest(a, so, sq, sx, sz, facing, frozen ? 0 : step);
         else if (working && (sq.job !== null || a.work > 0 || a.workTurn !== 0)) facing += this.work(a, so, sq, workplace, sx, sz, facing, frozen ? 0 : step);
         // A thrower digging in works with his hands: no fire pot in them.
         if (thrown && a.work > 0.05) a.tool = 0;
@@ -601,13 +617,19 @@ export class UnitRenderer {
         sphere.radius = b.radius * k + SHADOW_MARGIN + grow;
         if (hidden || !frustum.intersectsSphere(sphere)) continue;
 
+        if (pack !== undefined && a.down === Down.None) this.carts.add(so.id, sx, sy, sz, facing, a.vel, a.stride, this.color, type.nation, pack);
         let seat: Seat | null = null;
         let stand: Stand | null = null;
         if (mounted && a.down === Down.None) {
           seat = onCart
             ? this.carts.add(so.id, sx, sy, sz, facing, a.vel, a.stride, this.color, type.nation, cartKind)
-            : this.mount.add(so.id, sx, sy, sz, facing, a.vel, a.stride, this.color, type.nation, light, so.action === 'point' ? pawOf(this.now - so.actionStart) : 0, elephant);
+            : this.mount.add(so.id, sx, sy, sz, facing, a.vel, a.stride, this.color, type.nation, light, so.action === 'point' ? pawOf(this.now - so.actionStart) : 0, elephant, haul);
           y = sy + seat.y - HIP_HEIGHT * k;
+          if (haul !== null) {
+            // The mahout sits on the neck.
+            x += sin * MAHOUT_AHEAD;
+            z += cos * MAHOUT_AHEAD;
+          }
           // The Last Bell (round 17): a loose elephant has nobody on its back.
           if (sq.riderless) continue;
         } else if (chariot && a.down === Down.None) {
@@ -652,7 +674,7 @@ export class UnitRenderer {
               break;
             }
             default:
-              if (seat !== null) animator.evaluateRider(a, set.carry, seat, onCart || elephant);
+              if (seat !== null) animator.evaluateRider(a, set.carry, seat, onCart || (elephant && haul === null));
               else if (stand !== null) animator.evaluateStanding(a, set.carry, stand, cos, sin);
               else {
                 let lock: FootLock = d2 < lockSq ? FootLock.Hold : d2 < nearSq ? FootLock.Release : FootLock.Off;
@@ -828,6 +850,12 @@ export class UnitRenderer {
           e.kirikomi || e.maul || e.cause === 'roundshot' || e.cause === 'stone' || e.cause === 'canister' ? RAGDOLL_HEAVY_DIST : RAGDOLL_DIST,
           e.kirikomi || e.maul);
         break;
+      case 'chargeImpact':
+        for (const so of this.world.getSquad(e.squad)?.soldiers ?? []) {
+          const a = this.states[so.id];
+          if (a !== undefined && so.alive && Math.hypot(so.pos.x - e.x, so.pos.z - e.z) <= CHARGE_STOP_DIST) a.freeze = Math.max(a.freeze, STOP_CHARGE);
+        }
+        break;
       case 'knockdown':
         this.knockDown(e.soldier, e.dirX, e.dirZ, e.force);
         break;
@@ -929,9 +957,9 @@ export class UnitRenderer {
     root.sin = Math.sin(so.facing);
     root.scale = a.scale;
     if (a.mounted) {
-      const seat = a.cart ? CART_SEAT : a.elephant ? GUARD_SEAT : DEFAULT_SEAT;
+      const seat = a.cart ? CART_SEAT : a.haul ? NECK_SEAT : a.elephant ? GUARD_SEAT : DEFAULT_SEAT;
       root.y += seat.y - HIP_HEIGHT * a.scale;
-      this.animator.evaluateRider(a, a.set!.carry, seat, a.cart || a.elephant);
+      this.animator.evaluateRider(a, a.set!.carry, seat, a.cart || (a.elephant && !a.haul));
     } else if (a.chariot) {
       // On his car at its stand point, as the chariot stands now.
       const d = this.chariots.model(nationOf(a.batch!.visual)).dims;
@@ -977,7 +1005,7 @@ export class UnitRenderer {
       return;
     }
     const b = a.batch;
-    if ((a.mounted || a.chariot) && so !== null && b !== null) {
+    if ((a.mounted || a.chariot || a.cart) && so !== null && b !== null) {
       // fallAt also fells a horse that was culled or hidden lately (its pose would be stale); a
       // driver's cart is left where it stands as a wreck, and so is a fighter's chariot.
       const map = this.world.map;
@@ -985,8 +1013,8 @@ export class UnitRenderer {
       const nation = nationOf(b.visual);
       const gy = surfaceAt(map, so.pos.x, so.pos.z);
       if (a.chariot) this.chariots.wreckAt(id, so.pos.x, gy, so.pos.z, a.carValid ? a.carFacing : so.facing, this.fallColor, nation, dirX, dirZ, force);
-      else if (a.cart) this.carts.wreckAt(id, so.pos.x, gy, so.pos.z, so.facing, this.fallColor, nation, b.visual.endsWith('_caravan') ? 'caravan' : 'supply');
-      else this.mount.fallAt(id, so.pos.x, gy, so.pos.z, so.facing, this.fallColor, nation, dirX, dirZ, force, a.light, a.elephant);
+      else if (a.cart) this.carts.wreckAt(id, so.pos.x, gy, so.pos.z, so.facing, this.fallColor, nation, b.visual.endsWith('_caravan') ? packOf({ role: 'caravan', nation }) ?? 'caravan' : 'supply');
+      else this.mount.fallAt(id, so.pos.x, gy, so.pos.z, so.facing, this.fallColor, nation, dirX, dirZ, force, a.light, a.elephant, a.haul);
     }
     const set = a.set;
     if (so === null || b === null || set === null) return;
@@ -1211,6 +1239,27 @@ export class UnitRenderer {
         if (aim < 0) strikeDir(bld, sx, sz, facing, WORK_DIR);
         turn = angleDiff(facing, Math.atan2(WORK_DIR.x, WORK_DIR.z));
       }
+    }
+    updateWork(a, kind, turn, dt);
+    return a.workTurn;
+  }
+
+  /** What the Khmer work elephant does now, and its piles of logs. */
+  private haulLook(sq: Squad): HaulLook {
+    const { viewer } = this.visibility;
+    const look = { haul: sq.haul!, now: this.now, own: viewer < 0 || allied(this.world, viewer, sq.owner) };
+    this.mount.haulPiles(look);
+    return look;
+  }
+
+  /** An idle citizen: he talks to the one beside him or passes the time on his own. Returns the facing turn (rad). */
+  private rest(a: SoldierAnim, so: Soldier, sq: Squad, sx: number, sz: number, facing: number, dt: number): number {
+    let kind: Work = Work.None;
+    let turn = 0;
+    if (a.down === Down.None && freeToWork(sq, so)) {
+      const p = this.chat.talksTo(sq, this.now);
+      kind = p !== undefined ? Work.Talk : Work.Rest;
+      if (p !== undefined) turn = angleDiff(facing, Math.atan2(p.anchor.x - sx, p.anchor.z - sz));
     }
     updateWork(a, kind, turn, dt);
     return a.workTurn;

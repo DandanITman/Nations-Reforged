@@ -424,7 +424,9 @@ describe('the strength: the testudo', () => {
       expect(contact.every((c) => c > 0), `seed ${seed}`).toBe(true);
       expect(formedAfter, `seed ${seed}`).toEqual([true, true, true, true]);
       // Close behind them (inside the aura, about TESTUDO_COVER.reach), and never in the melee.
-      expect(farthest).toBeLessThan(TESTUDO_COVER.reach + 3);
+      // Round 18: 29.9 m to the block on the wing (was 27.3), as the group marches off at once and meets the enemy
+      // 3.5 s sooner. Over 24 fights all 96 blocks still form it in time.
+      expect(farthest).toBeLessThan(TESTUDO_COVER.reach + 6);
       expect(farthest).toBeLessThan(GENERAL_AURA.radius);
       expect(legateFought).toBe(false);
     }

@@ -119,6 +119,11 @@ export interface SquadCombat {
   // ---- Disengage and suppression ----
   /** Seconds left in which the squad pulls out of melee instead of answering it. */
   disengageT: number;
+  /** Round 18: seconds left in which the men run although an enemy still holds them (hand orders, rides out; movement.ts). */
+  dashT: number;
+  /** Round 18: the squad an attack order given in a melee is on, and the seconds left to get to it (goingFor). */
+  goFor: number;
+  goForT: number;
 
   // ---- Retreat pin (play-test round 10, pin.ts) ----
   /** A retreating squad caught by pursuers stands and fights until this sim time. */
@@ -204,6 +209,9 @@ export function squadCombatOf(sq: Squad): SquadCombat {
       lapZ: 0,
       gunReload: 0,
       disengageT: 0,
+      dashT: 0,
+      goFor: -1,
+      goForT: 0,
       caughtUntil: -Infinity,
       pinFree: -Infinity,
       pinTried: -1,
@@ -292,6 +300,8 @@ export interface CombatState {
    */
   seek: Int32Array;
   seekCount: Uint8Array;
+  /** Round 18: 1 for a man whose foe just fell. He looks for the next one at once, off the seek stagger. */
+  freed: Uint8Array;
   /**
    * Play-test round 15 review (Set Spears): sim time a front-rank man of a set squad last had a swarm pick,
    * or a duel after one (NaN: none). He walks back to his slot before he braces again (abilities/hooks.ts holdSpears).
@@ -341,6 +351,7 @@ export function combatStateOf(world: World): CombatState {
       foeCount: new Uint8Array(0),
       seek: new Int32Array(0),
       seekCount: new Uint8Array(0),
+      freed: new Uint8Array(0),
       homeAt: new Float32Array(0),
       chargeHit: new Uint8Array(0),
       impactAt: new Float32Array(0),
@@ -383,6 +394,7 @@ export function ensureSoldierCapacity(cs: CombatState, limit: number): void {
   seek.fill(-1, cs.seek.length);
   cs.seek = seek;
   cs.seekCount = growU8(cs.seekCount, n);
+  cs.freed = growU8(cs.freed, n);
   cs.homeAt = growF32(cs.homeAt, n, Number.NaN);
   cs.chargeHit = growU8(cs.chargeHit, n);
   cs.impactAt = growF32(cs.impactAt, n, -1e9);
@@ -404,6 +416,9 @@ export const caught = (sq: Squad, sc: SquadCombat, time: number): boolean => sq.
 /** True while the squad runs from a fight (a retreat not caught now, or a disengage after an order). */
 export const leaving = (sq: Squad, sc: SquadCombat, time: number): boolean =>
   (sq.retreating && !(time < sc.caughtUntil)) || sc.disengageT > 0;
+
+/** The squad this one breaks through to on a new attack order (round 18), or -1: it takes foes of that squad only. */
+export const goingFor = (sc: SquadCombat): number => (sc.goForT > 0 ? sc.goFor : -1);
 
 /** Spear set against a charge. */
 export const isBracing = (so: Soldier, time: number): boolean =>

@@ -22,7 +22,7 @@ import { setPace, setSprint, setsPace, SPRINT } from '../units/group';
 import { away } from './catchup';
 import { committed, dist, roleOf, type Ctx } from './ctx';
 import { halt, moveTo } from './drive';
-import { keepsShot } from './engage';
+import { foughtAt, keepsShot } from './engage';
 import { approachSlots, boxSlots, lineSlots, slotX, slotZ } from './layout';
 import { planRoute, pointAt, progressOf, routeBlocked, writePath } from './route';
 import { clearMarch, recOf, type ArmiesState, type Brain } from './state';
@@ -70,6 +70,8 @@ const WAR_MARCH: ReadonlySet<ArmyOrder['kind']> = new Set(['attackRegion', 'conq
 
 /** The rear guard of each brain's brisk march (squad id), kept for the order. */
 const guards = new WeakMap<Brain, { serial: number; id: number }>();
+/** Pace of the slowest engine or cart of the think in progress (m/s). */
+let enginePace = 1;
 /** The rear guard of the think in progress (left out of the box), or null. */
 let guard: Squad | null = null;
 
@@ -88,6 +90,32 @@ export interface MarchOpts {
 export function laggard(sq: Squad): boolean {
   const role = roleOf(sq);
   return role === 'siege' || role === 'gun' || (role === 'support' && sq.type.mount === 'cart');
+}
+
+/**
+ * A march that stopped for a fight goes on QUIET s after its last squad was sent in: an enemy at the edge of its
+ * reach had the squads walk to their places and back at every think (round 18). It waits HELD s in one go at
+ * most, and then walks for WALK s in any case.
+ */
+const QUIET = 2.5;
+const HELD = 8;
+const WALK = 12;
+const pauses = new WeakMap<Brain, { since: number; last: number; walk: number }>();
+
+function paused(c: Ctx): boolean {
+  const quiet = c.time - foughtAt(c.b);
+  if (quiet <= 0 || quiet > QUIET) return false;
+  let w = pauses.get(c.b);
+  if (w === undefined) {
+    w = { since: c.time, last: c.time, walk: -Infinity };
+    pauses.set(c.b, w);
+  }
+  if (c.time < w.walk) return false;
+  if (c.time - w.last > QUIET * 2) w.since = c.time;
+  w.last = c.time;
+  if (c.time - w.since <= HELD) return true;
+  w.walk = c.time + WALK;
+  return false;
 }
 
 const p: Vec2 = { x: 0, z: 0 };
@@ -127,6 +155,7 @@ export function marchTo(c: Ctx, gx: number, gz: number, o: MarchOpts): MarchStat
   }
   b.goalFacing = o.facing;
   if (b.march === 'arrived') return 'arrived';
+  if (paused(c)) return b.march;
   if (c.squads.length === 0) return b.march;
   if (b.march === 'march' && routeBlocked(world, b, c.owner, b.legS)) {
     // A wall went up or a gate closed across the route: plan again from here.
@@ -327,9 +356,11 @@ function laggards(c: Ctx, o: MarchOpts): void {
   let lx = 0;
   let lz = 0;
   let n = 0;
+  enginePace = Infinity;
   for (let i = 0; i < c.squads.length; i++) {
     const sq = c.squads[i]!;
     if (!laggard(sq)) continue;
+    enginePace = Math.min(enginePace, sq.type.runSpeed * sq.speedMult);
     lx += sq.anchor.x;
     lz += sq.anchor.z;
     n++;
@@ -392,17 +423,20 @@ function rearGuard(c: Ctx, lx: number, lz: number): void {
   g.id = best.id;
   guard = best;
   const d = Math.max(1e-6, dist(c.b.goalX, c.b.goalZ, lx, lz));
-  const x = lx + ((c.b.goalX - lx) / d) * GUARD_AHEAD;
-  const z = lz + ((c.b.goalZ - lz) / d) * GUARD_AHEAD;
-  // Let the engines catch up rather than running back down the column.
-  if ((best.anchor.x - x) * (c.b.goalX - lx) + (best.anchor.z - z) * (c.b.goalZ - lz) > 0) {
+  const ux = (c.b.goalX - lx) / d;
+  const uz = (c.b.goalZ - lz) / d;
+  // How far it is short of its place ahead of the engines (m). Let them catch up rather than running back down the column.
+  const short = (lx - best.anchor.x) * ux + (lz - best.anchor.z) * uz + GUARD_AHEAD;
+  if (short < -GUARD_AHEAD / 2) {
     halt(c.world, c.st, best);
     return;
   }
-  moveTo(c.world, c.st, best, x, z, Number.NaN);
+  // It walks on past that place at the pace of the engines: a goal right there made it run, stop and turn every few seconds.
+  const on = Math.min(d, GUARD_AHEAD + LEG / 2);
+  moveTo(c.world, c.st, best, lx + ux * on, lz + uz * on, Number.NaN);
   if (best.order.kind === 'move') {
     setSprint(best, false);
-    setPace(best, Number.NaN);
+    setPace(best, short > GUARD_AHEAD ? Number.NaN : Math.max(PACE_MIN, enginePace * (1 + short / GUARD_AHEAD)));
   }
 }
 

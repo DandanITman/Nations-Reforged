@@ -56,8 +56,11 @@ describe('District projects', () => {
     const before = ps.resources.food;
     act(store, 'distribute');
     act(store, 'distribute');
-    expect(ps.resources.food).toBe(before + 300);
+    // Round 18: a first load at once, llamas bring the rest to the hall.
+    expect(ps.resources.food).toBe(before + 75);
     expect(store.reserve).toBe(0);
+    for (let i = 0; i < 1600 && ps.resources.food < before + 300; i++) w.step();
+    expect(ps.resources.food).toBe(before + 300);
     expect(harvest(w, farm, 100)).toBe(100);
   });
 
@@ -99,6 +102,36 @@ describe('District projects', () => {
     expect(harvest(w, near, 100)).toBeCloseTo(125 * 1.15);
     temple.state = 'razed';
     expect(harvest(w, near, 100)).toBeCloseTo(115);
+  });
+
+  it('shows at the granary what it really added to the Khmer farms, and pays nothing twice', () => {
+    const { w, city, ps } = setup('khmer');
+    const temple = addBuilding(w, 'temple', 0, city.id, 120, 100);
+    const farm = addBuilding(w, 'farm', 0, city.id, 160, 100);
+    const shown: number[] = [];
+    let seq = w.events.lastSeq;
+    const run = (ticks: number) => {
+      for (let i = 0; i < ticks; i++) {
+        w.step();
+        seq = w.events.forEachSince(seq, (e) => { if (e.kind === 'delivered' && e.res === 'food') shown.push(e.amount); });
+      }
+    };
+    harvest(w, farm, 100);
+    run(450);
+    expect(shown).toEqual([]);
+    temple.additions = ['kh_grain'];
+    let plain = 0, got = 0;
+    for (const food of [40, 23, 10]) {
+      plain += food;
+      got += harvest(w, farm, food);
+      const before = ps.resources.food;
+      run(420);
+      expect(ps.resources.food).toBe(before);
+    }
+    expect(shown).toHaveLength(3);
+    const rest = temple.legacy!.rice!;
+    expect(rest).toBeLessThan(1);
+    expect(shown.reduce((a, b) => a + b, 0) + rest).toBeCloseTo(got - plain);
   });
 
   it('charges and trains Elephant Guard at the discounted rate only at an upgraded sanctuary', () => {

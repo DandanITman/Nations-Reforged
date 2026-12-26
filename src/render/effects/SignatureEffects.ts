@@ -10,6 +10,7 @@
 //     fire and flashes on the troops themselves, without drawing a cross-country courier route.
 //   Nile Inundation (Egypt): the water near each of the owner's cities glows blue-gold and rises (soft
 //     additive glows on the shore water), and gold motes rise over every farm near water.
+// The Mexica's New Fire (sim/nations/western.ts) burns the same way on top of the Great Pyramid, for half a minute.
 // Fog of war: effects of a side the viewer cannot see are not drawn (the viewer's own side and allies
 // always are). Fixed pools and tables; no allocations per frame (a city's shore points are found once,
 // the first time its inundation shows).
@@ -22,6 +23,7 @@ import { SIGNATURE } from '../../data/signatures';
 import { beaconLightAt, beaconLit, farmNearWater, inundationOn, powerCastAt, powerUntil, relayOn } from '../../sim/signature';
 import type { Building, SimEvent } from '../../sim/types';
 import type { World } from '../../sim/World';
+import { newFire } from '../../sim/nations/western';
 import { Mesher } from '../buildings/kit/Mesher';
 import { CASTRA_EAGLE, CASTRA_GATE_Z, KEEP_BEACON } from '../buildings/kit/signatures';
 import { RELAY_FIRE } from '../buildings/kit/signaturesEast';
@@ -49,6 +51,10 @@ const EMIT_RANGE = 340;
 const BEACON_RATE = [8, 4, 1.2, 1, 5];
 /** Fires die down over the last seconds of a power. */
 const FADE_OUT = 3;
+/** The New Fire on the braziers over the pyramid's twin shrines (model metres), its size and how much more it burns. */
+const PYRAMID_FIRE = [1.11, 13.2, -0.45] as const;
+const RITUAL_SIZE = 1.8;
+const RITUAL_RATE = 4;
 /** Beacons tracked (by building id; a collision only shares an accumulator). */
 const BEACON_TABLE = 256;
 /** Fire spread over a tower top (m). */
@@ -77,6 +83,7 @@ const FARM_MOTE_RATE = 3;
 // Light (additive layer). Colours are linear; above 1 glows.
 const IGNITE = puff({ life: 0.4, lifeJitter: 0.1, size0: 3, size1: 6, alpha: 0.85, r: 3, g: 1.8, b: 0.6, drag: 0, lift: 0, wind: 0, fadeIn: 0, fadePow: 1.6, frame: FRAME_FLASH, spin: 0, big: true });
 const GATE_FLASH = puff({ life: 0.9, lifeJitter: 0.1, size0: 6, size1: 12, alpha: 0.7, r: 2.6, g: 2, b: 0.8, drag: 0, lift: 0, wind: 0, fadeIn: 0.05, fadePow: 1.7, frame: FRAME_DOT, spin: 0, big: true });
+const FLOOD_FLASH = { ...GATE_FLASH, r: 0.5, g: 1.5, b: 2.4, size0: 10, size1: 20 };
 const GOLD_SPARK = puff({ life: 1.6, lifeJitter: 0.3, size0: 0.7, size1: 0.2, alpha: 1, r: 2.7, g: 2.0, b: 0.6, drag: 1.2, lift: 0.9, wind: 0.2, fadeIn: 0.08, fadePow: 1.1, frame: FRAME_TWINKLE, spin: 2.4 });
 const GLINT = puff({ life: 0.7, lifeJitter: 0.1, size0: 1.4, size1: 3.2, alpha: 1, r: 3.2, g: 2.6, b: 1.2, drag: 0, lift: 0, wind: 0, fadeIn: 0.15, fadePow: 1.4, frame: FRAME_TWINKLE, spin: 1.5, big: true });
 const GLINT_HALO = puff({ life: 1.0, lifeJitter: 0.1, size0: 2.5, size1: 4.5, alpha: 0.4, r: 2.4, g: 1.9, b: 0.8, drag: 0, lift: 0, wind: 0, fadeIn: 0.1, fadePow: 1.6, frame: FRAME_DOT, spin: 0, big: true });
@@ -219,6 +226,12 @@ export class SignatureEffects {
       if (this.world.players[e.owner]?.nation === 'mongols') this.remounts(e.owner);
     } else if (e.power === 'nileInundation') {
       this.inundationBurst(e.owner);
+      // And where it was called: a blue flash and gold over the stables' court.
+      toWorld(this.world, b, 0, 1, 0, this.at);
+      this.glow.emit(FLOOD_FLASH, this.at[0]!, this.at[1]! + 3, this.at[2]!, 0, 0, 0, -1e9);
+      for (let k = 0; k < 24; k++) {
+        this.glow.emit(FARM_MOTE, this.at[0]! + (this.rng.next() - 0.5) * b.w * 0.8, this.at[1]!, this.at[2]! + (this.rng.next() - 0.5) * b.d * 0.8, 0, 1 + this.rng.next() * 1.5, 0, -1e9, 2.4, this.rng.next() * 1.2);
+      }
     }
   }
 
@@ -239,6 +252,7 @@ export class SignatureEffects {
       if (b) beacons = true;
       if (relayOn(world, p)) relays = true;
       if (inundationOn(world, p)) floods = true;
+      if (players[p]!.nation === 'mexica') beacons = true;
     }
     if (beacons) this.beacons(dt, focusX, focusZ, emit);
     this.relays(dt, focusX, focusZ, emit, relays, strategicT);
@@ -286,9 +300,13 @@ export class SignatureEffects {
     const rng = this.rng;
     for (let i = 0; i < list.length; i++) {
       const b = list[i]!;
-      if (b.owner < 0 || this.lit[b.owner] !== 1 || b.state === 'razed') continue;
-      if (b.type !== 'tower' && b.type !== 'royal_keep' && BUILDINGS[b.type].kind !== 'fort') continue;
-      if (!(now >= beaconLightAt(world, b))) continue;
+      if (b.owner < 0 || b.state === 'razed') continue;
+      const ritual = b.service === 'mx_pyramid' ? newFire(world, b) : 0;
+      if (ritual <= 0) {
+        if (this.lit[b.owner] !== 1) continue;
+        if (b.type !== 'tower' && b.type !== 'royal_keep' && BUILDINGS[b.type].kind !== 'fort') continue;
+        if (!(now >= beaconLightAt(world, b))) continue;
+      }
       if (!this.shown(b.owner, b.x, b.z)) continue;
       const ox = b.x - focusX;
       const oz = b.z - focusZ;
@@ -302,12 +320,13 @@ export class SignatureEffects {
         for (let j = 0; j < 5; j++) acc[a + j] = rng.next();
         this.beaconCast[k] = -Infinity;
       }
-      this.beaconTop(b);
+      // The two braziers of a pyramid by turns.
+      this.beaconTop(b, rng.next() < 0.5 ? -1 : 1);
       const x = this.at[0]!;
       const y = this.at[1]!;
       const z = this.at[2]!;
       // It just caught: a flash and a gout of flame.
-      const cast = powerCastAt(world, b.owner);
+      const cast = ritual > 0 ? b.legacy!.fireReady! : powerCastAt(world, b.owner);
       if (this.beaconCast[k] !== cast) {
         this.beaconCast[k] = cast;
         this.glow.emit(IGNITE, x, y + 0.8, z, 0, 0, 0, -1e9);
@@ -315,13 +334,14 @@ export class SignatureEffects {
           for (let j = 0; j < 8; j++) this.glow.emit(FLAME, x + (rng.next() - 0.5), y + 0.3, z + (rng.next() - 0.5), (rng.next() - 0.5) * 1.4, 1.5 + rng.next() * 2, (rng.next() - 0.5) * 1.4, -1e9, 1.1 + rng.next() * 0.5);
         }
       }
-      const f = this.fade(b.owner);
+      const f = ritual > 0 ? RITUAL_RATE * Math.min(1, ritual / FADE_OUT) : this.fade(b.owner);
+      const big = ritual > 0 ? RITUAL_SIZE : 1;
       if (emit) {
         let n = acc[a]! + dt * BEACON_RATE[0]! * f;
-        for (; n >= 1; n -= 1) this.glow.emit(FLAME, x + (rng.next() - 0.5) * BEACON_SPREAD, y + 0.25, z + (rng.next() - 0.5) * BEACON_SPREAD, (rng.next() - 0.5) * 0.4, 0.5 + rng.next(), (rng.next() - 0.5) * 0.4, -1e9, 0.9 + 0.5 * rng.next());
+        for (; n >= 1; n -= 1) this.glow.emit(FLAME, x + (rng.next() - 0.5) * BEACON_SPREAD / big, y + 0.25 * big, z + (rng.next() - 0.5) * BEACON_SPREAD / big, (rng.next() - 0.5) * 0.4, (0.5 + rng.next()) * big, (rng.next() - 0.5) * 0.4, -1e9, (0.9 + 0.5 * rng.next()) * big);
         acc[a] = n;
         n = acc[a + 1]! + dt * BEACON_RATE[1]! * f;
-        for (; n >= 1; n -= 1) this.glow.emit(FLAME_CORE, x, y + 0.15, z, 0, 0.4 + rng.next() * 0.6, 0, -1e9, 1.1);
+        for (; n >= 1; n -= 1) this.glow.emit(FLAME_CORE, x, y + 0.15, z, 0, 0.4 + rng.next() * 0.6, 0, -1e9, 1.1 * big);
         acc[a + 1] = n;
         n = acc[a + 2]! + dt * BEACON_RATE[2]! * f;
         for (; n >= 1; n -= 1) this.smoke.emit(BEACON_SMOKE, x + (rng.next() - 0.5), y + 1.4, z + (rng.next() - 0.5), 0, 0.8 + rng.next() * 0.8, 0, y - 1, 0.6);
@@ -330,14 +350,18 @@ export class SignatureEffects {
         for (; n >= 1; n -= 1) this.glow.emit(EMBER, x + (rng.next() - 0.5) * 0.8, y + 0.6, z + (rng.next() - 0.5) * 0.8, (rng.next() - 0.5) * 1.2, 1.5 + rng.next() * 2, (rng.next() - 0.5) * 1.2, -1e9);
         acc[a + 3] = n;
       }
-      let n = acc[a + 4]! + dt * BEACON_RATE[4]! * f;
-      for (; n >= 1; n -= 1) this.glow.emit(BEACON_FLARE, x, y + 1.2, z, 0, 0, 0, -1e9, 0.7 + 0.3 * rng.next());
+      let n = acc[a + 4]! + dt * BEACON_RATE[4]! * Math.min(1, f);
+      for (; n >= 1; n -= 1) this.glow.emit(BEACON_FLARE, x, y + 1.2, z, 0, 0, 0, -1e9, (0.7 + 0.3 * rng.next()) * (ritual > 0 ? 0.55 : 1));
       acc[a + 4] = n;
     }
   }
 
   /** Where `b`'s beacon burns, into `at`: the keep's brazier, else on top of the tower or fort. */
-  private beaconTop(b: Building): void {
+  private beaconTop(b: Building, side: number): void {
+    if (b.service === 'mx_pyramid') {
+      toWorld(this.world, b, side * PYRAMID_FIRE[0], PYRAMID_FIRE[1], PYRAMID_FIRE[2], this.at);
+      return;
+    }
     if (b.type === 'royal_keep') {
       toWorld(this.world, b, KEEP_BEACON[0], KEEP_BEACON[1], KEEP_BEACON[2], this.at);
       return;

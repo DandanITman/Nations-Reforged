@@ -7,19 +7,23 @@
 
 import { hash32, Rng } from '../../core/rng';
 import { OBJECTIVES, THIEF_CAMPS, THIEF_NATIONS, THIEVES, type ThiefKind, type ThiefPrize } from '../../data/objectives';
-import type { Cost } from '../../data/resources';
+import { RESOURCES, type Cost } from '../../data/resources';
 import { getUnitType } from '../../data/units';
 import { hostile } from '../cities/sides';
 import { orderStance, releaseCombat } from '../combat';
 import { squadCombatOf } from '../combat/state';
 import { missing, nationOf, notEnough, pay, refund, scaleCost } from '../economy/players';
+import { civilTypeId } from '../economy/skirmish';
+import { doorOf, walkTo } from '../economy/work';
 import { heightAt } from '../map/heightfield';
 import { navClear } from '../map/kinds/sites';
 import type { MapData } from '../map/types';
+import { wayOut } from '../nations/ways';
 import { peaceDuration } from '../peace';
 import type { Command, Objective, Squad } from '../types';
 import type { World } from '../World';
-import { recOf, type ObjState } from './state';
+import { atEase } from './campLife';
+import { objOf, recOf, type ObjState } from './state';
 import { dist2, fighter, refuse, soldiersIn, spawnNear, vanish, walk } from './util';
 
 /** A camp's own bookkeeping (ObjRec.camp). */
@@ -47,6 +51,16 @@ export interface Rob {
   left: number;
 }
 
+/** A squad on its last walk: thieves who leave, or the stolen cart with its load. */
+export interface Trip {
+  squad: number;
+  x: number;
+  z: number;
+  /** Sim time they are given up. */
+  until: number;
+  load?: Cost;
+}
+
 // ---- Ground ----
 
 /** Open ground a camp needs round it (m), and how far it keeps from ore, rare goods and other sites. */
@@ -66,6 +80,11 @@ const RISE_WORTH = 0.45;
 const MAP_MARGIN = 26;
 const PATH_NODES = 20000;
 const PATH_TRIES = 6;
+
+/** Longest walks out of sight and of the cart to the town (s). */
+const GONE = 120;
+const CART_TIME = 240;
+const door = { x: 0, z: 0 };
 
 interface Spot {
   x: number;
@@ -209,13 +228,20 @@ function winnerOf(world: World, st: ObjState, o: Objective, c: Camp): number {
   return best;
 }
 
+/** Walk a squad out of sight: into a wood or off the map. Nobody hunts it, and it looks at nobody. */
+function sendOff(world: World, st: ObjState, sq: Squad): void {
+  releaseCombat(world, [sq]);
+  atEase(sq, null, 0);
+  orderStance([sq], 'holdFire');
+  const to = wayOut(world, sq.owner, sq.anchor, sq.id);
+  if (to === undefined || !walkTo(world, sq, to.x, to.z, Math.atan2(to.x - sq.anchor.x, to.z - sq.anchor.z))) return vanish(sq);
+  st.trips.push({ squad: sq.id, ...to, until: world.time + GONE });
+}
+
 /** The camp is `player`'s: any thieves left go, and he has a while to choose. */
 function won(world: World, o: Objective, c: Camp, player: number, paid: boolean): void {
   const sq = world.getSquad(c.squad);
-  if (sq !== undefined) {
-    releaseCombat(world, [sq]);
-    vanish(sq);
-  }
+  if (sq !== undefined) sendOff(world, objOf(world), sq);
   o.owner = player;
   o.timer = THIEVES.choose;
   world.events.push({ kind: 'thievesBeaten', objective: o.id, owner: player, paid, x: o.x, z: o.z }, world.tick);
@@ -230,7 +256,9 @@ function mind(world: World, st: ObjState, o: Objective, c: Camp, sq: Squad): voi
     c.homing = true;
   } else if (away < 8) c.homing = false;
   orderStance([sq], c.alert && !c.homing ? 'aggressive' : 'holdFire');
-  if (c.homing ? sq.order.kind !== 'move' : !c.alert && away > 4 && !sq.engaged && sq.path.length === 0) walk(world, st, sq, c.x, c.z, c.facing);
+  const atPost = Math.hypot(sq.anchor.x - c.x, sq.anchor.z - c.z) <= 4;
+  atEase(sq, c.alert || c.homing || !atPost ? null : o, c.facing);
+  if (c.homing ? sq.order.kind !== 'move' : !c.alert && !atPost && !sq.engaged && sq.path.length === 0) walk(world, st, sq, c.x, c.z, c.facing);
 }
 
 /** Once a second. */
@@ -258,7 +286,7 @@ export function thinkThieves(world: World, st: ObjState, dt: number): void {
     }
     o.timer = Math.max(0, THIEVES.leaveAt - world.time);
     if (o.timer === 0 && !c.alert && !sq.engaged) {
-      vanish(sq);
+      sendOff(world, st, sq);
       o.used = true;
       for (const p of world.players) {
         if ((c.found & (1 << p.id)) !== 0) world.events.push({ kind: 'thievesLeft', objective: o.id, owner: p.id, x: o.x, z: o.z }, world.tick);
@@ -267,7 +295,35 @@ export function thinkThieves(world: World, st: ObjState, dt: number): void {
     }
     mind(world, st, o, c, sq);
   }
+  travel(world, st);
   rob(world, st);
+}
+
+/** Those who left are gone once they are out of sight; a cart hands its load in at the hall. */
+function travel(world: World, st: ObjState): void {
+  st.trips = st.trips.filter((t) => {
+    const sq = world.getSquad(t.squad);
+    // A cart the enemy caught is lost.
+    if (sq === undefined || sq.destroyed) return false;
+    const there = dist2(sq, t.x, t.z) < (t.load !== undefined ? 10 : 36);
+    if (!there && world.time < t.until && (sq.moving || walkTo(world, sq, t.x, t.z, 0))) return true;
+    if (t.load !== undefined) handIn(world, sq.owner, t.load, t.x, t.z);
+    vanish(sq);
+    return false;
+  });
+}
+
+/** Goods into a player's stores, with a number over the place for each. */
+function handIn(world: World, owner: number, load: Cost, x: number, z: number): void {
+  refund(world.player(owner), load);
+  // Side by side, so each number can be read.
+  let side = -2.8;
+  for (const res of RESOURCES) {
+    const amount = load[res] ?? 0;
+    if (amount < 1) continue;
+    world.events.push({ kind: 'delivered', owner, res, amount, x: x + side, z }, world.tick);
+    side += 2.8;
+  }
 }
 
 // ---- Prizes ----
@@ -320,10 +376,32 @@ export function thievesProblem(world: World, st: ObjState, player: number, o: Ob
   return null;
 }
 
+/** The stolen cart rolls from the camp to the hall's `door`; with no hall or no way there its load counts at once. */
+function bringCart(world: World, st: ObjState, o: Objective, player: number, hall: boolean): void {
+  const load = cartOf(world, player);
+  const sq = hall ? spawnNear(world, player, civilTypeId(nationOf(world, player), 'caravan'), o.x, o.z, Math.atan2(door.x - o.x, door.z - o.z)) : null;
+  if (sq !== null) {
+    sq.name = 'Stolen cart';
+    sq.levyPop = 0;
+    sq.delivery = true;
+    if (walkTo(world, sq, door.x, door.z, 0)) {
+      st.trips.push({ squad: sq.id, x: door.x, z: door.z, until: world.time + CART_TIME, load });
+      return;
+    }
+    vanish(sq);
+  }
+  handIn(world, player, load, o.x, o.z);
+}
+
 /** Hand the winner a prize; the camp is done. */
 function give(world: World, st: ObjState, o: Objective, player: number, prize: ThiefPrize): void {
+  const hall = world.getBuilding(world.getCity(world.player(player).capital)?.townHall ?? -1);
+  if (hall !== undefined) doorOf(world, hall, 2, door);
   if (prize === 'join') {
-    if (spawnNear(world, player, o.unit, o.x, o.z, 0) === null) prize = 'cart';
+    // Out of their tents and off to the town of their new lord.
+    const sq = spawnNear(world, player, o.unit, o.x, o.z, 0);
+    if (sq === null) prize = 'cart';
+    else if (hall !== undefined) walkTo(world, sq, door.x, door.z, hall.rot);
   } else if (prize === 'enemy') {
     const enemy = nearestEnemy(world, player);
     const town = townOf(world, enemy);
@@ -331,7 +409,7 @@ function give(world: World, st: ObjState, o: Objective, player: number, prize: T
     if (st.robs.length === 0) st.robSeq = world.events.lastSeq;
     st.robs.push({ by: player, from: enemy, left: THIEVES.rob });
   }
-  if (prize === 'cart') refund(world.player(player), cartOf(world, player));
+  if (prize === 'cart') bringCart(world, st, o, player, hall !== undefined);
   o.used = true;
   world.events.push({ kind: 'thievesPrize', objective: o.id, owner: player, prize, x: o.x, z: o.z }, world.tick);
 }

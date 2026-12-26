@@ -3,6 +3,8 @@
 // driver's seat is over the origin, so a driver drawn at the soldier's (x, z) sits on the bench.
 // Local +x is the cart's left. No three.js here: posing runs per cart per frame on plain arrays.
 
+import type { NationId } from '../../../data/nations';
+import type { UnitTypeDef } from '../../../data/units';
 import type { V3 } from '../visuals/shapes';
 
 export const CB = {
@@ -109,6 +111,38 @@ export const OX: Draft = {
   lieY: 0.36,
   shaftX: 0.42,
 };
+
+/** A pack llama, ahead of the man who drives it on foot. */
+export const LLAMA: Draft = {
+  az: 1.3,
+  bodyY: 0.95,
+  front: { x: 0.11, z: 0.34, top: 0.82, knee: 0.42 },
+  hind: { x: 0.12, z: -0.36, top: 0.86, knee: 0.45 },
+  neck: [1.06, 0.4],
+  tail: [1.1, -0.5],
+  cycle0: 0.78,
+  cycle1: 0.24,
+  duty0: 0.58,
+  duty1: 0.035,
+  liftF: 0.11,
+  liftH: 0.1,
+  bob: 0.016,
+  nod: 0.05,
+  lieY: 0.24,
+  shaftX: 0.2,
+};
+
+/** A bearer's back frame: no animal, the load rides where its barrel would be. */
+export const BEARER: Draft = { ...LLAMA, az: -0.24, bodyY: 1.3, bob: 0.012, lieY: 0.26 };
+
+/**
+ * Goods without a cart (round 18): these nations had no wheels, so an Inca caravan is a llama and its driver,
+ * a Mexica or Haudenosaunee one a bearer with a load on his back. All walk.
+ */
+export type PackKind = 'llama' | 'bearer';
+const PACKS: Partial<Record<NationId, PackKind>> = { inca: 'llama', mexica: 'bearer', haudenosaunee: 'bearer' };
+export const packOf = (type: Pick<UnitTypeDef, 'role' | 'nation'>): PackKind | undefined =>
+  type.role === 'caravan' ? PACKS[type.nation] : undefined;
 
 /** Legs in pose order: front left, front right, hind left, hind right. */
 export const LEG_UPPER: readonly number[] = [CB.UpperFL, CB.UpperFR, CB.UpperHL, CB.UpperHR];

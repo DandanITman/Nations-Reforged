@@ -1,12 +1,12 @@
 // Per-squad movement state the Squad contract does not carry: cached slot offsets, soldier
 // velocities and settle bookkeeping. Kept beside the squad in a WeakMap, rebuilt on demand.
 
-import type { Vec2 } from '../../core/math';
+import { wrapAngle, type Vec2 } from '../../core/math';
 import { RANGED } from '../../data/weapons';
 import { squareOn } from '../abilities/hooks';
 import type { FormationKind, Squad, SquadOrder } from '../types';
 import type { MarchGroup } from './group';
-import { aliveCount, layoutInto } from './formation';
+import { aliveCount, layoutInto, rankCount, SPACING } from './formation';
 import { assignSlots, fillRanks } from './slots';
 import { assignSquare } from './square';
 
@@ -160,4 +160,22 @@ const volleyRanks = (squad: Squad): boolean => squad.gun === null && squad.type.
 export function squareSlot(squad: Squad, slot: number): number {
   const m = motions.get(squad);
   return m !== undefined && m.layoutSquare && slot >= 0 && slot < m.layoutCount ? m.face[slot]! : -1;
+}
+
+/** Turns bigger than this are done as an about-face (rear rank leads) instead of a wheel. */
+export const ABOUT_FACE = (135 * Math.PI) / 180;
+
+/** Depth of the block from front rank to rear rank in meters. */
+export function blockDepth(sq: Squad, m: SquadMotion): number {
+  return (rankCount(Math.max(1, m.layoutCount), sq.files) - 1) * SPACING[sq.formation].rank * sq.type.spacing;
+}
+
+/** Turn the block around on the spot: the rear rank becomes the front rank. */
+export function aboutFace(sq: Squad, m: SquadMotion, depth: number): void {
+  const f = sq.facing;
+  sq.anchor.x -= Math.sin(f) * depth;
+  sq.anchor.z -= Math.cos(f) * depth;
+  sq.facing = wrapAngle(f + Math.PI);
+  assignSlots(sq, sq.anchor.x, sq.anchor.z, sq.facing);
+  m.jumped = true;
 }

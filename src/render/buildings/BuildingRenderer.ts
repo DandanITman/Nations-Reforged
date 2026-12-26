@@ -65,11 +65,18 @@ import { legacyService } from '../../data/legacy';
 import { residents } from './courtyard';
 import { Townspeople } from './townspeople';
 import { TemplePaths } from './TemplePaths';
+import { Errands } from './Errands';
+import { Pilgrims } from './Pilgrims';
+import { hasStud, Stud } from './Stud';
+import { hasWingFolk, wingFolk } from './wingFolk';
+import { ElephantYard } from './ElephantYard';
 import { Pasture } from './Pasture';
 import { Yards } from './yards';
 
 /** Pop when a building finishes or changes era (s) and how much it swells. */
 const POP_TIME = 0.5;
+/** Seconds a landed camp's tent takes to go up. */
+const UNFOLD_TIME = 1.8;
 const POP_DONE = 0.05;
 const POP_ERA = 0.12;
 /** Scaffolding stays up this long after an era swap (s). */
@@ -164,6 +171,8 @@ interface BState {
   gone: boolean;
   /** Play-test round 11: seconds since its owner deleted it (it is coming down), or -1. */
   collapse: number;
+  /** Seconds left of a camp's tent going up. */
+  unfold: number;
   /** Sim time it was deleted. */
   collapseStart: number;
   /** It was still a site when deleted (drawn as its scaffolding). */
@@ -178,8 +187,18 @@ export class BuildingRenderer {
   private readonly visitors = new Townspeople(this.group);
   private paths?: TemplePaths;
   private pasture?: Pasture;
+  private stud?: Stud;
+  private elephants?: ElephantYard;
   private readonly yards: Yards;
   private readonly courtyards: BState[] = [];
+  private readonly temples: BState[] = [];
+  /** The building each courtyard's causeway leads to. */
+  private readonly hosts = new Map<BState, BState>();
+  private readonly chain: BState[] = [];
+  private readonly pilgrims: Pilgrims;
+  /** Who fetches and carries for the eastern nations' buildings (Errands.ts). */
+  private readonly errands: Errands;
+  private readonly busy: BState[] = [];
   private readonly eye = new THREE.Vector3();
   private readonly cache = new ModelCache();
   private readonly uniforms: BuildingUniforms = createUniforms();
@@ -277,6 +296,12 @@ export class BuildingRenderer {
     });
     this.ditches = new DitchView(this.group, scene, world);
     this.camps = new CampView(this.group, world);
+    const standing = (id: number) => {
+      const s = this.byId.get(id);
+      return s?.state === 'done' ? s : undefined;
+    };
+    this.errands = new Errands(world, this.visitors, standing);
+    this.pilgrims = new Pilgrims(world, this.visitors, standing);
   }
 
   /** Map blocks and construction dust can first appear together as the view widens. */
@@ -316,7 +341,10 @@ export class BuildingRenderer {
     this.frustum.setFromProjectionMatrix(this.projScreen);
     this.eye.setFromMatrixPosition(camera.matrixWorld);
     this.visitors.begin(this.now);
-    this.courtyards.length = 0;
+    this.courtyards.length = this.temples.length = 0;
+    this.pilgrims.begin(this.now);
+    this.busy.length = 0;
+    this.errands.begin(this.now);
 
     const batches = this.batches;
     for (let i = 0; i < batches.length; i++) batches[i]!.count = 0;
@@ -339,8 +367,11 @@ export class BuildingRenderer {
       if (s.fog === Fog.Unseen) continue;
       if (s.fog === Fog.Live) this.step(s, dt);
       else this.tick(s, dt);
-      if (b.annexOf !== undefined && s.nation==='khmer' && s.fog===Fog.Live && s.state==='done' &&
-          s.collapse<0 && this.showModels) this.courtyards.push(s);
+      if (s.nation==='khmer' && s.fog===Fog.Live && s.state==='done' && s.collapse<0 && this.showModels) {
+        if (b.annexOf !== undefined) this.courtyards.push(s);
+        else if (b.service==='kh_temple') this.temples.push(s);
+      }
+      if (s.fog === Fog.Live && s.state === 'done' && this.showModels) this.busy.push(s);
       this.draw(s);
     }
     // Buildings that left the world: gone, unless the viewer remembers them standing there.
@@ -360,7 +391,10 @@ export class BuildingRenderer {
       this.selDirty = true;
     }
 
-    if (this.courtyards.length) this.drawTemplePaths();
+    if (this.temples.length || this.paths) this.drawTemplePaths();
+    this.elephants?.begin();
+    this.drawErrands();
+    this.elephants?.end(u.uPropFade.value);
     for (let i = 0; i < batches.length; i++) batches[i]!.commit();
     this.visitors.end(u.uPropFade.value);
     this.forts.sync(dt, this.frustum, this.showModels, this.showBlocks, u.uPropFade.value > 0, u.uCoreFade.value, this.now);
@@ -435,7 +469,7 @@ export class BuildingRenderer {
 
   /** Visible instanced draws this frame (debug stats and tests); shadows add one per casting batch. */
   get drawCalls(): number {
-    let n = this.forts.drawCalls + this.visitors.drawCalls;
+    let n = this.forts.drawCalls + this.visitors.drawCalls + (this.elephants?.drawCalls ?? 0);
     for (const b of this.batches) if (b.mesh.visible) n++;
     if (this.blocks.mesh.visible) n++;
     if (this.outline.mesh.visible) n++;
@@ -520,6 +554,7 @@ export class BuildingRenderer {
     this.camps.dispose();
     this.visitors.dispose();
     this.paths?.dispose();
+    this.elephants?.dispose();
     if (this.pasture) for (const batch of this.pasture.batches) batch.mesh.geometry.dispose();
     this.materials.main.dispose();
     this.materials.site.dispose();
@@ -595,6 +630,7 @@ export class BuildingRenderer {
       fog: Fog.Live,
       fogV: -1,
       gone: false,
+      unfold: 0,
       collapse: -1,
       collapseStart: 0,
       collapseSite: false,
@@ -606,6 +642,8 @@ export class BuildingRenderer {
     this.updateFog(s);
     // Nothing appears instantly (GDD 3): new sites and buildings kick up dust. Not at load or unseen.
     if (this.frames > 0 && s.fog === Fog.Live) this.dust.burst(s.x, s.y, s.z, s.rot, w, d, b.state === 'site' ? 10 : 16, 0.9);
+    // A camp comes off its wagons: the tents go up.
+    if (this.frames > 0 && s.fog === Fog.Live && b.state === 'done' && this.world.players[b.owner]?.nation === 'mongols') s.unfold = UNFOLD_TIME;
     return s;
   }
 
@@ -792,6 +830,7 @@ export class BuildingRenderer {
   /** Animation timers only (buildings drawn as last seen do not follow the sim). */
   private tick(s: BState, dt: number): void {
     if (s.pop > 0) s.pop = Math.max(0, s.pop - dt);
+    if (s.unfold > 0) s.unfold = Math.max(0, s.unfold - dt);
     if (s.scaffold > 0) s.scaffold = Math.max(0, s.scaffold - dt);
   }
 
@@ -816,18 +855,44 @@ export class BuildingRenderer {
     if (this.showBlocks) this.drawBlock(s);
   }
 
-  /** Both ends must be present and live in this pass, regardless of creation order. */
+  /** Their rounds reach past the building, so they are drawn whether or not it is on screen itself. */
+  private drawErrands(): void {
+    if (this.uniforms.uPropFade.value <= 0) return;
+    for (const s of this.busy) {
+      if (s.scaffold > 0 || s.collapse >= 0 || this.now - s.b.hitAt < 8) continue;
+      const herd = s.nation === 'khmer' && (s.type === 'stable' || s.type === 'royal_stables');
+      if (this.visitors.visible >= 90 && !herd) continue;
+      const wings = hasWingFolk(this.world, s.b);
+      if (!herd && !wings && !Errands.wants(this.world, s.b)) continue;
+      const city = this.world.getCity(s.b.city);
+      if (!city || city.bell || city.ruined) continue;
+      const d2 = (this.eye.x - s.x) ** 2 + (this.eye.y - s.y) ** 2 + (this.eye.z - s.z) ** 2;
+      this.sphere.center.set(s.x, s.y, s.z);
+      this.sphere.radius = Errands.reach;
+      if (d2 >= 255 ** 2 || !this.frustum.intersectsSphere(this.sphere)) continue;
+      const color = this.ownerColor[s.owner] ?? NEUTRAL_COLOR;
+      if (herd) {
+        this.elephants ??= new ElephantYard(this.group, this.world, this.visitors, this.dust);
+        this.elephants.draw(s, this.now, !this.hostile.fogged(this.viewer, s.owner), this.colorOf(s.owner), color, d2);
+      } else if (wings) wingFolk(this.visitors, s, color, d2);
+      else this.errands.draw(s, color, d2);
+    }
+  }
+
+  /** The causeways of the Khmer temples and the pilgrims on them. Both ends must be present and live in this pass,
+   * regardless of creation order. */
   private drawTemplePaths(): void {
     if (!this.paths) {
       this.paths = new TemplePaths(this.group,this.materials);
       this.track(this.paths.batch);
     }
-    this.paths.begin();
+    const { paths, hosts } = this;
+    paths.begin();
+    hosts.clear();
     for (const s of this.courtyards) {
       const t=this.byId.get(s.b.annexOf!);
-      if (!t || t.seen!==this.pass || t.fog!==Fog.Live || t.state!=='done' || t.collapse>=0 ||
-          t.b.service!=='kh_temple' || t.owner!==s.owner || t.b.city!==s.b.city || t.nation!=='khmer') continue;
-      // A corner courtyard faces its neighbour, which carries the gallery
+      if (!t || !this.temples.includes(t) || t.owner!==s.owner || t.b.city!==s.b.city) continue;
+      // A corner courtyard faces its neighbour, which carries the walk
       // back to the main temple. Never connect through a hidden building.
       let host=t;
       const sn=Math.sin(s.b.rot), cs=Math.cos(s.b.rot);
@@ -840,20 +905,41 @@ export class BuildingRenderer {
           distance=along;
         }
       }
-      this.sphere.center.set((host.x+s.x)/2,(host.y+s.y)/2,(host.z+s.z)/2);
-      this.sphere.radius=Math.hypot(host.x-s.x,host.y-s.y,host.z-s.z)*.5+4;
+      if (paths.add(this.world,host.b,s.b,this.hostile.fogged(this.viewer,s.owner)?this.viewer:-1,host.y,s.y)) hosts.set(s,host);
+    }
+    for (const t of this.temples) {
+      this.sphere.center.set(t.x,t.y,t.z);
+      this.sphere.radius=40;
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
+      const eyeSq=this.eye.distanceToSquared(this.sphere.center);
       const city=this.world.getCity(t.b.city);
-      const walk=this.uniforms.uPropFade.value>0 && !city?.capital && !city?.bell && !city?.ruined &&
-        this.eye.distanceToSquared(this.sphere.center)<255**2 && this.now-Math.max(s.b.hitAt,t.b.hitAt)>=8;
-      this.paths.add(this.world,host.b,s.b,this.hostile.fogged(this.viewer,s.owner)?this.viewer:-1,
-        this.visitors,this.now,this.ownerColor[s.owner]??NEUTRAL_COLOR,walk,host.y,s.y);
+      const walk=this.uniforms.uPropFade.value>0 && eyeSq<255**2 && !city?.bell && !city?.ruined &&
+        this.now-t.b.hitAt>=8 && this.pilgrims.calm(t);
+      const color=this.ownerColor[t.owner]??NEUTRAL_COLOR;
+      let taken=0;
+      for (const s of this.courtyards) {
+        if (s.b.annexOf!==t.b.id) continue;
+        const chain=this.chain;
+        chain.length=0;
+        for (let h=hosts.get(s);h && chain.length<8;h=hosts.get(h)) chain.push(h);
+        if (chain.at(-1)!==t) continue;
+        if (chain.length===1) taken|=1<<Pilgrims.side(t,s);
+        if (walk && this.now-s.b.hitAt>=8) this.pilgrims.court(s,chain,color,eyeSq);
+      }
+      const ramp=this.pilgrims.approach(t,taken);
+      if (ramp) paths.ramp(ramp.top,ramp.foot);
+      // Their way from home may lie in the fog: only friends see them.
+      if (walk && !this.hostile.fogged(this.viewer,t.owner)) {
+        this.pilgrims.carriers(t,paths,color,eyeSq);
+        this.pilgrims.visitors(t,paths,color,eyeSq);
+      }
     }
   }
 
   private drawModel(s: BState): void {
     const col = this.colorOf(s.owner);
-    const k = s.pop > 0 ? 1 + s.popAmp * Math.sin(Math.PI * (1 - s.pop / POP_TIME)) : 1;
+    let k = s.pop > 0 ? 1 + s.popAmp * Math.sin(Math.PI * (1 - s.pop / POP_TIME)) : 1;
+    if (s.unfold > 0) k *= 0.12 + 0.88 * smoothstep(0, 1, 1 - s.unfold / UNFOLD_TIME);
     if (s.collapse >= 0) {
       this.drawCollapse(s, col);
       return;
@@ -884,21 +970,30 @@ export class BuildingRenderer {
     }
     // Farm fields lean with their slope (gx, gz); everything else stands level.
     // Touching farm plots share a boundary. Pop upwards only so the fields never overlap.
-    const width = s.type === 'farm' ? 1 : k;
+    const width = s.type === 'farm' ? 1 : s.unfold > 0 ? 0.75 + 0.25 * k : k;
     batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, width * s.kx, k, width * s.kz, s.gx, s.gz, col.r, col.g, col.b, fire);
     if (this.uniforms.uPropFade.value <= 0) return;
     if (s.type === 'farm' && hasCropRows(s.nation) && !serviceLook(s.variant)?.additions.includes('cn_silk')) this.drawCrop(s, k);
     if (s.fog !== Fog.Live || s.scaffold || s.pop) return;
     if (s.type === 'farm') {
       if (s.nation !== 'mongols') return;
-      if (!this.pasture) {
-        this.pasture = new Pasture(this.group, this.materials);
-        for (const batch of this.pasture.batches) this.track(batch);
-      }
-      this.pasture.add(s, col, this.now);
+      this.herds().add(s, col, this.now);
+    } else if (hasStud(this.world, s.b)) {
+      const city = this.world.getCity(s.b.city);
+      const calm = this.now - s.b.hitAt >= 8 && !!city && !city.bell && !city.ruined;
+      this.stud ??= new Stud(this.world, this.herds(), this.visitors);
+      this.stud.draw(s, col, this.ownerColor[s.owner] ?? NEUTRAL_COLOR, this.now, calm, this.eye.distanceToSquared(this.sphere.center));
     } else if (s.type === 'market' && this.visitors.visible < 96 && this.now - s.b.hitAt >= 8) {
       this.drawTraders(s);
     }
+  }
+
+  private herds(): Pasture {
+    if (!this.pasture) {
+      this.pasture = new Pasture(this.group, this.materials);
+      for (const batch of this.pasture.batches) this.track(batch);
+    }
+    return this.pasture;
   }
 
   /** Market exchanges use idle gestures only. Keep both traders at the stall. */

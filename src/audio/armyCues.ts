@@ -1,6 +1,7 @@
 // Which sounds army, general, field work and alarm events make (docs/TECH.md section 24.7). Pure
 // TypeScript; cues are built once, so looking one up never allocates.
 
+import type { AbilityId } from '../data/abilities';
 import { isAttackOrder } from '../data/armies';
 import type { FieldworkKind } from '../data/fieldworks';
 import { worksMaterialOf } from '../render/effects/fieldSites';
@@ -48,6 +49,22 @@ const WAR_MOVE: Readonly<Record<ExpansionId, SoundCue>> = {
   kievan_rus: cue('knock', 'world'),
   inca: cue('crumble', 'world', 0.6),
 };
+/** Round 18: the other squad abilities, at the click. */
+const ABILITY: Partial<Record<AbilityId, SoundCue>> = {
+  charge: cue('chargeHorn', 'world', 0.8),
+  kirikomi: cue('warCry', 'world'),
+  pila: cue('yell', 'world', 0.8),
+  wheelAway: cue('hooves', 'world'),
+  scatter: cue('hooves', 'world', 0.8),
+  setSpears: cue('clang', 'world', 0.8),
+  hollowSquare: cue('drum', 'world', 0.8),
+  holdVolley: cue('drum', 'world', 0.6),
+  arrowStorm: cue('whoosh', 'world'),
+  incendiary: cue('torchWhoosh', 'world'),
+  metsubushi: cue('firepot', 'world', 0.6),
+};
+/** Stakes and fences going in. */
+const ABILITY_OTHER = cue('knock', 'world', 0.8);
 /** The expansion heroes' own cries (round 17), and an enemy squad that falls near Itzcoatl. */
 const CRY: Readonly<Record<ExpansionId, SoundCue>> = {
   mongols: cue('hooves', 'world'),
@@ -107,6 +124,8 @@ export function armyCue(e: SimEvent, human: number): SoundCue | null {
       return CRY_PAID;
     case 'lastBell':
       return LAST_BELL_TOLL;
+    case 'abilityUsed':
+      return ABILITY[e.ability] ?? ABILITY_OTHER;
     case 'warMove':
       return WAR_MOVE[e.nation];
     case 'generalDied':

@@ -393,6 +393,25 @@ Production, Trade, Research, Fortress. Each one changes what the city builds on 
 
 ---
 
+### 6.8 Work you can see (Locked, round 18)
+
+Everything that earns or helps must show who does it, where, and how much. The user's words: a thing that only stands there makes no sense.
+
+- **The number:** "+30" with the icon of the goods rises where they are handed in. Only the owner sees it, and it hides on the war map.
+- **The Khmer work elephant** pulls a log out of a real tree, lifts it on its tusks, carries it and lays it on a pile. It needs no order. A timber mark hangs over its head and glows while it is loaded. Send it to a camp or a wood and it stays there. It goes home when enemies are near its way.
+- **The Khmer Temple Mountain:** its causeways are open, and pilgrims in white walk between the courtyards, the houses and the sanctuary, in capitals too. They stay away in danger, and so does their wealth.
+- **Khmer Elephant Yard and Royal Elephant Stables:** a mahout leads the war elephant round the ground, the other eats and a keeper feeds it. The war elephant rears and stamps while Elephant Guard trains. In the Yard, Raise elephants adds a calf.
+- **Khmer rice granaries:** carriers fetch rice from the nearest worked farm, and the extra food of the granaries shows as "+N" at their door. It is the same 15 percent as before, paid once.
+- **Mongol stud farm:** the pen shows the horses in stock (up to three). A herder trots a young one on a long rope while the stud breeds. A new horse walks out of the tent, a sold one walks in.
+- **Persians:** a gardener waters the Paradise Garden and people sit by its water, a weaver works at the carpet loom and takes a carpet to the inn as a caravan comes in, and guests of the inn look at the mint and the horse market.
+- **Inca:** Redistribute gives a quarter of the store at once and llamas bring the rest to the hall. Share reserves and a one-city Llama exchange walk too, and an enemy can catch the llama.
+- **No wheels** for the caravans of the Inca (a llama and its driver), the Mexica and the Haudenosaunee (a bearer with a pack).
+- **Mexica:** New Fire burns on the pyramid for 30 seconds.
+- **Haudenosaunee:** two elders talk in the Elders' circle, and a healer works in the Medicine wing.
+- **Byzantines, Kievan Rus and Chinese:** customers walk to the shops and the Gate Fair, the trapper goes round his traps, porters bring goods to the hall, and the apothecary walks out to the wounded.
+- **Merchants from elsewhere** come out of a Free City's gate, a wood or the map edge, and go back there. They do not scout for you, take no orders from you, and you see them only where you have sight.
+- **The Trapper's Lodge** lives on standing trees, so the Governor sends nobody there to cut them.
+
 ## 7. Cities, territory and capture
 
 ### 7.1 Territory (Locked)
@@ -675,6 +694,9 @@ Reload times and move speeds use real values. Map distance shrinks by one shared
 - **Fatigue:** long fights make soldiers slower. Fresh squads joining a tired fight have a big edge.
 - **Battle line (round 16):** an army, or a hand-picked group of 3 or more squads, meets an enemy force in a line: melee and spears in front, shooters behind, cavalry on the wings, engines and the general behind. Squads spread over the enemy's front (each pays for every friend already on a target), stay off friends' backs, and each man needs a free place before he steps into a melee (0.9 m from his neighbours). **Reserves:** spare foot waits in a row 13 m behind the front and steps in where a gap opens or a friend is down to a third of its men; the worn squad steps back and rests 34 m behind. **Cavalry** waits on the wing until the lines meet, rides round the end of the enemy line, hits shooters, engines and an exposed general first, pulls out after 6 s and charges again; never a fresh spear block from the front. **Re-form:** after a fight a squad closes its files and faces the nearest threat, and the army dresses its line before it moves on. A squad you set to Aggressive is never held in reserve.
 
+- **Orders in a melee (round 18):** a squad in a fight obeys at once. Move, stop and retreat: the men turn and run, and each enemy they fought gets one parting blow. A new target: the squad lets go of the men it fights and goes for the new squad only, until a third of its men are there. Moves an army makes by itself stay slow. A man whose foe falls looks for the next one at once.
+- **What a hit looks like (round 18):** wounds and kills flash and raise dust, and a charge clashes along its whole front. Every ability cast by hand gives a burst and a sound at the click. Charge! sprints from 16 m, a Stampede runs flat out from the start.
+
 ### 9.7 Arrows and bullets (Locked)
 
 | Result | You see | Effect |
@@ -862,7 +884,7 @@ Every map has **named regions**. They drive orders (attack or defend a region), 
 - **The dam:** destroy it and a valley floods. Paths change.
 - **Rail stations:** your stations form a fast travel network.
 - **Mercenary camps:** pay wealth for strong units now.
-- **Thieves' camps (round 17):** in three of four matches each player finds one small camp 104 to 122 m from the hall, the same kind for all: clubs, bows or riders. One spear squad and one archer squad win. The winner picks one prize within 2 minutes: the cart (150 resources, more for Mongols, Mexica and Japan), the thieves as a squad, or a look at the nearest enemy town and 75 wealth out of its caravans. Trading nations can pay them off with 80 food. They never raid, and they leave at minute 10. Peace, or raids or events turned off, turns them off too.
+- **Thieves' camps (round 17):** in three of four matches each player finds one small camp 104 to 122 m from the hall, the same kind for all: clubs, bows or riders. One spear squad and one archer squad win. The winner picks one prize within 2 minutes: the cart (150 resources, more for Mongols, Mexica and Japan), the thieves as a squad, or a look at the nearest enemy town and 75 wealth out of its caravans. Trading nations can pay them off with 80 food. They never raid, and they leave at minute 10. **Round 18:** they sit round their fire and one walks his rounds, and at an alarm they run to their ranks. When they leave they walk to a wood or the map edge. The cart rolls to your Town Hall and pays there, so guard it: an enemy on the way can destroy it. Thieves who join you march to your town. Peace, or raids or events turned off, turns them off too.
 - **Oil fields:** appear in the Industrial age.
 - **Supply depots:** neutral caches that heal and resupply.
 - **Sacred grove:** rest aura (troops nearby recover from fatigue).
@@ -978,11 +1000,13 @@ Skirmish and multiplayer hosts can also set two independent rules.
 | Mexica | One prestige: the first warrior society is free |
 | Mongols | The Great Tent on its wagon: 60 s to choose where it stops, 90 m at most |
 | Haudenosaunee | A thick wood next to the hall |
-| Khmer | A work elephant that doubles the timber of two citizens, 50 less timber |
+| Khmer | A work elephant that hauls logs by itself: 30 timber a trip to the nearest Woodcutter Camp, or to the hall. 50 less timber |
 | Byzantines | An insula whose first shop is free |
 | Kievan Rus | A Trapper's Lodge that earns wealth from the first minute |
 | Chinese | Nine citizens, 100 less food |
 | Persians | An embassy in the nearest Free City and 50 wealth |
+
+**Round 18, how a start looks:** the first citizens stand before the hall in loose groups of three, two and one, inside a ring if there is one. They talk, look round and stretch until you give them work. Soldiers stand in front of them, facing out. No bush grows within 24 m of the hall. The Persians see the city with their embassy on the map, with their own tent and banner by its hall.
 
 ---
 
@@ -1184,3 +1208,4 @@ A mobile nation (Hussites, Boers) could have walls that move with the army.
 | 2026-11-12 | Play-test round 16 (16b): Kirikomi for Japan's sword squads (5.8a); Fortify prices at once and rings that fit tight ground (8.2); cities and forts in tight places (7.6); better maps (16); guns deadlier up close with a closing volley (9.4, 9.7); field battles in a battle line with cavalry wings and reserves, no crowd (9.6); stances stick (10.1); a siege that runs itself: battery work, suppression, ladders, no storm without engines on bad odds, attacks on the besieging army met in line, open towns fought as a field battle first (10.3); armies with sense: weigh, break off, hold back, respect towers, react on the march, gather, no lone heroes (10.3); the villager mallet lands flat. |
 | 2026-11-12 | Round 16c (the user: armies kept forming a line and falling back): Conquer City takes a fair fight, no standing to, no new line after a fight; armies hold back only from an enemy 1.67 times stronger; Aggressive armies always commit; riders ride out earlier (10.3). |
 | 2026-12-21 | Play-test round 17: attacks commit and push and no longer freeze in front of the enemy, archers and riders answer enemies who shoot from afar, squads in a siege turn back about half as often, lost squads fixed (10.3, 14); the computer finds the enemy capital past Free Cities, goes for a wonder or relic countdown, signs treaties, moves the Mongol camp, builds Barracks before walls (14); Auto Scout gets through where a Free City blocks the way; a war move for each of the nine expansion nations (5.8c); a war cry for each of the nine expansion heroes (5.8d); the Last Bell (7.3); thieves' camps (12.2); Thirteen Starts (15); one-piece nation panel, a bottom dock that fits its content, the training queue at the building; three passes on odd models. Ideas for later: `docs/GAMEPLAY_IDEAS.md`, `docs/PLAYSTYLES.md`, `docs/HUD_REVIEW.md`. |
+| 2026-12-26 | Life pass, round 18 (the user: a work elephant that stands still makes no sense): work you can see (6.8), first of all the Khmer elephant that hauls logs and the pilgrims of the Temple Mountain; how a start looks (15); thieves at their fire and a prize cart to guard (12.2); orders in a melee work at once, and hits, charges and abilities show (9.6); citizens sent far arrive, groups march without walking back and turn about at once, and guns, engines and archers no longer stand on top of each other. |

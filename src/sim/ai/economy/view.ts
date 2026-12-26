@@ -4,6 +4,7 @@ import { gatherLimit } from '../../../data/buildings';
 // here looks at other players. Rebuilt in one pass per think into reused storage.
 
 import { BUILDINGS, FARMS_PER_LEVEL, type BuildingTypeId } from '../../../data/buildings';
+import { trapline } from '../../../data/districts';
 import type { NationId } from '../../../data/nations';
 import { isSimpleRoster, trainingLines } from '../../../data/roster';
 import { RESOURCES, type Resource } from '../../../data/resources';
@@ -268,6 +269,8 @@ export class EconView {
       const def = BUILDINGS[b.type];
       const ti = TI[b.type];
       const done = b.state === 'done';
+      // A trapline cuts no timber: the town still wants its woodcutters.
+      if (trapline(b)) continue;
       this.placed[ti]!++;
       // The Inca start's full Qullqa stands, and does no work yet (opening.ts opens it).
       if (sealed(b)) {

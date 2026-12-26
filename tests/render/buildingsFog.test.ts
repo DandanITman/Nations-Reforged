@@ -155,7 +155,8 @@ describe('building fog of war', () => {
     const capital=addCity(world,1,320,320,0,false);
     temple.city=court.city=capital.id;
     expect(draw()).toBe(tiles);
-    expect(r.visibleResidents).toBe(0);
+    // Round 18: pilgrims walk in a capital too, where nearly every temple stands.
+    expect(r.visibleResidents).toBe(people);
     temple.state='razed';
     expect(draw()).toBe(0);
     temple.state='done';

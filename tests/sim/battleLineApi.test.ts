@@ -7,8 +7,9 @@ import { describe, expect, it } from 'vitest';
 import type { PlayerInfo } from '../../src/data/players';
 import { ctx, fillCtx, roleOf, type Ctx } from '../../src/sim/armies/ctx';
 import { advanceLine, deployBusy, endLine, formLine, lineBattle, lineFormed, reformLine, releaseLine } from '../../src/sim/armies/deploy';
-import { beginTold } from '../../src/sim/armies/drive';
-import { addTarget, beginFight } from '../../src/sim/armies/engage';
+import { beginTold, wasTold } from '../../src/sim/armies/drive';
+import { addTarget, beginFight, callBack } from '../../src/sim/armies/engage';
+import { marchTo } from '../../src/sim/armies/march';
 import { armiesOf, startTick } from '../../src/sim/armies/state';
 import type { Army, Squad } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
@@ -172,6 +173,93 @@ describe('the battle line API (play-test round 16b, battleline2)', () => {
     think(w, a, (c) => endLine(c));
     expect(think(w, a, (c) => deployBusy(c))).toBe(false);
   }, 60_000);
+
+  it('a general or wagon that stands well behind the fight counts as told, so no line moves it to and fro (round 18)', () => {
+    const { w, a, squads } = scene(['en_man_at_arms', 'en_man_at_arms', 'en_billman', 'en_supply']);
+    const wagon = squads[3]!;
+    for (let i = 0; i < 3; i++) w.spawnSquad(1, 'jp_sohei', { x: 230 + i * 12, z: 200 }, Math.PI);
+    run(w, 1);
+    let told = 0;
+    for (let t = 0; t < 6; t++) {
+      think(w, a, (c) => {
+        for (const e of c.contacts) if (e.visible) addTarget(e);
+        expect(releaseLine(c)).toBeGreaterThan(0);
+        if (wasTold(wagon)) told++;
+      });
+      run(w, 0.5);
+    }
+    expect(told).toBe(6);
+  });
+
+  it('a squad called back to the army is not sent straight out again, unless the enemy is on it (round 18)', () => {
+    const { w, a, squads } = scene(['en_man_at_arms', 'en_man_at_arms', 'en_billman', 'en_billman']);
+    for (let i = 0; i < 4; i++) w.spawnSquad(1, 'jp_sohei', { x: 220 + i * 14, z: 215 }, Math.PI).stance = 'standGround';
+    run(w, 1);
+    const go = (): number => think(w, a, (c) => {
+      for (const e of c.contacts) if (e.visible) addTarget(e);
+      return releaseLine(c);
+    });
+    const sq = squads[0]!;
+    think(w, a, () => callBack(sq, w.time));
+    go();
+    expect(sq.order.kind).not.toBe('attack');
+    expect(squads[1]!.order.kind).toBe('attack');
+    run(w, 6);
+    go();
+    expect(sq.order.kind).toBe('attack');
+    // With an enemy at its side it fights at once.
+    const b = squads[1]!;
+    w.spawnSquad(1, 'jp_sohei', { x: b.anchor.x, z: b.anchor.z + 9 }, Math.PI);
+    run(w, 0.1);
+    think(w, a, () => callBack(b, w.time));
+    go();
+    expect(b.order.kind).toBe('attack');
+  });
+
+  it('a line given up for lack of an enemy is not formed again at once for one at the edge of sight (round 18)', () => {
+    const { w, a } = scene();
+    // The army's centre stands near z 162.
+    const foes = (z: number): Squad[] => [0, 1, 2, 3].map((i) => w.spawnSquad(1, 'jp_sohei', { x: 215 + i * 14, z }, Math.PI));
+    const gone = (list: Squad[]): void => list.forEach((f) => { f.destroyed = true; });
+    const battle = (): boolean => think(w, a, (c) => lineBattle(c, false));
+    let list = foes(258);
+    run(w, 1);
+    expect(battle()).toBe(true);
+    gone(list);
+    let t = 0;
+    for (; t < 12 && battle(); t++) run(w, 1);
+    expect(t).toBeLessThan(12);
+    list = foes(258);
+    run(w, 1);
+    expect(battle()).toBe(false);
+    gone(list);
+    // One that comes near is met in line all the same.
+    foes(228);
+    run(w, 1);
+    expect(battle()).toBe(true);
+  });
+
+  it('a march waits a moment after a fight on the way before it goes on (round 18)', () => {
+    const { w, a, squads } = scene();
+    const foe = w.spawnSquad(1, 'jp_sohei', { x: 240, z: 205 }, Math.PI);
+    run(w, 1);
+    const march = (): string => think(w, a, (c) => marchTo(c, 240, 420, { gather: false, facing: Number.NaN }));
+    expect(march()).toBe('march');
+    const moving = (): number => squads.filter((sq) => sq.order.kind === 'move').length;
+    expect(moving()).toBeGreaterThan(5);
+    think(w, a, (c) => {
+      for (const e of c.contacts) if (e.visible) addTarget(e);
+      expect(releaseLine(c)).toBeGreaterThan(0);
+    });
+    foe.destroyed = true;
+    run(w, 1);
+    const orders = squads.map((sq) => sq.order);
+    march();
+    expect(squads.every((sq, i) => sq.order === orders[i])).toBe(true);
+    run(w, 3);
+    march();
+    expect(moving()).toBeGreaterThan(5);
+  });
 
   it('lineBattle does it all in one call: forms, advances, fights and dresses the line, then says it is done', () => {
     const { w, a, squads } = scene();

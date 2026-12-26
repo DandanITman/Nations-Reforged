@@ -14,7 +14,7 @@ import { checkPlacementOffFields } from './cities';
 import { placeBuilding } from './economy/construction';
 import { updateCityLevel } from './economy/growth';
 import { nationOf, refreshPlayer, refund, spawnFor } from './economy/players';
-import { civilTypeId } from './economy/skirmish';
+import { civilTypeId, placeCitizen, START_CITIZENS } from './economy/skirmish';
 import { plantTrees, stepTrees, treesOf } from './economy/trees';
 import { doorOf, nearestFor } from './economy/work';
 import { stock } from './nations/easternRules';
@@ -84,10 +84,11 @@ function give(world: World, city: City, hall: Building): boolean {
     ps.resources[r] = Math.max(0, ps.resources[r] + (n < 0 ? n * scale : n));
   }
   for (let i = 0; i < (gift.scouts ?? 0); i++) giftSquad(world, hall, civilTypeId(nation, 'scout'), 4 * (i + 1), 9);
-  for (let i = 0; i < (gift.citizens ?? 0); i++) giftSquad(world, hall, civilTypeId(nation, 'citizen'), ((i % 3) - 1) * 2.4, 6.4 + Math.floor(i / 3) * 2.2);
+  for (let i = 0; i < (gift.citizens ?? 0); i++) placeCitizen(world, hall, START_CITIZENS + i);
   if (gift.squad) {
     const type = unitForAge(nation, 'spear', ps.age);
-    if (type === null || giftSquad(world, hall, type, -11, 4) === null) return false;
+    // On guard before the people, facing out.
+    if (type === null || giftSquad(world, hall, type, 0, 5) === null) return false;
   }
   if (gift.elephant) {
     const sq = giftSquad(world, hall, civilTypeId(nation, 'caravan'), 8, 4);
@@ -164,6 +165,8 @@ function give(world: World, city: City, hall: Building): boolean {
     }
     if (near === undefined) return false;
     near.freeCity!.embassies.push(owner);
+    // The envoys tell where the city lies.
+    world.vision.reveal(owner, near.x, near.z, 45, 20);
   }
   if (gift.wagon) startOnWagon(world, city);
   return true;

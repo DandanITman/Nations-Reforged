@@ -73,8 +73,8 @@ function placeOf(world: World, x: number, z: number): string {
 
 /** What a prize from a thieves' camp does. */
 const PRIZE_TEXT: Record<ThiefPrize, string> = {
-  cart: 'The stolen cart is yours',
-  join: 'The thieves fight for you now',
+  cart: 'The stolen cart rolls to your town',
+  join: 'The thieves join you and march to your town',
   enemy: 'The thieves show you an enemy town and rob their caravans',
 };
 

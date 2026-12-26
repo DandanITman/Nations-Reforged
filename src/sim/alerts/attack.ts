@@ -227,6 +227,9 @@ export function soldierHit(world: World, st: AlertState, soldier: number, squad:
   if (!canAlert(world, st, owner)) return;
   const x = so.pos.x;
   const z = so.pos.z;
+  // A visiting merchant attacked out of his host's sight is not the host's alarm (round 18).
+  const sq = world.squadOfSoldier(soldier) ?? world.getSquad(squad);
+  if (sq?.guest === true && !world.vision.visible(owner, x, z)) return;
   if (refreshedNear(world, owner, x, z)) return;
   const by = attackerOf(world, st, soldier, cause, tick, owner, x, z);
   if (isFoe(st, by, owner)) {

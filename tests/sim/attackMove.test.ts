@@ -193,7 +193,9 @@ describe('attack move', () => {
   it('a trebuchet takes structures only, never squads', () => {
     const world = flatWorld(17);
     const treb = world.spawnSquad(0, 'en_trebuchet', { x: 40, z: 30 }, 0);
-    world.spawnSquad(1, 'en_billman', { x: 60, z: 90 }, Math.PI);
+    const bills = world.spawnSquad(1, 'en_billman', { x: 60, z: 90 }, Math.PI);
+    // They stand (round 18): billmen who ran in cut down the last of the crew just before the wall went up.
+    world.issue({ kind: 'setStance', squadIds: [bills.id], stance: 'standGround' });
     attackMove(world, [treb], 40, 200);
     let attacked = false;
     run(world, 30, () => {

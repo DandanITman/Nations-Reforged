@@ -384,9 +384,22 @@ describe('Production and imports', () => {
     expect(w.squads).toHaveLength(0);
     expect(act(inn,'pe_spice')).toBe('');
     seconds(120);
-    expect(w.squads.some(s=>s.owner===2 && s.type.role==='caravan')).toBe(true);
+    // They travel under the inn's protection: his own towers shot them before (round 18).
+    const guest = w.squads.find(s=>s.owner===0 && s.type.role==='caravan')!;
+    expect(guest).toMatchObject({delivery:true,levyPop:0});
+    const from = {...guest.anchor};
     expect(amount(inn,'peVisits')).toBe(0);
     for (let i=0;i<1600 && !amount(inn,'peVisits');i++) w.step();
+    expect(amount(inn,'peVisits')).toBe(1);
+    // To the inn's door, a rest, and home again: nobody vanishes in the open.
+    let door = Infinity;
+    for (let i=0;i<3000 && !guest.destroyed;i++) {
+      w.step();
+      door = Math.min(door,Math.hypot(guest.anchor.x-inn.x,guest.anchor.z-inn.z));
+    }
+    expect(door).toBeLessThan(inn.d/2+5);
+    expect(guest.destroyed).toBe(true);
+    expect(Math.hypot(guest.anchor.x-from.x,guest.anchor.z-from.z)).toBeLessThan(15);
     expect(amount(inn,'peVisits')).toBe(1);
     expect(amount(w.player(0),'peRidersCargo')).toBe(0);
   });

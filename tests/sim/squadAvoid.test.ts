@@ -151,6 +151,38 @@ describe('squad avoidance', () => {
     }
   });
 
+  it('guns and ladder crews sent to one spot wait side by side; one that has a target stays put (round 18)', () => {
+    const world = new World(flatMap(300), { players: PLAYERS, seed: 3 });
+    const crews = ['en_ladder_crew', 'en_ladder_crew', 'en_ballista'].map((t, i) => world.spawnSquad(0, t, { x: 120 + i * 25, z: 120 }, 0));
+    for (const sq of crews) world.issue({ kind: 'move', squadIds: [sq.id], target: { x: 150, z: 150 }, facing: 0, frontage: null });
+    run(world, 2400);
+    const gap = (a: Squad, b: Squad): number => Math.hypot(a.anchor.x - b.anchor.x, a.anchor.z - b.anchor.z);
+    for (const a of crews) {
+      expect(a.order.kind).toBe('hold');
+      expect(Math.hypot(a.anchor.x - 150, a.anchor.z - 150)).toBeLessThan(15);
+      for (const b of crews) if (a !== b) expect(gap(a, b)).toBeGreaterThanOrEqual(2.9);
+    }
+    // Two pieces that already shoot from one place do not pack up for it.
+    const foe = world.spawnSquad(1, 'jp_yari_ashigaru', { x: 60, z: 110 }, Math.PI);
+    foe.stance = 'holdFire';
+    const guns = [0, 1].map((i) => world.spawnSquad(0, 'en_ballista', { x: 60 + i, z: 60 }, 0));
+    for (const g of guns) world.issue({ kind: 'attack', squadIds: [g.id], target: foe.id });
+    const at = guns.map((g) => ({ ...g.anchor }));
+    run(world, 100);
+    guns.forEach((g, i) => expect(Math.hypot(g.anchor.x - at[i]!.x, g.anchor.z - at[i]!.z)).toBeLessThan(0.5));
+  });
+
+  it('archers standing on each other to shoot step apart and go on shooting (round 18)', () => {
+    const world = new World(flatMap(300), { players: PLAYERS, seed: 3 });
+    const foe = world.spawnSquad(1, 'jp_yari_ashigaru', { x: 150, z: 185 }, Math.PI);
+    foe.stance = 'holdFire';
+    const bows = [0, 1].map((i) => world.spawnSquad(0, 'jp_yumi_archer', { x: 150 + i, z: 150 }, 0));
+    for (const b of bows) world.issue({ kind: 'attack', squadIds: [b.id], target: foe.id });
+    run(world, 200);
+    expect(overlap(bows[0]!, bows[1]!)).toBeLessThan(0.75);
+    expect(foe.soldiers.some((so) => !so.alive)).toBe(true);
+  });
+
   it('a squad sent again to a taken goal keeps its place on the map', () => {
     // The free spot beside the goal is then the very spot it stands on: a way of no length (0 / 0) made its
     // position not a number, and the squad was gone for good.

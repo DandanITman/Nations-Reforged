@@ -3,7 +3,7 @@ import { lin, type RGB } from '../../world/palette';
 import type { ServiceLook } from '../serviceLooks';
 import { Mesher } from './Mesher';
 import { amber, bark, basket, cedar, dark, disc, fire, ivory, jade, leaf, rope, slate, standard } from './nativeCraft';
-import { chamber, prasat, platform } from './nativeStone';
+import { chamber, prasat, platform, opening } from './nativeStone';
 import { pad, PAD_Y as G } from './parts';
 import { barrel, cart, logPile, weaponRack, wheel } from './props';
 import { tower, blue, copper, gable, cabin, flag } from './rusCarving';
@@ -100,9 +100,19 @@ function shop(m:Mesher,a:ServiceLook,kind:string):void {
 
 function temple(m: Mesher, a: ServiceLook, w: number, d: number): void {
   pad(m,w,d,lin(0xb0825e));
-  const y=platform(m,'khmer',w-.61,d-.85,4,.71,.36);
+  // A stair on every side: courtyards may stand on each (render/buildings/Pilgrims.ts walks them).
+  const y=platform(m,'khmer',w-.61,d-.85,4,.71,.36,[0,1,2,3]);
   m.push().move(0,y,0);
   chamber(m,'khmer',0,-.15,2.53,2.35,3.05,true);
+  // The front has its door. The other three get a porch with one.
+  for (const f of [1,2,3]) {
+    m.push().move(0,0,-.15).turn(f*Math.PI/2).move(0,0,f%2?1.265:1.175);
+    m.set(rope).block(0,0,.07,1.34,2.2,.2);
+    m.set(amber).block(0,2.16,.1,1.52,.13,.33);
+    m.move(0,0,.17);
+    opening(m,'khmer',0,1.02,2.4,true);
+    m.pop();
+  }
   prasat(m,0,-.15,3.95,1.41);
   for (const side of sides) for (const back of sides) {
     const x=2.34*side,z=2.27*back;
@@ -118,13 +128,18 @@ function temple(m: Mesher, a: ServiceLook, w: number, d: number): void {
   // A roofed gallery on each side and a rear gate close the two enclosures.
   if (a.additions.includes('kh_inner')) for(const sign of sides) {
     const x=3.82*sign;
-    m.set(rope).block(x,.64,-.94,.71,.92,5.72);
-    for(let i=-2;i<=2;i++) m.set(amber).block(x,1.56,-.94+i*1.23,.22,1.14,.21);
-    m.set(red).frustum(x,-.94,2.68,3.27,1.16,6.08,.12,5.53);
-    m.set(amber).block(x,3.26,-.94,.15,.106,5.77);
+    // Two halves, with the stair between them.
+    for (const [z,l] of [[-2.62,2.36],[2.02,1.16]] as const) {
+      m.set(rope).block(x,.64,z,.71,.92,l);
+      for (let i=-1;i<=1;i++) if (i || l>2) m.set(amber).block(x,1.56,z+i*(l/2-.16),.22,1.14,.21);
+      m.set(red).frustum(x,z,2.68,3.27,1.16,l+.34,.12,l-.1);
+      m.set(amber).block(x,3.26,z,.15,.106,l);
+    }
   }
   if (a.additions.includes('kh_outer')) {
-    m.set(rope).block(0,G,-3.69,7.73,2.44,.84);
+    // The gateway in the middle is open.
+    for (const sign of sides) m.set(rope).block(sign*2.59,G,-3.69,2.55,2.44,.84);
+    m.block(0,2.3,-3.69,2.7,.24,.84);
     for(let i=-3;i<=3;i++) {
       m.set(red).block(i*1.09,2.49,-3.69,.24,1.25,.26);
       m.set(amber).block(i*1.09,3.51,-3.69,.41,.22,.44);
@@ -144,6 +159,11 @@ function temple(m: Mesher, a: ServiceLook, w: number, d: number): void {
       m.set(ivory).dome(0,0,2.02,.59,.64,10,4);
       m.set(amber).cyl(0,0,2.61,3.67,.32,.02,9);
     } else {
+      // The carriers' door, with steps down where the ground lies lower (render/buildings/Pilgrims.ts).
+      m.set(dark).block(0,-1.13,.84,.92,1.78,.1);
+      for (const sx of sides) m.set(red).block(sx*.55,-1.13,.86,.2,1.86,.16);
+      m.set(amber).block(0,.7,.87,1.42,.16,.2);
+      for (let i=0;i<4;i++) m.set(rope).block(0,-1.63-.3*i,1.2+.36*i,1.3,.3,.36);
       m.move(0,.9,0);
       chamber(m,'khmer',0,0,1.58,1.21,1.5,false);
       for (const sx of sides) basket(m,sx*.56,0,.731,.283,amber);
@@ -204,9 +224,10 @@ export function civicDetails(m:Mesher,a:ServiceLook,s:Style,w:number,d:number):v
   if (a.service==='kh_trade') for(const side of sides) basket(m,side*2.79,G,4.16,.62,amber);
   if (a.service==='kh_elephant') {
     for (const side of sides) m.set(amber).cyl(side*1.81,3.76,G,3.14,.146,.101,8);
-    m.set(red).frustum(0,3.76,3.11,3.71,4.35,1.26,3.48,.21);
+    // A narrow roof: a wide one hides the elephants behind it.
+    m.set(red).frustum(0,3.76,3.11,3.52,4.2,.56,3.6,.16);
     m.set(amber).block(0,3.69,3.76,3.61,.123,.26);
-    disc(m,0,3.29,4.19,.5,red);
+    disc(m,0,3.31,3.99,.46,red);
   }
   if (a.service==='kr_fair') {
     for (const sign of sides) tower(m,1.98*sign,3.74,3.05,.82,blue,true);

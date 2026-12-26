@@ -24,7 +24,7 @@ export function awayFrom(sq: Squad, t: Squad | undefined, out: { x: number; z: n
 
 /** Ride out, facing `facing` at the end. Returns the move order it rides on, or null when there is no way. */
 export function rideOut(world: World, sq: Squad, ux: number, uz: number, distance: number, side: number, facing: number): SquadOrder | null {
-  releaseCombat(world, [sq]);
+  releaseCombat(world, [sq], true);
   const nav = world.map.nav;
   nav.mover = sq.owner;
   const found = nav.nearestWalkableInto(sq.anchor.x + ux * distance, sq.anchor.z + uz * distance, 20, tmp);

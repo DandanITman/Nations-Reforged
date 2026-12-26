@@ -7,8 +7,11 @@ import { doorOf, walkTo } from '../economy/work';
 import { vanish } from '../objectives/util';
 import type { Building, City, Squad, TradeRoute } from '../types';
 import type { World } from '../World';
+import type { Vec2 } from '../../core/math';
 import { earn } from './easternIncome';
+import { frontOf } from './errands';
 import { add, amount, choice, has, stock } from './easternRules';
+import { cityGate } from './ways';
 
 const ATTRACTIONS: Partial<Record<Building['type'], [string,string]>> = {
   stable:['pe_stable','Horse market'], temple:['pe_garden','Garden pavilion'], mine:['pe_mint','Royal mint'],
@@ -88,7 +91,18 @@ export function easternDelivery(w: World,r: TradeRoute): void {
 // Independent traders use ordinary caravan movement. Charge once on entering
 // an inn's range, never per second spent there or when the same cart dithers.
 const visits = new WeakMap<Building,WeakMap<Squad,number>>();
-const guests = new WeakMap<World,Map<Squad,{inn: Building; leaveAt: number}>>();
+interface Guest {
+  inn: Building;
+  /** The inn's door, and the gate of their own city they came out of. */
+  door: Vec2;
+  from: Vec2;
+  /** Match time they set out for home (Infinity until they stand at the inn), and when they are given up. */
+  homeAt: number;
+  leaveAt: number;
+}
+const guests = new WeakMap<World,Map<Squad,Guest>>();
+/** Seconds they rest at the door. */
+const REST = 10;
 const atInn = (b: Building,s: Squad) => (b.x-s.anchor.x)**2 + (b.z-s.anchor.z)**2 <= 28**2;
 function welcome(w: World,b: Building,n: number,s: Squad): void {
   const log = visits.get(b) ?? new WeakMap<Squad,number>();
@@ -100,7 +114,8 @@ function welcome(w: World,b: Building,n: number,s: Squad): void {
   if (log.has(s)) return;
   log.set(s,w.time+30);
   stock(b).peVisits = amount(b,'peVisits')+1;
-  earn(w,b.owner,'wealth',8+n*3);
+  const got = earn(w,b.owner,'wealth',8+n*3);
+  if (got >= 1) w.events.push({kind:'delivered',owner:b.owner,res:'wealth',amount:got,...frontOf(b)},w.tick);
 }
 export function stepInn(w: World,b: Building): void {
   const n = attractions(w,b);
@@ -112,34 +127,47 @@ export function stepInn(w: World,b: Building): void {
   const a = stock(b);
   a.peTraffic = (a.peTraffic ?? 0) + 1 + .35*n;
   if (a.peTraffic < 160) return;
-  const travelers = guests.get(w) ?? new Map<Squad,{inn:Building;leaveAt:number}>();
+  const travelers = guests.get(w) ?? new Map<Squad,Guest>();
   guests.set(w,travelers);
-  for (const visit of travelers.values()) if (visit.inn === b) return;
+  for (const visit of travelers.values()) if (visit.inn === b && visit.homeAt === Infinity) return;
   const origins = w.cities.filter(c => free(w,c));
   if (!origins.length) { a.peTraffic = 135; return; }
   const c = origins[(a.peSource ?? 0)%origins.length]!;
   a.peSource = (a.peSource ?? 0)+1;
-  const from = {x:0,z:0}, to = {x:0,z:0};
-  doorOf(w,w.getBuilding(c.townHall)!,4,from);
+  const to = {x:0,z:0};
   doorOf(w,b,3,to);
-  const s = w.spawnSquad(c.owner,civilTypeId('persians','caravan'),from,0);
+  const from = cityGate(w,b.owner,c,to,true);
+  if (!from) { a.peTraffic = 105; return; }
+  // Under the inn's protection: his gates open to them and his towers let them live.
+  const s = w.spawnSquad(b.owner,civilTypeId('persians','caravan'),from,0);
   s.name = c.name+' traders';
   s.levyPop = 0;
+  s.delivery = s.guest = true;
   if (!walkTo(w,s,to.x,to.z,b.rot)) { vanish(s); a.peTraffic = 105; return; }
   a.peTraffic = 0;
-  travelers.set(s,{inn:b,leaveAt:w.time+90+Math.hypot(from.x-to.x,from.z-to.z)});
+  const d = Math.hypot(from.x-to.x,from.z-to.z);
+  travelers.set(s,{inn:b,door:to,from,homeAt:Infinity,leaveAt:w.time+120+3*d});
 }
+/** They come to the inn's door, rest there and go home to the city they came from. */
 export function stepGuests(w: World): void {
   const list = guests.get(w);
   if (!list) return;
-  for (const [s,{inn,leaveAt}] of list) {
+  for (const [s,g] of list) {
+    if (s.destroyed) { list.delete(s); continue; }
+    const {inn} = g;
     const active = w.getBuilding(inn.id) === inn && inn.state === 'done' && w.players[inn.owner]?.nation === 'persians';
-    if (!s.destroyed && active && w.time < leaveAt) {
-      if (!atInn(inn,s)) continue;
-      welcome(w,inn,attractions(w,inn),s);
-      if (s.moving && Math.hypot(s.anchor.x-inn.x,s.anchor.z-inn.z)>11) continue;
+    const near = (p: Vec2) => Math.hypot(s.anchor.x-p.x,s.anchor.z-p.z) < 4;
+    if (g.homeAt === Infinity) {
+      if (active) {
+        if (atInn(inn,s)) welcome(w,inn,attractions(w,inn),s);
+        if (near(g.door) || !s.moving) g.homeAt = w.time+REST;
+      } else g.homeAt = w.time;
     }
-    if (!s.destroyed) vanish(s);
-    list.delete(s);
+    // Under way home they keep walking: only the first second of it plans the road.
+    const leaving = w.time >= g.homeAt;
+    if (leaving && !s.moving && !near(g.from) && !walkTo(w,s,g.from.x,g.from.z,0) || leaving && near(g.from) || w.time >= g.leaveAt) {
+      vanish(s);
+      list.delete(s);
+    }
   }
 }

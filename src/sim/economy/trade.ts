@@ -22,7 +22,6 @@ import { civOf, PHASE_WALK, RES_INDEX, type CivState, type EconState, type Route
 import {
   CARAVAN_ARRIVE,
   CARAVAN_START,
-  MANUAL_HOLD,
   PATH_RETRY,
   PATH_TRIES,
   ALLY_REACH,
@@ -33,7 +32,7 @@ import {
   ROUTES_PER_MARKET,
   TRADE_RATE,
 } from './tuning';
-import { clearWork, doorOf, endJob, walkHome, walkTo } from './work';
+import { clearWork, doorOf, endJob, handHeld, walkHome, walkTo } from './work';
 
 const WEALTH = RES_INDEX.wealth;
 /** Ticks between checks for markets and cities changed by other systems (1 s at 20 Hz). */
@@ -303,7 +302,7 @@ export function freeCityRoute(world: World, owner: number, to: number): TradeRou
 export function idleCaravan(world: World, owner: number, reserved?: Map<number, number>): Squad | undefined {
   return world.squads.find(sq => sq.owner === owner && sq.type.role === 'caravan' && sq.job === null &&
     !sq.destroyed && !sq.delivery && !sq.retreating && sq.garrison < 0 && sq.migrationCity === undefined &&
-    world.time - sq.manualAt >= MANUAL_HOLD && leadOf(sq) && !reserved?.has(sq.id));
+    !handHeld(sq, world.time) && leadOf(sq) && !reserved?.has(sq.id));
 }
 
 /** Put a caravan on `route` and send it down the first leg. */
@@ -468,7 +467,7 @@ function caravansTo(world: World, owner: number, to: number): number {
  */
 export function autoAssignCaravan(world: World, st: EconState, sq: Squad): boolean {
   if (sq.job !== null || sq.destroyed || sq.type.role !== 'caravan' || sq.delivery || sq.migrationCity !== undefined) return false;
-  if (world.time - sq.manualAt < MANUAL_HOLD) return false;
+  if (handHeld(sq, world.time)) return false;
   const lead = leadOf(sq);
   if (lead === undefined) return false;
   let best: TradeRoute | undefined;

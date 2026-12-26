@@ -7,7 +7,7 @@ import { CHARGE_BOOST } from '../../data/abilities';
 import { TESTUDO } from '../../data/rome';
 import { runnersKill } from '../nations/egypt';
 import { truced } from '../heroes/buffs';
-import { armCuts, chargeKnocks, chargeTaken, feintKill, holdSpears, kirikomiOn, outOfOrder, setBrace, shyForce, spearsSet, squareBrace, squareOn } from '../abilities/hooks';
+import { armCuts, burstRange, chargeKnocks, chargeTaken, feintKill, holdSpears, kirikomiOn, outOfOrder, setBrace, shyForce, spearsSet, squareBrace, squareOn } from '../abilities/hooks';
 import { KIRIKOMI } from '../../data/japan';
 import type { Squad } from '../types';
 import { motionOf } from '../units/motion';
@@ -83,7 +83,7 @@ export function stepCharges(world: World, cs: CombatState): void {
       sq.charging = false;
       continue;
     }
-    sc.burst = !sc.impacted && d <= CHARGE_BURST;
+    sc.burst = !sc.impacted && d <= burstRange(sq, CHARGE_BURST);
     // Horse and chariots that run into stakes, abatis, palisades, wire or tank traps are stopped
     // dead before they reach the line (TECH 24.4): no impact bonus.
     if (!sc.impacted && chargeIntoWorks(world, cs, sq)) {

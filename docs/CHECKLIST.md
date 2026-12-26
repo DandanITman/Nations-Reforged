@@ -518,6 +518,23 @@ Tick items as they finish. Add new ones as they turn up.
 - [x] Full tests (3,900), build, GDD, TECH, SAVE_VERSION 12, commit
 - [ ] Open: two hard computers rarely finish a match inside 30 minutes (1 of 8)
 
+## Life pass, round 18 (2026-12-26)
+
+- [x] Khmer work elephant hauls logs from real trees to a camp or the hall, with a mark over its head and "+30" at the pile
+- [x] Khmer temple: open causeways, stairs on four sides, pilgrims in white, in capitals too
+- [x] "+N" where goods are handed in
+- [x] First minute of all 13 nations: people in loose groups that talk and stretch, Hastati in front, no bush by the hall, start cards corrected
+- [x] Inca llamas carry the shared food; Inca, Mexica and Haudenosaunee caravans on foot; New Fire burns; people in the Elders' circle and the Medicine wing
+- [x] Customers, porters, trapper and apothecary for the Byzantines, Kievan Rus and Chinese; envoy's tent for the Persians
+- [x] Visiting merchants come from a gate, a wood or the map edge, and inn guests are no longer shot by the player's own hall
+- [x] Thieves sit round their fire, walk away when they leave; the prize cart rolls to the hall
+- [x] Citizens sent far arrive; groups do not walk back to form up; the computer's wagons, generals and lines go to and fro less
+- [x] Orders in a melee work at once; next foe at once after a kill; flashes, dust and a clash along the whole front; a sign for every ability at the click
+- [x] Full tests (3,982), build, 8 computer matches with all 13 nations on old and new code, 7 matches and the Last Bell in the real game, frame time as before, SAVE_VERSION 13
+- [x] Two squads in one place in computer armies: 320 s in 27 matches (344 before the round); a group's first step after 0.45 s (0.55 before)
+- [x] Live animals and people at the Elephant Yard, the Royal Elephant Stables, the Mongol horse stud, the Persian garden and loom, and the rice granaries
+- [ ] Open: nobody has listened to the new ability sounds; no online match with two real browsers
+
 ## Empires Beyond the Horizon follow-up
 
 - [x] Classify the Supply Wagon as a military support unit in unit lists and filters. Keep its healing and resupply functions.

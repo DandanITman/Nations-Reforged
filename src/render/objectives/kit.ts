@@ -34,7 +34,8 @@ export const OM = {
   ThiefClub: 9,
   ThiefBow: 10,
   ThiefRider: 11,
-  Relic0: 12,
+  Envoy: 12,
+  Relic0: 13,
 } as const;
 export const OBJECTIVE_MODELS = OM.Relic0 + RELICS.length;
 
@@ -97,6 +98,9 @@ export function buildObjectiveModel(id: number): ObjectiveModel {
       break;
     case OM.RaiderBanner:
       raiderBanner(m, styleOf('england', 1));
+      break;
+    case OM.Envoy:
+      envoy(m, styleOf('persians', 2));
       break;
     default:
       relic(m, RELICS[id - OM.Relic0]?.id ?? 'sun_disk');
@@ -478,6 +482,23 @@ function grove(m: Mesher): void {
     m.set(cols[i % 3]!).block(Math.sin(a) * rr, 0, Math.cos(a) * rr, 0.16, 0.18, 0.16);
   }
   m.set(CYPRESS).box(-0.05, 0.45, -2.62, 0.05, 0.6, -2.58);
+}
+
+/** An envoy's tent before a Free City's hall, in his ruler's colours, with a tall banner, a carpet and gifts. */
+function envoy(m: Mesher, s: Style): void {
+  bellTent(m, 0, -0.6, 1.75, 3.3, lin(0xeadfc4));
+  // Broad bands of the ruler's colour from the peak to the eaves, and a valance.
+  for (let i = 0; i < 6; i++) {
+    const a = (i + 0.5) * Math.PI / 3, w = 0.2;
+    const at = (r: number, y: number, d: number): P3 => [Math.sin(a + d) * r, y, -0.6 + Math.cos(a + d) * r];
+    m.player(1).slab(at(1.84, 1.1, -w), at(1.84, 1.1, w), at(0.2, 3.2, w), at(0.2, 3.2, -w), 0.05, [Math.sin(a), 0.7, Math.cos(a)]);
+  }
+  m.player(0.8).box(-0.75, 0.01, 1.1, 0.75, 0.06, 3.1);
+  m.set(GOLD).box(-0.75, 0.02, 3.0, 0.75, 0.075, 3.12);
+  banner(m, s, 1.9, 1.5, 0, 6.2, 1.9, 1.3, 'flag', 1);
+  banner(m, s, -1.9, 1.5, 0, 4.2, 1.0, 0.7, 'pennant', -1);
+  crate(m, s, -1.7, 0, 0.5, 0.6, 0.3);
+  sack(m, 1.75, 0.55, 0.4);
 }
 
 /** The raiders' war banner: a tall pole with a ragged cloth in the raider colour and a horse tail. */

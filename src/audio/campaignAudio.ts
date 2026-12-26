@@ -85,6 +85,7 @@ export class CampaignAudio {
       case 'heroAbility':
       case 'cryPaid':
       case 'warMove':
+      case 'abilityUsed':
       case 'generalDied':
       case 'trapDisarmed': {
         const c = armyCue(e, this.human);

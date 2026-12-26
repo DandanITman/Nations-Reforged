@@ -117,9 +117,9 @@ export class Vision {
     return i >= 0 && this.exp[player]![i] !== 0;
   }
 
-  /** Any living soldier of the squad stands in a cell `player` sees (own and allied squads always). */
+  /** Any living soldier of the squad stands in a cell `player` sees (own and allied squads always, but not visiting merchants). */
   squadVisible(player: number, squad: Squad): boolean {
-    if (this.free(player) || this.alliedTo(player, squad.owner)) return true;
+    if (this.free(player) || (squad.guest !== true && this.alliedTo(player, squad.owner))) return true;
     // Hidden squads (Iga Shinobi, sim/heroes) show only up close or once they fight.
     if (hiddenFrom(squad, player)) return false;
     // Citizens sheltering in a Town Hall are hidden inside it.
@@ -311,7 +311,8 @@ export class Vision {
     for (let q = 0; q < squads.length; q++) {
       const sq = squads[q]!;
       const o = sq.owner;
-      if (sq.destroyed || sq.garrison >= 0 || o < 0 || o >= MAX_VISION_PLAYERS || (mask & (1 << o)) === 0) continue;
+      // Visiting merchants do not scout for the player.
+      if (sq.destroyed || sq.guest === true || sq.garrison >= 0 || o < 0 || o >= MAX_VISION_PLAYERS || (mask & (1 << o)) === 0) continue;
       let minX = Infinity;
       let maxX = -Infinity;
       let minZ = Infinity;

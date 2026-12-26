@@ -60,7 +60,7 @@ export class FogFilter {
 
   /** Effects of squad `sq` are shown: a friendly squad, or one with a soldier the viewer sees (once per frame per squad). */
   squad(sq: Squad): boolean {
-    if (this.friendly(sq.owner) || this.viewer < 0) return true;
+    if ((sq.guest !== true && this.friendly(sq.owner)) || this.viewer < 0) return true;
     const k = sq.id & (SQUAD_MEMO - 1);
     if (this.sqIds[k] === sq.id && this.sqFrame[k] === this.frame) return this.sqShown[k] === 1;
     const shown = this.world.vision.squadVisible(this.viewer, sq);
@@ -167,6 +167,7 @@ export class FogFilter {
         return b !== undefined && this.at(b.x, b.z);
       }
       case 'tradeArrived':
+      case 'delivered':
       case 'buildingRazed':
       case 'buildingDeleted':
       case 'trapFired':
@@ -208,6 +209,7 @@ export class FogFilter {
       case 'heroAbility':
       case 'cryPaid':
       case 'warMove':
+      case 'abilityUsed':
       case 'heroFell':
         return this.friendly(e.owner) || this.at(e.x, e.z);
       case 'fieldworkDone': {
