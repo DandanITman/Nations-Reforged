@@ -82,7 +82,7 @@ describe('Khmer Elephant Guard', () => {
     camera.updateMatrixWorld();
     const sq = world.spawnSquad(0, 'kh_caravan', { x: 140, z: 140 }, 0, 1);
     sq.hauls = true;
-    sq.haul = { phase: 'toDrop', at: 0, load: 30, tree: -1, skip: -1, fails: 0, drop: 1, post: -1, wood: null, stamp: -1, piles: [] };
+    sq.haul = { phase: 'toDrop', at: 0, load: 30, tree: -1, skip: -1, fails: 0, drop: 1, post: -1, farm: -1, grain: false, wood: null, stamp: -1, piles: [] };
     renderer.sync(0, 1 / 60, camera, 0);
     expect((scene.getObjectByName('elephants:work') as THREE.InstancedMesh).count).toBe(1);
     const logs = () => scene.getObjectByName('haul-logs') as THREE.InstancedMesh;

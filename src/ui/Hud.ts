@@ -36,7 +36,6 @@ import { refusedNote, toastNote } from './notify';
 import { OutcomeOverlay, type OutcomeActions } from './OutcomeOverlay';
 import type { PausedProduction } from './pausedProduction';
 import { GainPops } from './GainPops';
-import { HelperMarks } from './HelperMarks';
 import { QueueCard } from './QueueCard';
 import { RareCard } from './rares/RareCard';
 import { RareWatch } from './rares/rareNotice';
@@ -78,7 +77,6 @@ export class Hud {
   private readonly captureBars: CaptureBars;
   private readonly queueCard: QueueCard;
   private readonly gains: GainPops;
-  private readonly helpers: HelperMarks;
   private readonly armyLabels: ArmyLabels;
   private readonly armiesBar: ArmiesBar;
   private readonly armyPanel: ArmyPanel;
@@ -105,7 +103,6 @@ export class Hud {
     this.workers = new WorkerBadge(root, world, camera);
     this.queueCard = new QueueCard(root, { world, camera, humanPlayer, production: deps.production });
     this.gains = new GainPops(root, { world, camera, humanPlayer });
-    this.helpers = new HelperMarks(root, { world, camera, humanPlayer });
     this.captureBars = new CaptureBars(root, { world, camera, bell: { world, humanPlayer, issue, ui } });
     this.armyLabels = new ArmyLabels(root, { world, camera, humanPlayer });
     this.topBar = new TopBar(root, nationOf(world, humanPlayer), Math.min(LAST_AGE, world.rules.lastAge));
@@ -204,7 +201,6 @@ export class Hud {
     this.workers.selected(this.deps.selection.building, this.deps.humanPlayer);
     this.queueCard.update(dt, this.deps.selection.building, this.buildingPanel);
     this.gains.update(dt);
-    this.helpers.update(dt);
     this.armyLabels.update(dt);
     this.idleButton.update(dt);
     this.acc += dt;

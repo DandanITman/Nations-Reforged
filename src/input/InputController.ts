@@ -53,7 +53,7 @@ import {
 } from './armyTargets';
 import { visibleBuilding } from './visibleBuilding';
 import { approachPoint, pickBuildingOnRay } from './buildingPick';
-import { acceptsWorker, idleIds, nextInCycle } from './civilQueries';
+import { idleIds, nextInCycle, takesSquad } from './civilQueries';
 import { CITYFORT_CONSTRUCTION, cityfortSite } from '../sim/cities/urban';
 import { ATTACK_MOVE_REFUSAL, attackMoveCommand, attackMoves, firstRanged, holdFireToggle, manWallOrder, nextStance, shownStance, toggleAttackMove } from './combatOrders';
 import { anyShootsWorks, attackFieldworkCommand, enemyFieldworkAt, FIELDWORK_ORDERS, shootsWorks } from './fieldworkPick';
@@ -1098,7 +1098,7 @@ export class InputController {
     const workers: number[] = [];
     const rest: Squad[] = [];
     for (const sq of order.rest) {
-      if (b.owner === humanPlayer && acceptsWorker(b, sq.type.role)) workers.push(sq.id);
+      if (b.owner === humanPlayer && takesSquad(b, sq)) workers.push(sq.id);
       else rest.push(sq);
     }
     if (workers.length > 0) issue({ kind: 'work', player: humanPlayer, squadIds: workers, building: b.id });
@@ -1123,7 +1123,7 @@ export class InputController {
     const rest: Squad[] = [];
     for (const sq of squads) {
       if (automatic && sq.type.role === 'citizen') skippedCitizens = true;
-      else if (acceptsWorker(b, sq.type.role)) workers.push(sq.id);
+      else if (takesSquad(b, sq)) workers.push(sq.id);
       else rest.push(sq);
     }
     if (skippedCitizens) this.deps.selection.ui.toast(CITYFORT_CONSTRUCTION);
@@ -1645,7 +1645,7 @@ export class InputController {
     }
     for (let i = 0; i < own.length; i++) {
       const role = own[i]!.type.role;
-      if (role !== 'military' && acceptsWorker(b, role)) return WORK_CURSOR;
+      if (role !== 'military' && takesSquad(b, own[i]!)) return WORK_CURSOR;
     }
     return '';
   }

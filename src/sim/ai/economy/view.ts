@@ -383,7 +383,8 @@ export class EconView {
           this.scholars++;
           break;
         case 'caravan':
-          this.caravans++;
+          // A work elephant never trades.
+          if (!sq.hauls) this.caravans++;
           break;
         case 'priest':
           this.priests++;

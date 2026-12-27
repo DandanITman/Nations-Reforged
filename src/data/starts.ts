@@ -90,8 +90,8 @@ export const STARTS: Record<NationId, StartDef> = {
     gift: { wood: true }, second: { timber: 150 },
   },
   khmer: {
-    name: 'The Old Elephant', short: 'An old work elephant', icon: 'units/kh_elite',
-    text: 'Your old elephant carries logs, 30 timber a trip. Build a Woodcutter Camp near trees to make its trips short.',
+    name: 'The Old Elephant', short: 'A work elephant in every city', icon: 'units/kh_elite',
+    text: 'Your old elephant carries logs, 30 timber a trip. Right-click a farm and it carries grain. Each new city gets its own.',
     gift: { elephant: true, stock: { timber: -50 } }, second: { timber: 200 },
   },
   byzantines: {

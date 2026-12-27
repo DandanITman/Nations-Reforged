@@ -14,7 +14,7 @@ import type { SimEvent } from '../sim/types';
 import type { World } from '../sim/World';
 import { armyCue, LAST_STAND, type SoundCue, worksBrokenCues, worksHitCues } from './armyCues';
 import { CountdownWatch, objectiveCue } from './objectiveCues';
-import { SOUND_INDEX } from './sounds';
+import { AUDIO_INDEX } from './samples';
 import { ambientGain } from './spatial';
 
 /** Where GameAudio collects sounds. */
@@ -27,7 +27,8 @@ export interface SoundSink {
   beat(sound: number, x: number, z: number, weight: number): void;
 }
 
-const S = SOUND_INDEX;
+// AUDIO_INDEX, not SOUND_INDEX: cues also name recorded-only sounds (war cries, yells, volleys).
+const S = AUDIO_INDEX;
 
 /** Field work is heard at sites within this distance of the listener (m), not above this camera height. */
 const WORK_RANGE = 110;

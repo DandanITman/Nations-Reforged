@@ -66,6 +66,7 @@ export const PROJECTS: Partial<Record<NationId, Partial<Record<BuildingTypeId, L
     castra: [project('jaguar','Raise Jaguar Warriors','Spend three prestige to recruit a squad from the hall. Requires population space.',{},3,90)],
   },
   khmer: {
+    town_hall: [{...project('kh_elephant','Work Elephant','Raise a new work elephant for this city, one per city. It hauls logs by itself. Right-click a farm and it carries grain.',{food:100,timber:50}), buildTime:30}],
     temple: [project('estate','Found a temple estate','Nearby rice estates within 55 m produce 25% more. Works on dry ground.',{timber:90,stone:40})],
     stable: [project('sanctuary','Raise elephants','Feed the herd. Elephant Guard trained here cost 25% less and train 25% sooner.',{food:130,timber:60})],
     farm: [project('rice','Second harvest','Invest in a second crop to gain 15% additional food output.',{timber:50})],

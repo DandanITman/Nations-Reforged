@@ -21,6 +21,7 @@ import { stock } from './nations/easternRules';
 import { startOnWagon } from './nations/migration';
 import { woodCount } from './nations/projects';
 import { forestPlan } from './nations/woodland';
+import { raiseElephant } from './nations/workElephant';
 import { wallUp } from './objectives/citystate';
 import type { TreeInstance } from './map/types';
 import type { Building, City } from './types';
@@ -90,15 +91,7 @@ function give(world: World, city: City, hall: Building): boolean {
     // On guard before the people, facing out.
     if (type === null || giftSquad(world, hall, type, 0, 5) === null) return false;
   }
-  if (gift.elephant) {
-    const sq = giftSquad(world, hall, civilTypeId(nation, 'caravan'), 8, 4);
-    if (sq === null) return false;
-    sq.name = 'Old Work Elephant';
-    sq.hauls = true;
-    // It carries for the lodges, never for a trade route, and costs no room.
-    sq.delivery = true;
-    sq.levyPop = 0;
-  }
+  if (gift.elephant && raiseElephant(world, city, 'Old Work Elephant') === null) return false;
   if (gift.prestige) ps.prestige = (ps.prestige ?? 0) + gift.prestige;
   if (gift.farms) {
     let left = gift.farms;

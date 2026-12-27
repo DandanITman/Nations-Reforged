@@ -28,6 +28,7 @@ import { civOf, econOf, type EconState } from './state';
 import { assignRoute, openRoutesOf } from './trade';
 import { QUEUE_MAX } from '../units/queue';
 import { assignJob, builderCap, canGather, countJobs, needsBuilders, workOf } from './work';
+import { sendElephant } from '../nations/workElephant';
 
 type EconCommand = Extract<
   Command,
@@ -336,6 +337,10 @@ function work(world: World, st: EconState, c: Extract<Command, { kind: 'work' }>
     if (sq.retreating) continue;
     const role = sq.type.role;
     if (role === 'caravan') {
+      if (sq.hauls) {
+        if (!sendElephant(world, sq, b)) useless = true;
+        continue;
+      }
       if (b.type !== 'market' || b.state !== 'done') {
         useless = true;
         continue;
