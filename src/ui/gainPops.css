@@ -1,0 +1,9 @@
+/* "+30" over a place where goods were handed in (GainPops.ts). */
+#ui > .rw-gains { position: fixed; inset: 0; pointer-events: none; overflow: hidden; contain: strict; }
+.rw-gain {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 3px; will-change: transform, opacity;
+  font-weight: 800; font-size: 15px; color: #ffe9b8; text-shadow: 0 1px 2px #000, 0 0 4px #000c;
+}
+.rw-gain[hidden] { display: none; }
+.rw-gain-icon { flex: none; width: 20px; height: 20px; }
+.rw-gain-icon > * { display: block; width: 100%; height: 100%; object-fit: contain; }

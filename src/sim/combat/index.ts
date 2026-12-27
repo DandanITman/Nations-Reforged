@@ -25,7 +25,7 @@ import { stepBurning } from './burning';
 import { stepBracing, stepCharges } from './charge';
 import { stepFatigue, stepSuppression } from './condition';
 import { lineAttack, stepGroupLines } from './groupLine';
-import { CANISTER_P, DISENGAGE_TIME, RETARGET_INTERVAL, SEARCH_BUDGET } from './constants';
+import { CANISTER_P, DISENGAGE_TIME, GO_FOR_CHARGE, GO_FOR_TIME, RETARGET_INTERVAL, SEARCH_BUDGET } from './constants';
 import { stepMelee } from './melee';
 import { stepPins } from './pin';
 import { stepTestudo } from './testudo';
@@ -143,6 +143,8 @@ export function orderAttack(world: World, squads: readonly Squad[], target: numb
     sc.retargetT = Math.min(sc.retargetT, RETARGET_INTERVAL);
     sc.hasHome = false;
     sc.disengageT = 0;
+    sc.goForT = 0;
+    sc.dashT = 0;
     sc.fleeRun = false;
     sc.creep = false;
     sc.wantFacing = Number.NaN;
@@ -158,6 +160,55 @@ export function orderAttack(world: World, squads: readonly Squad[], target: numb
   }
   // Round 16 (battleline): a player's attack order on 3 or more squads meets the enemy in line (groupLine.ts).
   if (sweep === undefined && !keepQueue) lineAttack(world, squads, target);
+}
+
+/**
+ * The squad turns its back on the men it fought (round 18): each of them who is free to swing strikes at once.
+ * The runners are out of reach in about a second, so this is the price of breaking off.
+ */
+function partingBlows(world: World, cs: CombatState, sq: Squad): void {
+  for (const e of world.squads) {
+    if (e === sq || e.destroyed || !e.engaged || !hostile(world, sq.owner, e.owner)) continue;
+    for (const so of e.soldiers) {
+      if (so.alive && so.foe !== -1 && cs.strike[so.id] === 0 && world.squadOfSoldier(so.foe) === sq) cs.swingT[so.id] = 0;
+    }
+  }
+}
+
+/**
+ * A player's attack order (round 18): as orderAttack, and a melee squad that fights somebody else lets go of
+ * him and breaks through to the new target (state.ts goingFor), instead of finishing the fight it is in.
+ */
+export function orderAttackNow(world: World, squads: readonly Squad[], target: number): void {
+  orderAttack(world, squads, target);
+  const cs = combatStateOf(world);
+  for (let q = 0; q < squads.length; q++) {
+    const sq = squads[q]!;
+    if (!sq.engaged || sq.type.ranged !== null || sq.order.kind !== 'attack' || sq.destroyed || sq.retreating) continue;
+    const id = sq.order.target;
+    const t = world.getSquad(id)!;
+    let there = false;
+    let other = false;
+    for (let i = 0; i < sq.soldiers.length; i++) {
+      const so = sq.soldiers[i]!;
+      if (!so.alive || so.foe === -1) continue;
+      if (world.squadOfSoldier(so.foe)?.id === id) there = true;
+      else {
+        other = true;
+        so.foe = -1;
+        cs.strike[so.id] = 0;
+      }
+    }
+    // Already at that squad and at nobody else: nothing to break off.
+    if (there && !other) continue;
+    const sc = squadCombatOf(sq);
+    sc.goFor = id;
+    partingBlows(world, cs, sq);
+    const tc = squadCombatOf(t);
+    const gap = Math.max(0, len(tc.cx - sc.cx, tc.cz - sc.cz) - tc.radius - sc.radius);
+    sc.goForT = sc.dashT = GO_FOR_TIME + gap / sq.type.runSpeed;
+    if (gap < GO_FOR_CHARGE) sc.chargeArmed = false;
+  }
 }
 
 export function orderStance(squads: readonly Squad[], stance: Stance): void {
@@ -181,9 +232,10 @@ export function orderStance(squads: readonly Squad[], stance: Stance): void {
  * A move or stop order takes the squad out of combat: no target and no structure target (a raised
  * ladder falls), no charge, and its soldiers drop their duels and pull out (they do not answer melee
  * for DISENGAGE_TIME; enemies may strike their backs). Called by World before the move or stop is
- * applied.
+ * applied. With `dash` (round 18: a move, stop or retreat given by hand, a ride out) the men run while they
+ * pull out, and pay for it with a parting blow; an army's own shuffles stay slow, as its sieges rely on it.
  */
-export function releaseCombat(world: World, squads: readonly Squad[]): void {
+export function releaseCombat(world: World, squads: readonly Squad[], dash = false): void {
   const cs = combatStateOf(world);
   for (let q = 0; q < squads.length; q++) {
     const sq = squads[q]!;
@@ -198,6 +250,8 @@ export function releaseCombat(world: World, squads: readonly Squad[]): void {
     sc.hasHome = false;
     sc.combatPath = false;
     sc.fleeRun = false;
+    sc.goForT = 0;
+    sc.dashT = 0;
     let dueling = false;
     for (let i = 0; i < sq.soldiers.length; i++) {
       const so = sq.soldiers[i]!;
@@ -210,7 +264,11 @@ export function releaseCombat(world: World, squads: readonly Squad[]): void {
       if (so.action === 'brace') so.action = 'none';
       if (so.action === 'aim' && sq.type.gun !== null) cancelAim(cs, so);
     }
-    if (dueling) sc.disengageT = DISENGAGE_TIME;
+    if (!dueling) continue;
+    sc.disengageT = DISENGAGE_TIME;
+    if (!dash) continue;
+    sc.dashT = DISENGAGE_TIME;
+    partingBlows(world, cs, sq);
   }
 }
 

@@ -53,7 +53,7 @@ export const PROJECTS: Partial<Record<NationId, Partial<Record<BuildingTypeId, L
   inca: {
     market: [
       project('stock','Store harvest','Save one fifth of local food. Holds 300 plus 100 per expanded village.'),
-      project('distribute','Redistribute','Return the entire reserve to your available food and stop storing.'),
+      project('distribute','Redistribute','Take the entire reserve: part of it at once, the rest by llama to the Town Hall. Stops storing.'),
     ],
     town_hall: [project('mita','Organize public works','For 90 seconds local farms give 25% less food and construction runs 70% faster.',{},0,90)],
   },
@@ -83,6 +83,9 @@ export function districtHelp(nation: NationId, type: BuildingTypeId): string {
   const actions = PROJECTS[nation]?.[type];
   return actions ? actions.map(p => p.name).join(' · ') : '';
 }
+
+/** A Trapper's Lodge with its trapline set: it lives on standing trees, so nobody goes to cut there by himself. */
+export const trapline = (b: { type: BuildingTypeId; practice?: string }): boolean => b.type === 'woodcutter' && b.practice === 'fur';
 
 export const GARDEN_WIDTH = 14 * Math.sqrt(3);
 export const EXTENSION_POP = 6;

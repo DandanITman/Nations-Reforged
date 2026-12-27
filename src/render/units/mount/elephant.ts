@@ -6,6 +6,9 @@ import { buildRigid, RigidParts, type BuiltRigid } from './rigidBuild';
 import { RigidPaint } from './rigidMaterial';
 
 export const ELEPHANT_SEAT = 3.4;
+/** The mahout of the work elephant sits on its neck: seat height, and metres before the middle. */
+export const MAHOUT_SEAT = 2.74;
+export const MAHOUT_AHEAD = 0.86;
 export const ELEPHANT_JOINTS: readonly V3[] = [
   [0, 1.85, 0], [0, 2.05, 1.02],
   [0.42, 2.3, 1.41], [-0.42, 2.3, 1.41],
@@ -14,11 +17,11 @@ export const ELEPHANT_JOINTS: readonly V3[] = [
     [1.55, 0.79, 0.22].map((y): V3 => [x, y, z]))),
 ];
 
-const skin = 0x777884, dark = 0x595965, gold = 0xf5b848, wine = 0x622839;
+const skin = 0x777884, dark = 0x595965, gold = 0xf5b848, wine = 0x622839, rope = 0xd8b06a;
 const metal = { shine: 0.52 };
 const r = (y: number, z: number, w: number, h: number, x = 0): Ring => ({ c: [x, y, z], w, h });
 
-function head(p: RigidParts): void {
+function head(p: RigidParts, plain: boolean): void {
   p.fixed(1, skin, loft([
     r(2.03, 0.82, 0.86, 1.01), r(2.08, 1.13, 1.24, 1.25),
     r(2.14, 1.49, 1.12, 1.25), r(2.14, 1.76, 0.84, 1.01), r(2.12, 1.91, 0.55, 0.63),
@@ -50,6 +53,7 @@ function head(p: RigidParts): void {
     r(0.4, 2.11, 0.18, 0.2), r(0.38, 2.28, 0.158, 0.16), r(0.5, 2.42, 0.175, 0.17),
   ], { seg: 7 }));
   p.fixed(5, dark, rod([0, 0.48, 2.4], [0, 0.51, 2.43], 0.061, 7));
+  if (plain) return;
   // A pointed cloth facepiece and stepped brass brow ornament.
   const bib = [[-0.43, 0.18], [0, 0.29], [0.43, 0.18], [0.23, -0.11], [0, -0.38], [-0.23, -0.11]] as const;
   p.fixed(1, gold, slab(bib, 0.057, [0, 2.49, 1.84], [-31, 0, 0]), metal);
@@ -100,15 +104,58 @@ function saddle(p: RigidParts): void {
   }
 }
 
-export function buildElephant(): BuiltRigid {
+/** Hauling harness: a quilted pad with the owner's colour, breast strap, girth, rope coils and a drag chain. */
+function harness(p: RigidParts): void {
+  p.fixed(0, 0xb98a4e, taper(1.5, 1.3, 0.98, 1.16, 0.3, [0, 2.56, -0.12]));
+  p.add(0, RigidPaint.Player, 0xffffff, [
+    taper(1.12, 1.36, 0.7, 1.2, 0.09, [0, 2.74, -0.12]),
+    ...[1, -1].map((s) => box(0.07, 0.5, 1.22, [s * 0.83, 2.05, -0.12], [0, 0, 8 * s])),
+  ]);
+  for (const s of [1, -1]) {
+    p.fixed(0, rope, [
+      // Breast strap, girth and the trace to the crupper.
+      rod([s * 0.86, 1.95, 0.5], [s * 0.5, 1.62, 1.36], 0.055, 5),
+      rod([s * 0.86, 2.1, -0.62], [s * 0.86, 1.4, -0.62], 0.05, 5),
+      rod([s * 0.86, 1.95, 0.5], [s * 0.84, 1.8, -0.9], 0.055, 5),
+      rod([s * 0.84, 1.8, -0.9], [s * 0.3, 1.95, -1.42], 0.05, 5),
+    ]);
+    p.fixed(0, 0x3d3a40, rod([s * 0.9, 1.78, -0.88], [s * 0.86, 1.02, -1], 0.045, 5), metal);
+    p.fixed(0, 0x3d3a40, rod([s * 0.86, 1.02, -1], [s * 0.8, 0.92, -0.88], 0.05, 5), metal);
+  }
+  p.fixed(0, rope, [
+    rod([0.5, 1.62, 1.36], [-0.5, 1.62, 1.36], 0.06, 5),
+    // Coils of hauling rope on the pad.
+    cyl(0.3, 0.32, 0.13, 9, [0.26, 2.9, -0.36]), cyl(0.27, 0.29, 0.12, 9, [-0.3, 2.89, -0.3]),
+  ]);
+  p.fixed(0, 0x704827, [cyl(0.13, 0.13, 0.15, 7, [0.26, 2.91, -0.36]), cyl(0.11, 0.11, 0.14, 7, [-0.3, 2.9, -0.3])]);
+  // The wooden bell of a tame elephant.
+  p.fixed(0, 0x8a5a2c, taper(0.2, 0.16, 0.14, 0.12, 0.22, [0, 1.46, 1.4]));
+}
+
+/** A tame one's blanket in the owner's colour, tied under the belly. */
+function blanket(p: RigidParts): void {
+  p.add(0, RigidPaint.Player, 0xffffff, [
+    taper(1.52, 1.2, 0.84, 1.1, 0.26, [0, 2.56, -0.1]),
+    ...[1, -1].map((s) => box(0.07, 0.62, 1.2, [s * 0.83, 2.1, -0.1], [0, 0, 9 * s])),
+  ]);
+  for (const s of [1, -1]) p.fixed(0, gold, box(0.08, 0.07, 1.22, [s * 0.885, 1.8, -0.1]));
+  p.fixed(0, rope, [0.42, -0.62].flatMap((z) => [1, -1].map((s) => rod([s * 0.87, 1.85, z], [s * 0.6, 1.2, z], 0.05, 5))));
+}
+
+/** The Elephant Guard's with its howdah, the old one of the Khmer start in hauling harness, or a tame one of the Elephant Yard. */
+export type ElephantKit = 'war' | 'work' | 'tame';
+
+export function buildElephant(kit: ElephantKit = 'war'): BuiltRigid {
   const p = new RigidParts();
   p.fixed(0, skin, loft([
     r(1.88, -1.36, 0.69, 0.88), r(1.89, -1.12, 1.29, 1.41),
     r(1.87, -0.65, 1.55, 1.63), r(1.83, 0.02, 1.65, 1.69),
     r(1.83, 0.7, 1.56, 1.57), r(1.88, 1.04, 1.23, 1.27), r(1.94, 1.24, 0.67, 0.89),
   ], { seg: 12, phase: 90 }));
-  head(p);
-  saddle(p);
+  head(p, kit !== 'war');
+  if (kit === 'work') harness(p);
+  else if (kit === 'tame') blanket(p);
+  else saddle(p);
   p.fixed(6, dark, [
     rod([0, 2.21, -1.26], [0, 1.74, -1.53], 0.075, 6, 0.044),
     rod([0, 1.76, -1.53], [0, 0.92, -1.57], 0.044, 5, 0.024),

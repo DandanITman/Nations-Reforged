@@ -1,4 +1,4 @@
-// Decorative livestock. Five instanced draws for every visible pasture combined.
+// Decorative livestock. Six instanced draws for every visible pasture and stud combined.
 import * as THREE from 'three';
 import { smoothstep } from '../../core/math';
 import { hash01 } from '../../core/rng';
@@ -9,7 +9,7 @@ import { PAD_Y } from './kit/parts';
 import { herdBody, herdHead } from './kit/steppe';
 import type { BuildingMaterials } from './material';
 
-interface Field {
+export interface Field {
   id: number; x: number; y: number; z: number;
   cos: number; sin: number; kx: number; kz: number; gx: number; gz: number;
 }
@@ -22,6 +22,10 @@ const paths = [
   [-1.14, .44, 2.77, .58], [2.82, 2.91, -.68, 2.57],
   [-1.77, 4.88, .85, 5.04], [-3.68, 3.19, -3.25, 5.27],
 ] as const;
+
+/** Metres of a horse's stride at a walk and at a trot. */
+export const STRIDE = 1.32;
+export const TROT = 1.8;
 
 export class Pasture {
   readonly batches;
@@ -45,18 +49,23 @@ export class Pasture {
         m.set(lin(0x402a24)).block(0, 0, 0, .12, 1, .13);
         m.set(lin(0x211916)).block(0, 0, .02, .14, .17, .17);
       }, 256),
+      // A metre of the long rope a herder works a young horse on (Stud.ts).
+      make('rope', m => m.set(lin(0xd9c08a)).block(0, 0, .5, .05, .05, 1), 8),
     ] as const;
   }
 
-  add(s: Field, color: THREE.Color, now: number): void {
-    const [horses, horseHeads, sheep, sheepHeads, legs] = this.batches;
-    // The same plane and transform as the field. A hoof at y=0 touches the grass on slopes too.
-    this.field.set(
+  /** The plane and transform of the field or pen the next animals stand in. A hoof at y=0 touches the grass on slopes too. */
+  begin(s: Field): THREE.Matrix4 {
+    return this.field.set(
       s.cos * s.kx, 0, s.sin * s.kz, s.x,
       s.gx * s.kx, 1, s.gz * s.kz, s.y + PAD_Y,
       -s.sin * s.kx, 0, s.cos * s.kz, s.z,
       0, 0, 0, 1,
     );
+  }
+
+  add(s: Field, color: THREE.Color, now: number): void {
+    this.begin(s);
     for (let i = 0; i < paths.length; i++) {
       const [x, z, tx, tz] = paths[i]!;
       const horse = i < 2;
@@ -73,41 +82,46 @@ export class Pasture {
       const turning = smoothstep(period - turn, period, t);
       const graze = smoothstep(0, .64, Math.min(t - travel, period - turn - t));
       const facing = Math.atan2(tx - x, tz - z) + Math.PI * (back + turning);
-      const root = this.root.makeRotationY(facing).setPosition(x + (tx - x) * along, 0, z + (tz - z) * along)
-        .premultiply(this.field);
-
       // Distance drives the four-beat walk. Short steps turn the animal in place after feeding.
-      const stride = horse ? 1.32 : .82;
-      const phase = u * length / stride + turning * 2;
+      const phase = u * length / (horse ? STRIDE : .82) + turning * 2;
       const step = smoothstep(0, .3, Math.min(t, travel - t));
       const pivot = smoothstep(0, .25, Math.min(t - period + turn, period - t));
-      const bob = (horse ? .033 : .022) * Math.sin(phase * 4 * Math.PI) * (step + pivot);
-      const part = this.part.makeTranslation(0, bob, 0).premultiply(root);
-      (horse ? horses : sheep).addMatrix(part.elements, 1, color.r, color.g, color.b, NO_CLIP);
-
-      const neck = horse ? 1 : .59, shoulder = horse ? .53 : .28;
       const nod = .053 * Math.sin(time * 4) + .07 * step * Math.sin(phase * 2 * Math.PI);
-      const pitch = graze * 1.45 + nod;
-      const c = Math.cos(pitch), sn = Math.sin(pitch);
-      part.makeRotationX(pitch).setPosition(0, bob + neck * (1 - c) + shoulder * sn,
-        shoulder * (1 - c) - neck * sn + (horse ? 0 : .18 * graze)).premultiply(root);
-      (horse ? horseHeads : sheepHeads).addMatrix(part.elements, 1, color.r, color.g, color.b, NO_CLIP);
+      this.animal(horse, x + (tx - x) * along, z + (tz - z) * along, facing, phase, step, pivot, graze * 1.45 + nod, graze, color);
+    }
+  }
 
-      for (let leg = 0; leg < 4; leg++) {
-        const side = leg < 2 ? 1 : -1;
-        const cycle = (phase + leg * .25) % 1;
-        const swing = smoothstep(.62, 1, cycle);
-        const reach = (.31 - Math.min(.62, cycle) + .62 * swing) * stride * (step + side * .45 * pivot);
-        const lift = Math.sin(swing * Math.PI) * (horse ? .15 : .095) * (step + pivot);
-        const hip = (horse ? .54 : .32) * (leg % 2 ? 1 : -1);
-        part.set(
-          1, 0, 0, side * .19,
-          0, (horse ? .84 : .47) + bob - lift, 0, lift,
-          0, -reach, 1, hip + reach,
-          0, 0, 0, 1,
-        ).premultiply(root);
-        legs.addMatrix(part.elements, 1, color.r, color.g, color.b, NO_CLIP);
-      }
+  /** One animal in the field of `begin`: `phase` counts strides, `step` and `pivot` say how much it walks and turns,
+   * `pitch` lowers the head. At a trot the diagonal legs swing together. */
+  animal(horse: boolean, x: number, z: number, facing: number, phase: number, step: number, pivot: number, pitch: number,
+         graze: number, color: THREE.Color, trot = false): void {
+    const [horses, horseHeads, sheep, sheepHeads, legs] = this.batches;
+    const root = this.root.makeRotationY(facing).setPosition(x, 0, z).premultiply(this.field);
+    const stride = horse ? trot ? TROT : STRIDE : .82;
+    const bob = (horse ? trot ? .055 : .033 : .022) * Math.sin(phase * 4 * Math.PI) * (step + pivot);
+    const part = this.part.makeTranslation(0, bob, 0).premultiply(root);
+    (horse ? horses : sheep).addMatrix(part.elements, 1, color.r, color.g, color.b, NO_CLIP);
+
+    const neck = horse ? 1 : .59, shoulder = horse ? .53 : .28;
+    const c = Math.cos(pitch), sn = Math.sin(pitch);
+    part.makeRotationX(pitch).setPosition(0, bob + neck * (1 - c) + shoulder * sn,
+      shoulder * (1 - c) - neck * sn + (horse ? 0 : .18 * graze)).premultiply(root);
+    (horse ? horseHeads : sheepHeads).addMatrix(part.elements, 1, color.r, color.g, color.b, NO_CLIP);
+
+    for (let leg = 0; leg < 4; leg++) {
+      const side = leg < 2 ? 1 : -1;
+      const cycle = (phase + (trot ? (leg === 1 || leg === 2 ? .5 : 0) : leg * .25)) % 1;
+      const swing = smoothstep(.62, 1, cycle);
+      const reach = (.31 - Math.min(.62, cycle) + .62 * swing) * stride * (step + side * .45 * pivot);
+      const lift = Math.sin(swing * Math.PI) * (horse ? trot ? .24 : .15 : .095) * (step + pivot);
+      const hip = (horse ? .54 : .32) * (leg % 2 ? 1 : -1);
+      part.set(
+        1, 0, 0, side * .19,
+        0, (horse ? .84 : .47) + bob - lift, 0, lift,
+        0, -reach, 1, hip + reach,
+        0, 0, 0, 1,
+      ).premultiply(root);
+      legs.addMatrix(part.elements, 1, color.r, color.g, color.b, NO_CLIP);
     }
   }
 }

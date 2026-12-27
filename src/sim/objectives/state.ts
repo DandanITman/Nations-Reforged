@@ -6,7 +6,7 @@
 import { Rng, hash32 } from '../../core/rng';
 import type { MapEvent, Objective } from '../types';
 import type { World } from '../World';
-import type { Camp, Rob } from './thieves';
+import type { Camp, Rob, Trip } from './thieves';
 
 /** A neutral squad standing guard at a post (city-state and neutral fort garrisons). */
 export interface Guard {
@@ -128,6 +128,8 @@ export interface ObjState {
   /** Thieves robbing caravans for a player, and the last event they looked at. */
   robs: Rob[];
   robSeq: number;
+  /** Thieves on their way off the map, and stolen carts on their way to a town. */
+  trips: Trip[];
   /** Holdable objectives this pass (scratch). */
   holdable: ObjRec[];
 }
@@ -158,6 +160,7 @@ export function objOf(world: World): ObjState {
       flooded: false,
       robs: [],
       robSeq: 0,
+      trips: [],
       holdable: [],
     };
     states.set(world, st);

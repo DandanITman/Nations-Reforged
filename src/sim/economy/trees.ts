@@ -236,7 +236,8 @@ export function pickTree(ts: TreeState, b: Building, x: number, z: number, skip:
   return best >= 0 ? best : pickWithin(ts, b, x, z, skip, TREE.far);
 }
 
-function pickWithin(ts: TreeState, b: Building, x: number, z: number, skip: number, r: number): number {
+/** pickTree's choice within `r` of any place `b`; `fits` may refuse a tree. */
+export function pickWithin(ts: TreeState, b: Pick<Building, 'owner' | 'x' | 'z'>, x: number, z: number, skip: number, r: number, fits?: (i: number) => boolean): number {
   const trees = ts.map.trees;
   const r2 = r * r;
   const bx0 = bucketOf(b.x - r, ts.cols);
@@ -265,7 +266,7 @@ function pickWithin(ts: TreeState, b: Building, x: number, z: number, skip: numb
         if (ts.groves?.some(g => g.owner === b.owner && (t.x-g.x)**2 + (t.z-g.z)**2 <= 625)) continue;
         const score = Math.sqrt(d2) + Math.hypot(t.x - x, t.z - z) / 3 + ts.users[i]! * TREE.sharePenalty;
         // Ties go to the lower index (the bucket order is fixed, so this is deterministic anyway).
-        if (score < bestScore || (score === bestScore && i < best)) {
+        if ((score < bestScore || (score === bestScore && i < best)) && (fits === undefined || fits(i))) {
           bestScore = score;
           best = i;
         }

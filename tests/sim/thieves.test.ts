@@ -177,8 +177,30 @@ describe('the fight', () => {
     // Only the player who had found it hears of it.
     expect(run(w, 6).filter((e) => e.kind === 'thievesLeft')).toMatchObject([{ objective: o.id, owner: 0 }]);
     expect(camps(w).every((c) => c.used)).toBe(true);
+    // They walk off into a wood or over the edge of the map (round 18): nobody vanishes in the open.
+    expect(q.destroyed).toBe(false);
+    run(w, 90);
     expect(w.squads.some((s) => s.type.id === o.unit && !s.destroyed)).toBe(false);
+    expect(Math.hypot(q.anchor.x - at.x, q.anchor.z - at.z)).toBeGreaterThan(35);
   }, 60000);
+
+  it('stand round their fire while one walks his rounds, and run to their ranks at an alarm', () => {
+    const w = withKind('thief_club');
+    const o = campOf(w, 0);
+    const q = thieves(w, o);
+    run(w, 20);
+    const fire = q.soldiers.filter((s) => Math.hypot(s.pos.x - o.x, s.pos.z - o.z) < 4.5);
+    expect(fire).toHaveLength(9);
+    const sentry = q.soldiers[0]!;
+    const seen = { ...sentry.pos };
+    expect(Math.hypot(seen.x - o.x, seen.z - o.z)).toBeGreaterThan(6.5);
+    run(w, 5);
+    expect(Math.hypot(sentry.pos.x - seen.x, sentry.pos.z - seen.z)).toBeGreaterThan(3);
+    const foe = squadNear(w, 0, 'spear', o, 30);
+    attack(w, [foe], o);
+    for (let i = 0; i < 20 && !q.engaged; i++) run(w, 1);
+    expect(q.engaged).toBe(true);
+  }, 20000);
 });
 
 describe('the prizes', () => {
@@ -197,7 +219,14 @@ describe('the prizes', () => {
     expect(choose(w, 1, o, 'cart').some((e) => e.kind === 'thievesPrize')).toBe(false);
     choose(w, 0, o, 'cart');
     choose(w, 0, o, 'cart');
+    // It rolls to the town first (round 18), and counts when it gets there.
     const cart = cartOf(w, 0);
+    const wagon = w.squads.filter((s) => s.owner === 0 && s.delivery && !s.destroyed);
+    expect(wagon).toHaveLength(1);
+    expect(wagon[0]!.levyPop).toBe(0);
+    expect(w.player(0).resources.timber).toBe(before.timber);
+    const log = run(w, 120, () => wagon[0]!.destroyed);
+    expect(log.filter((e) => e.kind === 'delivered').map((e) => e.kind === 'delivered' && e.amount)).toEqual([cart.food, cart.timber, cart.stone].filter((n) => n));
     expect(w.player(0).resources.timber - before.timber).toBe(cart.timber);
     expect(w.player(0).resources.stone - before.stone).toBe(cart.stone);
     expect((cart.food ?? 0) + (cart.timber ?? 0) + (cart.stone ?? 0)).toBe(150);
@@ -222,6 +251,10 @@ describe('the prizes', () => {
     choose(w, 0, o, 'join');
     const q = w.squads.find((s) => s.owner === 0 && s.type.id === o.unit)!;
     expect(alive(q)).toBe(THIEF_CAMPS[o.unit as ThiefKind].men);
+    // They come to the town by themselves.
+    run(w, 80);
+    const home = w.map.starts[0]!;
+    expect(Math.hypot(q.anchor.x - home.x, q.anchor.z - home.z)).toBeLessThan(30);
   });
 
   it('they show the enemy town and rob his caravans, up to the limit', () => {
@@ -268,7 +301,7 @@ describe('the prizes', () => {
   });
 });
 
-it('a saved fight for the camp replays to the same world', () => {
+it.each(['join', 'cart'] as const)('a saved fight for the camp replays to the same world (%s)', (choice) => {
   const options: GameOptions = {
     seed: 4,
     debug: false,
@@ -283,9 +316,10 @@ it('a saved fight for the camp replays to the same world', () => {
   while (w.tick < 1200 && thievesOffer(w, 0, o.id, 'pay') !== null) w.step();
   w.issue({ kind: 'thieves', player: 0, objective: o.id, choice: 'pay' });
   w.step();
-  w.issue({ kind: 'thieves', player: 0, objective: o.id, choice: 'join' });
-  for (let i = 0; i < 100; i++) w.step();
-  expect(w.squads.some((q) => q.owner === 0 && q.type.id === o.unit)).toBe(true);
+  w.issue({ kind: 'thieves', player: 0, objective: o.id, choice });
+  // Long enough for the thieves to be out of sight and for the cart to be on its way.
+  for (let i = 0; i < 700; i++) w.step();
+  expect(w.squads.some((q) => q.owner === 0 && (choice === 'join' ? q.type.id === o.unit : q.name === 'Stolen cart'))).toBe(true);
   const save = JSON.parse(JSON.stringify(makeSave({ world: w, options, humanPlayer: 0 }, 'Thieves')));
   const again = createMatch(save.options);
   const replay = new Replay(again.world, save, again.setupQueued);

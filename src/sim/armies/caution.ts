@@ -28,7 +28,7 @@ import { setSprint } from '../units/group';
 import { buildingSeenSafe } from './cityinfo';
 import { committed, dist, roleOf, type Ctx } from './ctx';
 import { attackSquad, halt, moveTo, setStance, wasTold } from './drive';
-import { keepsShot } from './engage';
+import { callBack, keepsShot } from './engage';
 import { lineSlots, slotX, slotZ } from './layout';
 import { enemyWithin, holdZone } from './orders/common';
 import { nearestOwnCity } from './retreat';
@@ -1103,6 +1103,7 @@ export function reins(c: Ctx): void {
           const ux = (e.x - mx) / l;
           const uz = (e.z - mz) / l;
           setStance(sq, 'defensive');
+          callBack(sq, c.time);
           moveTo(c.world, c.st, sq, sq.anchor.x - ux * (ahead - AHEAD_BACK), sq.anchor.z - uz * (ahead - AHEAD_BACK), Math.atan2(ux, uz), true);
           continue;
         }
@@ -1118,7 +1119,10 @@ export function reins(c: Ctx): void {
       bz = pt.z;
     }
     setStance(sq, 'defensive');
-    moveTo(c.world, c.st, sq, bx, bz, Number.NaN, true);
+    callBack(sq, c.time);
+    // Stopped short of the towers it is where it should be: the march takes it along from there.
+    if (!won && !sq.engaged && reachOf(c, sq.anchor.x, sq.anchor.z) <= 0) halt(c.world, c.st, sq);
+    else moveTo(c.world, c.st, sq, bx, bz, Number.NaN, true);
   }
 }
 

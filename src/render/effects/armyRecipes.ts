@@ -91,6 +91,7 @@ const SAP_DUST = puff({ life: 1.8, size0: 0.25, size1: 1.3, alpha: 0.3, r: 0.6, 
 
 /** A rally's twinkles, the standard's height on a horse (m), and Inspire's rings. */
 const FLOURISH_COUNT = 26;
+const ABILITY_SPARKS = 12;
 const STANDARD_Y = 4.4;
 const RING_DOTS = 44;
 const RING_DELAY = 0.28;
@@ -191,6 +192,20 @@ export class ArmyRecipes {
       const pz = z + Math.sin(a) * r;
       this.glow.emit(PULSE_MOTE, px, this.world.surfaceY(px, pz) + 1 + rng.next(), pz, 0, 1 + rng.next(), 0, -1e9, 0.8 + rng.next() * 0.4, 0.15 + rng.next() * 0.6);
     }
+  }
+
+  /** A squad's ability at the click (round 18): a flash and a small burst in the player's colour over its front, dust at its feet. */
+  abilityUsed(owner: number, x: number, z: number): void {
+    const rng = this.rng;
+    const y = this.world.surfaceY(x, z) + 2.4;
+    const kind = this.flourish[owner] ?? FLOURISH;
+    this.glow.emit(STANDARD_FLASH, x, y, z, 0, 0, 0, -1e9, 0.7);
+    for (let k = 0; k < ABILITY_SPARKS; k++) {
+      const a = (k / ABILITY_SPARKS) * Math.PI * 2;
+      const sp = 2.6 + rng.next();
+      this.glow.emit(kind, x, y, z, Math.cos(a) * sp, 0.4 + rng.next(), Math.sin(a) * sp, -1e9, 0.8);
+    }
+    this.marchCast(x, z);
   }
 
   /** An expansion nation's war move at (x, z) toward `dir` (round 17, data/horizonWar.ts). */

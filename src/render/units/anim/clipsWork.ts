@@ -12,10 +12,11 @@ import { Ease, makeClip, type ActClip, type ActSpec, type ClipOptions, type KeyD
 import type { ArmGoal, V3 } from './armIk';
 import { at, ELBOW_DOWN_R, ELBOW_OUT_R, spec, u, type SetCtx } from './clipKit';
 import { fieldClips } from './clipsField';
+import { chat, restClips } from './clipsRest';
 import { talk } from './clipsTalk';
 
 /** Work kinds a civil soldier can play. */
-export const Work = { None: 0, Hoe: 1, Chop: 2, Pick: 3, Hammer: 4, Read: 5, Talk: 6 } as const;
+export const Work = { None: 0, Hoe: 1, Chop: 2, Pick: 3, Hammer: 4, Read: 5, Talk: 6, Rest: 7 } as const;
 export type Work = (typeof Work)[keyof typeof Work];
 
 /** The beat a work kind's blows fall on, or null (reading has none). */
@@ -47,8 +48,10 @@ export interface WorkClips {
   /** Hammering variants: standing at chest height, kneeling at the sill. */
   readonly hammer: readonly ActClip[];
   readonly read: ActClip | null;
-  /** Scholars talking together in their city (clipsTalk.ts, play-test round 6). */
+  /** Scholars talking together in their city (clipsTalk.ts, play-test round 6), and idle citizens (clipsRest.ts). */
   readonly talk: ActClip | null;
+  /** What an idle citizen does on his own (clipsRest.ts), or none. */
+  readonly rest?: readonly ActClip[];
 }
 
 // Accelerate into the contact key. The rebound is fast at first, then settles.
@@ -200,7 +203,7 @@ function read(ctx: SetCtx): ActClip {
  */
 export function workClips(ctx: SetCtx): WorkClips | null {
   if (ctx.mounted) return null;
-  if (ctx.kind === 'tool') return { hoe: hoe(ctx), chop: chop(ctx), pick: pick(ctx), hammer: [hammerHigh(ctx), hammerLow(ctx)], read: null, talk: null };
+  if (ctx.kind === 'tool') return { hoe: hoe(ctx), chop: chop(ctx), pick: pick(ctx), hammer: [hammerHigh(ctx), hammerLow(ctx)], read: null, talk: chat(ctx), rest: restClips(ctx) };
   if (ctx.kind === 'staff') return { hoe: null, chop: null, pick: null, hammer: [], read: read(ctx), talk: talk(ctx) };
   const drive = fieldClips(ctx);
   if (drive === null) return null;
@@ -222,6 +225,8 @@ export function workClip(w: WorkClips, kind: Work, variant: number): ActClip | n
       return w.read;
     case Work.Talk:
       return w.talk;
+    case Work.Rest:
+      return w.rest?.length ? w.rest[variant % w.rest.length]! : null;
     default:
       return null;
   }

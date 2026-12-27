@@ -10,11 +10,13 @@
 // - Two blocks standing on top of each other spread: the one that stopped last (the higher id on a tie)
 //   shuffles to the nearest free spot beside the other, keeping its facing.
 // Only an owner's own military squads count (no generals, heroes or engineers). Guns and engines are in
-// the way of others but never steer round or spread themselves. A coarse hash of block centres is rebuilt
+// the way of others but never steer round them. One sent to a spot where another gun or engine stands takes
+// a free spot beside it, and of two that wait in one place without a target one rolls aside (round 18). A coarse hash of block centres is rebuilt
 // every tick: no work over all soldiers, and no allocation except when a spot is picked.
 
 import type { Vec2 } from '../../core/math';
 import { offGround } from '../combat/wallMen';
+import { siegeOf } from '../combat/siegeState';
 import type { SquadCombat } from '../combat/state';
 import { isHeavy } from '../nav/heavy';
 import type { NavGrid } from '../nav/NavGrid';
@@ -50,9 +52,12 @@ const SPREAD_MIN = 1;
 /** A free spot leaves this much room to the block beside it (m), and at least SPREAD_FREE to any other. */
 const SPREAD_GAP = 1.5;
 const SPREAD_FREE = 0.5;
+const FAR_RING = 2;
 /** A squad must have stood this long before it spreads (s), and is checked every SPREAD_EVERY ticks. */
 const SPREAD_WAIT = 0.5;
 const SPREAD_EVERY = 4;
+/** Two guns or engines nearer than this stand in one place, whatever their crews' boxes say (m). */
+const GUN_SAME = 3;
 /** A spreading squad shuffles at this share of its walk speed. */
 const SPREAD_PACE = 0.8;
 /** On its last leg, a squad within RETARGET_R of its goal checks it is free every RETARGET_EVERY s (m, s). */
@@ -256,7 +261,16 @@ const takesPart = (sq: Squad): boolean => sq.type.role === 'military' && sq.type
 
 /** True while the anchor is not travelling: no path, no move order, no creep, no group march. */
 const standing = (sq: Squad, m: SquadMotion, sc: SquadCombat): boolean =>
-  sq.path.length === 0 && sq.order.kind !== 'move' && !sc.creep && m.group === null;
+  sq.path.length === 0 && (sq.order.kind !== 'move' || sq.gun !== null) && !sc.creep && m.group === null;
+
+/** True while a gun or engine only waits: it may roll aside. */
+const gunWaits = (sq: Squad): boolean => sq.target < 0 && sq.targetBuilding < 0 && siegeOf(sq).ladder === null;
+
+/** May block k, standing at or bound for (x, z), make room for block o? A gun does so only for another gun in the same place. */
+function mayPart(b: Board, k: number, o: number, x: number, z: number): boolean {
+  if (b.sq[k]!.gun === null) return true;
+  return b.sq[o]!.gun !== null && Math.hypot(b.ax[o]! - x, b.az[o]! - z) < GUN_SAME;
+}
 
 /** Measure the box round the squad's slots again when its layout changed. */
 function measure(sq: Squad, m: SquadMotion, r: Room): void {
@@ -353,7 +367,9 @@ export function beginRooms(world: World, motions: readonly SquadMotion[], fights
     b.az[k] = a.z;
     b.owner[k] = sq.owner;
     let flags = stand ? STAND : 0;
-    if (stand && sq.order.kind === 'hold' && !sq.engaged && !sq.retreating && !sq.charging && sq.type.gun === null) flags |= SPREADS;
+    // Archers standing to shoot step apart too: they shoot on meanwhile.
+    const waits = sq.gun !== null ? gunWaits(sq) : sq.order.kind === 'hold' || (sq.order.kind === 'attack' && sq.type.ranged !== null);
+    if (stand && waits && !sq.engaged && !sq.retreating && !sq.charging) flags |= SPREADS;
     b.flags[k] = flags;
     const circle = Math.hypot(r.hw, r.hd);
     if (circle > maxR) maxR = circle;
@@ -437,9 +453,9 @@ function spreadFrom(b: Board, k: number, nav: NavGrid): void {
     const o = nbuf[i]!;
     if (o === k || b.owner[o] !== b.owner[k] || (b.flags[o]! & STAND) === 0) continue;
     const ro = b.rooms[o]!;
-    if (ro.spreadOn) continue;
+    if (ro.spreadOn || !mayPart(b, k, o, b.ax[k]!, b.az[k]!)) continue;
     const gap = boxGap(b.bx[k]!, b.bz[k]!, b.c[k]!, b.s[k]!, b.hw[k]!, b.hd[k]!, b.bx[o]!, b.bz[o]!, b.c[o]!, b.s[o]!, b.hw[o]!, b.hd[o]!);
-    if (gap > -SPREAD_MIN) continue;
+    if (gap > -SPREAD_MIN && sq.gun === null) continue;
     // Both could move: the one that stopped last does (the higher id on a tie).
     if ((b.flags[o]! & SPREADS) !== 0) {
       const so = b.sq[o]!;
@@ -448,6 +464,17 @@ function spreadFrom(b: Board, k: number, nav: NavGrid): void {
     const a = sq.anchor;
     if (!freeSpot(b, k, o, a.x, a.z, b.c[k]!, b.s[k]!, a.x, a.z, nav, spot)) continue;
     setAside(r, a.x, a.z, spot.x, spot.z);
+    if (sq.gun !== null) {
+      // A gun does not shuffle sideways: it rolls there.
+      sq.path = [{ x: spot.x, z: spot.z }];
+      sq.order = { kind: 'move', target: { x: spot.x, z: spot.z }, facing: sq.order.kind === 'move' ? sq.order.facing : sq.facing, frontage: null };
+      r.still = Number.NaN;
+      b.flags[k] = 0;
+      b.tx[k] = spot.x + r.cx * b.c[k]! + r.cz * b.s[k]!;
+      b.tz[k] = spot.z - r.cx * b.s[k]! + r.cz * b.c[k]!;
+      sq.moving = true;
+      return;
+    }
     r.spreadOn = true;
     r.spreadX = spot.x;
     r.spreadZ = spot.z;
@@ -467,8 +494,9 @@ const dist = new Float64Array(SPOT_I.length);
  * The nearest free spot for item k's box beside block o, written to `out` as an anchor: box facing
  * (c, s), sorted by distance from anchor (px, pz), reached on a straight walkable line from (fx, fz).
  * Free: walkable under the box and SPREAD_FREE clear of every other friendly block (where it goes).
+ * In a crowd with no such spot it looks FAR_RING times as far out.
  */
-function freeSpot(b: Board, k: number, o: number, px: number, pz: number, c: number, s: number, fx: number, fz: number, nav: NavGrid, out: Vec2): boolean {
+function freeSpot(b: Board, k: number, o: number, px: number, pz: number, c: number, s: number, fx: number, fz: number, nav: NavGrid, out: Vec2, far = 1): boolean {
   const r = b.rooms[k]!;
   const hw = r.hw;
   const hd = r.hd;
@@ -486,8 +514,8 @@ function freeSpot(b: Board, k: number, o: number, px: number, pz: number, c: num
   const pcz = pz - r.cx * s + r.cz * c;
   const n = SPOT_I.length;
   for (let i = 0; i < n; i++) {
-    const lx = SPOT_I[i]! * ux;
-    const lz = SPOT_J[i]! * uz;
+    const lx = SPOT_I[i]! * ux * far;
+    const lz = SPOT_J[i]! * uz * far;
     const cx = ox + lx * oc + lz * os;
     const cz = oz - lx * os + lz * oc;
     dist[i] = (cx - pcx) * (cx - pcx) + (cz - pcz) * (cz - pcz);
@@ -502,8 +530,8 @@ function freeSpot(b: Board, k: number, o: number, px: number, pz: number, c: num
   const nbuf = b.fbuf;
   for (let t = 0; t < n; t++) {
     const i = order[t]!;
-    const lx = SPOT_I[i]! * ux;
-    const lz = SPOT_J[i]! * uz;
+    const lx = SPOT_I[i]! * ux * far;
+    const lz = SPOT_J[i]! * uz * far;
     const cx = ox + lx * oc + lz * os;
     const cz = oz - lx * os + lz * oc;
     const ax = cx - (r.cx * c + r.cz * s);
@@ -528,7 +556,7 @@ function freeSpot(b: Board, k: number, o: number, px: number, pz: number, c: num
     out.z = az;
     return true;
   }
-  return false;
+  return far === 1 && freeSpot(b, k, o, px, pz, c, s, fx, fz, nav, out, FAR_RING);
 }
 
 /** Remember the goal given up for a spot beside a block (a chain of moves keeps the first goal). */
@@ -772,7 +800,7 @@ export function freeGoal(world: World, q: number, sq: Squad, sc: SquadCombat): v
   if (k < 0 || b.sq[k] !== sq) return;
   const r = b.rooms[k]!;
   const o0 = sq.order;
-  if (o0.kind !== 'move' || sc.combatPath || sq.path.length !== 1 || sq.type.gun !== null || r.retargetT > 0) return;
+  if (o0.kind !== 'move' || sc.combatPath || sq.path.length !== 1 || r.retargetT > 0) return;
   const wp = sq.path[0]!;
   const a = sq.anchor;
   if (Math.abs(wp.x - a.x) > RETARGET_R || Math.abs(wp.z - a.z) > RETARGET_R) return;
@@ -786,8 +814,8 @@ export function freeGoal(world: World, q: number, sq: Squad, sc: SquadCombat): v
   const near = b.hash.query(cx, cz, Math.hypot(r.hw, r.hd) + b.maxR, nbuf);
   for (let i = 0; i < near; i++) {
     const o = nbuf[i]!;
-    if (o === k || b.owner[o] !== b.owner[k] || (b.flags[o]! & STAND) === 0) continue;
-    if (boxGap(cx, cz, c, s, r.hw, r.hd, b.tx[o]!, b.tz[o]!, b.c[o]!, b.s[o]!, b.hw[o]!, b.hd[o]!) > -SPREAD_MIN) continue;
+    if (o === k || b.owner[o] !== b.owner[k] || (b.flags[o]! & STAND) === 0 || !mayPart(b, k, o, wp.x, wp.z)) continue;
+    if (boxGap(cx, cz, c, s, r.hw, r.hd, b.tx[o]!, b.tz[o]!, b.c[o]!, b.s[o]!, b.hw[o]!, b.hd[o]!) > -SPREAD_MIN && sq.gun === null) continue;
     if (!freeSpot(b, k, o, wp.x, wp.z, c, s, a.x, a.z, nav, spot)) return;
     setAside(r, o0.target.x, o0.target.z, spot.x, spot.z);
     sq.path[0] = { x: spot.x, z: spot.z };

@@ -185,7 +185,8 @@ describe('allied trade (Trade Routes)', () => {
     expect(isAllyRoute(world, world.routes.find((r) => r.caravan === caravan.id)!)).toBe(true);
   });
 
-  it('a manual order holds the caravan off its allied route until the manual hold runs out', () => {
+  // Round 18: the hold counts from the end of the walk, not from the order (one sent far was called back half way).
+  it('a manual order holds the caravan off its allied route until it has arrived and the manual hold runs out', () => {
     const world = teamWorld(5);
     const m = market(world);
     research(world, 0);
@@ -193,10 +194,13 @@ describe('allied trade (Trade Routes)', () => {
     run(world, 2.1);
     expect(caravan.job?.kind).toBe('trade');
     world.issue({ kind: 'move', squadIds: [caravan.id], target: { x: m.x - 30, z: m.z }, facing: null, frontage: null });
-    run(world, MANUAL_HOLD - 2);
+    let walk = 0;
+    for (; caravan.order.kind === 'move' && walk < 60; walk++) run(world, 1);
+    expect(walk).toBeLessThan(60);
+    run(world, MANUAL_HOLD - 3);
     expect(caravan.job).toBeNull();
     expect(world.routes[0]!.caravan).toBe(-1);
-    run(world, 5);
+    run(world, 6);
     expect(caravan.job?.kind).toBe('trade');
   });
 

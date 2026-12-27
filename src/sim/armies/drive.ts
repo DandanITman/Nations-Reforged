@@ -158,6 +158,11 @@ export function beginTold(): void {
 /** True when the brain addressed `sq` this think (moveTo, attackSquad, attackStructure, halt). */
 export const wasTold = (sq: Squad): boolean => told.has(sq);
 
+/** The squad is right as it is this think: nothing else gives it an order. */
+export function letBe(sq: Squad): void {
+  told.add(sq);
+}
+
 /** A general never turns back this soon after he set out (s), unless he was hit this recently (s) or an enemy is this near (m). */
 const GENERAL_TURN = 5;
 const GENERAL_DANGER = 20;

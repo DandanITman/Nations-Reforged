@@ -171,6 +171,30 @@ describe('Local building traditions',()=>{
     for (let i=0; i<3000 && !store.legacy?.deliveries; i++) w.step();
     expect(store.legacy?.deliveries).toBe(1);
   });
+  it('walks the food and the wealth of an only city to its own hall',()=>{
+    const {w,site,ps,act} = setup('inca');
+    const store = site('market');
+    ps.governor = 'off';
+    store.reserve = 120;
+    ps.resources.food = 0;
+    ps.resources.timber = 200;
+    act(store,'in_share');
+    const food = () => ps.resources.food+(store.reserve ?? 0);
+    for(let i=0;i<25;i++) w.step();
+    expect(food()).toBe(70);
+    // Two llamas, for 100 food; the last 20 stay in the store.
+    for(let i=0;i<1200 && food()<120;i++) w.step();
+    expect(ps.resources.food).toBeCloseTo(100);
+    expect(store.reserve).toBeCloseTo(20);
+    act(store,'in_exchange');
+    ps.resources.food = 180;
+    const {wealth} = ps.resources;
+    for(let i=0;i<30;i++) w.step();
+    expect(ps.resources.food).toBe(140);
+    expect(ps.resources.wealth).toBe(wealth);
+    for(let i=0;i<1200 && !store.legacy?.deliveries;i++) w.step();
+    expect(ps.resources.wealth).toBe(wealth+16);
+  });
   it('accumulates local tribute, suspends work at the bell and pays only on delivery',()=>{
     const {w,site,act,ps} = setup('mexica');
     const temple = site('temple');

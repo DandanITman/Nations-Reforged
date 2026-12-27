@@ -5,7 +5,7 @@
 // movement and render read their state through ./hooks.ts. State lives beside each squad (./state.ts),
 // not in the save. Deterministic: no clocks, no Math.random; the auto rules look at the world only.
 
-import { abilityDef, isAbilityId, type AbilityDef } from '../../data/abilities';
+import { abilityDef, isAbilityId, type AbilityDef, type AbilityId } from '../../data/abilities';
 import { isExpansion } from '../../data/nations';
 import { getTech } from '../../data/techs';
 import type { Command, Squad } from '../types';
@@ -96,6 +96,9 @@ export function useAbility(world: World, sq: Squad, slot: AbilitySlot, want: boo
   return '';
 }
 
+/** These tell of themselves (warMove.ts). */
+const WAR_MOVE_IDS: ReadonlySet<AbilityId> = new Set<AbilityId>(['feignedRetreat', 'deathWhistle', 'stampede', 'greekFire', 'rocketSwarm', 'walkingWalls', 'rollingStones']);
+
 /**
  * The `ability` command: every listed own squad that has the ability uses it ('use' casts or flips,
  * 'on' and 'off' set a toggle) or switches its auto-cast ('auto', 'manual'). One `refused` event when
@@ -139,7 +142,10 @@ export function applyAbilityCommand(world: World, cmd: Command): void {
       case 'on':
       case 'off': {
         const r = useAbility(world, sq, slot, cmd.mode === 'use' ? null : cmd.mode === 'on');
-        if (r === '') done++;
+        if (r === '') {
+          done++;
+          if (slot.on && !WAR_MOVE_IDS.has(def.id)) world.events.push({ kind: 'abilityUsed', ability: def.id, squad: sq.id, owner: sq.owner, x: sq.anchor.x, z: sq.anchor.z }, world.tick);
+        }
         else if (why === '') why = r;
       }
     }

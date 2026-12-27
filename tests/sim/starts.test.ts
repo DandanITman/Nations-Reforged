@@ -17,7 +17,7 @@ import { placeBuilding } from '../../src/sim/economy/construction';
 import { standingNear } from '../../src/sim/economy/trees';
 import { amount, has } from '../../src/sim/nations/easternRules';
 import { OPENING, openingReach } from '../../src/sim/nations/migration';
-import { haulMul, WORK_ELEPHANT } from '../../src/sim/nations/workElephant';
+import { WORK_ELEPHANT } from '../../src/sim/nations/workElephant';
 import { generateMap } from '../../src/sim/map/generate';
 import { setupStarts } from '../../src/sim/starts';
 import { tutorialOptions } from '../../src/tutorial/options';
@@ -186,26 +186,19 @@ describe('the Great Tent on its wagon', () => {
 });
 
 describe('the gifts at work', () => {
-  it('the old elephant walks to the woodcutters and doubles their timber', () => {
+  it('the old elephant hauls logs of real trees to the hall, then to the woodcutters', () => {
     const w = start(['khmer', 'rome']);
     const elephant = mine(w, 0, 'caravan')[0]!;
     expect(elephant.soldiers).toHaveLength(1);
     expect(elephant.levyPop).toBe(0);
-    const hall = w.getBuilding(w.getCity(w.player(0).capital)!.townHall)!;
-    // The edge of the thickest wood in reach.
-    const spots = Array.from({ length: 72 }, (_, i) => ({ x: hall.x + Math.sin(i / 4) * (30 + i / 2), z: hall.z + Math.cos(i / 4) * (30 + i / 2) }));
-    const woods = (p: { x: number; z: number }) => (checkPlacementOffFields(w, 0, 'woodcutter', p.x, p.z, 0).ok ? standingNear(w, p.x, p.z, 25) : 0);
-    const at = spots.reduce((a, b) => (woods(b) > woods(a) ? b : a));
-    const lodge = placeBuilding(w, 0, 'woodcutter', at.x, at.z, 0, hall.city, true);
-    expect(mine(w, 0, 'citizen').some((s) => haulMul(w, lodge, s) > 1)).toBe(false);
-    w.issue({ kind: 'work', player: 0, squadIds: mine(w, 0, 'citizen').map((s) => s.id), building: lodge.id });
+    const before = w.player(0).resources.timber;
+    // Nobody gives an order. The first log is at the hall within a minute, 30 timber, off a tree that holds less now.
     run(w, 60);
-    expect(Math.hypot(elephant.anchor.x - lodge.x, elephant.anchor.z - lodge.z)).toBeLessThan(WORK_ELEPHANT.reach);
-    expect(mine(w, 0, 'citizen').filter((s) => haulMul(w, lodge, s) === 2)).toHaveLength(WORK_ELEPHANT.crew);
-    // Led away by its owner, it stops helping.
-    w.issue({ kind: 'move', squadIds: [elephant.id], target: { x: 2 * hall.x - at.x, z: 2 * hall.z - at.z }, facing: null, frontage: null });
-    run(w, 25);
-    expect(mine(w, 0, 'citizen').some((s) => haulMul(w, lodge, s) > 1)).toBe(false);
+    const haul = elephant.haul!;
+    const hall = w.getBuilding(w.getCity(w.player(0).capital)!.townHall)!;
+    expect(haul.piles[0]).toMatchObject({ drop: hall.id, logs: 1 });
+    expect(w.player(0).resources.timber).toBe(before + WORK_ELEPHANT.log);
+    // tests/sim/workElephant.test.ts has the rest of its day.
   });
 
   it('the first shop is free, the next one is not', () => {
@@ -229,7 +222,52 @@ describe('the gifts at work', () => {
     expect(w.player(0).resources.metal).toBe(metal);
     w.issue({ kind: 'districtProject', player: 0, building: store.id, project: 'distribute' });
     w.step();
-    expect(w.player(0).resources.food).toBeCloseTo(food + STARTS.inca.gift.store!, 0);
+    // Round 18: the first load at once, and the store is open; three llamas bring the rest to the hall.
+    expect(w.player(0).resources.food).toBeCloseTo(food + 75, 0);
     expect(store.reserve).toBe(0);
+    let trains = 0;
+    const seen = new Set<number>();
+    for (let i = 0; i < 1200; i++) {
+      w.step();
+      for (const s of mine(w, 0, 'caravan')) if (!seen.has(s.id)) { seen.add(s.id); trains++; }
+    }
+    expect(trains).toBe(3);
+    expect(w.player(0).resources.food).toBeCloseTo(food + STARTS.inca.gift.store!, 0);
+    expect(mine(w, 0, 'caravan')).toHaveLength(0);
+  });
+
+  it('replays the llamas of the Qullqa', () => {
+    const at = () => {
+      const w = start(['inca', 'rome']);
+      w.issue({ kind: 'districtProject', player: 0, building: built(w, 0, 'market')[0]!.id, project: 'distribute' });
+      run(w, 12);
+      return worldHash(w).all;
+    };
+    expect(at()).toBe(at());
+  });
+
+  it('sends nobody to cut the trees of the trapline, but lets the player do it', () => {
+    const w = start(['kievan_rus', 'rome']);
+    const lodge = built(w, 0, 'woodcutter')[0]!;
+    run(w, 10);
+    const there = () => mine(w, 0, 'citizen').filter((s) => s.job && 'building' in s.job && s.job.building === lodge.id).length;
+    expect(there()).toBe(0);
+    w.issue({ kind: 'work', player: 0, squadIds: [mine(w, 0, 'citizen')[0]!.id], building: lodge.id });
+    run(w, 5);
+    expect(there()).toBe(1);
+  });
+
+  it.each([5, 11, 23])('England’s people stand about inside the palisade, clear of the gatehouse (seed %i)', (seed) => {
+    const w = createMatch({ seed, mode: 'skirmish', debug: false, players: lobby(['england', 'kievan_rus']) }).world;
+    const hall = w.getBuilding(w.getCity(w.player(0).capital)!.townHall)!;
+    const gates = w.buildings.filter((b) => b.owner === 0 && b.type === 'gate');
+    const people = mine(w, 0, 'citizen');
+    const ring = w.buildings.filter((b) => b.owner === 0 && b.fort).map((b) => ({ a: Math.atan2(b.x - hall.x, b.z - hall.z), d: Math.hypot(b.x - hall.x, b.z - hall.z) }));
+    for (const s of people) {
+      for (const g of gates) expect(Math.hypot(s.anchor.x - g.x, s.anchor.z - g.z)).toBeGreaterThan(4);
+      const a = Math.atan2(s.anchor.x - hall.x, s.anchor.z - hall.z);
+      const wall = ring.reduce((n, r) => (Math.abs(Math.sin((r.a - a) / 2)) < Math.abs(Math.sin((n.a - a) / 2)) ? r : n));
+      expect(Math.hypot(s.anchor.x - hall.x, s.anchor.z - hall.z)).toBeLessThan(wall.d - 1);
+    }
   });
 });

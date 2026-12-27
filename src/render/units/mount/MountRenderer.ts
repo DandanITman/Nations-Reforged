@@ -22,6 +22,7 @@ import { surfaceAt } from '../../../sim/map/heightfield';
 import type { MapData } from '../../../sim/map/types';
 import { buildHorse } from './horseModel';
 import { buildElephant } from './elephant';
+import { followHaul, HaulLogs, type HaulLook } from './elephantHaul';
 import { HorsePoser } from './horsePose';
 import { HorseState } from './horseState';
 import { HORSE_BONES } from './horseRig';
@@ -119,6 +120,8 @@ export class MountRenderer {
   private readonly seat: Seat = { y: 1.5, pitch: 0, roll: 0, phase: 0, gallop: 0 };
   private readonly batches: RigidBatch[] = [];
   private elephants?: RigidBatch;
+  private workers?: RigidBatch;
+  private readonly logs: HaulLogs;
   private readonly triangles: number[] = [];
   /** Living horses by rider soldier id (ids are small and dense). */
   private readonly states: (HorseState | undefined)[] = [];
@@ -147,6 +150,7 @@ export class MountRenderer {
   /** `map` (optional) lets horses pitch to slopes and fallen horses follow the ground. */
   constructor(private readonly scene: THREE.Scene, map: MapData | null = null) {
     this.map = map;
+    this.logs = new HaulLogs(scene);
     this.piles = new BonePiles(scene, 'horse', 8);
     const c = new THREE.Color();
     // Batches: war tack per kit, light tack (scouts) per kit, then the war tack of the two other nations.
@@ -192,6 +196,7 @@ export class MountRenderer {
     this.dt = dt > 0 ? Math.min(dt, 0.25) : 0;
     this.cpu = 0;
     this.living = 0;
+    this.logs.begin();
     const opacity = 1 - clamp(strategicT, 0, 1);
     this.hidden = opacity <= 0;
     this.opacity = opacity;
@@ -220,6 +225,7 @@ export class MountRenderer {
     light = false,
     paw = 0,
     elephant = false,
+    haul: HaulLook | null = null,
   ): Seat {
     // Time one frame in 8 (the clock call costs more than a horse's bookkeeping).
     const timed = (this.frame & 7) === 0;
@@ -232,6 +238,7 @@ export class MountRenderer {
     } else if (st.nation !== NATION_INDEX[nation]) this.paintNew(st, nation);
     st.light = light;
     st.elephant = elephant;
+    st.work = haul !== null;
     st.paw = paw;
     if (st.frame !== this.frame) {
       st.frame = this.frame;
@@ -243,6 +250,7 @@ export class MountRenderer {
       v[4] = speed;
       v[5] = stride;
       v[6] = this.dt;
+      if (elephant) followHaul(st, haul, this.dt);
       this.poser.step(st, this.map);
     }
     const paint = st.paint;
@@ -257,6 +265,7 @@ export class MountRenderer {
       r[3] = Math.cos(facing);
       r[4] = Math.sin(facing);
       this.write(st);
+      if (haul !== null) this.logs.carry(st, x, y, z, facing, haul, this.map);
       this.living++;
     }
 
@@ -268,6 +277,11 @@ export class MountRenderer {
     seat.gallop = st.gallop;
     if (timed) this.cpu += performance.now() - t0;
     return seat;
+  }
+
+  /** The log piles of a work elephant, drawn also while the elephant itself is out of the picture. */
+  haulPiles(look: HaulLook): void {
+    if (this.map !== null) this.logs.piles(look, this.map);
   }
 
   /**
@@ -318,6 +332,7 @@ export class MountRenderer {
     list.length = w;
     if (this.hidden) piles.hide();
     else piles.commit();
+    this.logs.commit(this.opacity < 0.6);
 
     const stats = this.statsData;
     stats.horses = this.living;
@@ -390,6 +405,7 @@ export class MountRenderer {
     force: number,
     light = false,
     elephant = false,
+    work = false,
   ): void {
     let st = this.states[soldierId];
     if (st === undefined || !st.seen || st.frame < this.frame - 2) {
@@ -402,6 +418,7 @@ export class MountRenderer {
       if (st.nation !== NATION_INDEX[nation]) this.paintNew(st, nation);
       // A fresh standing pose where the rider is.
       st.elephant = elephant;
+      st.work = work;
       st.seen = false;
       st.frame = this.frame;
       const v = this.poser.input;
@@ -425,6 +442,7 @@ export class MountRenderer {
     for (const b of this.batches) b.dispose();
     this.batches.length = 0;
     this.piles.dispose();
+    this.logs.dispose();
     this.states.length = 0;
     this.corpses.length = 0;
   }
@@ -442,20 +460,22 @@ export class MountRenderer {
   }
 
   /** Allocate one shared elephant draw only in matches that need it. */
-  private elephantBatch(): RigidBatch {
-    if (!this.elephants) {
-      const built = buildElephant();
-      this.elephants = new RigidBatch(this.scene, 'elephants:khmer', built.geometry, HORSE_BONES, 8);
-      this.elephants.setOpacity(this.opacity);
-      this.batches.push(this.elephants);
-      this.triangles.push(built.triangles);
-    }
-    return this.elephants;
+  private elephantBatch(work: boolean): RigidBatch {
+    const known = work ? this.workers : this.elephants;
+    if (known) return known;
+    const built = buildElephant(work ? 'work' : 'war');
+    const batch = new RigidBatch(this.scene, work ? 'elephants:work' : 'elephants:khmer', built.geometry, HORSE_BONES, work ? 2 : 8);
+    batch.setOpacity(this.opacity);
+    this.batches.push(batch);
+    this.triangles.push(built.triangles);
+    if (work) this.workers = batch;
+    else this.elephants = batch;
+    return batch;
   }
 
   /** Queue one mount: its root, bones and paint. */
   private write(st: HorseState): void {
-    const b = st.elephant ? this.elephantBatch() : this.batches[batchOf(st)]!;
+    const b = st.elephant ? this.elephantBatch(st.work) : this.batches[batchOf(st)]!;
     const i = b.next();
     this.rootV[5] = st.scale;
     b.rootFrom(i, this.rootV);

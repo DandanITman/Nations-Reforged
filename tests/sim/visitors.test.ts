@@ -42,7 +42,8 @@ it('pays a craft wing on pickup, with medicine and furs only from mature natural
   expect(amount(b,'visits')).toBe(0);
   expect(amount(b,'goods')).toBeGreaterThan(goods);
   const before = w.player(0).resources.wealth;
-  run(w,45,() => amount(b,'visits') === 1);
+  // Traders come out of a wood or in from the edge of the map (round 18), so the road is longer.
+  run(w,90,() => amount(b,'visits') === 1);
   expect(amount(b,'visits')).toBe(1);
   expect(amount(b,'goods')).toBeLessThan(2);
   run(w,5);
@@ -63,15 +64,51 @@ it('upgrades a Gate Fair, shelters incoming merchants at the Cityfort and resume
   expect(amount(b,'visits')).toBe(0);
   expect(visitorInfo(w,b)).toContain('shelter');
   w.issue({kind:'ringBell',player:0,city:city.id,on:false});
-  run(w,40,() => amount(b,'visits') === 1);
+  run(w,90,() => amount(b,'visits') === 1);
   expect(cart.garrison).toBe(-1);
   expect(amount(b,'visits')).toBe(1);
+  // The merchants already behind him would pay as well: only he counts here.
+  for (const s of w.squads) if (s.delivery && s !== cart) vanish(s);
   // A second alarm after payment sends the same cart home without a second payment.
   w.issue({kind:'ringBell',player:0,city:city.id,on:true});
   run(w,45,() => cart.garrison === city.townHall);
   expect(cart.garrison).toBe(city.townHall);
   w.issue({kind:'ringBell',player:0,city:city.id,on:false});
-  run(w,45,() => cart.destroyed);
+  run(w,90,() => cart.destroyed);
   expect(cart.destroyed).toBe(true);
   expect(amount(b,'visits')).toBe(1);
+});
+
+it('merchants under way scout for nobody, show only in the player\'s sight and take no orders', () => {
+  const {w,merchant} = town('kievan_rus');
+  run(w,30,() => !!merchant());
+  const cart = merchant()!;
+  run(w,1);
+  const far = cart.anchor;
+  expect(w.vision.visible(0,far.x,far.z)).toBe(false);
+  expect(w.vision.squadVisible(0,cart)).toBe(false);
+  const goal = {...cart.path.at(-1)!};
+  w.issue({kind:'move',squadIds:[cart.id],target:{x:far.x+20,z:far.z},facing:null,frontage:null});
+  run(w,.2);
+  expect(cart.path.at(-1)).toEqual(goal);
+  run(w,120,() => w.vision.squadVisible(0,cart));
+  expect(w.vision.squadVisible(0,cart)).toBe(true);
+});
+
+it('a merchant attacked out of sight raises no alarm for his host, an own cart does', () => {
+  for (const guest of [true, false]) {
+    const {w} = town('kievan_rus');
+    const cart = w.spawnSquad(0,'kr_caravan',{x:60,z:60},0);
+    if (guest) cart.guest = cart.delivery = true;
+    const foe = w.spawnSquad(1,'jp_yumi_archer',{x:60,z:85},Math.PI);
+    w.issue({kind:'attack',squadIds:[foe.id],target:cart.id});
+    let hurt = false;
+    let seq = w.events.lastSeq;
+    run(w,20,() => {
+      seq = w.events.forEachSince(seq, e => { if ((e.kind === 'wound' || e.kind === 'death') && w.squadOfSoldier(e.soldier)?.owner !== 1) hurt = true; });
+      return cart.destroyed;
+    });
+    expect(hurt).toBe(true);
+    expect(w.attackSpots.some(a => a.owner === 0)).toBe(!guest);
+  }
 });

@@ -1827,6 +1827,8 @@ const OPEN_GO = 45;
 /** The line goes at squads this near its body, and at any nearer the town than itself (m); it never follows one farther from the town than OPEN_LEASH beyond where it stands. */
 const OPEN_REACH = 60;
 const OPEN_LEASH = 15;
+/** A squad the fight has nothing for does not walk back more than this to close up (m). */
+const OPEN_BACK = 6;
 /** With nobody in a melee for this long the field fight is over and the army goes for the square (s). */
 const OPEN_FIGHT = 25;
 /** ...as it is with nobody out there in sight for this long (s). */
@@ -1856,6 +1858,8 @@ const opens = new WeakMap<Brain, Open>();
 const openFoes: Contact[] = [];
 /** Riders this far ahead of the body come back to it when a field force is out (m). */
 const SCOUT_LEAD = 25;
+/** ...or wait for it where they are, with no enemy squad known within this (m). */
+const SCOUT_SAFE = 75;
 
 /** The field battle is over: near the town the army goes straight in, else it marches on. False: the order goes on. */
 function endField(c: Ctx, st: Open, out: number): false {
@@ -1912,7 +1916,10 @@ function recallScouts(c: Ctx, o: CityInfo): void {
     const sq = c.squads[i]!;
     if ((sq !== fast && roleOf(sq) !== 'cavalry') || dist(sq.anchor.x, sq.anchor.z, o.cx, o.cz) > lead) continue;
     stanceFor(sq, 'hold');
-    moveTo(c.world, c.st, sq, x, z, toward(o, x, z), true);
+    // Nobody near it: it waits where it is for the others to come up.
+    const alone = !sq.engaged && !c.contacts.some((e) => e.military && !e.sq.retreating && dist(e.x, e.z, sq.anchor.x, sq.anchor.z) < SCOUT_SAFE);
+    if (alone) halt(c.world, c.st, sq);
+    else moveTo(c.world, c.st, sq, x, z, toward(o, x, z), true);
     c.squads.splice(i, 1);
     detached.push(sq);
   }
@@ -2017,7 +2024,9 @@ function openField(c: Ctx, o: CityInfo, name: string): boolean {
     const sq = c.squads[i]!;
     if (wasSent(sq) || wasTold(sq) || sq.engaged) continue;
     stanceFor(sq, 'hold');
-    moveTo(c.world, c.st, sq, slotX[i]!, slotZ[i]!, st.f);
+    // Nobody ahead of the others walks back to them: it waits where it stands.
+    if (dist(slotX[i]!, slotZ[i]!, o.cx, o.cz) > dist(sq.anchor.x, sq.anchor.z, o.cx, o.cz) + OPEN_BACK) halt(c.world, c.st, sq);
+    else moveTo(c.world, c.st, sq, slotX[i]!, slotZ[i]!, st.f);
   }
   c.army.label = `Fighting near ${name}`;
   return true;

@@ -19,9 +19,11 @@ const setOf = (id: string): CombatSet => {
 };
 
 describe('scholar talk clip', () => {
-  it('belongs to staff sets only, loops seamlessly and stays finite', () => {
+  it('belongs to staff sets (citizens chat in their own way), loops seamlessly and stays finite', () => {
     for (const id of ['jp_scholar', 'eg_scholar', 'en_scholar']) expect(setOf(id).work!.talk, id).not.toBeNull();
-    expect(setOf('en_citizen').work!.talk).toBeNull();
+    // Round 18: idle citizens talk too, with a clip of their own (clipsRest.ts).
+    expect(setOf('en_citizen').work!.talk!.name).toBe('rest.chat');
+    expect(setOf('en_scholar').work!.talk!.name).not.toBe('rest.chat');
     const c = setOf('en_scholar').work!.talk!;
     expect(workClip(setOf('en_scholar').work!, Work.Talk, 0)).toBe(c);
     expect(c.cyclic).toBe(true);

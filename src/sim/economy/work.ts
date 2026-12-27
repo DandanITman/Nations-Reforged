@@ -20,7 +20,6 @@ import { cityfortSite } from '../cities/urban';
 import { buildingFire, douseFire } from '../combat/torches';
 import { nileFood } from '../nations/egypt';
 import { graze } from '../nations/pasture';
-import { haulMul } from '../nations/workElephant';
 import { isHeavy } from '../nav/heavy';
 import { inundationFoodMul, keepRepairMul } from '../signature/state';
 import { leadOf } from '../units/formation';
@@ -47,6 +46,7 @@ import {
   BUILDERS_MIN,
   CHAIN_SHARE,
   HOME_NEAR,
+  MANUAL_HOLD,
   MIN_SPOTS,
   PATH_RETRY,
   PATH_TRIES,
@@ -287,6 +287,19 @@ export function walkTo(world: World, sq: Squad, x: number, z: number, facing: nu
 function removeWorker(b: Building, id: number): void {
   const i = b.workers.indexOf(id);
   if (i >= 0) b.workers.splice(i, 1);
+}
+
+/** Last time each worker or caravan was seen on its way to where the player sent it. */
+const walked = new WeakMap<Squad, number>();
+
+/**
+ * True while the governor leaves a civil unit the player moved alone: the whole way there, and MANUAL_HOLD s
+ * after. (Counted from the order, one sent across the map was called back half way, play-test round 18.)
+ */
+export function handHeld(sq: Squad, time: number): boolean {
+  if (time - Math.max(sq.manualAt, walked.get(sq) ?? -Infinity) >= MANUAL_HOLD) return false;
+  if (sq.job === null && sq.order.kind === 'move') walked.set(sq, time);
+  return true;
 }
 
 /** Drop what the economy holds for this unit (spot, worker entry, route) without touching sq.job. */
@@ -863,7 +876,6 @@ export function doWork(world: World, st: EconState, sq: Squad, c: CivState, b: B
       if (sq.type.nation === 'chinese' && activeOffice(world, b) === 'agriculture') rate *= 1.2;
     }
     if (r === 'timber' && sq.type.nation === 'haudenosaunee') rate *= 1.15;
-    if (r === 'timber' && sq.type.nation === 'khmer') rate *= haulMul(world, b, sq);
     rate *= lineMulOf(pe.fx, b.type) * easternWorkMul(world, b, false);
     // AIs gather by difficulty: Expert a little faster (GDD 14; the lobby says so), Easy and Normal slower (play-test round 11).
     const info = world.players[sq.owner];

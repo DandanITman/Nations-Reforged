@@ -17,7 +17,7 @@ import { applyArmyCommand, chooseStance, leaveAreaGroups, stepArmies, stepRetrea
 import { endArmyOrders } from './armies/manual';
 import { applyCaptureCommand, stepCapture } from './capture';
 import { applyDeleteCommand, stepDemolish } from './demolish';
-import { orderAttack, orderAttackBuilding, orderAttackMove, releaseCombat, stepCombat } from './combat';
+import { orderAttackNow, orderAttackBuilding, orderAttackMove, releaseCombat, stepCombat } from './combat';
 import { guardNote } from './combat/screen';
 import { orderAttackFieldwork } from './combat/siegeWorks';
 import { orderManWall, wallRefusal } from './combat/wallMen';
@@ -760,12 +760,12 @@ export class World {
           sq.job = null;
           sq.manualAt = this.time;
         }
-        releaseCombat(this, squads);
+        releaseCombat(this, squads, true);
         orderMove(this.map.nav, squads, cmd);
         break;
       case 'stop':
         for (const sq of squads) sq.manualAt = this.time;
-        releaseCombat(this, squads);
+        releaseCombat(this, squads, true);
         for (const sq of squads) orderStop(sq);
         break;
       case 'attackMove': {
@@ -787,7 +787,7 @@ export class World {
         }
         // Round 10b: a general his guard screens cannot be attacked; the order goes at the guard.
         guardNote(this, squads, cmd.target);
-        orderAttack(this, squads, cmd.target);
+        orderAttackNow(this, squads, cmd.target);
         break;
       case 'attackBuilding':
         for (const sq of squads) {
@@ -814,13 +814,13 @@ export class World {
     }
   }
 
-  /** Existing squads for a list of ids, without duplicates. Unknown ids and retreating squads are ignored. */
+  /** Existing squads for a list of ids, without duplicates. Unknown ids, retreating squads and visiting merchants are ignored. */
   private resolve(ids: readonly number[]): Squad[] {
     const out: Squad[] = [];
     for (const id of ids) {
       const sq = this.squadById.get(id);
       if (sq === undefined || sq.destroyed || out.includes(sq)) continue;
-      if (sq.retreating || sq.migrationCity !== undefined) continue;
+      if (sq.retreating || sq.migrationCity !== undefined || sq.guest === true) continue;
       out.push(sq);
     }
     return out;

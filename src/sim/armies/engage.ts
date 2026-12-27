@@ -21,8 +21,8 @@ import { setSprint } from '../units/group';
 import { letGo } from './chase';
 import { buildingSeenSafe } from './cityinfo';
 import { roleOf, type Ctx } from './ctx';
-import { attackSquad, attackStructure, halt, moveTo, setStance, usesOwnTargets } from './drive';
-import { memoryOf, recOf, type Contact } from './state';
+import { attackSquad, attackStructure, halt, letBe, moveTo, setStance, usesOwnTargets } from './drive';
+import { memoryOf, recOf, type Brain, type Contact } from './state';
 
 /** Score bonus (m) for a preferred kind of target. */
 const PREFER = 45;
@@ -357,6 +357,25 @@ export function firingInPlace(c: Ctx, sq: Squad): boolean {
 }
 
 /**
+ * A squad called back to the army (caution.ts reins) is not sent out again for REIN_HOLD s, unless an enemy comes
+ * within REIN_NEAR m of it: it was sent out and called back at every other think (round 18).
+ */
+const REIN_HOLD = 5;
+const REIN_NEAR = 16;
+const reinedAt = new WeakMap<Squad, number>();
+export function callBack(sq: Squad, time: number): void {
+  reinedAt.set(sq, time);
+}
+function reined(c: Ctx, sq: Squad): boolean {
+  if (sq.engaged || c.time - (reinedAt.get(sq) ?? -Infinity) >= REIN_HOLD) return false;
+  return !targetNear(sq.anchor.x, sq.anchor.z, REIN_NEAR);
+}
+
+/** When each army last sent a squad at an enemy (s). */
+const fights = new WeakMap<Brain, number>();
+export const foughtAt = (b: Brain): number => fights.get(b) ?? -Infinity;
+
+/**
  * Give each commandable squad its target among the candidates. `leashX/Z/R`: squads farther than R
  * from that point are not sent (NaN: no leash). `skipSiege`: guns and engines are left to the caller
  * (a siege order picks their structures). Returns the number of squads sent into the fight.
@@ -395,6 +414,10 @@ export function fight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR =
     if (homeX !== null && homeZ !== null && Math.hypot(sq.anchor.x - homeX[q]!, sq.anchor.z - homeZ[q]!) > homeR + HOME_SLACK) continue;
     const role = roleOf(sq);
     if (role === 'general' || role === 'support') continue;
+    if (reined(c, sq)) {
+      letBe(sq);
+      continue;
+    }
     // Riders of a line fight ride the wings (cavalry.ts), and foot past the front's
     // need is a reserve: it only takes an enemy block nobody strong is on.
     if (lineFight && role === 'cavalry') continue;
@@ -490,6 +513,7 @@ export function fight(c: Ctx, leashX = Number.NaN, leashZ = Number.NaN, leashR =
     }
   }
   if (reserves.length > 0) placeReserves(c);
+  if (n > 0) fights.set(c.b, c.time);
   c.b.attacking += n;
   if (n > 0 && !supportPlaced) keepClose(c);
   return n;
@@ -786,7 +810,11 @@ function keepClose(c: Ctx): void {
     let safe = Math.hypot(sq.anchor.x - fx, sq.anchor.z - fz) < BEHIND + BEHIND_SLACK;
     for (let i = 0; safe && i < cands.length; i++) safe = Math.hypot(cands[i]!.x - sq.anchor.x, cands[i]!.z - sq.anchor.z) > BEHIND;
     const r = recOf(c.st, sq);
-    if (safe || (sq.order.kind === 'move' && r.kind === 'move' && Math.hypot(r.gx - x, r.gz - z) < BEHIND_SLACK)) continue;
+    if (safe || (sq.order.kind === 'move' && r.kind === 'move' && Math.hypot(r.gx - x, r.gz - z) < BEHIND_SLACK)) {
+      // The caller's line has another place for it: a wagon went to and fro between the two at every think.
+      letBe(sq);
+      continue;
+    }
     moveTo(c.world, c.st, sq, x, z, Math.atan2(-dx, -dz));
   }
 }

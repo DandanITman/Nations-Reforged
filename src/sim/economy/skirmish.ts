@@ -8,6 +8,7 @@ import { START_RESOURCE_SCALE } from '../../data/maps';
 import { RESOURCES } from '../../data/resources';
 import type { NationId } from '../../data/nations';
 import { UNIT_TYPES, type UnitRole } from '../../data/units';
+import type { Building } from '../types';
 import type { World } from '../World';
 import { placeBuilding } from './construction';
 import { foundCity } from './growth';
@@ -26,7 +27,29 @@ export function civilTypeId(nation: NationId, role: Exclude<UnitRole, 'military'
   return t.id;
 }
 
+/**
+ * Where the first people stand, from a point 3 m before the hall's door: to its left, ahead, and which way they
+ * look (degrees from the hall's facing). Three talk on one side of the door, two on the other and one stands by
+ * himself, all inside a palisade round the hall and clear of its gatehouse roof (England, Kievan Rus). The last three are
+ * the Chinese start's extra hands (sim/starts.ts).
+ */
+export const START_SPOTS: readonly (readonly [number, number, number])[] = [
+  [-5.2, -0.9, 60], [-3.5, -1.5, -50], [-3.9, 0.3, 190],
+  [5.4, -1.6, 40], [6.9, -0.7, 240],
+  [7.7, -4.4, 30],
+  [-1.2, 2.6, 80], [0.5, 3.1, 260], [-0.5, 4.4, 175],
+];
+
 const spot = { x: 0, z: 0 };
+
+/** Put start citizen `i` on his spot (START_SPOTS) before the door of `hall`. */
+export function placeCitizen(world: World, hall: Building, i: number): void {
+  const [side, ahead, look] = START_SPOTS[i % START_SPOTS.length]!;
+  doorOf(world, hall, 3, spot);
+  const p = localToWorld({ x: spot.x, z: spot.z }, hall.rot, side, ahead);
+  if (!nearestFor(world, hall.owner, p.x, p.z, 20, spot)) return;
+  spawnFor(world, hall.owner, civilTypeId(nationOf(world, hall.owner), 'citizen'), spot.x, spot.z, hall.rot + (look * Math.PI) / 180);
+}
 
 /** Give a player their skirmish start: capital Town Hall at their start area, citizens and a scout. */
 export function setupSkirmishPlayer(world: World, player: number): void {
@@ -53,17 +76,11 @@ export function setupSkirmishPlayer(world: World, player: number): void {
   foundCity(world, st, th, true);
   refreshPlayer(world, player);
 
-  // The people wait in front of the door: citizens in two short rows, the scout a little ahead.
+  // The people stand about before the door, the scout a little ahead.
   const nation = nationOf(world, player);
-  const citizen = civilTypeId(nation, 'citizen');
+  for (let i = 0; i < START_CITIZENS; i++) placeCitizen(world, th, i);
   doorOf(world, th, 3, spot);
-  const door = { x: spot.x, z: spot.z };
-  for (let i = 0; i < START_CITIZENS; i++) {
-    const p = localToWorld(door, rot, ((i % 3) - 1) * 2.4, 2 + Math.floor(i / 3) * 2.2);
-    if (!nearestFor(world, player, p.x, p.z, 20, spot)) continue;
-    spawnFor(world, player, citizen, spot.x, spot.z, rot);
-  }
-  const p = localToWorld(door, rot, 0, 9);
+  const p = localToWorld({ x: spot.x, z: spot.z }, rot, 0, 9);
   if (nearestFor(world, player, p.x, p.z, 20, spot)) spawnFor(world, player, civilTypeId(nation, 'scout'), spot.x, spot.z, rot);
   let pop = 0;
   for (const sq of world.squads) if (sq.owner === player && !sq.destroyed) pop += sq.levyPop ?? sq.type.pop;

@@ -111,6 +111,17 @@ export function chargeBoost(sq: Squad): number {
   return live(sq, 'charge') ? CHARGE_BOOST.speed : 0;
 }
 
+/** True while the beasts of the squad stampede (round 17). */
+export const stampeding = (sq: Squad): boolean => live(sq, 'stampede');
+
+/**
+ * How far out (m) the last sprint of a charge begins, instead of CHARGE_BURST (round 18): a stampede runs
+ * flat out from the start, Charge! sprints from twice as far, so the click shows at once.
+ */
+export function burstRange(sq: Squad, usual: number): number {
+  return stampeding(sq) ? Infinity : live(sq, 'charge') ? usual * 2 : usual;
+}
+
 /** True while the squad's next charge knocks men flat as cavalry do (Charge!). */
 export const chargeKnocks = (sq: Squad): boolean => live(sq, 'charge');
 

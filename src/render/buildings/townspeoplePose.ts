@@ -13,6 +13,8 @@ const L = Bone.UpperArmL * 3;
 const R = Bone.UpperArmR * 3;
 const HEAD = Bone.Head * 3;
 const CHEST = Bone.Torso * 3;
+const THIGH_L = Bone.ThighL * 3;
+const THIGH_R = Bone.ThighR * 3;
 
 // Present the parcel, lean into the exchange, then hold it against the chest again.
 const OFFER = bakeLoop([
@@ -68,7 +70,7 @@ export function poseVisitor(p: Float32Array, bones: Float32Array, role: TownRole
     p[L] = p[R] = -22 * RAD;
     p[L + 2] = p[R + 2] = 0;
     p[L + 3] = p[R + 3] = -58 * RAD;
-  } else if (role === 'sack') {
+  } else if (role === 'sack' || role === 'pelts' || role === 'rug') {
     p[CHEST] += 6 * RAD;
     p[CHEST + 2] -= 4 * RAD;
     p[HEAD + 2] -= 9 * RAD;
@@ -76,6 +78,83 @@ export function poseVisitor(p: Float32Array, bones: Float32Array, role: TownRole
     p[R + 2] = 0;
     p[R + 3] = -126 * RAD;
     p[L + 2] += 6 * RAD;
+  } else if (role === 'kneel' || role === 'fill') {
+    // Down on the right knee, both hands busy at the ground before it.
+    const work = Math.sin(now * 5 + phase * 6);
+    p[THIGH_L] = -82 * RAD;
+    p[THIGH_L + 3] = 84 * RAD;
+    p[THIGH_R] = 6 * RAD;
+    p[THIGH_R + 3] = 92 * RAD;
+    p[CHEST] += 34 * RAD;
+    p[HEAD] += 12 * RAD;
+    p[L] = (-34 + 6 * work) * RAD;
+    p[R] = (-38 - 7 * work) * RAD;
+    p[L + 3] = (-34 - 8 * work) * RAD;
+    p[R + 3] = (-30 + 10 * work) * RAD;
+  } else if (role === 'pray') {
+    // On both knees with the palms together, bowing now and then.
+    const bow = Math.max(0, Math.sin(now * 1.3 + phase * 6)) ** 2;
+    p[THIGH_L] = p[THIGH_R] = -28 * RAD;
+    p[THIGH_L + 3] = p[THIGH_R + 3] = 118 * RAD;
+    p[CHEST] += (4 + 40 * bow) * RAD;
+    p[HEAD] += (10 + 14 * bow) * RAD;
+    p[L] = p[R] = -46 * RAD;
+    p[L + 2] = -16 * RAD;
+    p[R + 2] = 16 * RAD;
+    p[L + 3] = p[R + 3] = -92 * RAD;
+  } else if (role === 'weave') {
+    // On both knees at the loom: the hands pass the thread to and fro, then the beater comes down three times.
+    const t = (now / 4.2 + phase) % 1;
+    const beat = t > 0.7 ? Math.abs(Math.sin((t - 0.7) / 0.3 * 3 * Math.PI)) : 0;
+    const pass = t < 0.7 ? Math.sin(t / 0.7 * 4 * Math.PI) : 0;
+    p[THIGH_L] = p[THIGH_R] = -28 * RAD;
+    p[THIGH_L + 3] = p[THIGH_R + 3] = 118 * RAD;
+    p[CHEST] += (8 + 5 * beat) * RAD;
+    p[CHEST + 1] = 12 * pass * RAD;
+    p[HEAD] += 4 * RAD;
+    p[L] = (-62 + 14 * pass) * RAD;
+    p[R] = (-62 - 14 * pass - 48 * beat) * RAD;
+    p[L + 2] = (10 + 14 * pass) * RAD;
+    p[R + 2] = (-10 + 14 * pass) * RAD;
+    p[L + 3] = (-46 - 10 * pass) * RAD;
+    p[R + 3] = (-46 + 10 * pass + 22 * beat) * RAD;
+  } else if (role === 'sit') {
+    // On a low rim with the knees up, a hand moving now and then.
+    const wave = Math.max(0, Math.sin(now * 0.9 + phase * 6)) ** 3;
+    p[THIGH_L] = -114 * RAD;
+    p[THIGH_R] = -108 * RAD;
+    p[THIGH_L + 3] = 100 * RAD;
+    p[THIGH_R + 3] = 88 * RAD;
+    p[CHEST] += 12 * RAD;
+    p[HEAD] += 5 * Math.sin(now * 0.7 + phase * 4) * RAD;
+    p[HEAD + 1] = 24 * Math.sin(now * 0.45 + phase * 9) * RAD;
+    p[L] = -52 * RAD;
+    p[L + 3] = -24 * RAD;
+    p[R] = (-48 - 14 * wave) * RAD;
+    p[R + 3] = (-28 - 62 * wave) * RAD;
+  } else if (role === 'can') {
+    p[R] *= 0.35;
+    p[R + 2] -= 7 * RAD;
+    p[R + 3] = -6 * RAD;
+    p[CHEST + 2] += 4 * RAD;
+  } else if (role === 'water') {
+    // The can held out over the bed, swept slowly from side to side.
+    p[CHEST] += 9 * RAD;
+    p[CHEST + 1] = 20 * Math.sin(now * 1.4 + phase * 6) * RAD;
+    p[HEAD] += 16 * RAD;
+    p[R] = -51 * RAD;
+    p[R + 3] = -25 * RAD;
+    p[L] = -14 * RAD;
+    p[L + 3] = -30 * RAD;
+  } else if (role === 'lead') {
+    // One hand pays out the long rope, the other keeps the coil.
+    const give = Math.sin(now * 2.2 + phase * 6);
+    p[HEAD + 1] = 4 * give * RAD;
+    p[R] = (-68 + 5 * give) * RAD;
+    p[R + 2] = 4 * RAD;
+    p[R + 3] = -20 * RAD;
+    p[L] = -26 * RAD;
+    p[L + 3] = (-72 - 5 * give) * RAD;
   } else if (role !== 'walker') {
     p.fill(0, L, Bone.ThighL * 3);
     const t = now * (0.9 + 0.2 * phase);

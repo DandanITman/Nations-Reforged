@@ -21,7 +21,7 @@ const cached = new WeakMap<BuildingModel, Resident[]>();
 /** Sample the actual merged architecture once per model, including its upgrades. Keep
  * people on paving, clear of stall counters, posts, steps, and under the open sky.
  * This grid is local to a model and has no connection to the simulation's pathfinder. */
-function yard(model: BuildingModel) {
+export function yard(model: BuildingModel) {
   const floor = model.nation === 'byzantines'
     ? Math.max(0, serviceLook(model.variant)?.base ?? model.variant) * BYZANTINE_FLOOR_Y : 0;
   const cols = 1 + Math.floor((model.w - MARGIN * 2) / STEP);

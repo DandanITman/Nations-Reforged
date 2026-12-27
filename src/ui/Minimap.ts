@@ -659,7 +659,7 @@ export class Minimap {
   private seen(sq: Squad): boolean {
     if (sq.garrison >= 0) return false;
     const { world, humanPlayer } = this.deps;
-    return sq.owner === humanPlayer || !hostile(world, humanPlayer, sq.owner) || world.vision.squadVisible(humanPlayer, sq);
+    return (sq.guest !== true && !hostile(world, humanPlayer, sq.owner)) || world.vision.squadVisible(humanPlayer, sq);
   }
 
   /** The human player's attack spots (GDD 11): a red disc that pulses while hits keep coming, fading after. */

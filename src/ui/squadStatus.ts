@@ -145,6 +145,21 @@ export function rankOf(sq: Squad): number {
   return r < 0 ? 0 : r > 3 ? 3 : r;
 }
 
+/** What the old work elephant is doing (nations/workElephant.ts). */
+function haulStatus(world: World, sq: Squad): string {
+  const h = sq.haul;
+  if (h === undefined) return 'Hauling logs';
+  switch (h.phase) {
+    case 'told': return sq.moving ? 'Moving' : 'Waiting, back to work soon';
+    case 'fled': return 'Staying clear of enemies';
+    case 'seek': return 'Looking for a tree';
+    case 'lift': return 'Picking up a log';
+    case 'toDrop': return `Carrying ${h.load} timber to the ${world.getBuilding(h.drop)?.type === 'woodcutter' ? 'woodcutters' : 'Town Hall'}`;
+    case 'lay': return 'Laying down a log';
+    default: return 'Going for a log';
+  }
+}
+
 /** What a civil unit is doing, for its card: Idle, Moving, Farming, Woodcutting, Mining, Studying, Building... */
 export function jobLabel(world: World, sq: Squad): string {
   if (sq.migrationCity !== undefined) {
@@ -156,7 +171,7 @@ export function jobLabel(world: World, sq: Squad): string {
   }
   if (sq.autoScout) return 'Scouting';
   const job = sq.job;
-  if (sq.hauls) return sq.moving ? 'Moving' : 'Hauling logs';
+  if (sq.hauls) return haulStatus(world, sq);
   if (job === null) return sq.moving ? 'Moving' : 'Idle';
   if (job.kind === 'trade') {
     // An allied city's route (Trade Routes, play-test round 12).
@@ -240,7 +255,7 @@ export function tileTip(sq: Squad, nationName: string, enemy: boolean, job: stri
     stats.push(RANK_NAMES[rank]!);
   }
   const lines = [head, stats.join(', '), camp ? 'Escort these wagons to the rally flag. The camp unpacks automatically.'
-    : sq.hauls ? 'Two citizens at the woodcutter beside it bring in double. Right-click to lead it to another lodge.' : unitRoleText(sq.type)];
+    : sq.hauls ? 'It carries logs by itself, 30 timber a trip, to the nearest Woodcutter Camp or the Town Hall. Right-click a camp or a wood to send it there.' : unitRoleText(sq.type)];
   if (job !== null) lines.push(job);
   else lines.push(`${squadState(sq)}, ${formationLabel(sq)} formation${testudoNeedsGeneral(sq) ? ' (testudo needs a general)' : ''}, ${STANCE_LABEL[sq.stance]}`);
   if (job === null && sq.supplyCut > 0) lines.push(OUT_OF_SUPPLY_TIP);

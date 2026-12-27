@@ -17,18 +17,21 @@ import {
   BED_FRONT,
   BED_HALF,
   BED_Y,
+  BEARER,
   BENCH_Y,
   CB,
   cartJoints,
+  LLAMA,
   TRACK,
   WHEEL_R,
   type Draft,
+  type PackKind,
 } from './cartRig';
-import { addMule, addOx, draftFor } from './draftModel';
+import { addLlama, addMule, addOx, draftFor } from './draftModel';
 
 export const WAGON_KINDS = ['mo_smith','mo_merchant','mo_scholar','mo_ritual','mo_armorer'] as const;
 type Wagon = typeof WAGON_KINDS[number];
-export type CartKind = 'supply' | 'caravan' | Wagon;
+export type CartKind = 'supply' | 'caravan' | Wagon | PackKind;
 
 export function wagonKind(service?: string): CartKind {
   return service && WAGON_KINDS.includes(service as Wagon) ? service as Wagon : 'caravan';
@@ -334,8 +337,11 @@ function shadeOf(hex: number, k: number): number {
 export function buildCart(nation: NationId, kind: CartKind): CartModel {
   const kit = nationKit(nation);
   const s = STYLES[nation];
-  const d = draftFor(nation);
   const p = new RigidParts();
+  if (kind === 'llama') addLlama(p);
+  if (kind === 'bearer') backFrame(p);
+  if (kind === 'llama' || kind === 'bearer') return modelOf(nation, kind, p, kind === 'llama' ? LLAMA : BEARER);
+  const d = draftFor(nation);
   chassis(p, d, s, kind === 'supply' ? 0.26 : 0.14);
   wheel(p, CB.WheelL, TRACK, s);
   wheel(p, CB.WheelR, -TRACK, s);
@@ -348,6 +354,24 @@ export function buildCart(nation: NationId, kind: CartKind): CartModel {
   else enGoods(p, s);
   if (kit === 'england' || kit === 'rome') addOx(p);
   else addMule(p);
+  return modelOf(nation, kind, p, d);
+}
+
+/** The load on a bearer's back: a wicker frame with cacao sacks, a rolled mat and a cloth in the player's colour. */
+function backFrame(p: RigidParts): void {
+  const B = CB.Body;
+  const z = BEARER.az;
+  p.fixed(B, 0xa87c46, box(0.4, 0.62, 0.2, [0, 1.28, z]));
+  for (const y of [1.06, 1.28, 1.5]) p.fixed(B, 0x6a4a2a, box(0.42, 0.035, 0.22, [0, y, z]));
+  p.fixed(B, BURLAP, ball(0.17, [0.09, 1.68, z], [1, 0.85, 0.8], 7, 5));
+  p.fixed(B, 0x9a6a44, ball(0.15, [-0.12, 1.66, z], [1, 0.85, 0.8], 7, 5));
+  p.fixed(B, STRAW, cyl(0.075, 0.075, 0.56, 7, [0, 0.95, z - 0.05], [0, 0, 90]));
+  p.add(B, RigidPaint.Player, WHITE, box(0.43, 0.26, 0.23, [0, 1.38, z]));
+  // The carrying strap over his shoulders.
+  for (const s of [1, -1]) p.fixed(B, 0xd8c8a0, rod([0.13 * s, 1.5, z + 0.1], [0.13 * s, 1.52, z + 0.36], 0.018, 4));
+}
+
+function modelOf(nation: NationId, kind: CartKind, p: RigidParts, d: Draft): CartModel {
   const built = buildRigid(p.list, cartJoints(d));
   const z0 = built.min[2];
   const z1 = built.max[2];

@@ -93,7 +93,7 @@ function visibleEvent(world: World, seat: number, e: SimEvent): boolean {
   switch (e.kind) {
     case 'victory': case 'playerDefeated': case 'damBroken': case 'countdown': case 'aiMessage':
       return true;
-    case 'refused': case 'alert': case 'tradeArrived': case 'goldRush': case 'marketTraded':
+    case 'refused': case 'alert': case 'tradeArrived': case 'delivered': case 'goldRush': case 'marketTraded':
       return e.owner === seat;
     case 'eventAnnounced': case 'eventStarted': case 'eventEnded':
       return e.target === seat;

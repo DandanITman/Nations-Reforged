@@ -3,6 +3,7 @@
 import { NATIONS, type ExpansionId } from '../../../data/nations';
 import type { UnitTypeDef } from '../../../data/units';
 import { Bone } from '../rig';
+import { packOf } from '../cart/cartRig';
 import { addBody, band, hull, PELVIS, TORSO } from './body';
 import { bow } from './gear';
 import { guardArms } from './horizonAsia';
@@ -128,7 +129,7 @@ function uniform(p: Parts, t: UnitTypeDef, n: ExpansionId): void {
   const armor = soldier && (t.armor === 'heavy' || t.armor === 'medium');
   const warm = n === 'khmer' || n === 'inca' || n === 'mexica';
   const robe = t.role === 'priest' || t.role === 'scholar';
-  const mounted = t.mount === 'horse' || t.mount === 'cart';
+  const mounted = t.mount === 'horse' || (t.mount === 'cart' && packOf(t) === undefined);
   const torso = t.role === 'citizen' || robe ? 'cloth2' : 'cloth1';
   addBody(p, {torso, pelvis:'cloth1', sleeve:warm && !robe ? 'skin' : torso,
     cuff: armor ? 'leather':'skin', thigh:'cloth2', shin:warm ? 'skin':'leather', foot:'leather'});

@@ -149,6 +149,13 @@ function paradise(m: Mesher, era: number): void {
     for (const s of [-1,1]) {
       m.set(shell).block(0,.114,s*2.89,1.73,.12,3.12);
       m.set(blue).block(0,.234,s*2.89,1.18,.06,3.12);
+      // Pale ripples drift to and fro along the channel.
+      for(let j=0; j<4; j++) {
+        const drift = .8-.13*j;
+        m.sway = () => i ? -drift : drift;
+        m.set(mint).block(.29*(j%2*2-1),.294,s*(1.93+j*.62),.36,.012,.1);
+      }
+      m.sway = null;
       for (const side of [-1,1]) {
         const a = side*1.29;
         m.set(cypress).block(a,.14,s*2.76,.6,.42,2.36);
@@ -172,7 +179,10 @@ function paradise(m: Mesher, era: number): void {
     m.push().turn(Math.PI*.25*i);
     m.set(shell).cyl(0,1.68,.5,3.48,.18,.13,7);
     m.set(gold).block(0,3.24,1.68,.43,.28,.45);
+    // The jets waver, their feet in the basin most.
+    m.sway = (_x,y) => .3*(1.56-y);
     m.set(mint).beam([0,1.56,.71],[0,.57,1.17],.089);
+    m.sway = null;
     if(i%2===1) {
       m.player().block(0,2.22,1.85,.33,1.08,.05,true);
     }

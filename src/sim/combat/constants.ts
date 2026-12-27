@@ -126,6 +126,14 @@ export const LOF_RETRY = 0.5;
 /** After a move or stop order a squad does not answer melee for this long (it pulls out). */
 export const DISENGAGE_TIME = 2.5;
 /**
+ * Play-test round 18 (combat): a new attack order in the middle of a melee. The squad lets go of the men it
+ * fights and goes for the ordered squad alone for GO_FOR_TIME s and the time it takes to run there, or until GO_FOR_SHARE of its men
+ * fight that squad. It charges only when that squad is at least GO_FOR_CHARGE m away.
+ */
+export const GO_FOR_TIME = 6;
+export const GO_FOR_SHARE = 1 / 3;
+export const GO_FOR_CHARGE = 14;
+/**
  * Retreat pin (play-test round 10, pin.ts): a melee squad that pursues a retreating squad and reaches it
  * (edge gap under PIN_CONTACT m) rolls once per PIN_RETRY s to catch it: PIN_MOUNTED for horse and
  * chariots, PIN_FOOT for men on foot. A caught squad stands and fights back for PIN_HOLD s, then runs
@@ -154,6 +162,8 @@ export const SWING_DUR = 0.8;
 export const FIRST_SWING_MIN = 0.2;
 export const FIRST_SWING_MAX = 0.8;
 export const SHORT_REACH_DELAY = 0.5;
+/** Round 18: a man whose foe just fell and who has the next one in reach swings after FIRST_SWING_MIN to this. */
+export const FOLLOW_MAX = 0.5;
 export const BLOCK_DUR = 0.5;
 export const HIT_DUR = 0.4;
 /** Shields cover this half-angle of a soldier's front (melee and ranged). */

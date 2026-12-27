@@ -159,7 +159,9 @@ describe('merchants on rare sites', () => {
     run(world, 60);
     expect(ps.stats.gathered.wealth - gathered).toBeCloseTo(RARE_WEALTH, 0);
     expect(ps.resources.wealth - stock).toBeCloseTo(RARE_WEALTH, 0);
-    expect(ps.rates.wealth).toBeCloseTo(RARE_WEALTH, 0);
+    // The shown rate sums 60 boxes of a second, the newest one part full: 59 to 60 s of the income (gather.ts).
+    expect(ps.rates.wealth).toBeGreaterThan((RARE_WEALTH * 59) / 60 - 1e-6);
+    expect(ps.rates.wealth).toBeLessThan(RARE_WEALTH + 1e-6);
     expect(ps.capped.wealth).toBe(false);
     // Own land lists the own sites only.
     expect(rareSitesOf(world, 0).map((i) => i.site)).toEqual([0, 3, 4, 5, 6, 7, 8]);

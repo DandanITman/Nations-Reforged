@@ -64,6 +64,11 @@ const MUSKET_FLASH = puff({ life: 0.09, lifeJitter: 0.2, size0: 1.15, size1: 1.4
 const MUSKET_GLOW = puff({ life: 0.18, lifeJitter: 0.15, size0: 1.8, size1: 2.6, alpha: 0.4, r: 1.7, g: 0.95, b: 0.35, drag: 0, lift: 0, wind: 0, fadeIn: 0, fadePow: 2, frame: FRAME_DOT, spin: 0 });
 const CANNON_FLASH = { ...MUSKET_FLASH, life: 0.12, size0: 3.6, size1: 4.6 };
 const CANNON_GLOW = puff({ life: 0.4, lifeJitter: 0.1, size0: 5, size1: 7.5, alpha: 0.45, r: 1.7, g: 0.95, b: 0.35, drag: 0, lift: 0, wind: 0, fadeIn: 0, fadePow: 2, frame: FRAME_DOT, spin: 0 });
+/** Round 18 (combat): a blow that bites. A short pale flash at the chest and dust knocked out of the man, away from the blow (no gore). */
+const HIT_FLASH = puff({ life: 0.11, lifeJitter: 0.2, size0: 0.5, size1: 0.95, alpha: 0.85, r: 2.6, g: 2.3, b: 1.7, drag: 0, lift: 0, wind: 0, fadeIn: 0, fadePow: 1.5, frame: FRAME_FLASH, spin: 0 });
+const HIT_DUST = puff({ life: 0.8, lifeJitter: 0.25, size0: 0.3, size1: 1.15, alpha: 0.6, r: 0.62, g: 0.55, b: 0.43, drag: 3.2, lift: 0.05, wind: 0.3, fadePow: 1.6 });
+/** Dust that bursts from the ground where two lines crash together. */
+const CLASH_DUST = puff({ life: 1.7, lifeJitter: 0.25, size0: 0.8, size1: 2.8, alpha: 0.72, r: 0.6, g: 0.52, b: 0.39, drag: 2.6, lift: 0.08, wind: 0.5, fadeIn: 0.03, fadePow: 1.5 });
 const SPARK_FLASH = puff({ life: 0.06, lifeJitter: 0.2, size0: 0.28, size1: 0.34, alpha: 1, r: 3, g: 2.6, b: 1.8, drag: 0, lift: 0, wind: 0, fadeIn: 0, fadePow: 1.5, frame: FRAME_DOT, spin: 0 });
 
 const SPLINTER: DebrisKind = { sx: 0.013, sy: 0.013, sz: 0.11, sizeJitter: 0.4, life: 3, r: 0.6, g: 0.42, b: 0.24, shade: 0.2, spin: 14 };
@@ -414,6 +419,30 @@ export class Recipes {
         dz * sp + (rng.next() - 0.5) * 3,
         0.12 + rng.next() * 0.2,
       );
+    }
+  }
+
+  /** A blow that wounds or fells a man at (x, y, z), struck along the unit vector (dx, dz). */
+  blowLanded(x: number, y: number, z: number, dx: number, dz: number, kill: boolean): void {
+    const rng = this.rng;
+    const gy = this.world.surfaceY(x, z);
+    this.glow.emit(HIT_FLASH, x, y, z, 0, 0, 0, -1e9, kill ? 1.5 : 1);
+    for (let k = kill ? 4 : 2; k > 0; k--) {
+      const sp = (kill ? 2 : 1.2) + rng.next() * 1.8;
+      this.smoke.emit(HIT_DUST, x, y, z, dx * sp + (rng.next() - 0.5) * 1.4, 0.3 + rng.next() * 0.9, dz * sp + (rng.next() - 0.5) * 1.4, gy, kill ? 1.35 : 0.9);
+    }
+  }
+
+  /** A charger's crash at (x, z), running along the unit vector (dx, dz), `delay` s from now: dust thrown on and a flash of steel. */
+  clash(x: number, z: number, dx: number, dz: number, delay: number, heavy: boolean): void {
+    if (this.isWater(x, z)) return;
+    const rng = this.rng;
+    const gy = this.world.surfaceY(x, z);
+    this.glow.emit(HIT_FLASH, x, gy + (heavy ? 1.7 : 1.2), z, 0, 0, 0, -1e9, heavy ? 1.8 : 1.3, delay);
+    for (let k = 0; k < 3; k++) {
+      const side = (rng.next() - 0.5) * 3;
+      const sp = 1 + rng.next() * 2;
+      this.smoke.emit(CLASH_DUST, x, gy + 0.3, z, dx * sp - dz * side, 0.5 + rng.next() * 0.8, dz * sp + dx * side, gy, heavy ? 1.3 : 0.9, delay);
     }
   }
 

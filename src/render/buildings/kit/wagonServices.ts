@@ -140,7 +140,6 @@ export function wagonModel(a: ServiceLook, s: Style, w: number, d: number): Mesh
 }
 
 export function horseMarket(m:Mesher):void {
-  herdAnimal(m,-2.45,2.44,.75,true);
   for(const side of sides) standard(m,1.89*side,3.74,3.49,1.12,side>0?-1:1);
   m.set(cedar).block(0,2.08,3.74,3.79,.25,.22);
   disc(m,0,2.24,3.87,.56,jade);

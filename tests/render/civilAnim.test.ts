@@ -111,6 +111,9 @@ describe('work clips', () => {
       ['hammer', w.hammer[0]!],
       ['hammer kneeling', w.hammer[1]!],
       ['read', scholar.work!.read!],
+      ['chat', w.talk!],
+      ['lookout', w.rest![0]!],
+      ['stretch', w.rest![1]!],
     ];
   };
 

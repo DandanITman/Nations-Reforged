@@ -66,4 +66,35 @@ describe('Khmer Elephant Guard', () => {
     renderer.dispose();
     expect(scene.getObjectByName('elephants:khmer')).toBeUndefined();
   });
+
+  it('gives the work elephant a harness, a mahout on its neck and a log it can be seen with', () => {
+    const model = buildElephant('work');
+    // No howdah: nothing stands higher than the ropes on its pad.
+    expect(model.max[1]).toBeLessThan(3.3);
+    expect(model.triangles).toBeLessThan(3000);
+    model.geometry.dispose();
+    const world = new World(flatMap(300), { players: PLAYERS, seed: 4 });
+    const scene = new THREE.Scene();
+    const renderer = new UnitRenderer(scene, world);
+    const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.5, 3000);
+    camera.position.set(140, 30, 110);
+    camera.lookAt(140, 2, 140);
+    camera.updateMatrixWorld();
+    const sq = world.spawnSquad(0, 'kh_caravan', { x: 140, z: 140 }, 0, 1);
+    sq.hauls = true;
+    sq.haul = { phase: 'toDrop', at: 0, load: 30, tree: -1, skip: -1, fails: 0, drop: 1, post: -1, wood: null, stamp: -1, piles: [] };
+    renderer.sync(0, 1 / 60, camera, 0);
+    expect((scene.getObjectByName('elephants:work') as THREE.InstancedMesh).count).toBe(1);
+    const logs = () => scene.getObjectByName('haul-logs') as THREE.InstancedMesh;
+    expect(logs().count).toBe(1);
+    // On the tusks, before the head and well off the ground.
+    const at = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(logs().instanceMatrix.array, 0));
+    expect(at.z - 140).toBeGreaterThan(2);
+    expect(at.y - world.groundY(140, 140)).toBeGreaterThan(1.3);
+    // Three logs lie on the pile once they are laid down, for its owner.
+    sq.haul = { ...sq.haul, load: 0, phase: 'toTree', piles: [{ drop: 1, x: 145, z: 140, rot: 0, logs: 3 }] };
+    renderer.sync(0, 1 / 60, camera, 0);
+    expect(logs().count).toBe(3);
+    renderer.dispose();
+  });
 });

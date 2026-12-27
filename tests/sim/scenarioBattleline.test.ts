@@ -989,7 +989,8 @@ describe('battleline pass 2 measures (play-test round 16)', () => {
         expect(good).toBeGreaterThanOrEqual(size === 8 ? first.length : first.length / 2);
         if (size === 8) expect(first.length).toBeGreaterThan(0);
         // They pull out and charge again: no rider squad stands in a melee for most of the fight (start of 16b: up to 87 percent).
-        if (size === 8) for (const c of s.cav) expect(c.melee / Math.max(1, c.melee + c.charge + c.move + c.still)).toBeLessThan(0.6);
+        // Play-test round 18 (men go on to the next foe at once): over 14 seeds the mean is 0.55 (was 0.54), the most 0.68 (was 0.66).
+        if (size === 8) for (const c of s.cav) expect(c.melee / Math.max(1, c.melee + c.charge + c.move + c.still)).toBeLessThan(0.65);
       }
     }
   }, 240_000);

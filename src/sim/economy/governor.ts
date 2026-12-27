@@ -3,6 +3,7 @@
 // Explicit work orders, working builders and specialists keep their assignments.
 
 import { BUILDINGS, gatherLimit } from '../../data/buildings';
+import { trapline } from '../../data/districts';
 import { buildingFire } from '../combat/torches';
 import { hallRepairLock } from '../capture/hall';
 import { hostile, inDanger } from '../cities/sides';
@@ -16,12 +17,11 @@ import { autoAssignCaravans } from './trade';
 import {
   GOVERNOR_INTERVAL,
   GOVERNOR_MAX_ASSIGN,
-  MANUAL_HOLD,
   RING_BUILDERS,
   RING_SPREAD,
 } from './tuning';
 import { campHasTree } from './trees';
-import { assignJob, builderCapFor, countJobs, endJob, needsBuilders } from './work';
+import { assignJob, builderCapFor, countJobs, endJob, handHeld, needsBuilders } from './work';
 
 const KIND_BUILD = 0;
 const KIND_GATHER = 1;
@@ -89,7 +89,7 @@ export function runGovernor(world: World, st: EconState, player: number): void {
   const fixed = emptySplit();
   for (const sq of world.squads) {
     if (sq.owner !== player || sq.destroyed || sq.garrison >= 0 || !isWorker(sq)) continue;
-    const held = sq.retreating || sq.engaged || time - sq.manualAt < MANUAL_HOLD || sq.jobQueue.length > 0;
+    const held = sq.retreating || sq.engaged || handHeld(sq, time) || sq.jobQueue.length > 0;
     if (sq.job === null) {
       if (!held) idle.push(sq);
     } else if (sq.job.kind === 'gather' && sq.type.role === 'citizen') {
@@ -126,7 +126,8 @@ export function runGovernor(world: World, st: EconState, player: number): void {
       const ring = ringOf(b);
       if (ring >= 0) rings.set(ring, (rings.get(ring) ?? 0) + jobs);
     } else if (b.state === 'done' && BUILDINGS[b.type].gathers !== null && b.resource !== null) {
-      if (!inReach(world, player, b)) continue;
+      // Its owner may still send people to cut the trees of a trapline.
+      if (!inReach(world, player, b) || trapline(b)) continue;
       jobs = countJobs(world, b, 'gather');
       open = gatherLimit(b) - jobs;
       if (open <= 0 || (b.type === 'woodcutter' && !campHasTree(world, b))) continue;

@@ -140,7 +140,8 @@ export function herdHead(m: Mesher, horse: boolean): void {
   }
 }
 
-function grazingGround(m: Mesher, w: number, d: number, stables: boolean, grass: number): void {
+/** `herd`: a stable shows its own three horses. A stud's horses move (Stud.ts). */
+export function grazingGround(m: Mesher, w: number, d: number, stables: boolean, grass: number, herd = true): void {
   const x = w / 2 - .48, z = d / 2 - .48;
   pad(m, w, d, stables ? lin(0xb79d63) : pasture[grass]!);
   m.set(wood);
@@ -166,6 +167,7 @@ function grazingGround(m: Mesher, w: number, d: number, stables: boolean, grass:
   if (stables) {
     ger(m, -2.75, -1.42, 2.06, false);
     standard(m, -4.37, 2.37, 3.8);
+    if (!herd) return;
     herdAnimal(m, .9, .85, .95, true);
     herdAnimal(m, 3, -1.7, -.6, true);
     herdAnimal(m, 3.87, 1.8, -1.3, true);

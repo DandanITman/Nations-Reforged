@@ -264,6 +264,8 @@ export function nearestFoe(world: World, cs: CombatState, sq: Squad, sc: SquadCo
     // A hidden squad (Iga Shinobi, sim/heroes) is not picked until it shows, nor a general his guard
     // screens (round 10b, screen.ts).
     if (e.destroyed || !foe(cs, e.owner, sq.owner) || e.id === skip || hiddenFrom(e, sq.owner) || ec.screened) continue;
+    // Free Cities let visiting merchants pass (round 18): they come from their gates.
+    if (e.guest === true && world.players[sq.owner]?.neutral) continue;
     const keep = e.id === sq.target ? ACQUIRE_KEEP : 1;
     const attacker = e.target === sq.id || (sc.attackedBy === e.id && world.time - sc.attackedAt < ATTACKED_MEMORY);
     if (gap > reach * keep && !(attacker && gap <= attackerReach * keep)) continue;

@@ -182,6 +182,64 @@ describe('group march', () => {
     }
   });
 
+  it('nobody walks back to form up: squads in a column wait for the ones behind (round 18)', () => {
+    const world = mk();
+    // One behind the other along the way, the archers in front: the wrong way round for the box.
+    const all = ['jp_bushi_archer', 'jp_mounted_samurai', 'jp_sohei', 'jp_yari_ashigaru'].map((t, i) => world.spawnSquad(0, t, { x: 140, z: 84 - i * 14 }, 0));
+    move(world, all, 140, 240);
+    const top = all.map((sq) => sq.anchor.z);
+    let back = 0;
+    expect(run(world, 100, () => {
+      all.forEach((sq, i) => {
+        back = Math.max(back, top[i]! - sq.anchor.z);
+        top[i] = Math.max(top[i]!, sq.anchor.z);
+      });
+      return all.every((sq) => !sq.moving);
+    })).toBe(true);
+    expect(back).toBeLessThan(1);
+  });
+
+  it('a group sent back the way it came turns about at once, as a squad alone does (round 18)', () => {
+    const world = mk();
+    const all = [120, 140, 160].map((x) => world.spawnSquad(0, 'jp_yari_ashigaru', { x, z: 200 }, 0));
+    run(world, 1);
+    const mid = (sq: Squad): number => sq.soldiers.reduce((s, so) => s + so.pos.z, 0) / sq.soldiers.length;
+    const from = all.map(mid);
+    move(world, all, 140, 80);
+    run(world, 1);
+    expect(groupOf(all[0]!)).not.toBeNull();
+    // Wheeling on the spot first, the middle one was 0.38 m on its way after a second. The outer ones close in to it.
+    expect(from[1]! - mid(all[1]!)).toBeGreaterThan(0.7);
+  });
+
+  it('a squad past the wall the march has to go round goes on alone; one that is only ahead waits (round 18)', () => {
+    const world = mk(3, 400);
+    const nav = world.map.nav;
+    // A long wall with its open end far to the east: the squads south of it have a long way round.
+    for (let cz = 50; cz < 54; cz++) for (let cx = 0; cx < 160; cx++) nav.setCell(cx, cz, 0);
+    const south = [0, 1, 2].map((i) => world.spawnSquad(0, 'jp_sohei', { x: 130 + i * 14, z: 85 }, 0));
+    const past = world.spawnSquad(0, 'jp_sohei', { x: 144, z: 120 }, 0);
+    move(world, [...south, past], 144, 260);
+    world.step(SIM_DT);
+    expect(groupOf(south[0]!)!.members).toHaveLength(3);
+    expect(groupOf(past)).toBeNull();
+    let maxX = 0;
+    run(world, 60, () => {
+      maxX = Math.max(maxX, past.anchor.x);
+      return !past.moving;
+    });
+    expect(past.moving).toBe(false);
+    expect(maxX).toBeLessThan(175);
+
+    const open = mk(3, 400);
+    const rest = [0, 1, 2].map((i) => open.spawnSquad(0, 'jp_sohei', { x: 130 + i * 14, z: 85 }, 0));
+    const ahead = open.spawnSquad(0, 'jp_sohei', { x: 144, z: 120 }, 0);
+    move(open, [...rest, ahead], 144, 260);
+    open.step(SIM_DT);
+    expect(groupOf(ahead)).not.toBeNull();
+    expect(groupOf(ahead)!.members).toHaveLength(4);
+  });
+
   it('a squad given another order leaves the box; the rest march on', () => {
     const world = mk();
     const s = army(world);

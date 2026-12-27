@@ -60,6 +60,8 @@ const SHORE = 0.3;
 const DEPOSIT_CLEAR = 2;
 const RARE_CLEAR = 6;
 const SITE_CLEAR = 12;
+/** No bush this near a start (m): the first people and soldiers stand there (round 18). */
+const START_CLEAR = 24;
 /** Tree proximity grid cell (m), and the reach (m) of a forest edge. */
 const EDGE_REACH = 9;
 // A three-by-three neighbourhood covers the entire search disc.
@@ -885,7 +887,7 @@ export class GroundCover {
         const open = kind === TerrainKind.Sand || kind === TerrainKind.Dirt ? scrub : 0;
         const bush =
           (kind === TerrainKind.Grass || kind === TerrainKind.Forest ? 0.012 + 0.22 * edge * edge * (tree > 1.8 ? 1 : 0) : 0.002 + open) * flat;
-        if (u(21) < bush) add(BUSH, x, z, i, 1.0 + 0.9 * u(22), 0.7 + 0.5 * u(23), pick(bushes, u(24)), 0.88 + 0.24 * u(25));
+        if (u(21) < bush && !map.starts.some((s) => (s.x - x) ** 2 + (s.z - z) ** 2 < START_CLEAR ** 2)) add(BUSH, x, z, i, 1.0 + 0.9 * u(22), 0.7 + 0.5 * u(23), pick(bushes, u(24)), 0.88 + 0.24 * u(25));
         let pebble = kind === TerrainKind.Dirt ? 0.012 : kind === TerrainKind.Sand ? 0.01 : kind === TerrainKind.Rock ? 0.12 : 0.0015;
         if (rock < 3.5) pebble += 0.3 * (1 - rock / 3.5);
         // Scree: bigger stones on flat ground at the foot of a cliff.

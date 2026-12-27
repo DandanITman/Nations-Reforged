@@ -350,6 +350,29 @@ describe('economy governor', () => {
     expect(b!.job).toBeNull();
   });
 
+  it('does not call a citizen back who is still on the way where the player sent him (round 18)', () => {
+    const world = econWorld();
+    const city = capitalOf(world, 0);
+    // Work for all of them.
+    for (const slot of city.farmSlots.slice(0, 4)) slot.building = built(world, 0, 'farm', slot.x, slot.z, slot.rot, city.id).id;
+    const sq = citizens(world, 0)[0]!;
+    const from = { x: sq.anchor.x, z: sq.anchor.z };
+    const far = { x: from.x < world.map.width / 2 ? from.x + 130 : from.x - 130, z: from.z };
+    world.issue({ kind: 'move', squadIds: [sq.id], target: far, facing: null, frontage: null });
+    let t = 0;
+    for (; t < 120 && (t === 0 || sq.order.kind === 'move'); t++) {
+      run(world, 1);
+      expect(sq.job).toBeNull();
+    }
+    expect(t).toBeGreaterThan(22);
+    expect(Math.hypot(sq.anchor.x - far.x, sq.anchor.z - far.z)).toBeLessThan(10);
+    // He stands there a while, then goes back to work.
+    run(world, 15);
+    expect(sq.job).toBeNull();
+    run(world, 10);
+    expect(sq.job).not.toBeNull();
+  });
+
   it('follows custom weights', () => {
     const world = econWorld();
     const th = townHall(world, 0);

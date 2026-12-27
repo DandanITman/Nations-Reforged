@@ -25,7 +25,9 @@ import {
   FIRST_SWING_MAX,
   FIRST_SWING_MIN,
   FLANK_BONUS,
+  FOLLOW_MAX,
   FORCE_MELEE,
+  GO_FOR_SHARE,
   MAN_RADIUS,
   MAX_ATTACKERS,
   MOUNTED_EDGE,
@@ -49,7 +51,7 @@ import { armorBonus } from './gear';
 import { foe } from './sides';
 import { screened } from './screen';
 import { beginPlaces, claimPlace, NO_PLACE, pairPlace, placeFor, takePlace } from './spots';
-import { isDown, leaving, squadCombatOf, type CombatState } from './state';
+import { goingFor, isDown, leaving, squadCombatOf, type CombatState } from './state';
 import { supplySkill } from './supply';
 import { effectiveSkill, meleeLandChance, mounted, rollMelee, swingInterval, type MeleeOutcome } from './tables';
 import { wallApart } from './wallMen';
@@ -147,6 +149,8 @@ export function stepMelee(world: World, cs: CombatState, dt: number): void {
       }
       if (keep) cs.foeCount[so.foe]!++;
       else {
+        // His foe fell: he looks for the next one this tick.
+        if (b !== undefined && !b.alive) cs.freed[so.id] = 1;
         so.foe = -1;
         cs.strike[so.id] = 0;
       }
@@ -183,11 +187,13 @@ export function stepMelee(world: World, cs: CombatState, dt: number): void {
     const initiate =
       sq.type.weapon !== 'crew' && (sq.order.kind === 'attack' || (sq.order.kind !== 'move' && sq.stance !== 'holdFire'));
     const seeks = initiate ? seeker(sq, sc) : 0;
+    // Breaking through to a new target (round 18): only men of that squad.
+    const only = goingFor(sc);
     for (let i = 0; i < sq.soldiers.length; i++) {
       const a = sq.soldiers[i]!;
       if (!a.alive || a.foe !== -1 || isDown(a, time) || chargingIn(cs, sq, a)) continue;
       if (!initiate && cs.foeCount[a.id] === 0) continue;
-      const j = findFoe(world, cs, sq, a, initiate);
+      const j = findFoe(world, cs, sq, a, initiate, only);
       if (j !== -1) {
         const walked = cs.seek[a.id]!;
         const b = cs.items[j]!;
@@ -201,8 +207,9 @@ export function stepMelee(world: World, cs: CombatState, dt: number): void {
         dropSeek(cs, a);
         continue;
       }
-      if ((world.tick + a.id) % SEEK_TICKS !== 0) continue;
-      const k = findSeek(world, cs, sq, a, seeks);
+      if (cs.freed[a.id] === 0 && (world.tick + a.id) % SEEK_TICKS !== 0) continue;
+      cs.freed[a.id] = 0;
+      const k = findSeek(world, cs, sq, a, seeks, only);
       dropSeek(cs, a);
       if (k !== -1) {
         const e = cs.items[k]!;
@@ -237,6 +244,7 @@ export function stepMelee(world: World, cs: CombatState, dt: number): void {
         // Killed earlier this tick: free again next tick.
         a.foe = -1;
         cs.strike[a.id] = 0;
+        cs.freed[a.id] = 1;
         continue;
       }
       if (cs.strike[a.id] === 1) {
@@ -264,6 +272,13 @@ export function stepMelee(world: World, cs: CombatState, dt: number): void {
   for (let q = 0; q < squads.length; q++) {
     const sq = squads[q]!;
     let engaged = false;
+    const sc = cs.scs[q]!;
+    if (sc.goForT > 0) {
+      // Enough men are at the new target: the squad is in that fight now.
+      let there = 0;
+      for (let i = 0; i < sq.soldiers.length; i++) if (sq.soldiers[i]!.alive && sq.soldiers[i]!.foe !== -1) there++;
+      if (there >= sc.alive * GO_FOR_SHARE) sc.goForT = sc.dashT = 0;
+    }
     for (let i = 0; i < sq.soldiers.length; i++) {
       const so = sq.soldiers[i]!;
       if (so.alive && (so.foe !== -1 || cs.foeCount[so.id]! > 0)) {
@@ -303,7 +318,7 @@ function dropSeek(cs: CombatState, a: Soldier): void {
  * current pick keeps its slot. A man on the SWARM_LEASH takes swarm targets only. Returns the hash
  * item index, or -1.
  */
-function findSeek(world: World, cs: CombatState, sq: Squad, a: Soldier, range: number): number {
+function findSeek(world: World, cs: CombatState, sq: Squad, a: Soldier, range: number, only: number): number {
   const hash = cs.hash;
   const nbuf = cs.nbuf;
   const cur = cs.seek[a.id]!;
@@ -316,6 +331,7 @@ function findSeek(world: World, cs: CombatState, sq: Squad, a: Soldier, range: n
     const j = nbuf[k]!;
     const e = cs.items[j]!;
     const esq = cs.itemSquad[j]!;
+    if (only !== -1 && esq.id !== only) continue;
     // Soldiers only: men do not leave their ranks to run down citizens or scholars.
     if (!e.alive || esq.type.role !== 'military' || !foe(cs, esq.owner, sq.owner) || chargingIn(cs, esq, e) || screened(esq)) continue;
     if (wallApart(world, sq, a, esq, e)) continue;
@@ -348,7 +364,7 @@ function findSeek(world: World, cs: CombatState, sq: Squad, a: Soldier, range: n
  * three men close on one. A soldier that only answers attacks picks among its attackers.
  * Returns the hash item index, or -1.
  */
-function findFoe(world: World, cs: CombatState, sq: Squad, a: Soldier, initiate: boolean): number {
+function findFoe(world: World, cs: CombatState, sq: Squad, a: Soldier, initiate: boolean, only: number): number {
   const hash = cs.hash;
   const nbuf = cs.nbuf;
   const reach = MELEE[sq.type.melee].reach + PAIR_SLACK;
@@ -362,6 +378,7 @@ function findFoe(world: World, cs: CombatState, sq: Squad, a: Soldier, initiate:
     const j = nbuf[k]!;
     const e = cs.items[j]!;
     const esq = cs.itemSquad[j]!;
+    if (only !== -1 && esq.id !== only) continue;
     // A general his guard screens (round 10b, screen.ts) is never picked.
     if (!e.alive || !foe(cs, esq.owner, sq.owner) || chargingIn(cs, esq, e) || screened(esq) || wallApart(world, sq, a, esq, e)) continue;
     const attacker = e.foe === a.id;
@@ -383,9 +400,12 @@ function findFoe(world: World, cs: CombatState, sq: Squad, a: Soldier, initiate:
   return best;
 }
 
-function firstSwing(world: World, a: Squad, b: Squad): number {
+/** Seconds until man `so` of `a` first swings at a man of `b`. One whose last foe just fell follows through (round 18). */
+function firstSwing(world: World, cs: CombatState, so: Soldier, a: Squad, b: Squad): number {
+  const max = cs.freed[so.id] === 1 ? FOLLOW_MAX : FIRST_SWING_MAX;
+  cs.freed[so.id] = 0;
   const delay = MELEE[a.type.melee].reach < MELEE[b.type.melee].reach ? SHORT_REACH_DELAY : 0;
-  return world.rng.range(FIRST_SWING_MIN, FIRST_SWING_MAX) + delay;
+  return world.rng.range(FIRST_SWING_MIN, max) + delay;
 }
 
 /** A takes B as its foe; B fights back when it is free and able. */
@@ -394,13 +414,15 @@ function pair(world: World, cs: CombatState, asq: Squad, a: Soldier, b: Soldier,
   cs.foeCount[b.id]!++;
   cs.strike[a.id] = 0;
   // A charger that just hit home strikes at once (its timer was zeroed at impact).
-  if (!(asq.charging && cs.swingT[a.id] === 0)) cs.swingT[a.id] = firstSwing(world, asq, bsq);
+  if (!(asq.charging && cs.swingT[a.id] === 0)) cs.swingT[a.id] = firstSwing(world, cs, a, asq, bsq);
   if (b.foe !== -1 || isDown(b, world.time) || chargingIn(cs, bsq, b) || ramCrew(bsq)) return;
-  if (leaving(bsq, squadCombatOf(bsq), world.time)) return;
+  const bc = squadCombatOf(bsq);
+  const only = goingFor(bc);
+  if (leaving(bsq, bc, world.time) || (only !== -1 && only !== asq.id)) return;
   b.foe = a.id;
   cs.foeCount[a.id]!++;
   cs.strike[b.id] = 0;
-  cs.swingT[b.id] = firstSwing(world, bsq, asq);
+  cs.swingT[b.id] = firstSwing(world, cs, b, bsq, asq);
 }
 
 /** Land chance bonus of A's blows on B from horse against foot (MOUNTED_EDGE), 0 for most pairs. */

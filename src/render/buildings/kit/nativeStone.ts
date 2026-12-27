@@ -12,7 +12,8 @@ export const wall = (n: CourtNation) => n==='inca'?ashlar:n==='khmer'?sandstone:
 export const frieze = (n: CourtNation) => n==='inca'?crimson:n==='khmer'?amber:jade;
 
 /** Stair treads are fitted to the landings of the battered masonry platform. */
-export function platform(m: Mesher,n: CourtNation,w: number,d: number,steps: number,height: number,inset: number): number {
+/** `flights`: the sides with a stair, in quarter turns from the front. */
+export function platform(m: Mesher,n: CourtNation,w: number,d: number,steps: number,height: number,inset: number,flights: readonly number[]=[0]): number {
   const risers=Math.ceil(height/.26), tread=height/risers, depth=inset/risers;
   const stair=w*.27;
   const color=wall(n);
@@ -21,8 +22,12 @@ export function platform(m: Mesher,n: CourtNation,w: number,d: number,steps: num
     const y=.08+j*height, a=w-2*j*inset,b=d-2*j*inset;
     m.set(tone(color,j%2 ? .84 : .95)).frustum(0,0,y,y+height-.14,a,b,a-.28,b-.28);
     m.set(color).block(0,y+height-.15,0,a-.11,.15,b-.11);
-    for (let i=0;i<risers;i++) {
-      m.set(tone(color,1+i*.05)).block(0,y-.02,b*.5-(i+.5)*depth+.15,stair,(i+1)*tread+.04,depth-.008);
+    for (const f of flights) {
+      m.push().turn(f*Math.PI/2);
+      for (let i=0;i<risers;i++) {
+        m.set(tone(color,1+i*.05)).block(0,y-.02,(f%2?a:b)*.5-(i+.5)*depth+.15,stair,(i+1)*tread+.04,depth-.008);
+      }
+      m.pop();
     }
     for (let side=0;side<4;side++) {
       m.push().turn(side*Math.PI/2).move(0,0,(side%2 ? a : b)/2);
@@ -47,15 +52,20 @@ export function platform(m: Mesher,n: CourtNation,w: number,d: number,steps: num
     }
   }
   const top=.08+steps*height;
-  for (const side of [-1,1]) {
-    const x=side*(stair*.5+.115);
-    m.set(n==='mexica'?clay:color).beam([x,.19,d/2+.14],[x,top+.14,d/2-steps*inset+.14],.252);
-    m.set(color).block(x,.08,d/2+.14,.4,.5,.41);
+  for (const f of flights) {
+    const e=(f%2?w:d)/2;
+    m.push().turn(f*Math.PI/2);
+    for (const side of [-1,1]) {
+      const x=side*(stair*.5+.115);
+      m.set(n==='mexica'?clay:color).beam([x,.19,e+.14],[x,top+.14,e-steps*inset+.14],.252);
+      m.set(color).block(x,.08,e+.14,.4,.5,.41);
+    }
+    m.pop();
   }
   return top;
 }
 
-function opening(m: Mesher,n: CourtNation,x: number,w: number,h: number,door: boolean): void {
+export function opening(m: Mesher,n: CourtNation,x: number,w: number,h: number,door: boolean): void {
   const at=door ? 0 : .34*h, top=door ? h*.78 : h*.68;
   const u=w*.5,v=n==='inca'?u*.68:u;
   const frame=n==='khmer'?crimson:dark;

@@ -32,9 +32,10 @@ import { isHeavy } from '../nav/heavy';
 import type { NavGrid } from '../nav/NavGrid';
 import type { Soldier, Squad } from '../types';
 import type { World } from '../World';
-import { foldSlot, rankCount, SPACING } from './formation';
+import { foldSlot } from './formation';
 import { followGroup, resetGroupBudget, SPRINT, stepGroup } from './group';
-import { motionOf, syncLayout, type SquadMotion } from './motion';
+import { ABOUT_FACE, aboutFace, blockDepth, motionOf, syncLayout, type SquadMotion } from './motion';
+import { campSpot } from '../objectives/campLife';
 import { assignSlots } from './slots';
 import { avoidAhead, beginRooms, creepClear, endRooms, freeGoal, spreadStep, type Steer } from './avoid';
 import { SpatialHash } from './spatialHash';
@@ -52,8 +53,6 @@ const FIELD_TRAVERSE = 54 * DEG;
 const WHEEL_START = 15 * DEG;
 const WHEEL_FULL = 60 * DEG;
 const WHEEL_MIN = 0.08;
-/** Turns bigger than this are done as an about-face (rear rank leads) instead of a wheel. */
-const ABOUT_FACE = 135 * DEG;
 /** Soldiers slow down inside this distance of their slot. */
 const ARRIVE_R = 1.5;
 /** Soldier top speed relative to the squad speed, so they can catch up. */
@@ -78,6 +77,8 @@ const DUEL_ACCEL = 20;
 const FLANK_ANGLE = 100 * DEG;
 /** Duellists shuffle to keep their spacing at this speed at most, and arrive inside DUEL_ARRIVE. */
 const DUEL_SPEED = 1;
+/** A free man goes to the enemy he picked (gang-up) at this many times his walk, never over his run. */
+const SEEK_PACE = 2;
 const DUEL_ARRIVE = 0.5;
 const SOLDIER_TURN = 360 * DEG;
 const FACE_VEL_SPEED = 0.3;
@@ -261,21 +262,6 @@ function heavyLeg(sq: Squad, m: SquadMotion, nav: NavGrid): void {
   sq.path = again;
   m.legX = again[0]!.x;
   m.legZ = again[0]!.z;
-}
-
-/** Depth of the block from front rank to rear rank in meters. */
-function blockDepth(sq: Squad, m: SquadMotion): number {
-  return (rankCount(Math.max(1, m.layoutCount), sq.files) - 1) * SPACING[sq.formation].rank * sq.type.spacing;
-}
-
-/** Turn the block around on the spot: the rear rank becomes the front rank. */
-function aboutFace(sq: Squad, m: SquadMotion, depth: number): void {
-  const f = sq.facing;
-  sq.anchor.x -= Math.sin(f) * depth;
-  sq.anchor.z -= Math.cos(f) * depth;
-  sq.facing = wrapAngle(f + Math.PI);
-  assignSlots(sq, sq.anchor.x, sq.anchor.z, sq.facing);
-  m.jumped = true;
 }
 
 const steer: Steer = { x: 0, z: 0, scale: 1 };
@@ -492,7 +478,8 @@ function stepSoldiers(
   const charging = sq.charging;
   const mult = sq.speedMult;
   let base = type.runSpeed * mult;
-  if (sq.engaged && !charging) base = type.walkSpeed * mult;
+  // Round 18: men who break off a fight (an order away, a new target) run, they do not stroll.
+  if (sq.engaged && !charging && !(sc.dashT > 0)) base = type.walkSpeed * mult;
   if (charging && sc.burst) base = type.chargeSpeed + chargeBoost(sq);
   else if (sq.testudo && !sq.engaged) base = Math.min(base, type.runSpeed * testudoPace(sq) * mult);
   // A member catching up with its march (group.ts setSprint): the men keep up with the sprinting anchor.
@@ -627,7 +614,8 @@ function stepSoldiers(
       }
       tx = other.pos.x + (ex / e) * want;
       tz = other.pos.z + (ez / e) * want;
-      maxSp = (duel ? DUEL_SPEED : catchUp) * fit * terrain;
+      // Round 18: a man on his way to his next foe jogs (SEEK_PACE of a walk), at most the run.
+      maxSp = (duel ? DUEL_SPEED : Math.max(catchUp, Math.min(type.runSpeed, type.walkSpeed * SEEK_PACE) * mult)) * fit * terrain;
       const dx = tx - px;
       const dz = tz - pz;
       const d = Math.sqrt(dx * dx + dz * dz);
@@ -651,7 +639,7 @@ function stepSoldiers(
       let rox = lx * c + lz * s;
       let roz = -lx * s + lz * c;
       // Round 14 (surround, combat/surround.ts): a man at the building his squad burns takes his own spot round it.
-      const ringed = surroundSpot(sq, i, ring);
+      const ringed = surroundSpot(sq, i, ring) || campSpot(sq, i, world.time, ring);
       if (ringed) {
         rox = ring.x - ax;
         roz = ring.z - az;

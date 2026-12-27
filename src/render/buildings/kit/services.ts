@@ -8,6 +8,7 @@ import { pad, PAD_Y as G } from './parts';
 import { court, dome } from './persian';
 import { crate, oreCart, weaponRack } from './props';
 import { rus } from './rus';
+import { grazingGround } from './steppe';
 import type { Style } from './style';
 import { horseMarket, wagonModel } from './wagonServices';
 import { loom, westernDetails, westernModel } from './westernServices';
@@ -74,7 +75,12 @@ export function serviceModel(a: ServiceLook,s: Style,w: number,d: number): Meshe
       rus(m,s,a.type,w,d,a.base,true);
       return m;
     }
-    case 'mongols': return wagonModel(a,s,w,d);
+    case 'mongols': {
+      if (a.type!=='stable' || !a.additions.includes('mo_horse')) return wagonModel(a,s,w,d);
+      const m = new Mesher();
+      grazingGround(m,w,d,true,0,false);
+      return m;
+    }
     case 'chinese': return a.additions.includes('cn_silk') ? silkFarm(w,d) : undefined;
     case 'persians': return a.additions.includes('pe_mint') ? mint(s,w,d) : undefined;
     case 'byzantines':
@@ -167,7 +173,8 @@ function persianDetails(m: Mesher,a: ServiceLook,s:Style):void {
     }
   }
   if(a.additions.includes('pe_carpet')) {
-    m.push().move(-.38,G,1.59);
+    // Against the wall: the weaver kneels before it (Errands.ts).
+    m.push().move(-.38,G,1.3);
     loom(m,2.81,2.34,ruby);
     m.pop();
   }

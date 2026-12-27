@@ -233,7 +233,7 @@ export class InputController {
   private readonly selectable: SquadFilter = (sq) => {
     if (sq.garrison >= 0) return false;
     const { world, humanPlayer } = this.deps;
-    return sq.owner === humanPlayer || !hostile(world, humanPlayer, sq.owner) || world.vision.squadVisible(humanPlayer, sq);
+    return (sq.guest !== true && !hostile(world, humanPlayer, sq.owner)) || world.vision.squadVisible(humanPlayer, sq);
   };
   /** Squads the selection may attack: hostile, seen and not sheltered. */
   private readonly attackable: SquadFilter = (sq) => {
@@ -242,7 +242,7 @@ export class InputController {
     return hostile(world, humanPlayer, sq.owner) && world.vision.squadVisible(humanPlayer, sq);
   };
   /** Own squads not sheltered (box select, double click). */
-  private readonly ownPickable: SquadFilter = (sq) => sq.garrison < 0;
+  private readonly ownPickable: SquadFilter = (sq) => sq.garrison < 0 && sq.guest !== true;
   /** Cursor ray (camera to the pixel), filled by rayAt(). */
   private readonly rayO = new THREE.Vector3();
   private readonly rayD = new THREE.Vector3();

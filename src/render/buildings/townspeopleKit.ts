@@ -8,7 +8,7 @@ import { addBody, band, hull, TORSO } from '../units/visuals/body';
 import { ball, box, cone, cyl, dome, rod, taper } from '../units/visuals/shapes';
 import type { Parts, VisualDef } from '../units/visuals/types';
 
-export const townGoods = { walker: 0, basket: 1, sack: 2, seller: 3, scribe: 4, talk: 5 } as const;
+export const townGoods = { walker: 0, basket: 1, sack: 2, seller: 3, scribe: 4, talk: 5, pelts: 6, kneel: 0, pray: 0, can: 7, fill: 7, water: 8, rug: 9, weave: 0, sit: 0, lead: 0 } as const;
 export type TownRole = keyof typeof townGoods;
 
 const H = Bone.Head;
@@ -64,6 +64,14 @@ function produce(p: Parts): void {
   p.add(T, 'accent', ball(0.09, [0, 1.202, 0.382], undefined, 5, 3), { group, color: 0xefa33d });
 }
 
+/** A gardener's can in the right fist, tipped `tilt` degrees about it. */
+function can(p: Parts, group: number, tilt: number): void {
+  const a = tilt * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const at = (y: number, z: number): [number, number, number] => [-0.215, 0.825 + y * c - z * s, y * s + z * c];
+  p.add(R, 'metal', cyl(0.105, 0.125, 0.2, 5, at(-0.2, 0.02), [tilt, 0, 0]), { group, color: 0xc7873c });
+  p.add(R, 'metal', rod(at(-0.25, 0.1), at(-0.08, 0.36), 0.032, 4, 0.055), { group, color: 0xc7873c });
+}
+
 function goods(p: Parts): void {
   produce(p);
   // A bulging meal sack over the right shoulder, its gathered neck caught in the fist.
@@ -72,6 +80,25 @@ function goods(p: Parts): void {
   p.add(T, 'cloth2', rod([-0.218, 1.57, -0.067], [-0.215, 1.471, 0.245], 0.155, 7, 0.041), sack);
   p.add(T, 'leather', cyl(0.062, 0.061, 0.045, 6, [-0.215, 1.485, 0.216], [108, 0, 0]), { group: townGoods.sack });
   p.add(T, 'cloth2', rod([-0.215, 1.47, 0.245], [-0.215, 1.436, 0.336], 0.038, 6, 0.08), sack);
+
+  // Three furs over the right shoulder, tied in the middle.
+  for (let i = 0; i < 3; i++) {
+    const color = [0x7a4a26, 0xb06a34, 0x5a3a26][i];
+    p.add(T, 'cloth2', rod([-0.16 - i * 0.055, 1.52 - i * 0.012, 0.22], [-0.16 - i * 0.055, 1.24 - i * 0.05, -0.36], 0.085, 6, 0.05), { group: townGoods.pelts, color });
+  }
+  p.add(T, 'leather', cyl(0.13, 0.13, 0.05, 6, [-0.215, 1.44, 0.02], [70, 0, 0]), { group: townGoods.pelts });
+
+  // Carried upright, and tipped over a bed with the water running (the arm is held out 67 degrees then).
+  can(p, townGoods.can, 0);
+  can(p, townGoods.water, 100);
+  for (const side of [-1, 1]) {
+    p.add(R, 'cloth2', rod([-0.215 + side * 0.02, 0.5, -0.12], [-0.215 + side * 0.07, 0.29, -0.62], 0.022, 3, 0.03), { group: townGoods.water, color: 0x9fdcf5 });
+  }
+
+  // A finished carpet, rolled up on the right shoulder.
+  const rug = { group: townGoods.rug };
+  p.add(T, 'cloth1', rod([-0.215, 1.545, 0.62], [-0.215, 1.545, -0.7], 0.115, 5, 0.115), { ...rug, color: 0xc22a28 });
+  for (const z of [-0.68, -0.05, 0.6]) p.add(T, 'accent', rod([-0.215, 1.545, z - 0.035], [-0.215, 1.545, z + 0.035], 0.126, 5, 0.126), { ...rug, color: 0xf2b749 });
 
   // An apron, and a tied parcel attached to the hand that offers it across the stall.
   const seller = { group: townGoods.seller };
@@ -97,11 +124,14 @@ function goods(p: Parts): void {
   p.add(P, 'leather', box(0.164, 0.157, 0.096, [-0.129, 0.932, 0.154]), { group: townGoods.talk });
 }
 
+/** Where the citizens' own cloth has the colour of the roofs and the stone, townspeople wear another: the Khmer go to the temple in white. */
+const DRESS: Partial<Record<NationId, Partial<VisualDef['palette']>>> = { khmer: { cloth1: 0xf6ecd6, cloth2: 0xf0b13c } };
+
 export function townCostume(nation: NationId): VisualDef {
   const citizen = UNIT_TYPES.find(u => u.nation === nation && u.role === 'citizen')!;
   const warm = nation === 'egypt' || nation === 'rome' || nation === 'mexica' || nation === 'khmer' || nation === 'inca';
   return {
-    weapon: 'staff', shield: false, palette: VISUALS[citizen.visual].palette,
+    weapon: 'staff', shield: false, palette: { ...VISUALS[citizen.visual].palette, ...DRESS[nation] },
     build(p) {
       addBody(p, {
         torso: 'cloth1', pelvis: 'cloth1', sleeve: 'cloth2', cuff: 'skin', thigh: 'cloth2',

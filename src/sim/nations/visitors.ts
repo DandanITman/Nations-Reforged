@@ -7,7 +7,9 @@ import { vanish } from '../objectives/util';
 import type { Building, Squad } from '../types';
 import type { World } from '../World';
 import { earn } from './easternIncome';
+import { frontOf } from './errands';
 import { add, amount, choice, has, home, ready, stock } from './easternRules';
+import { wayOut } from './ways';
 
 const DISTRICT = 'kr_fair_district';
 const fair = (w: World, b: Building) => b.type === 'market' && w.players[b.owner]?.nation === 'kievan_rus';
@@ -33,6 +35,8 @@ interface Visit {
   shelter?: Vec2;
   paid: boolean;
   leaveAt: number;
+  /** Seconds a visit may take, and the match time it is given up. */
+  patience: number;
   expires: number;
 }
 const visits = new WeakMap<World, Map<Squad, Visit>>();
@@ -49,39 +53,28 @@ export function visitorInfo(w: World, b: Building): string {
 
 const near = (s: Squad, p: Vec2) => Math.hypot(s.anchor.x-p.x, s.anchor.z-p.z) <= 4;
 
-// Use a different approach on each visit. The map may have no Free Cities.
-function approach(w: World, b: Building, door: Vec2): Vec2 | undefined {
-  const nav = w.map.nav;
-  const origin = {x:0,z:0};
-  nav.mover = b.owner;
-  nav.heavy = true;
-  const end = nav.cellAt(door.x,door.z);
-  const start = b.id + amount(b,'visits')*3;
-  let found = false;
-  for (let i=0;i<8;i++) {
-    const a = (start+i)*Math.PI/4;
-    const x = door.x + Math.sin(a)*64, z = door.z + Math.cos(a)*64;
-    if (!nav.nearestWalkableInto(x,z,12,origin) || Math.hypot(origin.x-door.x,origin.z-door.z)<40) continue;
-    if (nav.connected(nav.cellAt(origin.x,origin.z),end)) { found = true; break; }
-  }
-  nav.mover = -1;
-  nav.heavy = false;
-  return found ? origin : undefined;
-}
-
 function invite(w: World, b: Building, list: Map<Squad,Visit>): boolean {
   const door = {x:0,z:0};
   doorOf(w,b,3,door);
-  const origin = approach(w,b,door);
+  // From another side on each visit: a Free City, a wood or the edge of the map.
+  const origin = wayOut(w,b.owner,door,b.id+amount(b,'guests')*3,true);
   if (!origin) return false;
   // Passage through friendly gates is required, particularly during a bell.
   // A delivery cart never takes a trade route or uses a population slot.
   const cart = w.spawnSquad(b.owner,civilTypeId(w.players[b.owner]!.nation,'caravan'),origin,Math.atan2(door.x-origin.x,door.z-origin.z));
   cart.name = fair(w,b) ? 'Gate Fair merchants' : 'Woodland traders';
   cart.levyPop = 0;
-  cart.delivery = true;
+  cart.delivery = cart.guest = true;
   if (!walkTo(w,cart,door.x,door.z,b.rot)) { vanish(cart); return false; }
-  list.set(cart,{site:b,origin,door,paid:false,leaveAt:Infinity,expires:w.time+120});
+  stock(b).guests = amount(b,'guests')+1;
+  let way = 0, last: Vec2 = origin;
+  for (const p of cart.path) {
+    way += Math.hypot(p.x-last.x,p.z-last.z);
+    last = p;
+  }
+  // Time for both ways at the slowest pace, and some more.
+  const patience = Math.max(120,60+way*1.6);
+  list.set(cart,{site:b,origin,door,paid:false,leaveAt:Infinity,patience,expires:w.time+patience});
   return true;
 }
 
@@ -107,7 +100,7 @@ function advance(w: World, s: Squad, v: Visit): boolean {
   if (v.shelter) {
     s.garrison = -1;
     delete v.shelter;
-    v.expires = w.time+120;
+    v.expires = w.time+v.patience;
     const p = v.paid ? v.origin : v.door;
     if (v.paid) v.leaveAt = 0;
     return walkTo(w,s,p.x,p.z,b.rot);
@@ -117,7 +110,8 @@ function advance(w: World, s: Squad, v: Visit): boolean {
     const income = fair(w,b) ? 12 : Math.floor(amount(b,'goods'));
     if (craft(w,b)) stock(b).goods -= income;
     stock(b).visits = amount(b,'visits')+1;
-    earn(w,b.owner,'wealth',income);
+    const got = earn(w,b.owner,'wealth',income);
+    if (got >= 1) w.events.push({kind:'delivered',owner:b.owner,res:'wealth',amount:got,...frontOf(b)},w.tick);
     v.paid = true;
     v.leaveAt = w.time + 8;
   }
@@ -136,9 +130,10 @@ export function stepVisitors(w: World): void {
     if (!w.players.some(p => p.nation === 'haudenosaunee' || p.nation === 'kievan_rus')) return;
     visits.set(w,list = new Map());
   }
-  const busy = new Set<Building>();
+  // The next merchant sets out while others are on the way: a long road costs no visits.
+  const busy = new Map<Building,number>();
   for (const [s,v] of list) {
-    if (advance(w,s,v)) busy.add(v.site);
+    if (advance(w,s,v)) busy.set(v.site,(busy.get(v.site) ?? 0)+1);
     else {
       if (!s.destroyed) vanish(s);
       list.delete(s);
@@ -155,6 +150,6 @@ export function stepVisitors(w: World): void {
       a.goods = Math.min(60, (a.goods ?? 0) + rate/60);
     }
     a.nextVisit ??= w.time + 12 + b.id%12;
-    if (!busy.has(b) && w.time >= a.nextVisit) a.nextVisit = w.time + (invite(w,b,list) ? 60 : 15);
+    if ((busy.get(b) ?? 0) < (fair(w,b) ? 4 : 2) && w.time >= a.nextVisit) a.nextVisit = w.time + (invite(w,b,list) ? 60 : 15);
   }
 }

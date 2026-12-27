@@ -51,17 +51,17 @@ export interface StartDef {
 export const STARTS: Record<NationId, StartDef> = {
   japan: {
     name: 'Two Scouts', short: 'Two scouts', icon: 'units/jp_scout',
-    text: 'You have two scouts. Send one to each side and reach the ruins first.',
+    text: 'You have two scouts. Send one to each side to reach the ruins first, or select one and press Auto Scout.',
     gift: { scouts: 1 }, second: { food: 100 },
   },
   egypt: {
     name: 'Green Fields', short: 'Two farms, ready to work', icon: 'buildings/farm',
-    text: 'Two farms are ready. Put two citizens on each one now.',
+    text: 'Two farms are ready and four citizens go to work there. Send the other two to cut timber.',
     gift: { farms: 2 }, second: { timber: 120 },
   },
   england: {
     name: 'Behind the Palisade', short: 'A palisade round the hall', icon: 'layouts/tight',
-    text: 'A palisade stands round your hall. Close the gates when raiders come, and spend on your town.',
+    text: 'A palisade stands round your hall. Its gate opens only for your people. Ring the town bell when raiders come.',
     gift: { palisade: true }, second: { timber: 150 },
   },
   rome: {
@@ -71,7 +71,7 @@ export const STARTS: Record<NationId, StartDef> = {
   },
   inca: {
     name: 'The Full Qullqa', short: 'A Qullqa with 300 food in it, less food in hand', icon: 'legacy/in_store',
-    text: 'Your Qullqa holds 300 food. Press Redistribute there when you need the food: then it opens as a Market.',
+    text: 'Your Qullqa holds 300 food. Press Redistribute there when you need it: llamas bring it to the hall, and the Qullqa opens as a Market.',
     gift: { store: 300, prices: 0.3, stock: { food: -150 } }, second: { food: 300 },
   },
   mexica: {
@@ -91,7 +91,7 @@ export const STARTS: Record<NationId, StartDef> = {
   },
   khmer: {
     name: 'The Old Elephant', short: 'An old work elephant', icon: 'units/kh_elite',
-    text: 'Your old elephant hauls logs. Two citizens at the woodcutter beside it bring in double.',
+    text: 'Your old elephant carries logs, 30 timber a trip. Build a Woodcutter Camp near trees to make its trips short.',
     gift: { elephant: true, stock: { timber: -50 } }, second: { timber: 200 },
   },
   byzantines: {
@@ -101,7 +101,7 @@ export const STARTS: Record<NationId, StartDef> = {
   },
   kievan_rus: {
     name: 'The Trapline', short: 'A Trapper’s Lodge that earns wealth', icon: 'districts/fur',
-    text: 'Your Trapper’s Lodge earns wealth from the trees round it. Cut your timber somewhere else.',
+    text: 'Your Trapper’s Lodge earns wealth from the trees round it. Build a second lodge farther off for timber.',
     gift: { lodge: true }, second: { timber: 50, wealth: 75 },
   },
   chinese: {

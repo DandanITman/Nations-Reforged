@@ -23,7 +23,7 @@ const NAMES: Record<Choice, string> = { cart: 'Keep the cart', join: 'Take them 
 export function choiceText(world: World, player: number, o: Objective, choice: Choice): string {
   switch (choice) {
     case 'cart':
-      return `You get ${costText(cartOf(world, player))}.`;
+      return `It rolls to your town with ${costText(cartOf(world, player))}.`;
     case 'join': {
       const t = getUnitType(o.unit);
       return `${t.squadSize} ${t.name.toLowerCase()} fight for you.`;

@@ -1,9 +1,10 @@
 import type { LegacyChoice } from '../../data/legacy';
-import type { Cost } from '../../data/resources';
+import type { Cost, Resource } from '../../data/resources';
 import { missing, pay } from '../economy/players';
 import type { Building } from '../types';
 import type { World } from '../World';
 import { earn } from './easternIncome';
+import { frontOf } from './errands';
 import { add, amount, choice, has, home, ministries, officials, stock } from './easternRules';
 
 interface Recipe {
@@ -28,6 +29,8 @@ const OFFICES = {
   schools: ['Education','Research and study 20% faster.'],
 };
 export const CYCLE = 30;
+/** Seconds of work in one batch when the workshop makes anything (its porter carries each one to the hall), else 0. */
+export const easternPorter = (b: Building): number => RECIPES[b.type] && mode(b) ? CYCLE : 0;
 const PAPER_CAP = 12;
 const MINISTRY = 'cn_ministry_';
 const mode = (b: Building) => amount(b,'cnMode');
@@ -95,18 +98,20 @@ export function stepManufacture(w: World, b: Building): void {
   stock(b).cnProgress = 0;
   pay(w.player(b.owner),r.input);
   if (r.key === 'cn_print') stock(hall).cnSheets--;
-  if (mode(b)===2) {
-    earn(w,b.owner,'wealth',r.price);
-    return;
-  }
+  const at = frontOf(hall);
+  const got = (res: Resource, n: number) => {
+    const amount = earn(w,b.owner,res,n);
+    if (amount >= 1) w.events.push({kind:'delivered',owner:b.owner,res,amount,...at},w.tick);
+  };
+  if (mode(b)===2) return got('wealth',r.price);
   switch (r.key) {
     case 'cn_print': stock(hall).cnBooks = w.time + CYCLE + .1; break;
     case 'cn_arms': stock(b).cnWeapons = w.time + CYCLE + .1; break;
     case 'cn_silk': stock(hall).cnSilk = w.time + CYCLE + .1; break;
-    case 'cn_porcelain': earn(w,b.owner,'food',26); break;
+    case 'cn_porcelain': got('food',26); break;
     case 'cn_paper':
       stock(hall).cnSheets = paper(w,b)+1;
-      earn(w,b.owner,'knowledge',15);
+      got('knowledge',15);
       break;
   }
 }

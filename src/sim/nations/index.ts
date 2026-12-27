@@ -37,5 +37,5 @@ export function stepNations(world: World, dt: number): void {
   stepTheodosian(world, dt);
   stepJapan(world);
   stepUndying(world);
-  stepWorkElephants(world, dt);
+  stepWorkElephants(world);
 }
