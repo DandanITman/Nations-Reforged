@@ -44,7 +44,7 @@ export function packSquad(world: World, viewer: number, sq: Squad) {
     data.job = null;
     data.jobQueue = [];
     data.manualAt = -Infinity;
-    if (data.haul) data.haul = { ...data.haul, tree: -1, skip: -1, post: -1, wood: null, piles: [] };
+    if (data.haul) data.haul = { ...data.haul, tree: -1, skip: -1, post: -1, farm: -1, wood: null, piles: [] };
     data.autoScout = false;
   }
   const { walkSpeed, runSpeed, chargeSpeed, skill, squadSize } = type;

@@ -1,22 +1,29 @@
-// The Khmer start's old work elephant (data/starts.ts). It hauls logs from the first second: it walks to a
-// tree, pulls a log out of it, carries it on its tusks to the nearest own woodcutter's lodge (the hall while
+// The Khmer work elephant. Every Khmer city comes with one (the start's old elephant in the capital), and its
+// Town Hall raises another when it is lost (data/districts.ts). It hauls logs from the first second: it walks to
+// a tree, pulls a log out of it, carries it on its tusks to the nearest own woodcutter's lodge (the hall while
 // there is none) and lays it on the pile there. Each log pays WORK_ELEPHANT.log timber and comes out of a real
 // tree (economy/trees.ts), so the only way to make it earn more is a shorter walk: a lodge next to the trees.
-// Its owner may send it to another lodge or wood, where it then stays. Squad.haul holds the errand; a replay
-// of the commands makes it again.
+// Sent to a farm, it carries grain from the field to the hall instead. Its owner may send it to another lodge,
+// wood or farm, where it then stays. Squad.haul holds the errand; a replay of the commands makes it again.
 
 import { angleDiff, localToWorld } from '../../core/math';
 import { inDanger } from '../cities/sides';
+import { nationOf, spawnFor } from '../economy/players';
+import { civilTypeId } from '../economy/skirmish';
 import { chopTree, pickWithin, standingNear, TREE, TREE_STANDING, treesOf } from '../economy/trees';
 import { countJobs, doorOf, nearestFor, walkTo } from '../economy/work';
 import { leadOf } from '../units/formation';
-import type { Building, Haul, Squad } from '../types';
+import { orderStop } from '../units/orders';
+import type { Building, City, Haul, Squad } from '../types';
 import type { World } from '../World';
 import { earn } from './easternIncome';
 
 export const WORK_ELEPHANT = {
-  /** Timber of one log. */
+  /** Timber of one log, food of one sheaf of grain. */
   log: 30,
+  sheaf: 30,
+  /** It stands this far outside a field's edge (m). */
+  edge: 1.6,
   /** Seconds to pull a log out of a tree and lift it (the log is free of the tree after `pull`), to lay it down, to turn away. */
   lift: 5.6,
   pull: 1.5,
@@ -48,11 +55,61 @@ const place = { x: 0, z: 0 };
 const SIDES = [1.2, 0.7, -1.2, 0.2, -0.6];
 
 const newHaul = (): Haul => ({
-  phase: 'seek', at: 0, load: 0, tree: -1, skip: -1, fails: 0, drop: -1, post: -1, wood: null, stamp: -1, piles: [],
+  phase: 'seek', at: 0, load: 0, tree: -1, skip: -1, fails: 0, drop: -1, post: -1, farm: -1, grain: false, wood: null, stamp: -1, piles: [],
 });
+
+/** The living work elephant of a city, or undefined. */
+export const cityElephant = (world: World, owner: number, city: number): Squad | undefined =>
+  world.squads.find((s) => s.hauls === true && !s.destroyed && s.owner === owner && s.home === city);
+
+/** A new work elephant before the Town Hall of `city`, or null when there is no room for it. */
+export function raiseElephant(world: World, city: City, name = 'Work Elephant'): Squad | null {
+  const hall = world.getBuilding(city.townHall);
+  if (hall === undefined) return null;
+  doorOf(world, hall, 3, spot);
+  const p = localToWorld({ x: spot.x, z: spot.z }, hall.rot, 8, 4);
+  if (!nearestFor(world, hall.owner, p.x, p.z, 20, spot)) return null;
+  const sq = spawnFor(world, hall.owner, civilTypeId(nationOf(world, hall.owner), 'caravan'), spot.x, spot.z, hall.rot);
+  sq.name = name;
+  sq.hauls = true;
+  // It carries for the city, never for a trade route, and costs no room.
+  sq.delivery = true;
+  sq.levyPop = 0;
+  sq.home = city.id;
+  city.elephantFor = city.owner;
+  return sq;
+}
+
+/** Every Khmer city comes with a work elephant, once for each owner it has. */
+function giveCityElephants(world: World): void {
+  for (const city of world.cities) {
+    if (city.elephantFor === city.owner || city.ruined) continue;
+    const player = world.players[city.owner];
+    if (player === undefined || player.neutral === true || nationOf(world, city.owner) !== 'khmer') continue;
+    if (world.getBuilding(city.townHall)?.state !== 'done') continue;
+    if (cityElephant(world, city.owner, city.id) !== undefined) city.elephantFor = city.owner;
+    else raiseElephant(world, city);
+  }
+}
+
+/** A work order on a farm or a woodcutter's lodge: it works there from now on. False for anything else. */
+export function sendElephant(world: World, sq: Squad, b: Building): boolean {
+  if (sq.hauls !== true || b.state !== 'done' || (b.type !== 'farm' && b.type !== 'woodcutter')) return false;
+  const h = (sq.haul ??= newHaul());
+  h.farm = b.type === 'farm' ? b.id : -1;
+  h.post = b.type === 'woodcutter' ? b.id : -1;
+  h.wood = null;
+  h.stamp = sq.manualAt;
+  h.fails = 0;
+  sq.queue.length = 0;
+  orderStop(sq);
+  enter(world, h, 'seek');
+  return true;
+}
 
 export function stepWorkElephants(world: World): void {
   if (world.tick % EVERY !== 0) return;
+  giveCityElephants(world);
   for (const sq of world.squads) if (sq.hauls === true && !sq.destroyed) work(world, sq, (sq.haul ??= newHaul()));
 }
 
@@ -83,8 +140,31 @@ function nearestOwn(world: World, sq: Squad, type: Building['type'], x: number, 
   return best;
 }
 
-/** Where its logs go: the lodge it was sent to, else the nearest lodge, else the hall. */
+/** The farm it was sent to, while that stands. */
+function fieldOf(world: World, sq: Squad, h: Haul): Building | undefined {
+  const farm = finished(world, sq, h.farm, 'farm');
+  if (farm === undefined) h.farm = -1;
+  return farm;
+}
+
+/** Own finished farm at (x, z). */
+function farmAt(world: World, sq: Squad, x: number, z: number): Building | undefined {
+  return world.buildings.find((b) => {
+    if (b.owner !== sq.owner || b.type !== 'farm' || b.state !== 'done') return false;
+    const dx = x - b.x;
+    const dz = z - b.z;
+    const c = Math.cos(b.rot);
+    const s = Math.sin(b.rot);
+    return Math.abs(dx * c - dz * s) <= b.w / 2 + 1.5 && Math.abs(dx * s + dz * c) <= b.d / 2 + 1.5;
+  });
+}
+
+/** Where its load goes. Grain: the nearest hall. Logs: the lodge it was sent to, else the nearest lodge, else the hall. */
 function dropFor(world: World, sq: Squad, h: Haul): Building | undefined {
+  if (h.grain) {
+    const at = world.getBuilding(h.farm) ?? sq.anchor;
+    return nearestOwn(world, sq, 'town_hall', at.x, at.z, Infinity);
+  }
   const post = finished(world, sq, h.post, 'woodcutter');
   if (post !== undefined) return post;
   h.post = -1;
@@ -123,7 +203,7 @@ const open = (world: World, sq: Squad, x: number, z: number): boolean => {
 
 /** The pile at `b`: beside its walls, clear of the door, on ground the elephant can stand before. */
 function pileAt(world: World, sq: Squad, h: Haul, b: Building): Haul['piles'][number] {
-  const known = h.piles.find((p) => p.drop === b.id);
+  const known = h.piles.find((p) => p.drop === b.id && (p.grain === true) === h.grain);
   const standAt = (p: { x: number; z: number; rot: number }) => localToWorld(p, p.rot, 0, WORK_ELEPHANT.pile);
   if (known !== undefined) {
     const s = standAt(known);
@@ -135,6 +215,8 @@ function pileAt(world: World, sq: Squad, h: Haul, b: Building): Haul['piles'][nu
     const p = { ...localToWorld(b, b.rot, side * (b.w / 2 + 2.4), ahead * (b.d / 2 - 1.6)), rot: ahead > 0 ? b.rot : b.rot + Math.PI };
     const s = standAt(p);
     if (!open(world, sq, p.x, p.z) || !open(world, sq, s.x, s.z)) continue;
+    // Logs and grain do not lie on each other.
+    if (h.piles.some((q) => q.drop === b.id && Math.hypot(q.x - p.x, q.z - p.z) < 3)) continue;
     // One the trees do not hide from the south, if there is one.
     const seen = standingNear(world, p.x, p.z + 4, WORK_ELEPHANT.crown) === 0;
     if (seen || at === undefined) at = p;
@@ -144,10 +226,11 @@ function pileAt(world: World, sq: Squad, h: Haul, b: Building): Haul['piles'][nu
     doorOf(world, b, 5, spot);
     at = { x: spot.x, z: spot.z, rot: b.rot };
   }
-  const pile = { drop: b.id, x: at.x, z: at.z, rot: at.rot, logs: 0 };
+  const pile: Haul['piles'][number] = { drop: b.id, x: at.x, z: at.z, rot: at.rot, logs: 0 };
+  if (h.grain) pile.grain = true;
   h.piles.push(pile);
   // It remembers the last places only.
-  if (h.piles.length > 3) h.piles.shift();
+  if (h.piles.length > 4) h.piles.shift();
   return pile;
 }
 
@@ -189,16 +272,40 @@ function toDrop(world: World, sq: Squad, h: Haul, b: Building): boolean {
   return go(world, sq, s.x, s.z, p.x, p.z);
 }
 
-/** Start the way to the drop place with a log, to a tree without one. */
+/** To the edge of the field, on the side nearest the hall it serves, facing the crop. */
+function toField(world: World, sq: Squad, farm: Building, hall: Building): boolean {
+  const sides = [[0, farm.d / 2], [farm.w / 2, 0], [-farm.w / 2, 0], [0, -farm.d / 2]] as const;
+  let best: { x: number; z: number } | undefined;
+  let bestD = Infinity;
+  for (const [x, z] of sides) {
+    const p = localToWorld(farm, farm.rot, x + Math.sign(x) * WORK_ELEPHANT.edge, z + Math.sign(z) * WORK_ELEPHANT.edge);
+    const d = Math.hypot(p.x - hall.x, p.z - hall.z);
+    if (d >= bestD || !open(world, sq, p.x, p.z)) continue;
+    best = p;
+    bestD = d;
+  }
+  return best !== undefined && go(world, sq, best.x, best.z, farm.x, farm.z);
+}
+
+/** Start the way to the drop place with a load, to a tree or a field without one. */
 function setOut(world: World, sq: Squad, h: Haul): void {
   const { tries } = WORK_ELEPHANT;
   if (h.fails >= tries && world.time - h.at < 10) return;
+  // Empty, its owner's last word says what it goes for; loaded, the load does.
+  const farm = fieldOf(world, sq, h);
+  if (h.load === 0) h.grain = farm !== undefined;
   const drop = dropFor(world, sq, h);
   enter(world, h, 'seek');
   if (drop === undefined) return;
   h.drop = drop.id;
   if (h.load > 0) {
     if (toDrop(world, sq, h, drop)) enter(world, h, 'toDrop');
+    else h.fails++;
+    return;
+  }
+  if (h.grain) {
+    h.tree = -1;
+    if (toField(world, sq, farm!, drop)) enter(world, h, 'toTree');
     else h.fails++;
     return;
   }
@@ -217,8 +324,9 @@ function heed(world: World, sq: Squad, h: Haul): void {
   enter(world, h, 'told');
   if (sq.order.kind !== 'move') return;
   const { x, z } = sq.order.target;
-  h.post = nearestOwn(world, sq, 'woodcutter', x, z, WORK_ELEPHANT.reach)?.id ?? -1;
-  h.wood = h.post < 0 && pickWithin(treesOf(world), { x, z, owner: sq.owner }, x, z, -1, WORK_ELEPHANT.reach / 2) >= 0 ? { x, z } : null;
+  h.farm = farmAt(world, sq, x, z)?.id ?? -1;
+  h.post = h.farm >= 0 ? -1 : nearestOwn(world, sq, 'woodcutter', x, z, WORK_ELEPHANT.reach)?.id ?? -1;
+  h.wood = h.farm < 0 && h.post < 0 && pickWithin(treesOf(world), { x, z, owner: sq.owner }, x, z, -1, WORK_ELEPHANT.reach / 2) >= 0 ? { x, z } : null;
 }
 
 /** Enemies on its way: home, and wait there. True while it does. */
@@ -238,7 +346,7 @@ function flees(world: World, sq: Squad, h: Haul): boolean {
     return true;
   }
   // The place it goes back to must be safe as well as the hall.
-  const t = h.load > 0 ? world.getBuilding(h.drop) : world.map.trees[h.tree];
+  const t = h.load > 0 ? world.getBuilding(h.drop) : h.grain ? world.getBuilding(h.farm) : world.map.trees[h.tree];
   if (inDanger(world, sq.owner, x, z, t?.x, t?.z, calm)) h.at = world.time;
   if (world.time - h.at < wait) return true;
   enter(world, h, 'seek');
@@ -247,7 +355,7 @@ function flees(world: World, sq: Squad, h: Haul): boolean {
 
 function work(world: World, sq: Squad, h: Haul): void {
   const now = world.time;
-  const { lift, pull, lay, rest, stand, patience, log } = WORK_ELEPHANT;
+  const { lift, pull, lay, rest, stand, patience, log, sheaf, edge } = WORK_ELEPHANT;
   if (sq.retreating || sq.garrison >= 0) {
     enter(world, h, 'seek');
     return;
@@ -255,8 +363,8 @@ function work(world: World, sq: Squad, h: Haul): void {
   if (sq.manualAt > h.stamp) heed(world, sq, h);
   if (h.phase === 'told') {
     if (sq.moving || sq.queue.length > 0) h.at = now;
-    // At a lodge or a wood it starts at once.
-    else if (now - h.at >= (sq.order.kind === 'hold' && (h.post >= 0 || h.wood !== null) && now - h.stamp > 1 ? 1 : patience)) enter(world, h, 'seek');
+    // At a lodge, a wood or a farm it starts at once.
+    else if (now - h.at >= (sq.order.kind === 'hold' && (h.post >= 0 || h.farm >= 0 || h.wood !== null) && now - h.stamp > 1 ? 1 : patience)) enter(world, h, 'seek');
     return;
   }
   if (world.tick % (4 * EVERY) === 0 && flees(world, sq, h)) return;
@@ -268,14 +376,14 @@ function work(world: World, sq: Squad, h: Haul): void {
       setOut(world, sq, h);
       break;
     case 'toTree': {
-      const ts = treesOf(world);
-      const t = world.map.trees[h.tree];
-      if (t === undefined || ts.stage[h.tree] !== TREE_STANDING) enter(world, h, 'seek');
+      const farm = h.grain ? finished(world, sq, h.farm, 'farm') : undefined;
+      const t = h.grain ? farm : treesOf(world).stage[h.tree] === TREE_STANDING ? world.map.trees[h.tree] : undefined;
+      if (t === undefined) enter(world, h, 'seek');
       else if (there) {
         const d = Math.hypot(sq.anchor.x - t.x, sq.anchor.z - t.z);
         const f = leadOf(sq)?.facing ?? sq.facing;
         const want = Math.atan2(t.x - sq.anchor.x, t.z - sq.anchor.z);
-        if (d > stand + 2.6) {
+        if (d > (farm === undefined ? stand : Math.max(farm.w, farm.d) / 2 + edge) + 2.6) {
           // The way ended short of it.
           h.skip = h.tree;
           h.fails++;
@@ -287,10 +395,11 @@ function work(world: World, sq: Squad, h: Haul): void {
     }
     case 'lift':
       if (h.load === 0 && age >= pull) {
-        const got = chopTree(world, treesOf(world), h.tree, log);
-        // Somebody else felled it first.
+        const got = !h.grain ? chopTree(world, treesOf(world), h.tree, log)
+          : finished(world, sq, h.farm, 'farm') !== undefined ? sheaf : 0;
+        // Somebody else felled it first, or the farm is gone.
         if (got <= 0) enter(world, h, 'seek');
-        else h.load = log;
+        else h.load = h.grain ? sheaf : log;
         h.fails = 0;
       } else if (age >= lift) setOut(world, sq, h);
       break;
@@ -310,10 +419,11 @@ function work(world: World, sq: Squad, h: Haul): void {
     case 'lay':
       if (age < lay) break;
       {
-        const p = h.piles.find((q) => q.drop === h.drop);
-        const got = earn(world, sq.owner, 'timber', h.load);
+        const p = h.piles.find((q) => q.drop === h.drop && (q.grain === true) === h.grain);
+        const res = h.grain ? 'food' : 'timber';
+        const got = earn(world, sq.owner, res, h.load);
         if (p !== undefined) p.logs++;
-        world.events.push({ kind: 'delivered', owner: sq.owner, res: 'timber', amount: got, x: p?.x ?? sq.anchor.x, z: p?.z ?? sq.anchor.z }, world.tick);
+        world.events.push({ kind: 'delivered', owner: sq.owner, res, amount: got, x: p?.x ?? sq.anchor.x, z: p?.z ?? sq.anchor.z }, world.tick);
         h.load = 0;
         h.fails = 0;
         enter(world, h, 'rest');

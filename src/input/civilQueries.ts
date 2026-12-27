@@ -100,6 +100,12 @@ export function acceptsWorker(b: Building, role: UnitRole): boolean {
   return role !== 'military' && gatherRole(b) === role;
 }
 
+/** acceptsWorker for one squad: the Khmer work elephant takes farms and woodcutters, never a market. */
+export function takesSquad(b: Building, sq: Squad): boolean {
+  if (sq.hauls) return b.state === 'done' && (b.type === 'farm' || b.type === 'woodcutter');
+  return acceptsWorker(b, sq.type.role);
+}
+
 /** Most workers the building takes (gather slots), or 0 for no limit (sites and repairs). */
 export function workerSlots(b: Building): number {
   if (b.state !== 'done') return 0;

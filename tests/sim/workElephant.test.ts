@@ -8,6 +8,9 @@ import { applyReplica, createReplica } from '../../src/multiplayer/replica';
 import { worldHash } from '../../src/save/hash';
 import { checkPlacementOffFields } from '../../src/sim/cities';
 import { placeBuilding } from '../../src/sim/economy/construction';
+import { foundCity } from '../../src/sim/economy/growth';
+import { econOf } from '../../src/sim/economy/state';
+import { projectProblem, projectsFor } from '../../src/sim/nations/projects';
 import { standingNear, treesOf } from '../../src/sim/economy/trees';
 import { WORK_ELEPHANT } from '../../src/sim/nations/workElephant';
 import { razeBuilding } from '../../src/sim/structures';
@@ -119,6 +122,57 @@ describe('the old work elephant', () => {
     for (const s of foe.soldiers) s.alive = false;
     run(w, 8);
     expect(sq.haul!.phase).not.toBe('fled');
+  });
+
+  it('carries grain from a farm it is sent to, and logs again when sent to a lodge', () => {
+    const w = start();
+    const hall = hallOf(w);
+    const slot = w.getCity(hall.city)!.farmSlots.find((s) => s.building === -1)!;
+    const farm = placeBuilding(w, 0, 'farm', slot.x, slot.z, slot.rot, hall.city, true);
+    const b = lodge(w);
+    const before = w.player(0).resources.food;
+    w.issue({ kind: 'work', player: 0, squadIds: [elephantOf(w).id], building: farm.id });
+    until(w, () => elephantOf(w).haul?.piles.some((p) => p.grain && p.logs > 0) === true, 120);
+    expect(w.player(0).resources.food).toBeGreaterThanOrEqual(before + WORK_ELEPHANT.sheaf);
+    w.issue({ kind: 'work', player: 0, squadIds: [elephantOf(w).id], building: b.id });
+    until(w, () => elephantOf(w).haul!.piles.some((p) => p.drop === b.id && !p.grain && p.logs > 0), 150);
+  });
+
+  it('takes the field it is told to walk onto', () => {
+    const w = start();
+    const hall = hallOf(w);
+    const slot = w.getCity(hall.city)!.farmSlots.find((s) => s.building === -1)!;
+    const farm = placeBuilding(w, 0, 'farm', slot.x, slot.z, slot.rot, hall.city, true);
+    move(w, { x: farm.x, z: farm.z });
+    until(w, () => elephantOf(w).haul?.grain === true && elephantOf(w).haul!.load > 0, 120);
+  });
+
+  it('comes with every Khmer city, and the Town Hall raises another when it is lost', () => {
+    const w = start();
+    run(w, 1);
+    const own = () => w.squads.filter((s) => s.hauls && !s.destroyed);
+    expect(own().map((s) => s.home)).toEqual([w.player(0).capital]);
+    const hall = hallOf(w);
+    const spots = Array.from({ length: 400 }, (_, i) => ({ x: hall.x + Math.sin(i / 7) * (90 + i / 4), z: hall.z + Math.cos(i / 7) * (90 + i / 4) }));
+    const at = spots.find((p) => checkPlacementOffFields(w, 0, 'town_hall', p.x, p.z, 0).ok)!;
+    const second = foundCity(w, econOf(w), placeBuilding(w, 0, 'town_hall', at.x, at.z, 0, -1, true));
+    // Nothing to buy in the moment before the free one comes.
+    Object.assign(w.player(0).resources, { food: 500, timber: 500 });
+    const newHall = w.getBuilding(second.townHall)!;
+    expect(projectProblem(w, newHall, projectsFor(w, newHall)[0]!)).toBe('This city has its work elephant');
+    run(w, 1);
+    expect(own().map((s) => s.home)).toEqual([w.player(0).capital, second.id]);
+    // One per city: none to buy while it lives.
+    const project = projectsFor(w, hall)[0]!;
+    Object.assign(w.player(0).resources, { food: 500, timber: 500 });
+    expect(projectProblem(w, hall, project)).toBe('This city has its work elephant');
+    const lost = own()[0]!;
+    lost.destroyed = true;
+    for (const s of lost.soldiers) s.alive = false;
+    run(w, 2);
+    expect(own()).toHaveLength(1);
+    w.issue({ kind: 'districtProject', player: 0, building: hall.id, project: project.id });
+    until(w, () => own().length === 2, project.buildTime! + 5);
   });
 
   it('gives the same day for the same orders (saves replay them)', () => {

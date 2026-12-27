@@ -237,9 +237,10 @@ export interface Squad {
   /** A merchant from elsewhere under this player's protection: his own way, no sight for the player, and out of his sight not shown. */
   guest?: boolean;
   migrationCity?: number;
-  /** The Khmer start's old work elephant (nations/workElephant.ts), and what it does now. */
+  /** A Khmer work elephant (nations/workElephant.ts), what it does now and the city it belongs to. */
   hauls?: boolean;
   haul?: Haul;
+  home?: number;
   /** Shift-queued orders, next first (units/queue.ts). Any order that is not queued clears it. */
   queue: QueuedOrder[];
   /** Civil units: Shift-queued job buildings (ids), next first (economy/work.ts nextQueuedJob). */
@@ -260,13 +261,16 @@ export interface Haul {
   fails: number;
   /** Building it brings the log to. */
   drop: number;
-  /** Where its owner sent it to work: a woodcutter's lodge (building id, -1 none) or a wood. */
+  /** Where its owner sent it to work: a woodcutter's lodge or a farm (building ids, -1 none) or a wood. */
   post: number;
+  farm: number;
+  /** The load it carries or goes for is grain from a farm, not a log. */
+  grain: boolean;
   wood: Vec2 | null;
   /** Newest owner's order seen (Squad.manualAt). */
   stamp: number;
   /** Logs laid down so far, by building. (x, z) is the middle of the pile, `rot` the way from it to the elephant. */
-  piles: { drop: number; x: number; z: number; rot: number; logs: number }[];
+  piles: { drop: number; x: number; z: number; rot: number; logs: number; grain?: boolean }[];
 }
 
 /** A civil unit's work (GDD 6.2). */
@@ -342,6 +346,8 @@ export interface FarmSlot {
 }
 
 export interface City {
+  /** The player this city has already given its work elephant (Khmer, nations/workElephant.ts). */
+  elephantFor?: number;
   /** Chinese examinations appoint a local official. The appointment ends on capture. */
   prefect?: { office: import('./economy/examinations').Office; hall: number; changeAt: number };
   /** Mongol sites packed on a travelling caravan. Their IDs and queues are preserved. */

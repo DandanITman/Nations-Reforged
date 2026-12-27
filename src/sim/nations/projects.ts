@@ -9,6 +9,7 @@ import type { World } from '../World';
 import { amount, stock } from './easternRules';
 import { redistribute, tend } from './western';
 import { FOREST_GROWTH, forestPlan } from './woodland';
+import { cityElephant, raiseElephant } from './workElephant';
 
 export function projectsFor(world: World, b: Building): LocalProject[] {
   // A treeless start must be able to establish its first lodge.
@@ -26,6 +27,8 @@ export function projectProblem(world: World, b: Building, project: LocalProject,
   if (project.id === 'sow' && (b.gardenSections ?? 1)>=3) return 'All three sections planted';
   if (project.id === 'distribute' && !b.reserve && !b.practice) return 'No harvest stored';
   if (b.practice === project.id) return 'Active';
+  // Nothing to buy before the city's free one has come.
+  if (project.id === 'kh_elephant' && (cityElephant(world, b.owner, b.city) || world.getCity(b.city)?.elephantFor !== b.owner)) return 'This city has its work elephant';
   if ((ps.prestige ?? 0) < (project.prestige ?? 0)) return 'Earn prestige through squad promotions';
   if (project.id === 'jaguar' && ps.pop + getUnitType('mx_elite').pop > ps.popCap) return 'Build more houses';
   const short = missing(ps,project.cost);
@@ -72,7 +75,10 @@ export function stepProject(world: World, b: Building, dt: number): void {
   project.progress += dt;
   if (project.progress + 1e-7 < project.time) return;
   delete b.project;
-  if (project.id === 'sow') {
+  if (project.id === 'kh_elephant') {
+    const city = world.getCity(b.city);
+    if (city?.owner === b.owner) raiseElephant(world, city);
+  } else if (project.id === 'sow') {
     b.gardenSections = Math.min(3, (b.gardenSections ?? 1) + 1);
   } else {
     b.practice = project.id;
@@ -127,6 +133,11 @@ export function stepProjects(world: World, dt: number): void {
     const n = world.players[b.owner]!.nation;
     if (!b.project && b.gardenSections && b.gardenSections < 3 && n === 'haudenosaunee' && !world.players[b.owner]!.isHuman && world.player(b.owner).resources.timber >= (b.gardenSections === 1 ? 60 : 110) && b.workers.length >= 2*b.gardenSections) {
       applyProject(world,{kind:'districtProject',player:b.owner,building:b.id,project:'sow'});
+    }
+    // A Khmer AI replaces a lost work elephant once it has food to spare.
+    if (n === 'khmer' && b.type === 'town_hall' && !world.players[b.owner]!.isHuman && !world.players[b.owner]!.neutral && world.player(b.owner).resources.food >= 200) {
+      const raise = projectsFor(world, b)[0]!;
+      if (!projectProblem(world, b, raise)) applyProject(world, {kind:'districtProject',player:b.owner,building:b.id,project:raise.id});
     }
     if (b.plantReadyAt !== undefined && b.plantReadyAt <= world.time) delete b.plantReadyAt;
     if (!b.practice || !projectsFor(world,b).some(p=>p.id===b.practice)) continue;

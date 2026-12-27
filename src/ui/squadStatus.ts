@@ -152,11 +152,11 @@ function haulStatus(world: World, sq: Squad): string {
   switch (h.phase) {
     case 'told': return sq.moving ? 'Moving' : 'Waiting, back to work soon';
     case 'fled': return 'Staying clear of enemies';
-    case 'seek': return 'Looking for a tree';
-    case 'lift': return 'Picking up a log';
-    case 'toDrop': return `Carrying ${h.load} timber to the ${world.getBuilding(h.drop)?.type === 'woodcutter' ? 'woodcutters' : 'Town Hall'}`;
-    case 'lay': return 'Laying down a log';
-    default: return 'Going for a log';
+    case 'seek': return h.grain ? 'Looking at its field' : 'Looking for a tree';
+    case 'lift': return h.grain ? 'Picking up grain' : 'Picking up a log';
+    case 'toDrop': return `Carrying ${h.load} ${h.grain ? 'food' : 'timber'} to the ${world.getBuilding(h.drop)?.type === 'woodcutter' ? 'woodcutters' : 'Town Hall'}`;
+    case 'lay': return h.grain ? 'Laying down grain' : 'Laying down a log';
+    default: return h.grain ? 'Going for grain' : 'Going for a log';
   }
 }
 
@@ -255,7 +255,7 @@ export function tileTip(sq: Squad, nationName: string, enemy: boolean, job: stri
     stats.push(RANK_NAMES[rank]!);
   }
   const lines = [head, stats.join(', '), camp ? 'Escort these wagons to the rally flag. The camp unpacks automatically.'
-    : sq.hauls ? 'It carries logs by itself, 30 timber a trip, to the nearest Woodcutter Camp or the Town Hall. Right-click a camp or a wood to send it there.' : unitRoleText(sq.type)];
+    : sq.hauls ? 'It carries logs by itself, 30 timber a trip, to the nearest Woodcutter Camp or the Town Hall. Right-click a camp or a wood to send it there, or a farm and it carries grain, 30 food a trip.' : unitRoleText(sq.type)];
   if (job !== null) lines.push(job);
   else lines.push(`${squadState(sq)}, ${formationLabel(sq)} formation${testudoNeedsGeneral(sq) ? ' (testudo needs a general)' : ''}, ${STANCE_LABEL[sq.stance]}`);
   if (job === null && sq.supplyCut > 0) lines.push(OUT_OF_SUPPLY_TIP);

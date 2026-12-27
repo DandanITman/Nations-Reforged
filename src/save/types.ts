@@ -5,7 +5,8 @@ import type { CommandRecord } from '../sim/World';
 
 /** Saves from another version are refused (their record may not replay the same). */
 // Round 18: start places, helpers that walk (elephant, llamas, porters, merchants) and quicker fights change the outcome of a command replay.
-export const SAVE_VERSION = 13;
+// A work elephant in every Khmer city, and grain from farms, change the outcome of a Khmer command replay.
+export const SAVE_VERSION = 14;
 
 export interface SaveGame {
   version: number;

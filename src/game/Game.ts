@@ -423,6 +423,8 @@ export class Game {
     const pacing = new FramePacing();
     const frame = (now: number): void => {
       if (!this.running) return;
+      // Book the next frame first: an error below must not stop the game for good.
+      this.raf = requestAnimationFrame(frame);
       // Only pace the view. Commands and the fixed simulation clock keep every
       // callback, including in an online match behind the in-game menu.
       if (!document.hidden) {
@@ -435,7 +437,6 @@ export class Game {
           drawn = now;
         }
       }
-      if (this.running) this.raf = requestAnimationFrame(frame);
     };
     this.raf = requestAnimationFrame(frame);
     if (this.online?.host) {
