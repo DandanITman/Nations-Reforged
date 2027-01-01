@@ -427,7 +427,11 @@ Everything that earns or helps must show who does it, where, and how much. The u
 
 You capture the city as a whole, not each building. Defense structures (walls, towers, gates) can be razed. The owner rebuilds them with one click. Rebuilds take build time and show an animation.
 
-**Burning (Locked, 2026-10-24):** soldiers can attack any enemy building: houses, farms, markets, walls, towers, gates, forts and the Town Hall. Foot soldiers and riders throw torches. Each torch does a little damage and sets the building on fire, and the fire burns its integrity down slowly. Fire dies down by itself when no more torches land, and repair puts it out. Wood burns fast; stone and brick burn slowly but still burn. A site still being built (or a piece just placed) falls in a few seconds. Rams and siege engines work as before. A burnt building leaves a foundation the owner can rebuild with one click.
+**Burning (Locked, 2026-10-24)**
+
+Foot soldiers and riders throw torches at enemy buildings, including walls, towers, gates, forts and the Town Hall. Each torch does a little damage and feeds the fire. Small fires die out on their own. Once the fire takes hold, a farm, house or other ordinary building can burn to the ground after the attackers leave. Wood burns faster than stone and brick. A construction site can fall in seconds.
+
+Send citizens to repair a damaged building. They put out the fire even while repairs have to wait. Farmers already in the field pause their harvest to fight the fire once the attack lets up. If a building burns down, its owner can rebuild on the foundation.
 
 ### 7.3 Capture flow (Locked)
 
@@ -799,7 +803,7 @@ There is no morale. Squads do not rout. Bonuses that used to give morale give ot
 7. **Dig In:** build age-based field defenses (section 10.4).
 8. **Front Line:** draw a line on the strategic map, assign armies, then hold or push.
 9. **Patrol Border.**
-10. **Raid:** hit workers, farms and caravans. Avoid the main army.
+10. **Raid** sends troops after workers and caravans. They torch exposed farms and other ordinary buildings spotted in the region, moving to the next target as soon as the fire takes hold. They avoid stronger armies.
 11. **Escort.**
 12. **Retreat (Locked, 2026-10-24):** a button, not a rule. The squads run to your nearest city and take 25 percent less damage on the way. You can't give them orders until they arrive, and they don't fight back. An army that arrives gets Defend City; a lone squad holds. With no city left, Retreat is refused. The old loss-threshold retreat rule is gone. The AI still falls back by its own loss rule. **Round 16:** an army now breaks off a lost fight on its own (see "Armies with sense" below); Retreat stays the player's button. **Caught (round 10):** a melee squad that reaches a retreating squad may pin it: 30 percent for riders, 15 percent on foot, one roll per 8 s. A pinned squad stops and fights for 3.5 s, then runs on, and can't be caught again for 20 s.
 13. **Reinforce:** new units join this army.

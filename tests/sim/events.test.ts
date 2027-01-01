@@ -7,15 +7,19 @@ import { EVENT_ANNOUNCE, RAIDERS } from '../../src/data/events';
 import { GOLD } from '../../src/data/objectives';
 import { NEUTRAL_COLOR, type PlayerInfo } from '../../src/data/players';
 import { GATHER_RATE } from '../../src/data/resources';
+import { TORCH } from '../../src/data/weapons';
+import { buildingFire } from '../../src/sim/combat/torches';
 import { civilPhase, setupSkirmishPlayer } from '../../src/sim/economy';
 import { finishBuilding, placeBuilding } from '../../src/sim/economy/construction';
 import { econOf } from '../../src/sim/economy/state';
 import type { MapSite } from '../../src/sim/map/types';
 import { isRaider, setupObjectives } from '../../src/sim/objectives';
+import { announceRaid } from '../../src/sim/objectives/raiders';
 import { objOf } from '../../src/sim/objectives/state';
 import { EDGE_INSET } from '../../src/sim/objectives/tuning';
 import type { SimEvent, SquadOrder } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
+import { addBuilding } from './fortsHelpers';
 import { flatMap, PLAYERS } from './helpers';
 
 const NEUTRAL = 2;
@@ -160,6 +164,22 @@ describe('raiders', () => {
     run(world, 1.2, log);
     expect(world.squads.some((s) => s.owner === NEUTRAL)).toBe(false);
     expect(objOf(world).raids).toHaveLength(0);
+  });
+
+  it('leave a burning farm for a second target belonging to the announced player', () => {
+    const world = eventWorld();
+    const farm = addBuilding(world, 'farm', 0, -1, 62, 320);
+    const other = addBuilding(world, 'market', 1, -1, 62, 340);
+    const house = addBuilding(world, 'house', 0, -1, 94, 320);
+    const raid = announceRaid(world, objOf(world), 0, -1, farm, 1, 1)!;
+    const log = run(world, raid.event.startAt + 45, [], e => e.kind === 'torchThrown' && e.building === house.id);
+    expect(ofKind(log, 'torchThrown').some(e => e.building === house.id)).toBe(true);
+    expect(buildingFire(world, farm)).toBeGreaterThanOrEqual(TORCH.sustained);
+    expect(farm.state).toBe('done');
+    run(world, 15);
+    expect(buildingFire(world, house)).toBeGreaterThanOrEqual(TORCH.sustained);
+    expect(other.integrity).toBe(other.maxIntegrity);
+    expect(world.getSquad(raid.squads[0]!)!.targetBuilding).toBe(-1);
   });
 
   it('do not come without a neutral side', () => {

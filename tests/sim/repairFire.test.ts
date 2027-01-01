@@ -173,19 +173,22 @@ describe('repairing a burning building', () => {
     expect(run(world, 120, () => b.integrity >= b.maxIntegrity)).toBe(true);
   });
 
-  it('unattended fire dies out after 28s and costs about 29% integrity, with no false flames left', () => {
+  it('an unattended full blaze burns the barracks down, while a smaller one dies out', () => {
     const { world, b } = burningBarracks(6, false);
-    const start = b.integrity;
+    const small = placeBuilding(world, 0, 'house', b.x + 24, b.z, 0, b.city, false);
+    finishBuilding(world, econOf(world), small);
+    addFire(world, small, 0.5, 1);
     run(world, 20);
-    expect(buildingFire(world, b)).toBeGreaterThan(0.25);
-    expect(b.integrity).toBeLessThan(start - 200);
-    expect(run(world, 30, () => buildingFire(world, b) === 0)).toBe(true);
-    expect(world.time).toBeCloseTo(28, 4);
-    expect((start - b.integrity) / b.maxIntegrity).toBeCloseTo(0.285, 3);
+    expect(buildingFire(world, b)).toBe(1);
+    expect(b.integrity).toBeGreaterThan(0);
+    expect(buildingFire(world, small)).toBe(0);
+    expect(small.integrity).toBeLessThan(small.maxIntegrity);
+    const left = small.integrity;
+    run(world, 10);
+    expect(b.state).toBe('razed');
+    expect(buildingFire(world, b)).toBe(0);
     expect(burnLevel(world, b)).toBe(0);
-    const left = b.integrity;
-    run(world, 30);
-    expect(b.integrity).toBe(left);
+    expect(small.integrity).toBe(left);
   });
 
   it('a farmer waits out fresh torches, puts the field out and goes back to harvesting', () => {

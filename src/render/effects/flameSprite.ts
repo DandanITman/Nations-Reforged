@@ -63,12 +63,15 @@ export function flameAt(u: number, v: number, phase: number, out: { heat: number
   const x = u - 0.5 - (n1 - 0.5) * 0.5 * v;
   const half = 0.34 * Math.pow(Math.max(0, 1 - v), 0.8) * (0.75 + 0.25 * smooth(0, 0.2, v)) + 0.03;
   const across = Math.exp(-1.8 * (x / half) * (x / half));
-  const body = across * smooth(0.02, 0.22, v);
+  const body = across * smooth(0.01, 0.19, v);
   // Hot low and in the middle; the noise eats the upper part into separate licks.
-  let heat = body * (1.0 - 0.95 * v) * (0.35 + 1.15 * n2) - 0.1 - 0.25 * v * (1 - n2);
+  // Finer vertical folds break up the crown while keeping a continuous hot base.
+  const fold = noise(u * 8 + 0.38 * n2, ny * 2 + n1, RISE * 2, 57);
+  let heat = body * (1.0 - 0.88 * v) * (0.24 + 1.42 * n2) - 0.09 - 0.25 * v * (1 - n2)
+    + across * (fold - 0.5) * (0.14 + v * 0.31);
   heat = heat < 0 ? 0 : heat > 1 ? 1 : heat;
   out.heat = heat;
-  out.alpha = smooth(0.0, 0.3, heat);
+  out.alpha = smooth(0.0, 0.4, heat);
 }
 
 /**

@@ -72,9 +72,9 @@ export const TASK_PROGRESS = 2;
 // ---- Raiders ----
 /** Raiders spawn and leave this far inside the map edge (m). */
 export const EDGE_INSET = 14;
-/** Raiders hunt civil units this close to them (m), and farms this close to their target (m). */
+/** Raiders hunt civil units this close to them (m), and buildings this close to their target (m). */
 export const RAID_SEEK = 60;
-export const FARM_SEEK = 100;
+export const BUILDING_SEEK = 100;
 /** Integrity raiders standing in a field take off its farm per second. */
 export const PILLAGE_DAMAGE = 25;
 /** Raiders this close to their way out leave the map (m). */

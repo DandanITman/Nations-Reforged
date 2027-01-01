@@ -45,6 +45,8 @@ export type ShownBuilding = (id: number) => Readonly<{
   gx: number;
   gz: number;
   progress: number;
+  /** Mean height of a burning roof's broken edge, or 0 while intact. */
+  fireCut?: number;
 }> | ReturnType<FortRenderer['placedPiece']>;
 
 /**

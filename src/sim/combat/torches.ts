@@ -3,8 +3,8 @@
 // TORCH.intervalMin to intervalMax seconds once they stand within TORCH.range of its footprint. The
 // torch flies a short arc (a 'torchThrown' event carries it for render; the sim keeps only its landing
 // point and time) and, landing on the building, does a little damage and adds fire. Fire (0 to 1 per
-// building) burns a share of the building's maximum integrity each TORCH.tick by material, decays by
-// itself and is put out faster by the owner's builders at work on it. All damage goes through
+// building) burns a share of the building's maximum integrity each TORCH.tick by material. An established
+// fire on an ordinary building keeps burning until doused. All damage goes through
 // damageBuilding with the thrower's owner, so the Town Hall break rule (sim/capture/hall.ts) holds.
 // Rams, ladders, engines and guns never throw torches; ranged infantry shoot the defenders first.
 // A castle ditch never burns (play-test round 3): foot fill it instead (fill.ts).
@@ -16,7 +16,7 @@ import type { WallMaterial } from '../../data/forts';
 import { RANGED, TORCH } from '../../data/weapons';
 import { hostile } from '../cities/sides';
 import { ironBound } from '../forts/upgradeState';
-import { damageBuilding, isPiece } from '../structures';
+import { damageBuilding, isPiece, isStructure } from '../structures';
 import type { Building, Soldier, Squad } from '../types';
 import type { World } from '../World';
 import { GRAVITY, LAUNCH_Y_FOOT, LAUNCH_Y_MOUNTED } from './constants';
@@ -126,6 +126,11 @@ export const burnShare = (b: Building): number => share(b, TORCH.burn);
 
 // ---- Fire ----
 
+/** Farms and ordinary buildings, including their sites. Exclude the Town Hall and armed signatures. */
+export function canSustainFire(b: Building): boolean {
+  return BUILDINGS[b.type].kind === 'normal' && !isStructure(b);
+}
+
 /** Fire on `b`, 0 (none) to 1 (full). Pure read: render, audio and UI size flames and smoke by it. */
 export function buildingFire(world: World, b: Building): number {
   const f = states.get(world)?.byId.get(b.id);
@@ -152,6 +157,19 @@ export function addFire(world: World, b: Building, amount: number, by: number): 
 // A later hit can still light it up. This is only for render and audio.
 const outAt = new WeakMap<Building, number>();
 export const extinguishedSinceHit = (b: Building): boolean => (outAt.get(b) ?? -Infinity) >= Math.max(0, b.hitAt);
+
+/** Host snapshots only drive the guest's readout. No fire enters the guest's damage loop. */
+export function setReplicaFires(world: World, rows: [number, number][]): void {
+  const { byId } = stateOf(world);
+  for (const f of byId.values()) outAt.delete(f.b);
+  byId.clear();
+  for (const [id, fire] of rows) {
+    const b = world.getBuilding(id);
+    if (b === undefined || !Number.isFinite(fire) || fire < 0 || fire > 1) continue;
+    byId.set(id, { b, fire, by: -1, litAt: world.time });
+    if (fire === 0) outAt.set(b, world.time);
+  }
+}
 
 /** Work on a fire for dt seconds. Farmers wait for a lull in the attack and forgo gathering while helping. */
 export function douseFire(world: World, b: Building, dt: number, farmer = false): boolean {
@@ -328,19 +346,19 @@ function land(world: World, f: TorchFlight): void {
   addFire(world, b, TORCH.fireAdd, f.owner);
 }
 
-/** Every fire burns `dt` seconds' worth and dies down; fires out, on razed or friendly buildings go. */
+/** Burn for `dt` seconds. Retire fires on razed, removed or friendly buildings. */
 function burn(world: World, s: TorchState, dt: number): void {
   const list = s.burning;
   let w = 0;
   for (let i = 0; i < list.length; i++) {
     const f = list[i]!;
     const b = f.b;
-    let out = b.state === 'razed' || f.fire <= 0 || !hostile(world, f.by, b.owner);
+    let out = b.state === 'razed' || f.fire <= 0 || world.getBuilding(b.id) !== b || !hostile(world, f.by, b.owner);
     if (!out) {
       const dmg = f.fire * b.maxIntegrity * burnShare(b) * dt;
       const y = world.groundY(b.x, b.z) + landHeight(b);
       damageBuilding(world, b, dmg, 'fire', b.x, y, b.z, f.by);
-      f.fire -= TORCH.decay * dt;
+      if (f.fire < TORCH.sustained || !canSustainFire(b)) f.fire -= TORCH.decay * dt;
       if (f.fire < 1e-9) {
         f.fire = 0;
         outAt.set(b, world.time);

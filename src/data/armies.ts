@@ -50,7 +50,7 @@ export const ARMY_ORDERS: Record<ArmyOrderKind, ArmyOrderDef> = {
   digIn: o({ kind: 'digIn', name: 'Dig In', help: 'Build field defenses of your age and hold behind them.', needsGeneral: false }),
   frontLine: o({ kind: 'frontLine', name: 'Front Line', help: 'Hold or push along a line you draw.', needsGeneral: true }),
   patrol: o({ kind: 'patrol', name: 'Patrol', help: 'Walk a route and fight what you meet.', needsGeneral: false }),
-  raid: o({ kind: 'raid', name: 'Raid', help: 'Hit workers, farms and caravans; avoid the main army.', needsGeneral: false }),
+  raid: o({ kind: 'raid', name: 'Raid', help: 'Hit workers and caravans. Torch exposed farms and buildings, then move on once the fire takes hold. Avoid stronger armies.', needsGeneral: false }),
   escort: o({ kind: 'escort', name: 'Escort', help: 'Guard a squad (siege, supply, caravans) on the move.', needsGeneral: false }),
   retreat: o({ kind: 'retreat', name: 'Retreat', help: 'Run to the nearest own city: 25% less damage, no fighting back, no orders until it gets there. Then it defends that city.', needsGeneral: false }),
   autoScout: o({ kind: 'autoScout', name: 'Auto Scout', help: 'Explore, find ruins and traps, avoid fights.', needsGeneral: false }),

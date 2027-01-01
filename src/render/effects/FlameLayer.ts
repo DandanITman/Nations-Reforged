@@ -21,7 +21,7 @@ export const KIND_BED = 3;
 /** Flipbook frames a second. */
 const FPS = 14;
 /** How much a tongue covers what is behind it (the rest of its light adds). */
-const COVER = 0.55;
+const COVER = 0.73;
 
 const VERTEX = /* glsl */ `
 attribute vec4 iPos;
@@ -57,15 +57,16 @@ void main() {
     vec2 u2 = ul > 1e-3 ? up.xy / ul : vec2(0.0, 1.0);
     vec2 r2 = vec2(u2.y, -u2.x);
     if (kind < 0.5) {
-      // A tongue grows and falls back; seen from high above it shortens, but never below its width.
+      // The hot part of the flipbook starts about a fifth of the way up.
+      // Keep it at the source, with depth following world up so the near
+      // roof can actually obscure the base of a flame on its far slope.
       float h = iShape.x * (0.85 + 0.1 * sin(uTime * (5.1 + 3.0 * fract(seed * 7.13)) + seed * 40.0) + 0.05 * sin(uTime * 11.7 + seed * 17.0));
-      h = max(h * ul, w * 0.8);
-      mvPosition.xy += r2 * (q.x * w) + u2 * ((q.y + 0.4) * h);
-      // Pull toward the camera so the base does not sink into the roof it stands on.
-      mvPosition.z += w * 0.5;
+      float rise = q.y + 0.31;
+      mvPosition.xy += r2 * (q.x * w) + u2 * (rise * max(h * ul, w * 0.74));
+      mvPosition.z += 0.055 * w + max(0.0, rise) * h * up.z;
     } else {
       mvPosition.xy += (r2 * q.x + u2 * q.y) * w;
-      mvPosition.z += w * 0.3;
+      mvPosition.z += w * (kind > 2.5 ? 0.055 : 0.18);
     }
   }
   gl_Position = projectionMatrix * mvPosition;
@@ -84,9 +85,9 @@ varying float vLean;
 #include <fog_pars_fragment>
 /** Heat to colour (linear): dark red, deep orange, orange, a white-yellow only at the very hottest. */
 vec3 fRamp(float t) {
-  vec3 c = mix(vec3(0.22, 0.012, 0.0), vec3(0.85, 0.13, 0.01), smoothstep(0.0, 0.35, t));
-  c = mix(c, vec3(1.1, 0.36, 0.04), smoothstep(0.35, 0.65, t));
-  c = mix(c, vec3(1.3, 0.7, 0.16), smoothstep(0.65, 0.88, t));
+  vec3 c = mix(vec3(0.42, 0.008, 0.0), vec3(1.0, 0.095, 0.002), smoothstep(0.0, 0.32, t));
+  c = mix(c, vec3(1.2, 0.34, 0.015), smoothstep(0.32, 0.57, t));
+  c = mix(c, vec3(1.3, 0.87, 0.21), smoothstep(0.57, 0.78, t));
   return mix(c, vec3(1.5, 1.2, 0.65), smoothstep(0.9, 1.0, t));
 }
 vec2 fFrame(float f, vec2 uv) {
@@ -105,7 +106,7 @@ void main() {
     float f1 = mod(f0 + 1.0, ${FLAME_FRAMES.toFixed(1)});
     vec4 t = mix(texture2D(uMap, fFrame(f0, uv)), texture2D(uMap, fFrame(f1, uv)), fract(fr));
     col = fRamp(t.r);
-    a = t.a * vHeat;
+    a = smoothstep(0.03, 0.84, t.a) * vHeat;
     cover = ${COVER.toFixed(2)};
   } else {
     float d = length(vUv - 0.5) * 2.0;

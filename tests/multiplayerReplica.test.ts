@@ -3,15 +3,18 @@ import { DEFAULT_RULES } from '../src/data/maps';
 import { createMatch } from '../src/game/match';
 import { setupSkirmish } from '../src/game/skirmish';
 import { applyReplica, createReplica, replicaAlpha } from '../src/multiplayer/replica';
+import { burnLevel } from '../src/render/effects/burning';
 import { worldHash } from '../src/save/hash';
 import { setMantlets, hasMantlets, dropMantlets } from '../src/sim/combat/siegeCover';
 import { siegeOf, siegeStateOf } from '../src/sim/combat/siegeState';
+import { addFire, buildingFire, douseFire } from '../src/sim/combat/torches';
 import { civOf, econOf } from '../src/sim/economy/state';
 import { heroBuffOf, standsHigh } from '../src/sim/heroes/buffs';
 import { fellTree, plantTrees, TREE_SAPLING, TREE_STANDING, TREE_STUMP, treesOf } from '../src/sim/economy/trees';
 import { addSmoke, smokeClouds } from '../src/sim/nations/smoke';
 import { CURRENT_MAP_GENERATION } from '../src/sim/map/types';
 import { World } from '../src/sim/World';
+import { addBuilding } from './sim/fortsHelpers';
 import { flatMap, PLAYERS } from './sim/helpers';
 
 const players = PLAYERS.map(p => ({ ...p, isHuman: true }));
@@ -25,17 +28,56 @@ function advance(world: World, n: number): void {
 }
 
 describe('multiplayer host snapshots', () => {
-  it('can join a host that loaded the game before forest planting was released', () => {
+  it('can join a host without the grove or building fire tables', () => {
     const host = small(), guest = small();
     const encoder = createReplica(host, 1);
     for (const full of [true, false]) {
       advance(host, 4);
       const frame = JSON.parse(encoder.capture(full));
       delete frame.rows.plantings;
+      delete frame.rows.fires;
       applyReplica(guest, JSON.stringify(frame), 1);
       expect(guest.tick).toBe(host.tick);
       expect(guest.map.trees.length).toBe(host.map.trees.length);
     }
+  });
+
+  it('shows actual fire and dousing on a guest without updating fires behind fog', () => {
+    const host = small(), guest = small();
+    const encoder = createReplica(host, 1);
+    const enemy = addBuilding(host, 'house', 0, -1, 51, 59);
+    const own = host.buildings.find(b => b.owner === 1)!;
+    advance(host, 4);
+    addFire(host, enemy, 0.9, 1);
+    addFire(host, own, 0.25, 0);
+    const first = encoder.capture(true);
+    expect(JSON.parse(first).rows.fires).toEqual([[own.id, 0.25]]);
+    applyReplica(guest, first, 1);
+    expect(buildingFire(guest, guest.getBuilding(own.id)!)).toBe(0.25);
+    host.vision.reveal(1, enemy.x, enemy.z, 25, 1);
+    advance(host, 6);
+    applyReplica(guest, encoder.capture(false), 1);
+    const seen = guest.getBuilding(enemy.id)!;
+    expect(buildingFire(guest, seen)).toBe(0.9);
+    expect(burnLevel(guest, seen)).toBe(burnLevel(host, enemy));
+    enemy.integrity = enemy.maxIntegrity * 0.25;
+    enemy.hitAt = host.time;
+    douseFire(host, enemy, 2);
+    advance(host, 1);
+    applyReplica(guest, encoder.capture(false), 1);
+    expect(burnLevel(guest, seen)).toBe(0);
+    addFire(host, enemy, 1, 1);
+    advance(host, 2);
+    applyReplica(guest, encoder.capture(true), 1);
+    expect(buildingFire(guest, seen)).toBe(1);
+    advance(host, 30);
+    expect(host.vision.buildingInSight(1, enemy)).toBe(false);
+    expect(buildingFire(host, enemy)).toBe(1);
+    const hidden = encoder.capture(false);
+    expect(JSON.parse(hidden).rows.fires.some(([id]: number[]) => id === enemy.id)).toBe(false);
+    applyReplica(guest, hidden, 1);
+    expect(guest.getBuilding(enemy.id)).toBe(seen);
+    expect(buildingFire(guest, seen)).toBe(0);
   });
 
   it('appends groves in discovery order and keeps tree jobs, stages and nav cells in sync', () => {

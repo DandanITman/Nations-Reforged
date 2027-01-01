@@ -37,9 +37,10 @@ uniform float uTime;
 uniform float uPropFade;
 uniform float uCoreFade;
 varying float vBY;
+varying vec2 vBXZ;
 varying float vBLayer;
 varying float vBFade;
-varying float vBClip;
+flat varying float vBClip;
 #ifdef USE_INSTANCING
 attribute vec4 iData;
 mat2 bTurn() {
@@ -53,6 +54,7 @@ mat2 bTurn() {
 const VERT_BEGIN = /* glsl */ `
 vec3 transformed = vec3( position );
 vBY = position.y;
+vBXZ = position.xz;
 vBLayer = bInfo.y;
 bool bProp = bInfo.y > 0.5 && bInfo.y < 1.5;
 vBFade = bProp ? uPropFade : uCoreFade;
@@ -101,15 +103,25 @@ if ( abs(vBLayer - ${Layer.Flame}) < 0.01 ) {
   bFireGlow = diffuseColor.rgb * (1.2 + 0.25 * sin(11.0 * uTime + vBY * 5.0));
 }
 {
-  float bFireV = vBClip - 1e4;
-  if ( bFireV > 0.5 && bFireV < 1000.0 ) {
+  if ( vBClip > 1e4 ) {
+    float bFireV = mod(vBClip - 1e4, 1000.0);
     float bCharN = floor( ( bFireV + 0.5 ) / 10.0 );
     float bChar = bCharN / 99.0;
     float bHeat = floor( bFireV - bCharN * 10.0 + 0.5 ) / 9.0;
-    float bSoot = bChar * ( 0.55 + 0.45 * vBSoot ) * ( 0.7 + 0.3 * smoothstep( 0.5, 4.0, vBY ) );
-    diffuseColor.rgb *= 1.0 - 0.82 * clamp( bSoot, 0.0, 1.0 );
-    float bFlick = 0.7 + 0.2 * sin( uTime * 7.3 + vBSoot * 40.0 ) + 0.1 * sin( uTime * 17.0 + vBY * 3.0 );
-    bFireGlow = vec3( 1.0, 0.24, 0.03 ) * bHeat * ( 0.3 + 0.9 * vBSoot * vBSoot ) * bFlick * ( 0.45 + 0.55 * bChar );
+    // Stationary scorch patches with narrow, flickering embers in the cracks.
+    // Model-space detail continues over adjacent faces, including the crop rows.
+    vec2 p = vBXZ + vBY * vec2(0.47, -0.68);
+    float grain = sin(13.1*p.x + 2.3*sin(10.7*p.y)) * sin(12.3*p.y - 1.5*cos(9.2*p.x));
+    float coal = 0.32*vBSoot + 0.14*grain + 0.19*sin(1.8*p.y + sin(2.7*p.x)) + 0.24;
+    float above = smoothstep(0.09, 0.65, vBY);
+    float soot = smoothstep(0.05, 1.0, bChar*1.18 + 0.38*bHeat + 0.6*coal - 0.32);
+    diffuseColor.rgb *= 1.0 - soot * (0.72 + 0.2*above);
+    float flick = 0.76 + 0.15*sin(uTime*7.3 + p.x*3.0) + 0.09*sin(uTime*13.0 + p.y*4.0);
+    float hot = smoothstep(0.72, 0.98, coal + 0.04*bChar + 0.05*flick);
+    float seam = smoothstep(0.64, 1.0, grain) * smoothstep(0.5, 0.8, coal);
+    float rim = 1.0 - smoothstep(0.0, 0.12, bRim);
+    float glow = bHeat * flick * above * (0.025 + 0.22*hot + 0.21*seam*soot + 1.5*rim);
+    bFireGlow = vec3(1.0, 0.105 + 0.14*hot, 0.008) * glow;
   }
 }
 `;
@@ -117,9 +129,10 @@ if ( abs(vBLayer - ${Layer.Flame}) < 0.01 ) {
 // USE_INSTANCING is only defined for the vertex stage, so the fragment side always reads the clip.
 const FRAG_PARS = /* glsl */ `
 varying float vBY;
+varying vec2 vBXZ;
 varying float vBLayer;
 varying float vBFade;
-varying float vBClip;
+flat varying float vBClip;
 float bBayer( vec2 p ) {
   ivec2 q = ivec2( mod( p, 4.0 ) );
   int i = q.x + q.y * 4;
@@ -132,6 +145,16 @@ float bBayer( vec2 p ) {
 const CLIP_TEST = /* glsl */ `
 #include <clipping_planes_fragment>
 if ( vBLayer < 1.5 && ( vBY > vBClip || ( vBLayer > 0.5 && vBClip < 9000.0 ) ) ) discard;
+// Burn through the roof in patches, exposing the frame. Cut shadows on the same edge.
+float bRim = 1e3;
+if (vBClip >= 11000.0) {
+  float limit = 0.01 * floor((vBClip - 1e4 + 0.5) / 1000.0);
+  vec3 ridge = abs(fract(vec3(dot(vBXZ,vec2(0.26,0.12)),dot(vBXZ,vec2(-0.11,0.51)),
+                              dot(vBXZ,vec2(2.72,1.05)))) - 0.5) * 4.0 - 1.0;
+  float edge = dot(ridge, vec3(0.56, 0.29, 0.14));
+  bRim = max(0.3, limit + edge) - vBY;
+  if (bRim < 0.0) discard;
+}
 `;
 
 const FRAG_CLIP = /* glsl */ `
@@ -216,20 +239,20 @@ export function createBuildingMaterials(u: BuildingUniforms): BuildingMaterials 
     bind(shader);
     patchMainShader(shader, false);
   };
-  main.customProgramCacheKey = () => 'rw-buildings-main-4';
+  main.customProgramCacheKey = () => 'rw-buildings-main-5';
 
   const site = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   site.onBeforeCompile = (shader) => {
     bind(shader);
     patchMainShader(shader, true);
   };
-  site.customProgramCacheKey = () => 'rw-buildings-site-4';
+  site.customProgramCacheKey = () => 'rw-buildings-site-5';
 
   const depth = new THREE.MeshDepthMaterial();
   depth.onBeforeCompile = (shader) => {
     bind(shader);
     patchDepthShader(shader);
   };
-  depth.customProgramCacheKey = () => 'rw-buildings-depth-3';
+  depth.customProgramCacheKey = () => 'rw-buildings-depth-4';
   return { main, site, depth };
 }

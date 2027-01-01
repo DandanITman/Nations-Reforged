@@ -143,7 +143,7 @@ export function smoulderRate(left: number, total: number): number {
 /**
  * The building shader reads char and fire heat from the clip channel of a finished building's instance
  * (render/buildings/material.ts): a clip of FIRE_CLIP_BASE (= Batch.ts NO_CLIP) plus 10 x char (0 to 99)
- * plus heat (0 to 9). Anything at or above 9000 already means "not clipped", so this changes nothing else.
+ * plus heat (0 to 9). A burning shell can also carry a cut height in the higher digits.
  */
 export const FIRE_CLIP_BASE = 1e4;
 
@@ -154,9 +154,15 @@ export function encodeFireClip(char: number, heat: number): number {
   return FIRE_CLIP_BASE + c * 10 + h;
 }
 
+/** For a burning shell, the higher digits carry the surviving roof height in cm.
+ * Still an exact float32 integer even for a 100 m tall building. Zero means uncut. */
+export function cutFireClip(fire: number, height: number): number {
+  return fire + 1000 * Math.round(height * 100);
+}
+
 /** Char and heat (0 to 1) back from a clip value (the shader does the same), into `out`. */
 export function decodeFireClip(clip: number, out: { char: number; heat: number }): void {
-  const v = clip - FIRE_CLIP_BASE;
+  const v = (clip - FIRE_CLIP_BASE) % 1000;
   if (!(v > 0.5)) {
     out.char = 0;
     out.heat = 0;

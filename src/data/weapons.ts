@@ -264,7 +264,9 @@ export const TORCH = {
   damage: 3,
   /** Fire a landing torch adds (fire is 0 to 1). */
   fireAdd: 0.1,
-  /** Unattended burn from full to out lasts 28 s, costing a wooden building about 29% integrity. */
+  /** On ordinary buildings a blaze this strong sustains itself until brought below the threshold. */
+  sustained: 0.7,
+  /** Smaller fires and fires on defenses die down at this rate (full to out in 28 s). */
   decay: 1 / 28,
   /** Fire beaten down per builder-second, even while repairs are on hold. */
   douse: 0.5,
