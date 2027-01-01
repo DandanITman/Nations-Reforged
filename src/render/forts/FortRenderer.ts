@@ -25,6 +25,7 @@ import type { Building, BuildingState } from '../../sim/types';
 import type { World } from '../../sim/World';
 import { heightAt } from '../../sim/map/heightfield';
 import { ModelBatch, NO_CLIP } from '../buildings/Batch';
+import { fireClipOf } from '../effects/burning';
 import type { StrategicBlocks } from '../buildings/Blocks';
 import type { Dust } from '../buildings/Dust';
 import { footprintVisible, HostileTable } from '../buildings/fog';
@@ -756,7 +757,7 @@ export class FortRenderer {
     if (!model) return;
     const c = this.deps.colorOf(s.owner);
     const k = s.pop > 0 ? 1 + s.popAmp * Math.sin(Math.PI * (1 - s.pop / POP_TIME)) : 1;
-    const clip = s.state === 'site' ? 0.1 + (model.top - 0.1) * s.progress : NO_CLIP;
+    const clip = s.state === 'site' ? 0.1 + (model.top - 0.1) * s.progress : fireClipOf(this.deps.world, s.id);
     this.batch(model).addMatrix(this.fit(s.mat, s.nl, s.nd, s.nh, model), k, c.r, c.g, c.b, clip);
     this.drawnPieces++;
   }

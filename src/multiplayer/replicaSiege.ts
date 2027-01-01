@@ -1,13 +1,24 @@
 // Wall men and ladders need their anchor buildings to exist before their poses can be installed.
 import { dropMantlets, mantletFacing, setMantlets, setReplicaSuppression, towerSuppression } from '../sim/combat/siegeCover';
 import { peekSiege, siegeOf, siegeStateOf } from '../sim/combat/siegeState';
+import { buildingFire, extinguishedSinceHit, setReplicaFires } from '../sim/combat/torches';
 import { onWall, setReplicaWallPose, wallLift, wallPieceOf, wallWalkHeight } from '../sim/combat/wallMen';
 import { setReplicaSmoke, smokeClouds } from '../sim/nations/smoke';
+import { repairedSinceHit } from '../sim/structures';
 import type { Building, Squad } from '../sim/types';
 import type { World } from '../sim/World';
 
 export function siegeRows(world: World, viewer: number, squads: Squad[], buildings: Building[]) {
   const facing = { x: 0, z: 0 };
+  // Enemy rows in `buildings` are last-seen copies. Send only currently visible fires.
+  // A zero suppresses the brief damage flare on doused or repaired timber.
+  const fires: [number, number][] = [];
+  for (const b of world.buildings) {
+    if (b.state === 'razed') continue;
+    const fire = buildingFire(world, b);
+    if (!fire && (b.integrity >= b.maxIntegrity || !(extinguishedSinceHit(b) || repairedSinceHit(world, b)))) continue;
+    if (world.vision.buildingInSight(viewer, b)) fires.push([b.id, fire]);
+  }
   return {
     wallPosts: squads.flatMap(sq => {
       const lift = wallLift(sq);
@@ -27,6 +38,7 @@ export function siegeRows(world: World, viewer: number, squads: Squad[], buildin
       const value = towerSuppression(world, b);
       return value ? [[b.id, value] as [number, number]] : [];
     }),
+    fires,
     smoke: smokeClouds(world).filter(c => world.vision.visible(viewer, c.x, c.z)),
   };
 }
@@ -62,5 +74,6 @@ export function installSiege(world: World, rows: ReturnType<typeof siegeRows>): 
     ladders.push(state.ladder);
   }
   setReplicaSuppression(world, rows.suppression);
+  setReplicaFires(world, rows.fires ?? []);
   setReplicaSmoke(world, rows.smoke);
 }

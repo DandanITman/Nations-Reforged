@@ -1,21 +1,22 @@
-// Raid (docs/TECH.md section 24.2, GDD 10.3): go for enemy workers, farms and caravans in a region,
+// Raid (docs/TECH.md section 24.2, GDD 10.3): go for enemy workers, buildings and caravans in a region,
 // keep away from enemy groups stronger than ARMY.raidAvoid x the raiders, and run between targets.
-// A farm with nobody to hit is burnt down with torches.
+// Leave an established blaze to burn the building down while the raiders move on.
 
 import { ARMY } from '../../../data/armies';
+import { TORCH } from '../../../data/weapons';
 import { regionAt } from '../../cities';
 import { hostile } from '../../cities/sides';
+import { buildingFire, canSustainFire, throwsTorches } from '../../combat/torches';
 import type { ArmyOrder, Building } from '../../types';
 import { buildingSeenSafe } from '../cityinfo';
 import { dist, regionName, type Ctx } from '../ctx';
-import { throwsTorches } from '../../combat/torches';
-import { arrived, attackStructure, moveTo } from '../drive';
+import { attackStructure, halt, moveTo } from '../drive';
 import { addTarget, beginFight, fight } from '../engage';
 import { boxSlots, slotX, slotZ } from '../layout';
 import { haltMarch, marchTo, type MarchOpts } from '../march';
 import { strengthNear } from '../sense';
 import { deployBusy, lineBattle } from '../deploy';
-import { regionById, setPhase, type Brain, type Contact } from '../state';
+import { clearMarch, regionById, setPhase, type Brain, type Contact } from '../state';
 import { addClose, addThreats, fightBack, stances } from './common';
 import { meetThreat } from './field';
 
@@ -148,36 +149,25 @@ export function orderRaid(c: Ctx, o: Extract<ArmyOrder, { kind: 'raid' }>): void
     c.army.path.length = 0;
     return;
   }
-  // Farms: the nearest seen, unguarded enemy farm in the region not visited yet.
-  const farm = nearestFarm(c, o.region);
-  if (farm !== null) {
-    const f = farm.rot;
-    boxSlots(c.squads, farm.x, farm.z, f, 18);
-    let there = 0;
-    let burning = 0;
+  const target = raidTarget(c, o.region);
+  if (target !== null) {
+    // Let the normal attack order find torch range around solid structures. Support
+    // and squads approaching a remembered building move together until it is in sight.
+    clearMarch(b);
+    const visible = world.vision.buildingInSight(c.owner, target);
+    boxSlots(c.squads, target.x, target.z, target.rot, 18);
     stances(c, 'march');
     for (let i = 0; i < c.squads.length; i++) {
       const sq = c.squads[i]!;
-      // Squads already burning it keep at it (torches).
-      if (sq.order.kind === 'attackBuilding' && sq.order.target === farm.id && attackStructure(world, c.st, sq, farm.id)) {
-        burning++;
-        continue;
-      }
-      moveTo(world, c.st, sq, slotX[i]!, slotZ[i]!, f);
-      if (arrived(c.st, sq, 10)) there++;
+      if (visible && throwsTorches(sq) && attackStructure(world, c.st, sq, target.id)) b.attacking++;
+      else moveTo(world, c.st, sq, slotX[i]!, slotZ[i]!, target.rot);
     }
-    // Nobody working there: burn it down, then on to the next farm (no torch squads: on at once).
-    if (burning === 0 && there > 0 && there * 2 >= c.squads.length) {
-      for (let i = 0; i < c.squads.length; i++) {
-        const sq = c.squads[i]!;
-        if (throwsTorches(sq) && attackStructure(world, c.st, sq, farm.id)) burning++;
-      }
-      if (burning === 0) c.b.skip.add(farm.id);
-    }
-    c.army.label = burning > 0 ? `Burning farms in ${name}` : `Raiding farms in ${name}`;
+    c.army.label = b.attacking > 0 ? `Burning buildings in ${name}` : `Raiding ${name}`;
     c.army.path.length = 0;
     return;
   }
+  // At the region centre there may be no new move to cancel the last building order.
+  for (const sq of c.squads) if (sq.order.kind === 'attackBuilding') halt(world, c.st, sq, 'attackBuilding');
   // Nothing known: search the region, unless what the raiders know guards its centre.
   if (guarded(c, reg.x, reg.z)) {
     haltMarch(c);
@@ -188,22 +178,29 @@ export function orderRaid(c: Ctx, o: Extract<ArmyOrder, { kind: 'raid' }>): void
   }
   stances(c, 'march');
   const ms = marchTo(c, reg.x, reg.z, opts);
-  if (ms === 'arrived') {
-    c.b.skip.clear();
-    c.army.label = `No targets in ${name}`;
-  } else c.army.label = ms === 'wait' ? 'Planning route' : `Searching ${name}`;
+  if (ms === 'arrived') c.army.label = `No targets in ${name}`;
+  else c.army.label = ms === 'wait' ? 'Planning route' : `Searching ${name}`;
 }
 
-/** The nearest enemy farm in the region the owner has seen, not visited yet and not guarded. */
-function nearestFarm(c: Ctx, region: number): Building | null {
+/** Nearest unguarded building. Only update a remembered fire while the building is in sight. */
+function raidTarget(c: Ctx, region: number): Building | null {
+  if (!c.squads.some((sq) => sq.stanceWish !== 'holdFire' && throwsTorches(sq))) return null;
+  // Finish lighting this target even if the previous building is doused while we ride away.
+  const current = c.squads.find((sq) => sq.order.kind === 'attackBuilding')?.targetBuilding;
   let best: Building | null = null;
   let bestD = Infinity;
   const list = c.world.buildings;
   for (let i = 0; i < list.length; i++) {
     const b = list[i]!;
-    if (b.type !== 'farm' || b.state === 'razed' || c.b.skip.has(b.id) || !hostile(c.world, c.owner, b.owner)) continue;
-    if (regionAt(c.world.map, b.x, b.z) !== region || !buildingSeenSafe(c.world, c.owner, b)) continue;
-    const d = dist(b.x, b.z, c.cx, c.cz);
+    if (b.state === 'razed' || b.concealed || !canSustainFire(b) || !hostile(c.world, c.owner, b.owner)) continue;
+    if (!buildingSeenSafe(c.world, c.owner, b) || regionAt(c.world.map, b.x, b.z) !== region) continue;
+    if (c.world.vision.buildingInSight(c.owner, b)) {
+      const fire = buildingFire(c.world, b);
+      if (fire >= TORCH.sustained) c.b.skip.add(b.id);
+      else if (fire <= 0) c.b.skip.delete(b.id);
+    }
+    if (c.b.skip.has(b.id)) continue;
+    const d = b.id === current ? 0 : dist(b.x, b.z, c.cx, c.cz);
     if (d >= bestD || guarded(c, b.x, b.z)) continue;
     bestD = d;
     best = b;

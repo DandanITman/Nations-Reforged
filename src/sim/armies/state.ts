@@ -135,7 +135,7 @@ export interface Brain {
   /** Escort: where the escorted squad stood when the stations were laid out. */
   baseX: number;
   baseZ: number;
-  /** Auto Scout: vision cells given up on (unreachable). */
+  /** Auto Scout: unreachable vision cells. Raid: buildings last seen ablaze. */
   skip: Set<number>;
   /** Sim time each general skill was last asked for. */
   castAt: Record<AutoSkill, number>;

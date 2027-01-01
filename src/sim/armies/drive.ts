@@ -349,10 +349,10 @@ export function attackStructure(world: World, st: ArmiesState, sq: Squad, buildi
   return true;
 }
 
-/** Stop where it stands (a march that waits). */
-export function halt(world: World, st: ArmiesState, sq: Squad): void {
+/** Stop a march where it stands. A raid may also end a torch attack here. */
+export function halt(world: World, st: ArmiesState, sq: Squad, order: 'move' | 'attackBuilding' = 'move'): void {
   told.add(sq);
-  if (sq.order.kind !== 'move' || sq.engaged) return;
+  if (sq.order.kind !== order || sq.engaged) return;
   const r = recOf(st, sq);
   if (st.ordersLeft <= 0) return;
   st.ordersLeft--;

@@ -35,6 +35,7 @@ import type { NationId } from '../../data/nations';
 import { NEUTRAL_COLOR } from '../../data/players';
 import { getWonder } from '../../data/wonders';
 import { collapseOf, COLLAPSE_TIME, type Collapse } from '../../sim/demolish';
+import { buildingFire, canSustainFire } from '../../sim/combat/torches';
 import type { Building, BuildingState, SimEvent } from '../../sim/types';
 import type { FortPlan } from '../../sim/forts';
 import { TRAVEL_TIME } from '../../sim/forts/drawbridge';
@@ -52,7 +53,8 @@ import { BuildingLooks, clampAge, eraFixed, type Look, publishShownBuildings, ty
 import { hallVariant, hasCropRows, KEY_COUNT, ModelCache, nationIndex, ornateAge, variantKey, wonderIndex, wonderOf, type BuildingModel } from './models';
 import { createBuildingMaterials, createUniforms, type BuildingMaterials, type BuildingUniforms } from './material';
 import { CampView } from '../camps/CampView';
-import { fireClipOf } from '../effects/burning';
+import { cutFireClip, fireClipOf } from '../effects/burning';
+import { FireFrame, Timbers } from './FireFrame';
 import { collapseDustBetween, collapsePose, type CollapseDust, type CollapsePose } from '../effects/collapse';
 import { groundUniformsFor } from '../fog/groundShader';
 import { DitchView } from '../forts/ditches';
@@ -179,6 +181,8 @@ interface BState {
   collapseSite: boolean;
   /** Collapse time its dust was thrown up to (-1: none yet). */
   collapseDust: number;
+  frame?: FireFrame;
+  fireCut: number;
 }
 
 export class BuildingRenderer {
@@ -211,6 +215,7 @@ export class BuildingRenderer {
   private readonly batches: ModelBatch[] = [];
   private readonly blocks: StrategicBlocks;
   private readonly dust: Dust;
+  private timbers?: Timbers;
   private readonly waves: AgeWaves;
   private readonly ghost: Ghost;
   private readonly outline: FootprintOutline;
@@ -544,6 +549,7 @@ export class BuildingRenderer {
     this.batches.length = 0;
     this.blocks.dispose();
     this.dust.dispose();
+    this.timbers?.batch.mesh.geometry.dispose();
     this.yards.dispose();
     this.waves.dispose();
     this.ghost.dispose();
@@ -635,6 +641,7 @@ export class BuildingRenderer {
       collapseStart: 0,
       collapseSite: false,
       collapseDust: -1,
+      fireCut: 0,
     };
     this.place(s);
     this.byId.set(b.id, s);
@@ -799,6 +806,17 @@ export class BuildingRenderer {
     this.tick(s, dt);
     // An occupied district keeps its current roof and workshops while a floor is added.
     if (b.floorProgress !== undefined && s.collapse < 0) s.scaffold = MORPH_SCAFFOLD;
+    const lit = buildingFire(this.world, b) > 0;
+    if (s.frame || lit) {
+      if (s.state === 'done' && canSustainFire(b) && (lit || b.integrity < b.maxIntegrity)) {
+        s.frame ??= new FireFrame();
+        s.frame.update(s.id, s.model.height, 1 - b.integrity / b.maxIntegrity, lit, this.now);
+        s.fireCut = s.type === 'farm' && !hasCropRows(s.nation) ? 0 : s.frame.cut;
+      } else {
+        s.frame = undefined;
+        s.fireCut = 0;
+      }
+    }
     if (s.collapse >= 0) {
       // Sim time drives it, so at any game speed it ends as the sim takes the building away.
       s.collapse = Math.max(s.collapse, this.now - s.collapseStart);
@@ -971,9 +989,17 @@ export class BuildingRenderer {
     // Farm fields lean with their slope (gx, gz); everything else stands level.
     // Touching farm plots share a boundary. Pop upwards only so the fields never overlap.
     const width = s.type === 'farm' ? 1 : s.unfold > 0 ? 0.75 + 0.25 * k : k;
-    batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, width * s.kx, k, width * s.kz, s.gx, s.gz, col.r, col.g, col.b, fire);
+    const clip = s.fireCut > 0 ? cutFireClip(fire, s.fireCut) : fire;
+    batch.addTilted(s.x, s.y, s.z, s.cos, s.sin, width * s.kx, k, width * s.kz, s.gx, s.gz, col.r, col.g, col.b, clip);
+    if (s.frame && (s.type !== 'farm' || hasCropRows(s.nation)) && s.model.bodies.length && s.fog === Fog.Live && this.eye.distanceToSquared(this.sphere.center) < 180 ** 2) {
+      if (!this.timbers) {
+        this.timbers = new Timbers(this.group, this.materials);
+        this.track(this.timbers.batch);
+      }
+      this.timbers.draw(s, s.frame, this.now, fire);
+    }
     if (this.uniforms.uPropFade.value <= 0) return;
-    if (s.type === 'farm' && hasCropRows(s.nation) && !serviceLook(s.variant)?.additions.includes('cn_silk')) this.drawCrop(s, k);
+    if (s.type === 'farm' && hasCropRows(s.nation) && !serviceLook(s.variant)?.additions.includes('cn_silk')) this.drawCrop(s, k, fire);
     if (s.fog !== Fog.Live || s.scaffold || s.pop) return;
     if (s.type === 'farm') {
       if (s.nation !== 'mongols') return;
@@ -1033,7 +1059,7 @@ export class BuildingRenderer {
     batch.addTilted(s.x + p.dx, s.y + p.dy, s.z + p.dz, s.cos, s.sin, s.kx, p.sy, s.kz, s.gx + p.gx, s.gz + p.gz, col.r, col.g, col.b, clip);
   }
 
-  private drawCrop(s: BState, k: number): void {
+  private drawCrop(s: BState, k: number, fire: number): void {
     const p = s.crop;
     let g: number;
     let a: readonly number[];
@@ -1063,7 +1089,8 @@ export class BuildingRenderer {
       t = f;
     }
     const batch = this.cropBatch(s.nation);
-    batch.addTilted(s.x, s.y + PAD_Y - 0.02, s.z, s.cos, s.sin, s.kx, k * g, s.kz, s.gx, s.gz, a[0]! + (b[0]! - a[0]!) * t, a[1]! + (b[1]! - a[1]!) * t, a[2]! + (b[2]! - a[2]!) * t, NO_CLIP);
+    g *= 1 - 0.92 * (s.frame?.loss ?? 0);
+    batch.addTilted(s.x, s.y + PAD_Y - 0.02, s.z, s.cos, s.sin, s.kx, k * g, s.kz, s.gx, s.gz, a[0]! + (b[0]! - a[0]!) * t, a[1]! + (b[1]! - a[1]!) * t, a[2]! + (b[2]! - a[2]!) * t, fire);
   }
 
   private drawBlock(s: BState): void {

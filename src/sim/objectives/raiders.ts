@@ -1,6 +1,6 @@
 // Barbarian raiders (docs/TECH.md section 26.3, GDD 12.3): a neutral wave announced 30 to 60 s before
 // it spawns at the map edge nearest its target. A raid on a player hunts that player's citizens,
-// caravans and farms around its target (standing in a field pillages its farm), fights whatever
+// caravans and ordinary buildings around its target (standing in a field pillages its farm), fights whatever
 // comes, and leaves after RAIDERS.stay; a quest raid marches on a city-state's square and stays until
 // the quest ends. Raiders that reach their way out leave the map.
 
@@ -8,18 +8,21 @@ import { EVENT_ANNOUNCE, RAIDERS } from '../../data/events';
 import { unitForAge } from '../../data/roster';
 import type { UnitLine } from '../../data/units';
 import { OBJECTIVES } from '../../data/objectives';
+import { TORCH } from '../../data/weapons';
 import { orderAttack, orderAttackBuilding, orderStance, releaseCombat } from '../combat';
+import { buildingFire, canSustainFire, throwsTorches } from '../combat/torches';
 import { pointInRect } from '../cities/geometry';
 import { NAV_BORDER } from '../nav/buildNav';
 import { damageBuilding } from '../structures';
 import type { Building, MapEvent, Squad } from '../types';
 import { leadOf } from '../units/formation';
+import { orderStop } from '../units/orders';
 import type { World } from '../World';
 import { atPeace } from '../peace';
 import type { ObjState, Raid } from './state';
 import {
   EDGE_INSET,
-  FARM_SEEK,
+  BUILDING_SEEK,
   LEAVE_REACH,
   PILLAGE_DAMAGE,
   RAID_REACH,
@@ -207,16 +210,17 @@ function civilNear(world: World, player: number, x: number, z: number, r: number
   return best;
 }
 
-/** The nearest standing farm of `player` (any player's when -1) within `r` of (x, z), or undefined. */
-function farmNear(world: World, player: number, neutral: number, x: number, z: number, r: number): Building | undefined {
+/** Pick an unlit target around the announced point. Squads without torches can only pillage farms. */
+function raidBuilding(world: World, raid: Raid, torches: boolean): Building | undefined {
   let best: Building | undefined;
-  let bestD = r * r;
+  let bestD = BUILDING_SEEK * BUILDING_SEEK;
   const list = world.buildings;
   for (let i = 0; i < list.length; i++) {
     const b = list[i]!;
-    if (b.type !== 'farm' || b.state === 'razed' || b.owner === neutral || (player >= 0 && b.owner !== player)) continue;
-    const d = (b.x - x) ** 2 + (b.z - z) ** 2;
-    if (d < bestD) {
+    if (b.owner !== raid.player || b.state === 'razed' || b.concealed || !canSustainFire(b)) continue;
+    if (!torches && b.type !== 'farm') continue;
+    const d = (b.x - raid.tx) ** 2 + (b.z - raid.tz) ** 2;
+    if (d < bestD && buildingFire(world, b) < TORCH.sustained) {
       bestD = d;
       best = b;
     }
@@ -235,7 +239,6 @@ function heading(sq: Squad, x: number, z: number, near: number): boolean {
 
 /** Once a second: every raider picks what to do next; leavers that reached the edge go. */
 export function thinkRaids(world: World, st: ObjState): void {
-  const neutral = st.neutral;
   for (const raid of st.raids) {
     if (raid.event.state === 'announced') continue;
     for (const id of raid.squads) {
@@ -254,7 +257,7 @@ export function thinkRaids(world: World, st: ObjState): void {
       if (sq.retreating || sq.engaged) continue;
       if (sq.order.kind === 'attack') {
         const t = world.getSquad(sq.order.target);
-        if (t !== undefined && !t.destroyed) continue;
+        if (t !== undefined && !t.destroyed && t.garrison < 0) continue;
       }
       const lead = leadOf(sq);
       if (lead === undefined) continue;
@@ -262,17 +265,24 @@ export function thinkRaids(world: World, st: ObjState): void {
         thinkQuestRaider(world, st, raid, sq, lead.pos.x, lead.pos.z);
         continue;
       }
-      pillage(world, sq, neutral);
-      // Raids hunt the people and fields around their target.
+      if (sq.order.kind !== 'attackBuilding') pillage(world, sq, raid.player);
+      // Raids hunt people first. Move on as soon as the blaze can finish the job.
       const prey = civilNear(world, raid.player, lead.pos.x, lead.pos.z, RAID_SEEK);
       if (prey !== undefined) {
         orderAttack(world, [sq], prey.id);
         continue;
       }
-      const farm = farmNear(world, raid.player, neutral, raid.tx, raid.tz, FARM_SEEK);
-      if (farm !== undefined) {
-        if (!heading(sq, farm.x, farm.z, 4)) walk(world, st, sq, farm.x, farm.z, sq.facing);
+      const torches = throwsTorches(sq);
+      const b = raidBuilding(world, raid, torches);
+      if (b !== undefined) {
+        if (torches) {
+          if (sq.order.kind !== 'attackBuilding' || sq.order.target !== b.id) orderAttackBuilding(world, [sq], b.id);
+        } else if (!heading(sq, b.x, b.z, 4)) walk(world, st, sq, b.x, b.z, sq.facing);
         continue;
+      }
+      if (sq.order.kind === 'attackBuilding') {
+        releaseCombat(world, [sq]);
+        orderStop(sq);
       }
       if (!heading(sq, raid.tx, raid.tz, 12) && sq.path.length === 0) walk(world, st, sq, raid.tx, raid.tz, sq.facing);
     }
@@ -318,12 +328,12 @@ function thinkQuestRaider(world: World, st: ObjState, raid: Raid, sq: Squad, x: 
 }
 
 /** A raider standing in a field (and not fighting) wrecks its farm a little each second. */
-function pillage(world: World, sq: Squad, neutral: number): void {
+function pillage(world: World, sq: Squad, player: number): void {
   const a = sq.anchor;
   const list = world.buildings;
   for (let i = 0; i < list.length; i++) {
     const b = list[i]!;
-    if (b.type !== 'farm' || b.state === 'razed' || b.owner === neutral) continue;
+    if (b.type !== 'farm' || b.state === 'razed' || b.owner !== player || buildingFire(world, b) >= TORCH.sustained) continue;
     if (!pointInRect(a.x, a.z, b.x, b.z, b.w * 0.5, b.d * 0.5, b.rot, 2)) continue;
     damageBuilding(world, b, PILLAGE_DAMAGE, 'melee', a.x, world.groundY(a.x, a.z) + 1, a.z);
     return;

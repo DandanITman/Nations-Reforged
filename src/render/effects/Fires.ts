@@ -12,6 +12,7 @@
 
 import { smoothstep } from '../../core/math';
 import type { Rng } from '../../core/rng';
+import { buildingFire } from '../../sim/combat/torches';
 import type { Building } from '../../sim/types';
 import type { World } from '../../sim/World';
 import { FRAME_DOT } from './atlas';
@@ -409,7 +410,7 @@ export function columnThin(down: number): number {
 /** Thin pale smoke of a smouldering ruin or a put-out fire. */
 export const SMOULDER_SMOKE = puff({ life: 7, lifeJitter: 0.3, size0: 0.7, size1: 4.2, alpha: 0.3, r: 0.3, g: 0.29, b: 0.28, drag: 0.8, lift: 0.9, wind: 1, fadeIn: 0.1, fadePow: 1.3, spin: 0.2, big: false });
 /** Embers and sparks: tiny, hot, swept up and drifting with the wind before they wink out. */
-export const BUILDING_EMBER = puff({ life: 2.2, lifeJitter: 0.45, size0: 0.32, size1: 0.1, alpha: 1, r: 4, g: 1.7, b: 0.45, drag: 0.55, lift: 1.6, wind: 0.9, fadeIn: 0.04, fadePow: 0.9, frame: FRAME_DOT, spin: 0 });
+export const BUILDING_EMBER = puff({ life: 2.2, lifeJitter: 0.45, size0: 0.15, size1: 0.045, alpha: 1, r: 3.5, g: 0.83, b: 0.13, drag: 0.55, lift: 1.6, wind: 0.9, fadeIn: 0.04, fadePow: 0.9, frame: FRAME_DOT, spin: 0 });
 
 /**
  * Buildings on fire (torches, or timber under half integrity), the nearest MAX_BURNING to the view;
@@ -590,15 +591,13 @@ export class BuildingFires {
             layer.push(KIND_TONGUE, x, y, z, Math.max(h * 0.9, width * (0.45 + 0.35 * lv)), h, idHash(id, 90), heat);
             continue;
           }
-          // From the middle out: a small fire is a few licks on the ridge, a big one covers the roof and
-          // licks out low at the eaves. Sizes and leans vary; neighbours overlap into one mass.
-          const r = 0.8 * Math.sqrt((i - 0.5) / TONGUE_MAX);
+          // Keep the eaves and posts visible between individual licks of flame.
           const p = b * FIRE_STRIDE + i * 3;
-          const h = sz * (1.3 + 3 * lv) * (0.6 + 0.8 * idHash(id, 50 + i)) * (1 - 0.35 * r);
-          const fw = h * (0.55 + 0.3 * idHash(id, 70 + i));
+          const h = sz * (1.2 + 2.45 * lv) * (0.72 + 0.51 * idHash(id, 50 + i));
+          const fw = h * ((this.field[b] ? 0.86 : 0.48) + 0.23 * idHash(id, 70 + i));
           layer.push(KIND_TONGUE, this.points[p]!, this.points[p + 1]!, this.points[p + 2]!, fw, h, idHash(id, 90 + i), heat);
         }
-        layer.push(KIND_GROUND, x, gy + 0.3, z, (span + 7) * (0.9 + 0.5 * lv), 0, idHash(id, 5), flameK * (0.22 + 0.3 * lv));
+        layer.push(KIND_GROUND, x, gy + 0.3, z, (span + 7) * (0.9 + 0.5 * lv), 0, idHash(id, 5), flameK * (0.1 + 0.17 * lv));
       }
       layer.push(KIND_HAZE, x, y + 1.5 * sz, z, sz * (6 + 6 * lv), 0, idHash(id, 7), hazeK * (0.1 + 0.16 * lv));
     }
@@ -667,7 +666,10 @@ export class BuildingFires {
         marks.heat.delete(b.id);
         continue;
       }
-      marks.char.set(b.id, charStep(marks.char.get(b.id) ?? 0, lv, dt, false));
+      // A fast-forward or returning to a burning town should show the damage
+      // already done, even if the camera missed most of the burn.
+      const loss = b.state === 'done' && buildingFire(world, b) > 0 ? 1 - b.integrity / b.maxIntegrity : 0;
+      marks.char.set(b.id, Math.max(loss, charStep(marks.char.get(b.id) ?? 0, lv, dt, false)));
       marks.heat.set(b.id, lv);
       const ox = b.x - focusX;
       const oz = b.z - focusZ;

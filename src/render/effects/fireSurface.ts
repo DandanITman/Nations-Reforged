@@ -4,8 +4,8 @@ import type { Building } from '../../sim/types';
 import type { World } from '../../sim/World';
 import { PAD_Y } from '../buildings/kit/parts';
 import { FARM_CANAL_X, FARM_HUT_X, FARM_HUT_Z, FIELD_HALF, ROW_STEP } from '../buildings/kit/works';
-import { BuildingLooks, shownBuilding, type Look } from '../buildings/looks';
-import { buildModel, variantKey, type BuildingModel } from '../buildings/models';
+import { BuildingLooks, fieldSurface, shownBuilding, type Look } from '../buildings/looks';
+import { buildModel, hasCropRows, variantKey, type BuildingModel } from '../buildings/models';
 import { fieldTilt, standLevel } from '../buildings/placement';
 import type { PieceModel } from '../forts/models';
 import { TONGUE_MAX } from './burning';
@@ -15,40 +15,57 @@ import { idHash } from './math';
 export const FIRE_STRIDE = 3 * TONGUE_MAX;
 const GOLDEN = 2.399963;
 
-/** Highest solid surface under (x,z) in a triangle list, ignoring slivers and flagpoles. */
-function surfaceY(p: ArrayLike<number>, indices: ArrayLike<number> | undefined, x: number, z: number): number {
-  let y = PAD_Y;
+/** Outermost surface along one model axis. For a roof project onto XZ, for
+ * the four walls onto XY or ZY. Ignore slivers, flags and animated props. */
+function surface(model: BuildingModel | PieceModel, x: number, z: number, axis = 1, side = 1): number {
+  const p = model.geometry.getAttribute('position').array;
+  const info = model.geometry.getAttribute('bInfo').array;
+  const indices = model.geometry.index?.array;
+  const a = axis === 0 ? 2 : 0;
+  const b = axis === 1 ? 2 : 1;
+  let y = -Infinity;
   const count = indices?.length ?? p.length / 3;
   for (let k = 0; k < count; k += 3) {
     const i = (indices ? indices[k]! : k) * 3;
     const j = (indices ? indices[k + 1]! : k + 1) * 3;
     const third = (indices ? indices[k + 2]! : k + 2) * 3;
-    const dx = x - p[i]!;
-    const dz = z - p[i + 2]!;
-    const ux = p[j]! - p[i]!;
-    const uz = p[j + 2]! - p[i + 2]!;
-    const vx = p[third]! - p[i]!;
-    const vz = p[third + 2]! - p[i + 2]!;
+    if (info[i + 1]! > 0.5) continue;
+    const dx = x - p[i + a]!;
+    const dz = z - p[i + b]!;
+    const ux = p[j + a]! - p[i + a]!;
+    const uz = p[j + b]! - p[i + b]!;
+    const vx = p[third + a]! - p[i + a]!;
+    const vz = p[third + b]! - p[i + b]!;
     const det = ux * vz - uz * vx;
     if (Math.abs(det) < 0.02) continue;
     const u = (dx * vz - dz * vx) / det;
     if (u < 0 || u > 1) continue;
     const v = (ux * dz - uz * dx) / det;
     if (v < 0 || u + v > 1) continue;
-    y = Math.max(y, (1 - u - v) * p[i + 1]! + u * p[j + 1]! + v * p[third + 1]!);
+    y = Math.max(y, side * ((1 - u - v) * p[i + axis]! + u * p[j + axis]! + v * p[third + axis]!));
   }
-  return y;
+  return y * side;
+}
+
+interface Rafter {
+  x: number;
+  z: number;
+  eave: number;
+  ridgeX: number;
+  ridgeZ: number;
+  ridgeY: number;
 }
 
 interface Roof {
   height: number;
   points: Float32Array;
+  frame: Rafter[];
 }
 
 /** Only these small arrays survive model disposal. The keys already include nation, era and variant. */
 const roofs = new Map<number, Roof>();
 
-function sampleRoof(model: BuildingModel | PieceModel): Roof {
+export function sampleRoof(model: BuildingModel | PieceModel): Roof {
   // Piece models have their own key space. Store them at negative keys.
   const piece = 'kind' in model;
   const key = piece ? -model.key - 1 : model.key;
@@ -67,21 +84,69 @@ function sampleRoof(model: BuildingModel | PieceModel): Roof {
       main = i;
     }
   }
-  const p = model.geometry.getAttribute('position').array;
+  const x0 = main < 0 ? -w / 2 : bodies[main]!;
+  const z0 = main < 0 ? -d / 2 : bodies[main + 1]!;
+  const dx = main < 0 ? w : bodies[main + 2]! - x0;
+  const dz = main < 0 ? d : bodies[main + 3]! - z0;
+  const top = main < 0 ? (piece ? model.top : model.height) * 0.64 : bodies[main + 4]!;
   const points = new Float32Array(FIRE_STRIDE);
+  const wall = piece && model.kind === 'wall';
   for (let i = 0; i < TONGUE_MAX; i++) {
-    // Early tongues hug the main roof. A larger blaze can reach the outbuildings and yard.
-    const centre = main >= 0 && i < 9;
-    const r = 0.42 * Math.sqrt((i + 0.12) / (centre ? 9 : TONGUE_MAX));
-    const u = r * Math.cos(i * GOLDEN);
-    const v = r * Math.sin(i * GOLDEN);
-    const x = centre ? bodies[main]! * (0.5 - u) + bodies[main + 2]! * (0.5 + u) : u * w;
-    const z = centre ? bodies[main + 1]! * (0.5 - v) + bodies[main + 3]! * (0.5 + v) : v * d;
+    // One ridge and four slopes out towards the eaves. Then alternate
+    // high and low wall fires on all sides. Keep the last spot for an annex.
+    let x = x0 + dx * (i === 0 ? 0.5 : i === 1 || i === 4 ? 0.23 : 0.78);
+    let z = z0 + dz * (i === 0 ? 0.5 : i < 3 ? 0.88 : 0.12);
+    if (wall) {
+      // Follow the length of the narrow parapet, with one fire on each face.
+      x = w * (((i * 5) % TONGUE_MAX + 0.5) / TONGUE_MAX - 0.5) * 0.89;
+      z = d * (i % 2 ? 0.22 : -0.22);
+    } else if (i === 13) {
+      x = w * 0.36;
+      z = d * 0.32;
+    }
+    let y = -Infinity;
+    if (wall ? i === 5 || i === 7 : i >= 5 && i < 13) {
+      const side = (i - 5) % 4;
+      const low = i >= 9;
+      const u = low === (side < 2) ? 0.22 : 0.78;
+      const h = top * (low ? 0.23 : 0.68);
+      const along = side % 2 ? z0 + u * dz : x0 + u * dx;
+      const hit = surface(model, along, h, side % 2 ? 0 : 2, side < 2 ? 1 : -1);
+      if (Number.isFinite(hit)) {
+        x = side % 2 ? hit : along;
+        z = side % 2 ? along : hit;
+        y = h;
+      }
+    }
+    if (!Number.isFinite(y)) y = surface(model, x, z);
+    if (!(y > PAD_Y + 0.15) && i > 0) {
+      // A courtyard, or a gap in a gate: return to the main body.
+      x = x0 + dx * (0.5 + 0.3 * Math.cos(i * GOLDEN));
+      z = z0 + dz * (0.5 + 0.3 * Math.sin(i * GOLDEN));
+      y = surface(model, x, z);
+    }
     points[i * 3] = x / w;
-    points[i * 3 + 1] = surfaceY(p, model.geometry.index?.array, x, z);
+    points[i * 3 + 1] = Math.max(PAD_Y, y);
     points[i * 3 + 2] = z / d;
   }
-  const roof = { height: piece ? model.top : model.height, points };
+  // Three pairs of posts and rafters fitted under the main span, even
+  // when it is offset or the roof runs across the short side of the lot.
+  const frame: Rafter[] = [];
+  if (main >= 0 && top >= 1.2) {
+    for (const u of [0.13, 0.5, 0.87]) {
+      const ridgeX = x0 + dx * (dx >= dz ? u : 0.5);
+      const ridgeZ = z0 + dz * (dx >= dz ? 0.5 : u);
+      const ridgeY = surface(model, ridgeX, ridgeZ) - 0.12;
+      if (ridgeY < 1.25) continue;
+      for (const edge of [1, 0]) {
+        const x = dx >= dz ? ridgeX : x0 + dx * edge;
+        const z = dx >= dz ? z0 + dz * edge : ridgeZ;
+        const eave = Math.min(ridgeY, surface(model, x, z) - 0.08, top);
+        if (eave > 1) frame.push({ x, z, eave, ridgeX, ridgeZ, ridgeY });
+      }
+    }
+  }
+  const roof = { height: piece ? model.top : model.height, points, frame };
   roofs.set(key, roof);
   return roof;
 }
@@ -130,9 +195,11 @@ export class FireSurfaces {
     const piece = b.type === 'wall' || b.type === 'tower' || b.type === 'gate';
     const tilt = farm ? shown ?? fieldTilt(world.map, b.x, b.z, b.rot, b.w, b.d, this.tilt) : null;
     const gy = tilt?.y ?? shown?.y ?? (piece ? world.surfaceY(b.x, b.z) : standLevel(world.map, b));
-    const roof = farm || piece ? null : this.roof(b, shown?.model);
+    const hut = farm && shown && shown.model.bodies.length > 0 && hasCropRows(shown.model.nation);
+    const roof = (farm && !hut) || piece ? null : this.roof(b, shown?.model);
     const nation = farm ? shown?.model.nation ?? this.looks.shownLook(b, this.look).nation : null;
     const clip = b.state === 'site' && roof ? 0.12 + (roof.height - 0.12) * (shown?.progress ?? builtShare(b)) : Infinity;
+    const cut = shown?.fireCut ?? 0;
     const top = piece ? structureTop(b) : 0;
     const c = Math.cos(b.rot);
     const s = Math.sin(b.rot);
@@ -141,10 +208,15 @@ export class FireSurfaces {
       let x: number;
       let z: number;
       let y: number;
-      if (roof) {
-        x = roof.points[i * 3]! * b.w;
-        z = roof.points[i * 3 + 2]! * b.d;
-        y = gy + Math.min(clip, roof.points[i * 3 + 1]!);
+      // As the crop fire grows, two of its flames catch on the hut itself.
+      if (roof && (!farm || i === 7 || i === 12)) {
+        const p = (farm ? (i === 7 ? 1 : 6) : i) * 3;
+        x = roof.points[p]! * b.w;
+        z = roof.points[p + 2]! * b.d;
+        // Keep fire below the lowest part of the ragged cut, inside the shell.
+        const limit = cut > 0 ? Math.max(0.16, cut - 0.99) : clip;
+        y = gy + Math.min(limit, roof.points[p + 1]!);
+        if (tilt) y += tilt.gx * x + tilt.gz * z;
       } else {
         const r = 0.4 * Math.sqrt(i / TONGUE_MAX);
         x = Math.cos(turn + i * GOLDEN) * r * b.w;
@@ -160,6 +232,9 @@ export class FireSurfaces {
           if (nation === 'egypt') x = Math.min(x, FARM_CANAL_X - 0.65);
           if (rice) x = start + Math.round((x - start) / step) * step;
           y = gy + tilt.gx * x + tilt.gz * z + PAD_Y + (rice ? 0.07 : 0.035);
+          if (nation && !hasCropRows(nation)) {
+            y = fieldSurface(world, b, b.x + x * c + z * s, b.z - x * s + z * c) ?? y;
+          }
         } else {
           y = world.surfaceY(b.x + x * c + z * s, b.z - x * s + z * c) + top * 0.93;
         }

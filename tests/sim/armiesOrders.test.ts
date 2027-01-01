@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { ARMY, attackAreaRadius } from '../../src/data/armies';
 import type { PlayerInfo } from '../../src/data/players';
+import { TORCH } from '../../src/data/weapons';
+import { buildingFire } from '../../src/sim/combat/torches';
 import type { Army, ArmyOrder, SimEvent, Squad } from '../../src/sim/types';
 import { World } from '../../src/sim/World';
 import { addBuilding, addCity } from './fortsHelpers';
@@ -189,6 +191,38 @@ describe('Hold Area', () => {
 });
 
 describe('Raid', () => {
+  it('sets a market and a farm alight in turn and leaves both to burn down on their own', () => {
+    const w = world(17);
+    const raiders = spawn(w, 0, ['jp_kofun_rider'], 300, 240, Math.PI / 2);
+    const squad = raiders[0]!;
+    const own = addBuilding(w, 'house', 0, -1, 314, 251);
+    const market = addBuilding(w, 'market', 1, -1, 334, 240);
+    const farm = addBuilding(w, 'farm', 1, -1, 380, 240);
+    const unknown = addBuilding(w, 'barracks', 1, -1, 360, 80);
+    const a = makeArmy(w, raiders);
+    order(w, a, { kind: 'raid', region: 1 });
+    run(w, 35, () => buildingFire(w, farm) >= TORCH.sustained);
+    expect(buildingFire(w, market)).toBeGreaterThanOrEqual(TORCH.sustained);
+    expect(market.integrity).toBeGreaterThan(0.5 * market.maxIntegrity);
+    expect(buildingFire(w, farm)).toBeGreaterThanOrEqual(TORCH.sustained);
+    expect(d(squad, market.x, market.z)).toBeGreaterThan(30);
+    run(w, 3);
+    expect(squad.targetBuilding).toBe(-1);
+    const before = market.integrity;
+    const seq = w.events.lastSeq;
+    run(w, 10);
+    let thrown = 0;
+    w.events.forEachSince(seq, e => { if (e.kind === 'torchThrown') thrown++; });
+    expect(thrown).toBe(0);
+    expect(market.integrity).toBeLessThan(before);
+    run(w, 65);
+    expect(market.state).toBe('razed');
+    expect(farm.state).toBe('razed');
+    expect(own.integrity).toBe(own.maxIntegrity);
+    expect(unknown.integrity).toBe(unknown.maxIntegrity);
+    expect(w.vision.buildingSeen(0, unknown)).toBe(false);
+  });
+
   it('hits unguarded workers and keeps away from a stronger group', () => {
     const w = world(8);
     w.vision.revealAll = true;

@@ -1,6 +1,6 @@
 // Torches and building fires (play-test round 2, TECH 33.x): any enemy building can be attacked,
-// soldiers throw torches that do a little damage and light a fire, fire burns by material and dies
-// down by itself or under the owner's builders, and the burn times hit their targets roughly.
+// soldiers throw torches that do a little damage and light a fire, fire burns by material and
+// strength, and the burn times hit their targets roughly.
 
 import { describe, expect, it, vi } from 'vitest';
 import type { WallMaterial } from '../../src/data/forts';
@@ -164,7 +164,7 @@ describe('torch rules', () => {
     for (const t of no) expect(throwsTorches(world.spawnSquad(0, t, { x: 50, z: 50 }, 0))).toBe(false);
   });
 
-  it('fire burns integrity down by material and goes out by itself in 28 s', () => {
+  it('wall fires burn integrity down by material and go out by themselves in 28 s', () => {
     const world = flatWorld(4);
     const wood = piece(world, 1, 'wall', 60, 60, 'wood', 1000);
     const stone = piece(world, 1, 'wall', 120, 60, 'stone', 1000);
@@ -186,6 +186,24 @@ describe('torch rules', () => {
     const left = wood.integrity;
     for (let i = 0; i < 100; i++) stepTorches(world, 0.05);
     expect(wood.integrity).toBe(left);
+  });
+
+  it('ordinary buildings sustain fire until doused below the threshold, but an armed keep cools on its own', () => {
+    const world = flatWorld(41);
+    const house = setHp(building(world, 1, 'house', 60, 60), 400);
+    const keep = setHp(building(world, 1, 'royal_keep', 120, 60), 4500);
+    addFire(world, house, TORCH.sustained, 0);
+    addFire(world, keep, 1, 0);
+    for (let i = 0; i < 200; i++) stepTorches(world, 0.05);
+    expect(buildingFire(world, house)).toBe(TORCH.sustained);
+    expect(buildingFire(world, keep)).toBeCloseTo(1 - 10 * TORCH.decay, 5);
+    douseFire(world, house, 0.1);
+    expect(buildingFire(world, house)).toBeGreaterThan(0);
+    for (let i = 0; i < 400; i++) stepTorches(world, 0.05);
+    expect(buildingFire(world, house)).toBe(0);
+    expect(buildingFire(world, keep)).toBe(0);
+    expect(house.state).toBe('done');
+    expect(keep.state).toBe('done');
   });
 
   it('builders put a fire out faster', () => {

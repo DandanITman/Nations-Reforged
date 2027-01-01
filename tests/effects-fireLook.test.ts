@@ -7,11 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { BUILDINGS, type BuildingTypeId } from '../src/data/buildings';
 import { NO_CLIP } from '../src/render/buildings/Batch';
+import { BuildingRenderer } from '../src/render/buildings/BuildingRenderer';
 import { PAD_Y } from '../src/render/buildings/kit/parts';
 import { buildModel } from '../src/render/buildings/models';
 import { fieldTilt, standLevel } from '../src/render/buildings/placement';
 import {
   charStep,
+  cutFireClip,
   decodeFireClip,
   emberRate,
   encodeFireClip,
@@ -29,6 +31,7 @@ import {
   TONGUE_MAX,
 } from '../src/render/effects/burning';
 import { BUILDING_FLAME_CAP, BuildingFires, COLUMN_CAP, EMITTER_FLAME_CAP, Emitters, MAX_BURNING } from '../src/render/effects/Fires';
+import { FIRE_STRIDE, FireSurfaces } from '../src/render/effects/fireSurface';
 import { FlameLayer, KIND_BED, KIND_GROUND, KIND_HAZE, KIND_TONGUE, type FlameSink } from '../src/render/effects/FlameLayer';
 import { FLAME_FRAMES, FLAME_H, FLAME_W, makeFlameFrames } from '../src/render/effects/flameSprite';
 import { Puffs } from '../src/render/effects/Puffs';
@@ -146,6 +149,9 @@ describe('fire look helpers', () => {
       decodeFireClip(Math.fround(v), out);
       expect(out.char).toBeCloseTo(c, 1);
       expect(out.heat).toBeCloseTo(h, 0);
+      decodeFireClip(Math.fround(cutFireClip(v, 12.34)), out);
+      expect(out.char).toBeCloseTo(c, 1);
+      expect(out.heat).toBeCloseTo(h, 0);
     }
     decodeFireClip(NO_CLIP, out);
     expect(out.char).toBe(0);
@@ -154,6 +160,68 @@ describe('fire look helpers', () => {
 });
 
 describe('building fires', () => {
+  it('anchors low flames on all four walls and drops flaming posts as the roof burns through', () => {
+    const world = new World(flatMap(200), { players: PLAYERS, seed: 7 });
+    const scene = new THREE.Scene();
+    const renderer = new BuildingRenderer(scene, world);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    camera.position.set(100, 18, 116);
+    camera.lookAt(100, 0, 100);
+    const b = building(world, 'house', 100, 100);
+    b.rot = 0.73;
+    const draw = () => renderer.sync(1, 1 / 60, camera, 0);
+    addFire(world, b, 1, 1);
+    draw();
+    const surfaces = new FireSurfaces(world);
+    const points = new Float32Array(FIRE_STRIDE);
+    const ground = surfaces.place(b, points, 0);
+    const ridge = points[1]!;
+    const model = renderer.displayedModel(b.id)!;
+    const wall = new THREE.Mesh(model.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    wall.position.set(b.x, ground, b.z);
+    wall.rotation.y = b.rot;
+    wall.updateMatrixWorld();
+    for (let i = 0; i < 4; i++) {
+      const origin = new THREE.Vector3().fromArray(points, (9 + i) * 3);
+      expect(origin.y - ground).toBeLessThan(1);
+      const a = b.rot + i * Math.PI / 2;
+      const dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+      const ray = new THREE.Raycaster(origin.clone().addScaledVector(dir, 10), dir.negate());
+      expect(ray.intersectObject(wall).some(hit => hit.point.distanceTo(origin) < 0.01)).toBe(true);
+    }
+    const timbers = scene.getObjectByName('fire-timbers') as THREE.InstancedMesh;
+    expect(timbers.count).toBeGreaterThanOrEqual(8);
+    const upright = timbers.instanceMatrix.array.slice();
+    b.integrity *= 0.04;
+    draw();
+    surfaces.place(b, points, 0);
+    expect(points[1]!).toBeLessThan(ridge - 1);
+    // Rendering extra frames during a pause must not advance the fall.
+    draw();
+    expect(timbers.instanceMatrix.array).toEqual(upright);
+    world.time += 0.5;
+    draw();
+    expect(timbers.instanceMatrix.array).not.toEqual(upright);
+    world.time += 5;
+    draw();
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < timbers.count; i += 2) {
+      timbers.getMatrixAt(i, m);
+      expect(Math.abs(m.elements[5])).toBeLessThan(0.01);
+    }
+    douseFire(world, b, 2);
+    draw();
+    expect(timbers.visible).toBe(true);
+    b.integrity = b.maxIntegrity;
+    draw();
+    expect(timbers.visible).toBe(false);
+    surfaces.place(b, points, 0);
+    expect(points[1]).toBe(ridge);
+    wall.material.dispose();
+    renderer.dispose();
+    expect(scene.getObjectByName('fire-timbers')).toBeUndefined();
+  });
+
   it('anchors every farm flame in the crop rows on a tilted, turned field', () => {
     const map = flatMap(200);
     for (let j = 0; j < map.hd; j++) for (let i = 0; i < map.hw; i++) map.heights[j * map.hw + i] = 4 + i * 0.48 + j * 0.32;

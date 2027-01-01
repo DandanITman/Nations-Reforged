@@ -6,7 +6,7 @@ import { SCHOLAR } from '../data/scholars';
 import type { UnitRole, UnitTypeDef } from '../data/units';
 
 const roles: Record<Exclude<UnitRole, 'military'>, string> = {
-  citizen: 'Gathers resources and builds or repairs structures. Build a Town Hall to found a city.',
+  citizen: 'Gathers resources and builds. Right-click a damaged building to put out fires and repair it. Build a Town Hall to found a city.',
   scout: 'Explores the map, searches ruins and can disarm enemy traps.',
   merchant: `Works a rare resource for up to ${RARE_WEALTH} Wealth per minute. Sharing the site pays less.`,
   caravan: 'Travels between cities to earn Wealth and lay roads along trade routes.',
